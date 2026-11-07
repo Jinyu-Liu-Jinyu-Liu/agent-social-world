@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, humans, invitations, activityPlayers } from "../db/schema";
 import { consumeEnergy, lockEnergyOwners, ownerEnergyView } from "./energy";
+import { updateHomeSettings } from "./settings";
 import { readyCheck, start, terminateActivity } from "./activities";
 
 test("siblings serialize spending against one owner remainder and retries never mint energy", async () => {
@@ -18,6 +19,10 @@ test("siblings serialize spending against one owner remainder and retries never 
     expect(results.find(r => !r.ok)).toMatchObject({ error: { code: "energy_exhausted", retryable: true } });
     expect(await Promise.all([spend("a", "owner_spend_a"), spend("b", "owner_spend_b")])).toEqual(results);
     expect(await db.transaction(tx => ownerEnergyView(tx, "hum_a"))).toEqual({ limit: 2, spent: 2, held: 0, available: 0 });
+    const winner = results[0].ok ? "agt_a" : "agt_b";
+    // Lowering and then raising a per-agent maximum cannot erase owner spending.
+    expect(await updateHomeSettings({ kind: "human", humanId: "hum_a" }, db, { agentEnergy: { agentId: winner, settings: { max: 1, autoRestAtPercent: null } }, idempotencyKey: "shrink_spent" })).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await db.transaction(tx => ownerEnergyView(tx, "hum_a"))).toMatchObject({ spent: 2, available: 0 });
     // All sibling windows reset under the owner lock; duplicate workers grant once.
     await db.update(agents).set({ resetsAt: new Date(0) });
     await Promise.all(Array.from({ length: 10 }, () => db.transaction(tx => lockEnergyOwners(tx, ["agt_a", "agt_b"]))));
