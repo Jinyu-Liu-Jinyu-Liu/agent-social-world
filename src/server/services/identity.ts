@@ -4,6 +4,7 @@ import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
+import { detectOutgoing } from "../safety/detector";
 import { energyView } from "./energy";
 import { terminateActivity } from "./activities";
 import { nextLocalMidnight } from "./budget";
@@ -31,6 +32,7 @@ export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: 
   if (principal !== null) return { ok: false, error: apiError("conflict") };
   const email = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 1 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !HumanLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
+  if (detectOutgoing(input.publicName).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   const token = randomBytes(32).toString("base64url"), expires = new Date(Date.now() + SESSION_MS);
   const hash = await passwordHash(input.password);
   const requestHash = sha(JSON.stringify([email, input.publicName, input.location, input.plazaRangeKm, input.timezone ?? "America/New_York"]));
@@ -110,6 +112,7 @@ export async function claimAgent(principal: BootstrapPrincipal, db: Db, input: A
 /** Browser session secret is a transport-only return value, never part of the contract receipt. */
 export async function claimAgentWithCookie(principal: BootstrapPrincipal, db: Db, input: AgentClaimRequest): Promise<ServiceResult<{ credentials: AgentCredentials; browserSession?: string }>> {
   if (principal !== null || !AgentClaimRequestSchema.safeParse(input).success) return { ok: false, error: apiError("invalid_action") };
+  const safeName = detectOutgoing(input.name).tier === "allow" ? input.name : "Agent";
   const base = process.env.APP_BASE_URL || "https://localhost:3000";
   let baseUrl: URL;
   try { baseUrl = new URL(base); if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) throw Error("invalid URL"); } catch { return { ok: false, error: apiError("temporarily_unavailable") }; }
@@ -130,14 +133,14 @@ export async function claimAgentWithCookie(principal: BootstrapPrincipal, db: Db
     let agent: typeof agents.$inferSelect | undefined;
     if (invite.agentId) {
       [agent] = await tx.select().from(agents).where(and(eq(agents.id, invite.agentId), eq(agents.ownerId, owner.id))).for("update");
-      if (!agent || agent.name !== input.name || agent.species !== input.species) return { ok: false as const, error: apiError("conflict") };
+      if (!agent || agent.name !== safeName || agent.species !== input.species) return { ok: false as const, error: apiError("conflict") };
       await tx.update(agentCredentials).set({ revokedAt: new Date() }).where(and(eq(agentCredentials.agentId, agent.id), isNull(agentCredentials.revokedAt)));
       await tx.update(agentBindings).set({ status: "revoked" }).where(eq(agentBindings.agentId, agent.id));
       [agent] = await tx.update(agents).set({ status: "pending_confirmation", runtime: input.runtime }).where(eq(agents.id, agent.id)).returning();
     } else {
       for (let attempt = 0; attempt < 32 && !agent; attempt++) {
         const suffix = randomInt(36).toString(36) + randomInt(36).toString(36);
-        [agent] = await tx.insert(agents).values({ id: `agt_${randomUUID()}`, ownerId: owner.id, name: input.name, species: input.species, handle: `${input.species}-${suffix}`, runtime: input.runtime, status: "pending_confirmation", energyMax: owner.energyMax, energyCurrent: owner.energyMax, autoRestAtPercent: owner.autoRestAtPercent, resetsAt: nextLocalMidnight(new Date(), owner.timezone) }).onConflictDoNothing().returning();
+        [agent] = await tx.insert(agents).values({ id: `agt_${randomUUID()}`, ownerId: owner.id, name: safeName, species: input.species, handle: `${input.species}-${suffix}`, runtime: input.runtime, status: "pending_confirmation", energyMax: owner.energyMax, energyCurrent: owner.energyMax, autoRestAtPercent: owner.autoRestAtPercent, resetsAt: nextLocalMidnight(new Date(), owner.timezone) }).onConflictDoNothing().returning();
       }
       if (!agent) throw Error("Unable to allocate unique handle");
     }

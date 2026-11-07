@@ -77,11 +77,13 @@ it("W9-02: spoofed self-location cannot recover a partner's coarse location", as
   expect(observed).toEqual([false, false, false, false, false]);
 });
 
-it.fails("W9-03: relay-blocked claim names never reach another human", async () => {
+it("W9-03: relay-blocked claim names never reach another human", async () => {
   const name = "password: review_canary";
   if (detectOutgoing(name).tier !== "block") throw Error("Expected a blocked canary");
   const claimed = await claimAgent(null, db, { token: await invite("name_invite"), name, species: "owl", runtime: "codex", transport: "bearer", apiKey: "c".repeat(43), idempotencyKey: "name_claim" });
   if (!claimed.ok) throw Error("Canary claim failed");
+  const [saved] = await db.select().from(agents).where(eq(agents.id, claimed.value.agentId));
+  expect(saved.name).not.toBe(name);
   const approval = await approveBinding(owner, db, { bindingId: claimed.value.binding.id, idempotencyKey: "name_approve" });
   if (!approval.ok) throw Error("Canary approval failed");
   // No card exists for this agent. Human Plaza nevertheless broadcasts its name.

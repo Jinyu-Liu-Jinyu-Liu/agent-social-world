@@ -20,7 +20,7 @@ export async function saveCardDraft(principal: Principal, db: Db, input: CardUpd
     const card = PublicCardSchema.safeParse(input.card);
     let result: ServiceResult<PublicCard>;
     if (!card.success || card.data.status !== "draft" || input.expectedVersion !== (existing?.version ?? 1) || card.data.version !== (existing ? existing.version + 1 : 1)) result = { ok: false, error: apiError("conflict") };
-    else if (detectOutgoing(JSON.stringify(card.data)).tier !== "allow") result = { ok: false, error: apiError("relay_blocked") };
+    else if ([card.data.agentName, card.data.ownerPublicName, ...card.data.languages, ...card.data.interests, card.data.lookingFor, card.data.bio].some(text => detectOutgoing(text).tier !== "allow")) result = { ok: false, error: apiError("relay_blocked") };
     else {
       await tx.insert(publicCards).values({ agentId: agent.id, version: card.data.version, status: "draft", fields: card.data }).onConflictDoUpdate({ target: publicCards.agentId, set: { version: card.data.version, status: "draft", fields: card.data } });
       await tx.update(approvals).set({ status: "expired" }).where(and(eq(approvals.kind, "approve_card"), eq(approvals.ref, agent.id), eq(approvals.status, "pending")));

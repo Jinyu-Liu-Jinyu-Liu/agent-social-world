@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { AgentIdSchema, EnergySettingsSchema, HumanLocationSchema, HumanSchema, PlazaRangeKmSchema, TimeZoneSchema, apiError, type Human, type Principal } from "../../contracts";
 import { actionRequests, agents, humans } from "../db/schema";
+import { detectOutgoing } from "../safety/detector";
 import { nextLocalMidnight } from "./budget";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 export const SettingsInputSchema = z.object({ publicName: z.string().min(1).max(60).optional(), location: HumanLocationSchema.optional(), plazaRangeKm: PlazaRangeKmSchema.optional(), timezone: TimeZoneSchema.optional(), agentEnergy: z.object({ agentId: AgentIdSchema, settings: EnergySettingsSchema }).strict().optional() }).strict();
@@ -11,6 +12,7 @@ export async function updateHomeSettings(principal: Principal, db: Db, input: z.
   const { idempotencyKey, ...fields } = input;
   const parsed = SettingsInputSchema.safeParse(fields);
   if (!parsed.success) return { ok: false, error: apiError("invalid_action") };
+  if (parsed.data.publicName && detectOutgoing(parsed.data.publicName).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   const hash = createHash("sha256").update(JSON.stringify(["settings", parsed.data])).digest("hex");
   return db.transaction(async tx => {
     const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId)).for("update");

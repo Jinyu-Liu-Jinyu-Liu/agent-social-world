@@ -3,6 +3,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
 import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
+import { detectOutgoing } from "../safety/detector";
 import { isBlocked } from "./safety";
 
 import { friendships } from "./friendship";
@@ -31,7 +32,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const digest = createHash("sha256").update(agent.id).digest();
     const angle = digest.readUInt32BE(0) / 0x100000000 * Math.PI * 2;
     const radius = agent.ownerId === viewer.id ? 0 : friends.has(agent.id) ? 0.35 : 0.8;
-    return { agentId: agent.id, handle: agent.handle, name: agent.name, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
