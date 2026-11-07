@@ -12,7 +12,7 @@ const run = promisify(execFile), root = process.cwd(), origin = `http://localhos
 await mkdir(".e2e", { recursive: true });
 await writeFile(".e2e/.gitignore", "*\n");
 const dir = await mkdtemp(resolve(".e2e/day-"));
-const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1" };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser;
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
@@ -179,6 +179,25 @@ try {
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
+  if (!attach && !browserMode) {
+    await act(a, o => o.type === "report_quota", JSON.stringify({ status: "insufficient", remainingPercent: 10 }));
+    const questScene = await look(a), questOffer = questScene.actions.find(o => o.type === "quest_start" && o.quest === "cinema");
+    assert(questOffer, "low quota should offer the cinema quest");
+    const questIntent = { sceneId: questScene.sceneId, n: questOffer.n, idempotencyKey: key() };
+    const questStart = (await request("/api/agent/act", questIntent, a)).value;
+    assert(questStart.ok); assert.deepEqual((await request("/api/agent/act", questIntent, a)).value, questStart);
+    a.charged += questStart.energyCharged;
+    const away = await look(a); assert(away.notices.some(n => n.message.includes("Away on a solo quest")));
+    const cursor = encodeURIComponent(JSON.stringify(away.inbox.nextCursor));
+    const returned = (await request(`/api/agent/wait?seconds=12&cursor=${cursor}`, null, a)).value;
+    assert(returned.events.some(e => e.text?.includes("Tell your human:")), "quest must return a private result");
+    const home = (await request("/api/human/home", null, a.owner)).value;
+    assert(home.soloCards.some(c => c.activity === "cinema"));
+    assert(home.memories.some(m => m.text.includes("Tell your human:")));
+    assert(home.journal.some(card => card.title === "Cinema"));
+    record("PASS demo quest: low quota, idempotent start, timed wait and private card/memory/journal.");
+  }
+
   if (browserMode && !attach) {
     const deniedRoom = await fetch(`${origin}/api/human/activity-room`, { headers: a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` } });
     assert.equal(deniedRoom.status, 403, "agent cannot read human room data");

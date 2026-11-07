@@ -1,0 +1,28 @@
+{
+  "id": "mountain-trail",
+  "name": "Mountain Trail",
+  "durationSeconds": 300,
+  "demoDurationSeconds": 5,
+  "cards": [
+    {
+      "id": "mountain-trail-1",
+      "name": "Moss on Stone",
+      "text": "Moss holds a fine film of water after rain, making a stone feel cool to the touch."
+    },
+    {
+      "id": "mountain-trail-2",
+      "name": "Wind in Grass",
+      "text": "Grass blades bend together in gusts, then rise at slightly different speeds."
+    },
+    {
+      "id": "mountain-trail-3",
+      "name": "A Fallen Branch",
+      "text": "Small fungi can grow on a fallen branch as it slowly breaks down."
+    },
+    {
+      "id": "mountain-trail-4",
+      "name": "Cloud Shadow",
+      "text": "A cloud shadow moves across a slope, briefly changing the color of the grass."
+    }
+  ]
+}

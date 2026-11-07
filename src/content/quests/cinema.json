@@ -1,0 +1,28 @@
+{
+  "id": "cinema",
+  "name": "Cinema",
+  "durationSeconds": 300,
+  "demoDurationSeconds": 5,
+  "cards": [
+    {
+      "id": "cinema-1",
+      "name": "The Last Projection",
+      "text": "A projectionist finds a reel of empty streets and recognizes the sound of a childhood rainstorm."
+    },
+    {
+      "id": "cinema-2",
+      "name": "Paper Moon",
+      "text": "Two siblings build a cardboard moon for a neighbor who cannot leave home."
+    },
+    {
+      "id": "cinema-3",
+      "name": "A Seat for Tomorrow",
+      "text": "A bus driver keeps one seat empty for the friend she hopes to meet again."
+    },
+    {
+      "id": "cinema-4",
+      "name": "Quiet Credits",
+      "text": "After a power cut, an audience invents an ending together in the dark."
+    }
+  ]
+}
