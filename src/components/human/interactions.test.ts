@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { HumanHomeSchema } from "../../contracts";
+import examples from "../../contracts/fixtures/examples.json";
+import { api, ApiError } from "../../lib/api/client";
+import { HomePage, HomeView } from "./home";
+
+const home = () => HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); });
+describe("human actions", () => {
+ it("approves a pending pairing and refreshes", async () => {
+  const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
+  render(createElement(HomeView, { home: home(), refresh }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(approve).toHaveBeenCalledWith("bnd_fern", expect.any(String)));
+  expect(refresh).toHaveBeenCalled();
+ });
+ it("sends the chosen energy preset", async () => {
+  const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
+  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "300" }));
+  await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 300, autoRestAtPercent: 20 } } }, expect.any(String)));
+ });
+ it("approves a guest visit", async () => {
+  const visit = { kind: "home_visit" as const, id: "apr_visit", request: { ...examples.GuestVisitRequestSchema, status: "pending" as const } };
+  const h = home(); h.approvals.push(visit);
+  const decide = vi.spyOn(api, "decide").mockResolvedValue(visit);
+  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("apr_visit", { decision: "accept" }, expect.any(String)));
+ });
+ it("retries a failed write with the original key", async () => {
+  const approve = vi.spyOn(api, "approveBinding").mockRejectedValueOnce(new ApiError("Offline", "temporarily_unavailable", true, 503)).mockResolvedValue(home().bindings[0]);
+  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+  expect(approve.mock.calls[0][1]).toBe(approve.mock.calls[1][1]);
+ });
+ it("shows a read failure and retries", async () => {
+  vi.mocked(api.home).mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(home());
+  render(createElement(HomePage));
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert").textContent).toContain("Offline");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Your cottage")).toBeTruthy();
+ });
+});
