@@ -6,7 +6,7 @@ import type { ScenarioState } from "../../activities/scenario-engine";
 import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { takeTurn } from "./conversation";
-import { lockEnergy } from "./energy";
+import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -31,6 +31,7 @@ async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: 
 async function lockPlayers(tx: Tx, activityId: string) {
   const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId));
   const ids = players.map(p => p.agentId);
+  await lockEnergyOwners(tx, ids);
   const all = ids.length ? await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update") : [];
   return { players, agents: all };
 }
@@ -65,6 +66,7 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     const [invitation] = await tx.select().from(invitations).where(eq(invitations.id, input.invitationId!));
     if (!invitation || invitation.toAgent !== principal.agentId || invitation.kind !== "activity" || invitation.activityType !== input.type) return { ok: false as const, error: apiError("forbidden") };
     const players = [invitation.fromAgent, invitation.toAgent].sort();
+    await lockEnergyOwners(tx, players);
     const members = await tx.select().from(agents).where(inArray(agents.id, players)).orderBy(asc(agents.id)).for("update");
     if (members.length !== 2 || members.some(a => a.status !== "active") || !members.some(a => a.id === principal.agentId && a.ownerId === principal.ownerId)) return { ok: false as const, error: apiError("forbidden") };
     if (await isBlocked(tx, players[0], players[1])) return { ok: false as const, error: apiError("forbidden") };
@@ -121,7 +123,11 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: caller.id, name: caller.name, handle: caller.handle, species: SpeciesSchema.parse(caller.species) }, type: "activity", text: "A participant answered the readiness check.", ...(outing ? { data: { outingId: outing.id } } : {}), audience: { kind: "room" } }, locked.players.map(player => player.agentId));
     }
     const updatedPlayers = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activity.id)).orderBy(asc(activityPlayers.agentId));
-    const insufficient = input.answer.ready === "no" || (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready)) && locked.agents.some(a => a.energyCurrent < mod.descriptor.energyCost || a.status !== "active"));
+    const ownerHolds = new Map<string, number>();
+    for (const agent of locked.agents) ownerHolds.set(agent.ownerId, (ownerHolds.get(agent.ownerId) ?? 0) + mod.descriptor.energyCost);
+    let ownerInsufficient = false;
+    for (const [ownerId, cost] of ownerHolds) if (!await ownerCanSpend(tx, ownerId, cost)) ownerInsufficient = true;
+    const insufficient = input.answer.ready === "no" || (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready)) && (ownerInsufficient || locked.agents.some(a => a.energyCurrent < mod.descriptor.energyCost || a.status !== "active")));
     const previousState = activity.state as Stored;
     const readinessQuota = { ...previousState.readinessQuota, [caller.id]: { quotaStatus, ...(input.answer.remainingPercent === undefined ? {} : { remainingPercent: input.answer.remainingPercent }) } };
     let [current] = await tx.update(activities).set({ state: { ...previousState, readinessQuota } }).where(eq(activities.id, activity.id)).returning();

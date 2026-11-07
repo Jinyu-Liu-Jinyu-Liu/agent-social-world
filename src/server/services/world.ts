@@ -8,7 +8,7 @@ import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { bootstrapLegacyOutings, discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
 import { friendships } from "./friendship";
-import { energyView, getEnergy, lockEnergy } from "./energy";
+import { energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { cardTextAllowed } from "./cards";
 import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
@@ -239,6 +239,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       const participants = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, participation[0].activity.id)).orderBy(asc(activityPlayers.agentId));
       pairTargets.push(...participants.map(p => p.agentId));
     }
+    await lockEnergyOwners(tx, pairTargets);
     await tx.select().from(agents).where(inArray(agents.id, [...new Set(pairTargets)].sort())).orderBy(asc(agents.id)).for("update");
     const row = await lockEnergy(tx, principal.agentId);
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] } };
@@ -271,6 +272,11 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
     try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
+      const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
     if (selected.type === "propose_shared_memory") {
       let proposal: ReturnType<typeof parsePassphrase> | undefined;
       try { proposal = parsePassphrase(typeof parsedText === "string" ? parsedText : ""); } catch { /* handled below */ }
@@ -424,7 +430,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
           else reservationCharged = 1;
         } else {
           const [epoch] = pending ? await tx.select().from(roomEpochs).where(and(eq(roomEpochs.roomId, pending.roomId), isNull(roomEpochs.closedAt))).for("update") : [];
-          if (row.energyCurrent < ACTION_ENERGY_COSTS.say) error = apiError("energy_exhausted");
+          if (row.energyCurrent < ACTION_ENERGY_COSTS.say || !await ownerCanSpend(tx, row.ownerId, ACTION_ENERGY_COSTS.say)) error = apiError("energy_exhausted");
           else if (!pending || activityPending || !epoch || (epoch.lastSender === row.id && epoch.consecutive >= 2)) error = apiError("invalid_action");
           else {
             const confirmed = await confirmMessage(principal, nestedDb, { pendingMessageId: selected.pendingMessageId, idempotencyKey: nestedKey });
