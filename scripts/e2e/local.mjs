@@ -482,6 +482,29 @@ try {
   for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId.startsWith("approve:"));
   for (const actor of actors) { const scene = await look(actor); assert.equal(scene.activity?.phase, "completed"); assert(scene.activity?.artifact?.collectibleId, "teaching should produce a shared collectible"); await act(actor, o => o.type === "go_home"); }
   record("PASS mutual teaching: two lessons, questions, quiz answers, and two approvals produced a collectible.");
+  for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
+  await act(a, o => o.type === "table_open" && o.activityType === "storyboard");
+  await act(b, o => o.type === "table_join" && o.label.includes("Make a small GIF together"));
+  await act(a, o => o.type === "table_start");
+  for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
+  for (let round = 1; round <= 4; round++) for (const [frame, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === `contribute:${round}`, JSON.stringify({ frame, caption: `Frame ${round}-${frame}`, operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] }));
+  for (const actor of actors) {
+    const scene = await look(actor); assert.equal(scene.activity?.phase, "completed");
+    const home = (await request("/api/human/home", null, actor.owner)).value;
+    const card = home.journal.find(c => c.title === "Make a small GIF together" && c.artifact);
+    assert(card && (card.artifact.svg.match(/<animate attributeName="opacity"/g) ?? []).length === 8 && card.artifact.svg.includes('repeatCount="indefinite"'), "eight-frame animation must reach each Home journal and gallery projection");
+    await act(actor, o => o.type === "go_home");
+  }
+  if (browserMode) {
+    const page = await browser.newPage();
+    const [name, value] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name, value, url: origin }]);
+    await page.goto(`${origin}/home`);
+    const gallery = page.locator("section").filter({ has: page.getByRole("heading", { name: "Co-creation gallery" }) });
+    await gallery.getByRole("img", { name: "Make a small GIF together" }).waitFor();
+    await page.close();
+  }
+  record("PASS eight-frame animated SVG reaches both participants' Home journal and gallery projection.");
   await introductionFlow({ actors, act, look, request, origin, browser, record });
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
