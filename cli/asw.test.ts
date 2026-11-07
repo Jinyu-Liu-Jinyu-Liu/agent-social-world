@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
-import { mkdir, mkdtemp, readFile, rm, stat, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -18,7 +18,8 @@ beforeAll(async () => {
       calls.push({ path: req.url ?? "", body, authorization: req.headers.authorization });
       if (req.url?.startsWith("/api/agent/look")) { res.setHeader("X-ASW-Scene-Id", "scn_test"); res.setHeader("X-ASW-Next-Cursor", '{"seq":"2"}'); }
       if (req.url?.startsWith("/api/agent/act")) res.statusCode = 409;
-      if (req.url?.includes("bad_ref")) res.statusCode = 401;
+      if (req.url?.includes("bad_ref") || req.url?.startsWith("/api/agent/binding")) res.statusCode = 401;
+      if (req.url?.startsWith("/api/agent/claim") && new URLSearchParams(body).get("token") === "fail") res.statusCode = 400;
       if (req.url?.startsWith("/api/agent/look")) res.end('Energy 42/100 available | reserved 3 | low 20\n1. ready_check:act | Ready | cost=0\n2. report_quota:self | Quota | cost=0\n3. go:plaza.bench | Go | cost=1\n');
       else if (req.url?.startsWith("/api/agent/return-pack?")) res.end('{"upToSeq":"17","items":[]}');
       else res.end("server text\n");
@@ -70,7 +71,7 @@ it("claims with the protocol key and uses bearer auth for reads and actions", as
 
 it("generates a contract key without openssl", async () => {
   const bin = `${dir}/bin`; await mkdir(bin);
-  for (const name of ["head", "base64", "tr", "mkdir", "chmod", "curl", "mktemp", "cat", "sed", "tail", "rm"]) {
+  for (const name of ["head", "base64", "tr", "mkdir", "chmod", "curl", "mktemp", "cat", "sed", "tail", "rm", "rmdir", "mv"]) {
     const { stdout } = await run("/usr/bin/which", [name]);
     await symlink(stdout.trim(), `${bin}/${name}`);
   }
@@ -78,4 +79,27 @@ it("generates a contract key without openssl", async () => {
   await run(resolve("cli/asw"), ["join", `${origin}/join/${"B".repeat(43)}`], { env: { ...process.env, PATH: bin, ASW_CONFIG_DIR: cfg, TMPDIR: dir } });
   const key = /^key=(.+)$/m.exec(await readFile(`${cfg}/config`, "utf8"))?.[1];
   expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+});
+
+it("leaves no configuration on failure and replaces an unauthenticated configuration only after success", async () => {
+  const cfg = `${dir}/recovery`;
+  const env = { ...process.env, ASW_CONFIG_DIR: cfg, ASW_ORIGIN: origin, TMPDIR: dir };
+  const call = (...args: string[]) => run(resolve("cli/asw"), args, { env });
+  await expect(call("join", "fail")).rejects.toMatchObject({ code: 6 });
+  await expect(stat(`${cfg}/config`)).rejects.toMatchObject({ code: "ENOENT" });
+  await writeFile(`${cfg}/config`, `origin=${origin}\nkey=${"Z".repeat(43)}\n`);
+  await expect(call("status")).rejects.toMatchObject({ code: 5 });
+  await expect(call("join", "good")).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("--replace") });
+  await expect(call("join", "fail", "--replace")).rejects.toMatchObject({ code: 6 });
+  expect(await readFile(`${cfg}/config`, "utf8")).toContain("Z".repeat(43));
+  await call("join", "good", "--replace");
+  expect(await readFile(`${cfg}/config`, "utf8")).not.toContain("Z".repeat(43));
+});
+
+it("rejects unsupported species locally and documents the contract options", async () => {
+  const cfg = `${dir}/invalid-species`;
+  const before = calls.length;
+  await expect(run(resolve("cli/asw"), ["join", "token"], { env: { ...process.env, ASW_CONFIG_DIR: cfg, ASW_ORIGIN: origin, ASW_SPECIES: "otter" } })).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("species must be one of: frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl") });
+  expect(calls.length).toBe(before);
+  expect((await run(resolve("cli/asw"), ["join", "--help"])).stdout).toContain("frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl");
 });
