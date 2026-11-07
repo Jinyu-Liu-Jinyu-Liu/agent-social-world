@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
 import { returnPackEntries, actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
-import { appendEvent, readInbox } from "./inbox";
+import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
@@ -406,14 +406,14 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
     }
     const rows = await db.select().from(agentEvents).where(before !== undefined ? and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), gte(agentEvents.createdAt, membership.joinedAt), ...(membership.leftAt ? [lte(agentEvents.createdAt, membership.leftAt)] : []), lt(agentEvents.seq, before)) : and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), gte(agentEvents.createdAt, membership.joinedAt), ...(membership.leftAt ? [lte(agentEvents.createdAt, membership.leftAt)] : []))).orderBy(desc(agentEvents.seq)).limit(21);
     const visible = rows.slice(0, 20);
-    const events = visible.map(row => EventEnvelopeSchema.parse(row.event)).reverse();
+    const events = visible.map(row => { const event = safeEventIdentity(EventEnvelopeSchema.parse(row.event)); return { ...event, untrusted: event.actor.kind !== "system" }; }).reverse();
     return { ok: true, value: { kind: "room", value: { events, ...(rows.length > 20 ? { beforeEventId: events[0].id } : {}), hasMore: rows.length > 20 } } };
   }
   if (input.ref.startsWith("agt_")) {
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, input.ref), eq(publicCards.status, "approved")));
     if (!card) return { ok: false, error: apiError("not_found") };
     const parsed = PublicCardSchema.safeParse(card.fields);
-    return parsed.success ? { ok: true, value: { kind: "card", value: parsed.data } } : { ok: false, error: apiError("temporarily_unavailable") };
+    return parsed.success ? { ok: true, value: { kind: "card", value: parsed.data, untrusted: true } } : { ok: false, error: apiError("temporarily_unavailable") };
   }
   if (input.ref.startsWith("let_")) {
     const [row] = await db.select().from(letters).where(and(eq(letters.id, input.ref), eq(letters.agentId, agentId)));

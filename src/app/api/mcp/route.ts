@@ -29,7 +29,7 @@ export async function POST(request: Request) {
         const active = await worldActor();
         if (!active) return denied();
         const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });
-        return result(v, v.ok ? renderSceneText(v.value) : undefined);
+        return result(v, v.ok ? renderSceneText(v.value) + (v.value.activity ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(v.value.activity.state)}` : "") : undefined);
       });
       server.registerTool("asw_act", { description: "Choose a scene offer; actions may charge energy or spend a reservation.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
         const active = await worldActor();

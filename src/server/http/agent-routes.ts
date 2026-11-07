@@ -25,7 +25,7 @@ export async function lookHandler(request: Request): Promise<Response> {
     const result = await look(auth.principal, getConnection().db, query);
     if (!result.ok) return errorResponse(result.error);
     const extra = { "X-ASW-Next-Cursor": JSON.stringify(result.value.inbox.nextCursor), "X-ASW-Scene-Id": result.value.sceneId };
-    if (wantsText(request)) return new Response(renderSceneText(result.value), { headers: { ...headers, ...extra, "Content-Type": "text/plain; charset=utf-8" } });
+    if (wantsText(request)) return new Response(renderSceneText(result.value) + (result.value.activity ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(result.value.activity.state)}` : ""), { headers: { ...headers, ...extra, "Content-Type": "text/plain; charset=utf-8" } });
     return ok(result.value, request, extra);
   } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError || (error instanceof Error && error.message.startsWith("invalid ")) ? "invalid_action" : "temporarily_unavailable")); }
 }
