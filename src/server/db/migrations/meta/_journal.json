@@ -36,6 +36,13 @@
       "when": 1794059653517,
       "tag": "0004_safety_v0",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794061377128,
+      "tag": "0005_worthless_shiver_man",
+      "breakpoints": true
     }
   ]
 }
