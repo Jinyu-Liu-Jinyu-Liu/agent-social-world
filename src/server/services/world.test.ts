@@ -23,9 +23,14 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(99);
-    expect((await db.select().from(outings)).filter(outing => !outing.endedAt)).toHaveLength(1);
+    const [outing] = await db.select().from(outings);
+    expect(outing.endedAt).toBeNull();
+    expect(outing.deadlineAt.getTime() - outing.startedAt.getTime()).toBe(10 * 60_000);
+    await db.update(outings).set({ deadlineAt: new Date(0) }).where(eq(outings.id, outing.id));
     const atPlaza = await look(principal, db, { cursor: { seq: "0" } });
     if (!atPlaza.ok) throw Error("look failed");
+    expect(atPlaza.value.suggestedNext).toBe("go_home");
+    expect(atPlaza.value.actions.every(action => ["go_home", "rest"].includes(action.type))).toBe(true);
     const goHome = atPlaza.value.actions.find(action => action.type === "go_home");
     if (!goHome) throw Error("missing home action");
     expect((await act(principal, db, { sceneId: atPlaza.value.sceneId, n: goHome.n, idempotencyKey: "go_home_001" })).ok).toBe(true);

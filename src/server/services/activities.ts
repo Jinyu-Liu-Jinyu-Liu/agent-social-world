@@ -5,6 +5,7 @@ import { activityModules, scenarios } from "../../activities/modules";
 import type { ScenarioState } from "../../activities/scenario-engine";
 import { actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
+import { takeTurn } from "./conversation";
 import { lockEnergy } from "./energy";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
@@ -51,6 +52,7 @@ async function reserveRequest(tx: Tx, principal: Extract<Principal, {kind:"agent
 export async function registry(principal: Principal, db: Db): Promise<ServiceResult<readonly ActivityDescriptor[]>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const [active] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
+  if (active) await sweepDeadlines(db);
   return active ? { ok: true, value: activityModules.map(mod => ActivityDescriptorSchema.parse(mod.descriptor)) } : { ok: false, error: apiError("forbidden") };
 }
 export async function start(principal: Principal, db: Db, input: { type: string; invitationId?: string } & WriteOptions, skipSweep = false): Promise<ServiceResult<ActivityView>> {
@@ -70,11 +72,21 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     if (!lockedInvite || lockedInvite.status !== "accepted" || lockedInvite.expiresAt <= new Date()) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const busy = await tx.select({ agentId: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(inArray(activityPlayers.agentId, players), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
     if (busy.length) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    for (const member of members) {
+      const [latest] = await tx.select().from(outings).where(eq(outings.agentId, member.id)).orderBy(desc(outings.startedAt)).limit(1);
+      if (latest?.endedAt && latest.deadlineAt <= latest.endedAt && member.locationArea !== "home") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    }
     const [used] = await tx.update(invitations).set({ status: "started" }).where(and(eq(invitations.id, invitation.id), eq(invitations.status, "accepted"))).returning();
     if (!used) throw Error("Invitation already used");
     const activityId = id("act"), roomId = id("room"), now = new Date();
+    for (const member of members) {
+      const [activeOuting] = await tx.select().from(outings).where(and(eq(outings.agentId, member.id), isNull(outings.endedAt), gt(outings.deadlineAt, now)));
+      if (!activeOuting) await tx.insert(outings).values({ id: id("out"), agentId: member.id, startedAt: now, deadlineAt: new Date(now.getTime() + 10 * 60_000) });
+    }
     await tx.insert(rooms).values({ id: roomId, kind: "activity" });
     await tx.insert(roomMembers).values(players.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
+    const epochs = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, players[0]), eq(roomEpochs.secondAgent, players[1])));
+    await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent: players[0], secondAgent: players[1], roomId, epoch: epochs.reduce((number, epoch) => Math.max(number, epoch.epoch), 0) + 1 });
     const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + mod.descriptor.deadlineMinutes * 60_000) }).returning();
     await tx.insert(activityPlayers).values(players.map(agentId => ({ activityId, agentId })));
     await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, players));
@@ -173,6 +185,10 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     let applied: ReturnType<Module["apply"]>;
     try { applied = mod.apply(state.moduleState, principal.agentId, { id: input.moveId, ...(input.text === undefined ? {} : { text: input.text }) }, new Date().toISOString()); }
     catch { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    if (moveKind === "talk") {
+      const turn = await takeTurn(tx, activity.roomId, caller.id);
+      if (!turn.ok) { const result: ServiceResult<ActivityView> = { ok: false, error: turn.error }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    }
     if (confirmedPendingId) await tx.update(pendingMessages).set({ status: "delivered" }).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.status, "pending")));
     if (cost) {
       await tx.update(agents).set({ energyReserved: sql`${agents.energyReserved} - ${cost}` }).where(eq(agents.id, caller.id));
@@ -219,6 +235,8 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
         await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "A shared memory is available for review.", data: { sharedMemoryId: memoryId, ...(latestOuting ? { outingId: latestOuting.id } : {}) }, audience: { kind: "room" } }, recipients);
       }
       if (recipients.length === 2) await tx.insert(encounters).values({ firstAgent: recipients[0], secondAgent: recipients[1] }).onConflictDoUpdate({ target: [encounters.firstAgent, encounters.secondAgent], set: { count: sql`${encounters.count} + 1`, lastAt: new Date() } });
+      await tx.update(rooms).set({ closedAt: new Date() }).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
+      await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
     const terminal = applied.done?.outcome === "completed";
     const modulePhase = scenario?.phases.find(phase => phase.id === applied.state.phase);
@@ -246,6 +264,7 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
     if (activity.roomId) {
       await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: now, actor: { kind: "system", name: "Activity" }, type: "activity", text: summary, audience: { kind: "room" } }, locked.players.map(p => p.agentId));
       await tx.update(rooms).set({ closedAt: new Date() }).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
+      await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
     await tx.update(activities).set({ phase: done.outcome, state: { moduleState: terminated?.state ?? state.moduleState, readinessQuota: state.readinessQuota, summary, done, endReason: reason }, version: activity.version + 1 }).where(eq(activities.id, activity.id));
     return true;

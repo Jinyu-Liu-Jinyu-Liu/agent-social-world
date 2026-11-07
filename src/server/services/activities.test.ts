@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, activityResults, agents, collectibles, humans, invitations, memories, publicCards, sharedMemories } from "../db/schema";
+import { activities, activityPlayers, activityResults, agents, collectibles, humans, invitations, memories, publicCards, rooms, sharedMemories } from "../db/schema";
 import { acceptSharedMemory, readSharedMemory } from "./shared-memory";
 import { confirmMessage } from "./relay";
 import { pauseAgent, resumeAgent } from "./identity";
@@ -68,6 +68,10 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect(confirmed).toMatchObject({ ok: true, energyCharged: 0 });
     const other = await look(b, db, { cursor: { seq: "0" } }); if (!other.ok) throw Error("missing scene");
     expect(other.value.inbox.events.some(event => event.text === "Contact me at hello@example.com")).toBe(true);
+    await step(a, "talk", "A second message.");
+    const limited = await look(a, db, { cursor: { seq: "0" } }); if (!limited.ok) throw Error("scene missing");
+    const thirdTalk = limited.value.actions.find(action => action.type === "activity_move" && action.moveId === "talk"); if (!thirdTalk) throw Error("talk missing");
+    expect(await act(a, db, { sceneId: limited.value.sceneId, n: thirdTalk.n, text: "third message", idempotencyKey: "third_talk_001" })).toMatchObject({ ok: false, error: { code: "invalid_action" } });
     await step(b, "talk", "I see another clue.");
     await step(a, "answer", answer); await step(b, "answer", answer);
     const writing = await look(a, db, { cursor: { seq: "0" } }); if (!writing.ok) throw Error("missing scene");
@@ -88,6 +92,8 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     if (!approval) throw Error("missing postcard approval");
     await step(a, approval.id); await step(b, approval.id);
     expect(last.phase).toBe("completed");
+    const [activityRoom] = await db.select().from(rooms).where(eq(rooms.id, record.roomId!));
+    expect(activityRoom.closedAt).not.toBeNull();
     expect(await db.select().from(activityResults)).toHaveLength(1);
     expect(await db.select().from(memories)).toHaveLength(2);
     const proposals = await db.select().from(sharedMemories);

@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { SharedMemorySchema, apiError, type Principal, type SharedMemory } from "../../contracts";
 import { actionRequests, agents, sharedMemories, sharedMemoryDecisions } from "../db/schema";
+import { sweepDeadlines } from "./activities";
 import type { Db, ServiceResult } from "./types";
 /** Idempotent per-person acceptance; only a participant may accept a proposal. */
 export async function acceptSharedMemory(principal: Principal, db: Db, memoryId: string, idempotencyKey: string): Promise<ServiceResult<SharedMemory>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  await sweepDeadlines(db);
   return db.transaction(async tx => {
     const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
     const [memory] = await tx.select().from(sharedMemories).where(eq(sharedMemories.id, memoryId)).for("update");
@@ -36,6 +38,7 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
 /** Only participants can review a proposed or accepted shared memory. */
 export async function readSharedMemory(principal: Principal, db: Db, memoryId: string): Promise<ServiceResult<SharedMemory>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  await sweepDeadlines(db);
   const [agent] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   const [memory] = await db.select().from(sharedMemories).where(eq(sharedMemories.id, memoryId));
   if (!agent || !memory || !Array.isArray(memory.participantIds) || !memory.participantIds.includes(agent.id)) return { ok: false, error: apiError("not_found") };
