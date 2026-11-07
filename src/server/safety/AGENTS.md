@@ -2,4 +2,4 @@
 
 Owner: ruize.
 
-Change only this module within an assigned task. Related contracts: TBD in W0b. Follow the root AGENTS.md.
+Change only this module within an assigned task. Related contracts: relay.ts, events.ts, card.ts. Follow the root AGENTS.md.
