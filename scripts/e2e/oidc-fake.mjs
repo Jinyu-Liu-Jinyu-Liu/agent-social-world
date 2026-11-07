@@ -12,7 +12,7 @@ globalThis.fetch = async (input, init) => {
   if (url === "https://oauth2.googleapis.com/token") {
     const body = new URLSearchParams(String(init?.body));
     const data = JSON.parse(Buffer.from(body.get("code"), "base64url").toString());
-    if (createHash("sha256").update(body.get("code_verifier")).digest("base64url") !== data.challenge || body.get("redirect_uri") !== "https://localhost:5800/api/auth/google/callback") return Response.json({ error: "invalid_grant" }, { status: 400 });
+    if (createHash("sha256").update(body.get("code_verifier")).digest("base64url") !== data.challenge || body.get("redirect_uri") !== "https://localhost:6300/api/auth/google/callback") return Response.json({ error: "invalid_grant" }, { status: 400 });
     const now = Math.floor(Date.now() / 1000);
     const header = encode({ alg: "RS256", kid: "fake" });
     const payload = encode({ iss: "https://accounts.google.com", sub: data.mode === "existing" ? "existing-sub" : `subject-${data.mode}`, aud: data.mode === "audience" ? "wrong" : "fake-client", nonce: data.mode === "nonce" ? "wrong" : data.nonce, iat: now - 1, exp: data.mode === "expired" ? now - 1 : now + 300, email: data.mode === "existing" ? "existing@example.test" : "new@example.test", email_verified: data.mode !== "unverified", name: "Example Person" });

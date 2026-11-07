@@ -1,13 +1,18 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { once } from "node:events";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb, getConnection } from "../db/client";
-import { humanSessions, humans, oauthIdentities } from "../db/schema";
+import { abuseBudgets, humanSessions, humans, oauthIdentities, oauthPending, oauthStates } from "../db/schema";
 import { signUpHuman } from "../services/identity";
 import { callback, disconnect, onboard, start } from "./flow";
 import { configuredProviders } from "./providers";
+import { authorizeGet, authorizePost } from "../oauth/http";
+import { registerClient } from "../oauth/clients";
+import { authenticateOAuth, exchangeToken } from "../oauth/grants";
+import { challengeFor, hash, secret } from "../oauth/common";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const otherPrivateKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
@@ -16,7 +21,7 @@ const originalFetch = globalThis.fetch;
 let nonce = "", challenge = "", mode = "ok", email = "new@example.test", subject = "new-subject";
 let server: Server;
 let providerSession = "", passwordSession = "", otherSession = "";
-const base = "http://127.0.0.1:5800";
+const base = "http://127.0.0.1:6300";
 const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 function jwt() {
   const now = Math.floor(Date.now() / 1000);
@@ -26,7 +31,7 @@ function jwt() {
 }
 beforeAll(async () => {
   vi.stubEnv("ASW_GOOGLE_CLIENT_ID", "fake-client"); vi.stubEnv("ASW_GOOGLE_CLIENT_SECRET", "fake-secret");
-  vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://localhost:5800");
+  vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://localhost:6300");
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(base)) return originalFetch(input, init);
@@ -35,7 +40,7 @@ beforeAll(async () => {
     if (url === "https://oauth2.googleapis.com/token") {
       const body = new URLSearchParams(String(init?.body));
       expect(createHash("sha256").update(body.get("code_verifier") ?? "").digest("base64url")).toBe(challenge);
-      expect(body.get("redirect_uri")).toBe("https://localhost:5800/api/auth/google/callback");
+      expect(body.get("redirect_uri")).toBe(`${process.env.ASW_PUBLIC_ORIGIN}/api/auth/google/callback`);
       return Response.json({ id_token: jwt() });
     }
     throw Error("Unexpected network request");
@@ -52,7 +57,7 @@ beforeAll(async () => {
       res.setHeader("set-cookie", response.headers.getSetCookie()); res.end(Buffer.from(await response.arrayBuffer()));
     } catch { res.statusCode = 500; res.end(); }
   });
-  server.listen(5800, "127.0.0.1"); await once(server, "listening");
+  server.listen(6300, "127.0.0.1"); await once(server, "listening");
 });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); await getConnection().close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const cookieValue = (r: Response, name: string) => r.headers.getSetCookie().find(c => c.startsWith(`${name}=`))?.split(";")[0] ?? "";
@@ -66,7 +71,7 @@ async function begin(next = "/home", session = "") {
 async function finish(data: { state: string; cookie: string }, suffix = "code=fake-code") {
   return fetch(`${base}/api/auth/google/callback?state=${data.state}&${suffix}`, { redirect: "manual", headers: { Cookie: data.cookie } });
 }
-test("fake OIDC over port 5800: onboarding, linked sign-in, and one-time state", async () => {
+test("fake OIDC over port 6300: onboarding, linked sign-in, and one-time state", async () => {
   mode = "ok"; const first = await begin("//evil.example"); const response = await finish(first);
   expect(response.headers.get("location")).toBe(`${base}/auth/onboarding`);
   expect((await finish(first)).headers.get("location")).toContain("auth_error=state");
@@ -143,4 +148,74 @@ test("cancel, mismatched state, nonce, audience, expiry, and unverified email fa
 test("provider buttons are configured only with both variables", () => {
   vi.stubEnv("ASW_GOOGLE_CLIENT_SECRET", ""); expect(configuredProviders()).not.toContain("google");
   vi.stubEnv("ASW_GOOGLE_CLIENT_SECRET", "fake-secret"); expect(configuredProviders()).toContain("google");
+});
+
+test("production provider login mints a new host-only session that can approve an MCP connector", async () => {
+  const oldNode = process.env.NODE_ENV, oldOrigin = process.env.ASW_PUBLIC_ORIGIN;
+  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://world.example");
+  email = "production@example.test"; subject = "production-subject"; mode = "ok";
+  try {
+    const response = await start(new Request("https://world.example/api/auth/google/start?next=%2Foauth%2Fauthorize"), "google");
+    const auth = new URL(response.headers.get("location")!);
+    nonce = auth.searchParams.get("nonce")!; challenge = auth.searchParams.get("code_challenge")!;
+    const stateCookie = cookieValue(response, "__Host-asw_oauth_state");
+    expect(stateCookie).not.toBe("");
+    const set = response.headers.getSetCookie()[0];
+    for (const attribute of ["Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=600", "Secure"]) expect(set).toContain(attribute);
+    expect(set).not.toContain("Domain=");
+    const callbackUrl = `https://world.example/api/auth/google/callback?state=${auth.searchParams.get("state")}&code=local-code`;
+    const returned = await callback(new Request(callbackUrl, { headers: { Cookie: stateCookie } }), "google");
+    const pending = cookieValue(returned, "__Host-asw_oauth_pending"); expect(pending).not.toBe("");
+    const body = new URLSearchParams({ publicName: "Google Human", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", timezone: "America/New_York" });
+    const created = await onboard(new Request("https://world.example/api/auth/onboarding", { method: "POST", headers: { Cookie: `${pending}; __Host-asw_human=attacker_chosen`, Origin: "https://world.example" }, body }));
+    const session = cookieValue(created, "__Host-asw_human"); expect(session).not.toBe(""); expect(session).not.toContain("attacker_chosen");
+    expect((await callback(new Request(callbackUrl, { headers: { Cookie: stateCookie } }), "google")).headers.get("location")).toContain("auth_error=state");
+    const db = getConnection().db, verifier = secret(), resource = "https://world.example/api/mcp", redirectUri = "https://connector.example/callback";
+    const client = await registerClient(db, { client_name: "Local connector", redirect_uris: [redirectUri] });
+    const params = new URLSearchParams({ client_id: client.id, redirect_uri: redirectUri, response_type: "code", code_challenge: challengeFor(verifier), code_challenge_method: "S256", resource });
+    const consent = await authorizeGet(new Request(`https://world.example/oauth/authorize?${params}`, { headers: { Cookie: session } }));
+    expect(consent.status).toBe(200);
+    const html = await consent.text();
+    const requestId = /name="requestId" value="([^"]+)"/.exec(html)![1], csrf = /name="csrf" value="([^"]+)"/.exec(html)![1];
+    const approved = await authorizePost(new Request("https://world.example/oauth/authorize", { method: "POST", headers: { Cookie: session, Origin: "https://world.example", "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ requestId, csrf, decision: "approve", name: "Google Fox", species: "fox" }) }));
+    expect(approved.status).toBe(303);
+    const code = new URL(approved.headers.get("location")!).searchParams.get("code")!;
+    const tokens = await exchangeToken(db, new URLSearchParams({ grant_type: "authorization_code", client_id: client.id, code, code_verifier: verifier, redirect_uri: redirectUri, resource }), resource);
+    const [human] = await db.select().from(humans).where(eq(humans.email, email));
+    expect(await authenticateOAuth(db, tokens.access_token, resource)).toMatchObject({ kind: "agent", ownerId: human.id });
+    expect((await db.select().from(humanSessions).where(eq(humanSessions.tokenHash, hash(session.split("=")[1]))))).toHaveLength(1);
+  } finally { vi.stubEnv("NODE_ENV", oldNode); vi.stubEnv("ASW_PUBLIC_ORIGIN", oldOrigin); }
+});
+
+test("onboarding rejects CSRF and malformed data; pending and state handles expire and cannot replay", async () => {
+  email = "validation@example.test"; subject = "validation-subject"; mode = "ok";
+  const begun = await begin(), returned = await finish(begun), pending = cookieValue(returned, "asw_oauth_pending");
+  const valid = { publicName: "Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", timezone: "America/New_York" };
+  const submit = (fields: typeof valid, origin?: string) => onboard(new Request(`${base}/api/auth/onboarding`, { method: "POST", headers: { Cookie: pending, ...(origin ? { Origin: origin } : {}) }, body: new URLSearchParams(fields) }));
+  for (const origin of [undefined, "null", "https://attacker.example"]) expect((await submit(valid, origin)).status).toBe(403);
+  for (const fields of [{ ...valid, publicName: " " }, { ...valid, timezone: "invalid" }, { ...valid, location: "not json" }, { ...valid, location: JSON.stringify({ lat: 100, lng: 0, label: "Invalid" }) }]) expect((await submit(fields, base)).status).toBe(400);
+  expect((await submit(valid, base)).status).toBe(303);
+  expect((await submit(valid, base)).headers.get("location")).toContain("auth_error=state");
+  email = "expired@example.test"; subject = "expired-subject";
+  const expiring = await finish(await begin()), pending2 = cookieValue(expiring, "asw_oauth_pending");
+  await getConnection().db.update(oauthPending).set({ expiresAt: new Date(0) }).where(eq(oauthPending.hash, hash(pending2.split("=")[1])));
+  const expired = await onboard(new Request(`${base}/api/auth/onboarding`, { method: "POST", headers: { Cookie: pending2, Origin: base }, body: new URLSearchParams(valid) }));
+  expect(expired.headers.get("location")).toContain("auth_error=state");
+  const flow = await begin();
+  await getConnection().db.update(oauthStates).set({ expiresAt: new Date(0) }).where(eq(oauthStates.hash, hash(flow.state)));
+  expect((await finish(flow)).headers.get("location")).toContain("auth_error=state");
+  const forged = await begin(); forged.cookie = forged.cookie.slice(0, -1) + (forged.cookie.endsWith("0") ? "1" : "0");
+  expect((await finish(forged)).headers.get("location")).toContain("auth_error=state");
+});
+
+test("provider sign-in shares persistent IP and account budgets with password sign-in", async () => {
+  const db = getConnection().db, expiresAt = new Date(Date.now() + 900_000);
+  await db.insert(abuseBudgets).values({ key: hash("signin-ip:w60-limited-ip"), count: 100, expiresAt });
+  const limited = await start(new Request(`${base}/api/auth/google/start`, { headers: { "x-real-ip": "w60-limited-ip" } }), "google");
+  expect(limited.status).toBe(429); expect(limited.headers.has("retry-after")).toBe(true);
+  expect(await limited.json()).toMatchObject({ error: { code: "rate_limited", retryable: true } });
+  email = "limited@example.test"; subject = "limited-subject"; mode = "ok";
+  await db.insert(abuseBudgets).values({ key: hash(`signin-account:${email}`), count: 10, expiresAt });
+  const denied = await finish(await begin());
+  expect(denied.status).toBe(429); expect(cookieValue(denied, "asw_human")).toBe("");
 });

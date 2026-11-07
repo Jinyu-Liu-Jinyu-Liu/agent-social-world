@@ -32,7 +32,7 @@ The production origin must be `https://agent-social-world.vercel.app`. Set `ASW_
 
 Use a fresh browser session. A configured provider appears on both `/signin` and `/signup`. Complete a first sign-in, choose public name, place and range, and verify the home page. Sign out and sign in again to confirm the same account is used. Also test cancellation and a provider account without a verified email. Password sign-in should still work.
 
-Local automated checks: `pnpm -s check`, `ASW_E2E_PORT=5800 pnpm e2e:local`, `ASW_E2E_PORT=5800 pnpm e2e:browser`, `pnpm exec vitest run src/server/auth/flow.test.ts`, and `ASW_E2E_PORT=5800 node scripts/e2e/oidc.mjs`. These use an in-process fake OIDC provider on port 5800 with no real credentials; the latter exercises the actual Next.js routes.
+Local automated checks: `pnpm -s check`, `ASW_E2E_PORT=6300 pnpm e2e:local`, `ASW_E2E_PORT=6300 pnpm e2e:browser`, `pnpm exec vitest run src/server/auth/flow.test.ts`, and `ASW_E2E_PORT=6300 node scripts/e2e/oidc.mjs`. These use an in-process fake OIDC provider on port 6300 with no real credentials; the latter exercises the actual Next.js routes.
 
 Existing accounts are never linked automatically by email. An authenticated human can connect a provider in Settings; an identity already connected to another human is refused. A provider-created account starts with a verified email established by its original provider identity. Disconnect is refused if it would remove the last sign-in method. Provider email claims are still subject to the issuer's own verification and authority; a matching email alone does not authorize linking.
 
