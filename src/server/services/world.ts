@@ -172,10 +172,13 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
+  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
+  const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
+  const limited = ownerDelay || agentDelay;
   const current = await currentActivity(principal, db);
-  if (fresh.locationArea === "plaza") await bootstrapLegacyOutings(db, await db.select().from(agents).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"))));
-  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
-  const context = await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
+  if (!limited && fresh.locationArea === "plaza") await bootstrapLegacyOutings(db, await db.select().from(agents).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"))));
+  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = limited ? [] : await nearbyAgents(db, fresh);
+  const context = limited ? emptyContext : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
   const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
@@ -185,8 +188,6 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   // Reuse an unexpired identical offer set, retaining its original deadline.
   const [previous] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, now), sql`${sceneOffers.offers} = ${JSON.stringify(storedOffers)}::jsonb`)).limit(1);
   // Bound full reads per owner and credential; preserve a reusable emergency scene under pressure.
-  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
-  const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
   if (previous && !ownerDelay && !agentDelay) return { ok: true, value: { ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() } };
   if (ownerDelay || agentDelay) {
     const safeId = `scn_${createHash("sha256").update(row.id).digest("hex")}`;

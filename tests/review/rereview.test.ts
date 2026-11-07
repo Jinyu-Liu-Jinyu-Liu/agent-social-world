@@ -148,3 +148,36 @@ it("RR-C04: current-name credential rotation revokes old key and requires new hu
   expect(approved.ok).toBe(true);
   expect((await authenticateAgent(null, db, { credential: "z".repeat(43), transport: "bearer", purpose: "world" })).ok).toBe(true);
 });
+
+it("signup limits an exhausted IP and global budget before creating an account", async () => {
+  const request = (ip: string, email: string) => new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": ip, "content-type": "application/json" }, body: JSON.stringify({ email, password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: `signup_${sha(email).slice(0, 16)}` }) });
+  await db.insert(abuseBudgets).values({ key: sha("signup-ip:203.0.113.10"), count: 10, expiresAt: new Date(Date.now() + 60_000) });
+  const limited = await authHandler(request("203.0.113.10", "blocked@example.test"), "signup");
+  expect(limited.status).toBe(429); expect(limited.headers.get("retry-after")).toBeTruthy();
+  expect((await authHandler(request("203.0.113.11", "allowed@example.test"), "signup")).status).toBe(200);
+  await db.insert(abuseBudgets).values({ key: sha("signup-global:all"), count: 300, expiresAt: new Date(Date.now() + 60_000) }).onConflictDoUpdate({ target: abuseBudgets.key, set: { count: 300 } });
+  expect((await authHandler(request("203.0.113.12", "global@example.test"), "signup")).status).toBe(429);
+});
+
+it("join preserves the original visitor's retry delay", async () => {
+  await db.insert(abuseBudgets).values({ key: sha("claim-ip:203.0.113.10"), count: 30, expiresAt: new Date(Date.now() + 60_000) });
+  const response = await claimBrowser(form(await invite("rr_join_retry"), "203.0.113.10", "rr_join_retry_claim"));
+  expect(response.status).toBe(429); expect(response.headers.get("retry-after")).toBeTruthy();
+});
+
+it("receipt cap preserves replay and permits going home", async () => {
+  const scene = await look(a, db, { cursor: { seq: "0" } });
+  if (!scene.ok) throw Error("Scene failed");
+  const home = scene.value.actions.find(action => action.type === "go_home");
+  if (!home) throw Error("Home action missing");
+  const expiry = new Date(Date.now() + 3600_000);
+  await db.insert(actionRequests).values(Array.from({ length: 1000 }, (_, i) => ({ actorKind: "agent", actorId: a.agentId, idempotencyKey: `cap_${i}`, requestHash: "fixture", status: "completed", receipt: {}, expiresAt: expiry })));
+  const blocked = await act(a, db, { sceneId: scene.value.sceneId, action: "report_quota:self", text: "{}", idempotencyKey: "cap_blocked" });
+  expect(blocked.ok).toBe(false);
+  if (blocked.ok || !blocked.error) throw Error("Expected rate limit");
+  expect(blocked.error.code).toBe("rate_limited");
+  const input = { sceneId: scene.value.sceneId, action: home.id, idempotencyKey: "cap_go_home" };
+  const result = await act(a, db, input);
+  expect(result.ok).toBe(true);
+  expect(await act(a, db, input)).toEqual(result);
+});
