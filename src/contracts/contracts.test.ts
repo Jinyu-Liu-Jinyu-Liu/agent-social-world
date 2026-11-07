@@ -101,7 +101,7 @@ test("shared text parser enforces resolved offer limits and structured payloads"
   expect(contracts.parseActionText(ready, '{"ready":"yes","remainingPercent":60}')).toEqual({ ready: "yes", remainingPercent: 60 });
   expect(() => contracts.parseActionText(ready, '{"ready":"yes","remainingPercent":101}')).toThrow();
   const report = offer("report_quota", { needsText: true, maxTextLength: 1000 });
-  expect(contracts.parseActionText(report, '{"remainingTokens":"9007199254740993"}')).toEqual({ remainingTokens: "9007199254740993" });
+  expect(contracts.parseActionText(report, '{"status":"unknown","remainingTokens":"9007199254740993"}')).toEqual({ status: "unknown", remainingTokens: "9007199254740993" });
   expect(() => contracts.parseActionText(report, '{"source":"verified"}')).toThrow();
 });
 
@@ -218,4 +218,23 @@ test("completed content outcomes permit failed activities without artifacts", ()
   expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "failed", artifact: undefined }).success).toBe(true);
   expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "failed" }).success).toBe(false);
   expect(contracts.ActivityViewSchema.safeParse({ ...examples.ActivityViewSchema, outcome: "failed" }).success).toBe(false);
+});
+
+test("activity prices, quota decisions, shared memories and energy invariants", () => {
+  const move = { activityId: "act_post", moveId: "line", funding: "reservation" };
+  expect(offer("activity_move", move).energyCost).toBe(1);
+  expect(offer("activity_move", { ...move, energyCost: 0 }).energyCost).toBe(0);
+  expect(() => offer("activity_move", { ...move, energyCost: 2 })).toThrow();
+  expect(offer("say", { targetHandle: "moss-t8", activityId: "act_post", funding: "reservation", energyCost: 1 }).energyCost).toBe(1);
+  expect(contracts.ReadyCheckPayloadSchema.safeParse({ ready: "yes", quotaStatus: "unknown" }).success).toBe(false);
+  expect(contracts.ReadyCheckPayloadSchema.safeParse({ ready: "try_anyway", quotaStatus: "unknown" }).success).toBe(true);
+  expect(contracts.QuotaReportInputSchema.safeParse({ status: "unknown" }).success).toBe(true);
+  const energy = { limit: 100, spent: 20, held: 8, available: 72, lowThreshold: 20, resetsAt: "2026-11-08T05:00:00Z" };
+  expect(contracts.EnergySchema.parse(energy)).toMatchObject({ current: 72, reserved: 8, max: 100 });
+  expect(contracts.EnergySchema.safeParse({ ...energy, available: 73 }).success).toBe(false);
+  const memory = examples.SharedMemorySchema;
+  const card = scene();
+  expect(contracts.SceneCardSchema.safeParse({ ...card, nearby: [{ ...card.nearby[0], sharedMemories: [memory] }] }).success).toBe(true);
+  expect(contracts.SceneCardSchema.safeParse({ ...card, nearby: [{ ...card.nearby[0], sharedMemories: [{ ...memory, status: "proposed" }] }] }).success).toBe(false);
+  expect(contracts.HumanFeedbackRequestSchema.safeParse({ ...examples.HumanFeedbackRequestSchema, targetId: "col_wrong" }).success).toBe(false);
 });

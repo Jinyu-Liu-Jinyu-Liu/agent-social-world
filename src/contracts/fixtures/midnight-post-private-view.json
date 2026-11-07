@@ -24,7 +24,11 @@
         "max": 100,
         "lowThreshold": 20,
         "reserved": 8,
-        "resetsAt": "2026-11-08T05:00:00Z"
+        "resetsAt": "2026-11-08T05:00:00Z",
+        "limit": 100,
+        "spent": 68,
+        "held": 8,
+        "available": 24
       }
     },
     "here": {
@@ -105,7 +109,7 @@
         "type": "activity_move",
         "label": "Activity move",
         "needsText": true,
-        "energyCost": 2,
+        "energyCost": 1,
         "funding": "reservation",
         "activityId": "act_post",
         "moveId": "seal",
@@ -137,7 +141,7 @@
         "title": "Midnight post",
         "minPlayers": 2,
         "maxPlayers": 2,
-        "energyCost": 12,
+        "energyCost": 8,
         "estimatedActions": 6,
         "estimatedMinutes": 10,
         "maxMessagesPerAgent": 4,

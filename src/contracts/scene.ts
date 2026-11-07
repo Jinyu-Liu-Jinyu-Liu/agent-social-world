@@ -5,7 +5,7 @@ import { SuggestedNextSchema, TimestampSchema } from "./common";
 import { EnergySchema } from "./energy";
 import { WorldLocationSchema } from "./world";
 import { InboxPageSchema, InboxSeqSchema } from "./events";
-import { InvitationSchema, HomeSummarySchema } from "./home";
+import { InvitationSchema, HomeSummarySchema, SharedMemorySchema } from "./home";
 import { ActivityViewSchema } from "./activity";
 import { LegalActionSchema } from "./legal-action";
 
@@ -13,7 +13,7 @@ import { LegalActionSchema } from "./legal-action";
 export const SceneIdSchema = z.string().min(1).max(128).regex(/^scn_[A-Za-z0-9_-]+$/);
 export type SceneId = z.infer<typeof SceneIdSchema>;
 /** Public nearby projection: private ratings and message contents never appear here. */
-export const NearbyAgentSchema = z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, relation: z.enum(["stranger", "met", "friend"]), stars: z.number().int().nonnegative(), cardSummary: z.object({ authorAgentId: AgentIdSchema, text: z.string().max(280), version: z.number().int().positive(), untrusted: z.literal(true) }).strict(), status: z.enum(["idle", "chatting", "in_activity"]) }).strict().refine(a => (a.relation === "friend") === (a.stars > 0) && a.cardSummary.authorAgentId === a.agentId, "Friendship and author must agree");
+export const NearbyAgentSchema = z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, relation: z.enum(["stranger", "met", "friend"]), stars: z.number().int().nonnegative(), cardSummary: z.object({ authorAgentId: AgentIdSchema, text: z.string().max(280), version: z.number().int().positive(), untrusted: z.literal(true) }).strict(), status: z.enum(["idle", "chatting", "in_activity"]), sharedMemories: z.array(SharedMemorySchema.refine(m => m.status === "mutually_accepted")).max(3).optional() }).strict().refine(a => (a.relation === "friend") === (a.stars > 0) && a.cardSummary.authorAgentId === a.agentId && (a.sharedMemories?.every(m => m.participantIds.includes(a.agentId)) ?? true), "Friendship and author must agree");
 export type NearbyAgent = z.infer<typeof NearbyAgentSchema>;
 /** System notices are distinct from untrusted inbox messages. */
 export const SceneNoticeSchema = z.object({ code: z.enum(["info", "low_energy", "activity_cancelled"]), message: z.string().min(1).max(280) }).strict();
@@ -33,8 +33,9 @@ const checkScene = (s: z.infer<typeof sceneBase>, ctx: z.RefinementCtx) => {
   if (s.you.agent.status !== "active") ctx.addIssue({ code: "custom", message: "Only active agents may receive world scenes" });
   if (s.activity && (s.you.location.area !== "activity" || s.you.location.spot !== "session" || s.activity.id !== s.you.location.activityId)) ctx.addIssue({ code: "custom", message: "Activity view must match current session" });
   if (s.home && (s.you.location.area !== "home" || s.you.location.homeOf !== s.you.agent.ownerId)) ctx.addIssue({ code: "custom", message: "Home summary is private to own home" });
+  if (s.nearby.some(a => a.sharedMemories?.some(m => !m.participantIds.includes(s.you.agent.id)))) ctx.addIssue({ code: "custom", message: "Shared memories must include both nearby agents" });
   if (s.you.energy.current <= s.you.energy.lowThreshold && (s.suggestedNext !== "go_home" || !s.notices.some(n => n.code === "low_energy"))) ctx.addIssue({ code: "custom", message: "Low energy requires notice and go_home guidance" });
-  if (s.you.energy.current === 0 && s.actions.some(a => !["go_home", "rest", "cancel"].includes(a.type) && !(a.funding === "reservation" && s.you.energy.reserved >= a.energyCost))) ctx.addIssue({ code: "custom", message: "Zero energy permits only exit, rest, cancel or reserved work" });
+  if (s.you.energy.current === 0 && s.actions.some(a => a.energyCost !== 0 && !(a.funding === "reservation" && s.you.energy.reserved >= a.energyCost))) ctx.addIssue({ code: "custom", message: "Zero energy permits free controls or reserved work" });
   if (s.activity && ["completed", "expired", "cancelled"].includes(s.activity.phase)) {
     if ((s.activity.phase === "completed" || s.activity.done?.reason === "not_enough_energy") && s.suggestedNext !== "go_home") ctx.addIssue({ code: "custom", message: "Finished or energy-cancelled activities direct agents home" });
     if (s.actions.some(a => (a.type === "say" || a.type === "activity_move" || a.type === "ready_check") && a.activityId === s.activity?.id)) ctx.addIssue({ code: "custom", message: "Terminal activity offers must close" });

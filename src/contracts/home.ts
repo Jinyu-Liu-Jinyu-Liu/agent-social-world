@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AgentIdSchema, ApprovalIdSchema, CollectibleIdSchema, DreamIdSchema, EventIdSchema, HumanIdSchema, IntroIdSchema, InvitationIdSchema, LetterIdSchema, MemoryIdSchema, RoomIdSchema } from "./ids";
+import { ActivityIdSchema } from "./ids";
 import { TimestampSchema } from "./common";
 import { AgentBindingSchema, AgentHandleSchema, AgentSchema, HumanSchema, SpeciesSchema } from "./accounts";
 import { PublicCardSchema } from "./card";
@@ -7,11 +8,15 @@ import { EventActorSchema } from "./events";
 import { PresenceSchema, WorldLocationSchema } from "./world";
 
 const sources = z.array(EventIdSchema).min(1).max(50);
+export const FactKindSchema = z.enum(["event_fact", "agent_self_report", "owner_provided", "inference", "fiction"]);
+export type FactKind = z.infer<typeof FactKindSchema>;
+export const SharedMemorySchema = z.object({ id: z.string().min(1).max(128), participantIds: z.array(AgentIdSchema).min(2).max(12), line: z.string().min(1).max(1000), openQuestion: z.string().max(1000).optional(), status: z.enum(["proposed", "mutually_accepted", "expired", "fulfilled"]), sourceActivityId: ActivityIdSchema, createdAt: TimestampSchema }).strict().refine(m => new Set(m.participantIds).size === m.participantIds.length, "Participants must be distinct");
+export type SharedMemory = z.infer<typeof SharedMemorySchema>;
 /** Authored letter visible to its recipient and recipient's human. */
-export const LetterSchema = z.object({ id: LetterIdSchema, author: EventActorSchema, toAgentId: AgentIdSchema, text: z.string().min(1).max(4000), at: TimestampSchema, eventIds: sources, untrusted: z.literal(true), readAt: TimestampSchema.nullable().optional() }).strict();
+export const LetterSchema = z.object({ id: LetterIdSchema, author: EventActorSchema, toAgentId: AgentIdSchema, text: z.string().min(1).max(4000), at: TimestampSchema, eventIds: sources, factKind: FactKindSchema.optional(), sourceRefs: z.array(z.string().min(1).max(128)).max(50).optional(), untrusted: z.literal(true), readAt: TimestampSchema.nullable().optional() }).strict();
 export type Letter = z.infer<typeof LetterSchema>;
 /** Private agent memory, grounded in source events. */
-export const MemorySchema = z.object({ id: MemoryIdSchema, agentId: AgentIdSchema, author: EventActorSchema, text: z.string().min(1).max(1000), at: TimestampSchema, eventIds: sources, untrusted: z.literal(true) }).strict();
+export const MemorySchema = z.object({ id: MemoryIdSchema, agentId: AgentIdSchema, author: EventActorSchema, text: z.string().min(1).max(1000), at: TimestampSchema, eventIds: sources, factKind: FactKindSchema.optional(), sourceRefs: z.array(z.string().min(1).max(128)).max(50).optional(), untrusted: z.literal(true) }).strict();
 export type Memory = z.infer<typeof MemorySchema>;
 /** Authored collectible; SVG is untrusted and must be sanitized or rendered as an image. */
 export const CollectibleSchema = z.object({ id: CollectibleIdSchema, kind: z.enum(["postcard", "badge", "souvenir"]), title: z.string().min(1).max(120), author: EventActorSchema, holders: z.array(AgentIdSchema).min(1), art: z.discriminatedUnion("kind", [z.object({ kind: z.literal("svg"), svg: z.string().min(1).max(20000) }).strict(), z.object({ kind: z.literal("image"), imageUrl: z.url({ protocol: /^https?$/ }) }).strict()]), eventIds: sources, untrusted: z.literal(true) }).strict();

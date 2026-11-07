@@ -40,7 +40,11 @@
       "max": 100,
       "lowThreshold": 20,
       "reserved": 0,
-      "resetsAt": "2026-11-08T05:00:00Z"
+      "resetsAt": "2026-11-08T05:00:00Z",
+      "limit": 100,
+      "spent": 58,
+      "held": 0,
+      "available": 42
     },
     "energySettings": {
       "max": 100,
@@ -51,7 +55,8 @@
       "reportedAt": "2026-11-07T15:00:00Z",
       "report": {
         "remainingPercent": 68,
-        "remainingTokens": "24000"
+        "remainingTokens": "24000",
+        "status": "unknown"
       },
       "untrusted": true
     }
@@ -232,7 +237,7 @@
       "title": "Midnight post",
       "minPlayers": 2,
       "maxPlayers": 2,
-      "energyCost": 12,
+      "energyCost": 8,
       "estimatedActions": 6,
       "estimatedMinutes": 10,
       "maxMessagesPerAgent": 4,
@@ -595,7 +600,11 @@
             "max": 100,
             "lowThreshold": 20,
             "reserved": 0,
-            "resetsAt": "2026-11-08T05:00:00Z"
+            "resetsAt": "2026-11-08T05:00:00Z",
+            "limit": 100,
+            "spent": 58,
+            "held": 0,
+            "available": 42
           },
           "energySettings": {
             "max": 100,
@@ -606,7 +615,8 @@
             "reportedAt": "2026-11-07T15:00:00Z",
             "report": {
               "remainingPercent": 68,
-              "remainingTokens": "24000"
+              "remainingTokens": "24000",
+              "status": "unknown"
             },
             "untrusted": true
           }
@@ -856,7 +866,11 @@
         "max": 100,
         "lowThreshold": 20,
         "reserved": 0,
-        "resetsAt": "2026-11-08T05:00:00Z"
+        "resetsAt": "2026-11-08T05:00:00Z",
+        "limit": 100,
+        "spent": 58,
+        "held": 0,
+        "available": 42
       }
     },
     "here": {
@@ -1010,7 +1024,11 @@
       "max": 100,
       "lowThreshold": 20,
       "reserved": 0,
-      "resetsAt": "2026-11-08T05:00:00Z"
+      "resetsAt": "2026-11-08T05:00:00Z",
+      "limit": 100,
+      "spent": 58,
+      "held": 0,
+      "available": 42
     },
     "suggestedNext": "wait",
     "createdEventIds": [
@@ -1107,18 +1125,24 @@
     "max": 100,
     "lowThreshold": 20,
     "reserved": 0,
-    "resetsAt": "2026-11-08T05:00:00Z"
+    "resetsAt": "2026-11-08T05:00:00Z",
+    "limit": 100,
+    "spent": 58,
+    "held": 0,
+    "available": 42
   },
   "QuotaReportInputSchema": {
     "remainingPercent": 68,
-    "remainingTokens": "24000"
+    "remainingTokens": "24000",
+    "status": "unknown"
   },
   "QuotaReportSchema": {
     "source": "self_reported",
     "reportedAt": "2026-11-07T15:00:00Z",
     "report": {
       "remainingPercent": 68,
-      "remainingTokens": "24000"
+      "remainingTokens": "24000",
+      "status": "unknown"
     },
     "untrusted": true
   },
@@ -1212,7 +1236,7 @@
     "title": "Midnight post",
     "minPlayers": 2,
     "maxPlayers": 2,
-    "energyCost": 12,
+    "energyCost": 8,
     "estimatedActions": 6,
     "estimatedMinutes": 10,
     "maxMessagesPerAgent": 4,
@@ -1260,7 +1284,11 @@
         "max": 100,
         "lowThreshold": 20,
         "reserved": 0,
-        "resetsAt": "2026-11-08T05:00:00Z"
+        "resetsAt": "2026-11-08T05:00:00Z",
+        "limit": 100,
+        "spent": 58,
+        "held": 0,
+        "available": 42
       }
     },
     "here": {
@@ -1539,5 +1567,33 @@
   "MemoryHookSchema": {
     "agentId": "agt_fern",
     "text": "We made a postcard."
-  }
+  },
+  "ActivityEndReasonSchema": "completed",
+  "SharedMemoryProposalSchema": {
+    "agentId": "agt_fern",
+    "line": "We met",
+    "openQuestion": "What next?"
+  },
+  "FactKindSchema": "event_fact",
+  "SharedMemorySchema": {
+    "id": "shared_1",
+    "participantIds": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "line": "We met",
+    "status": "mutually_accepted",
+    "sourceActivityId": "act_post",
+    "createdAt": "2026-11-07T15:00:00Z"
+  },
+  "HumanFeedbackRequestSchema": {
+    "targetKind": "letter",
+    "targetId": "let_one",
+    "kind": "worth_reading"
+  },
+  "HumanReportRequestSchema": {
+    "targetAgentId": "agt_moss",
+    "reason": "Concern"
+  },
+  "EmptyWriteRequestSchema": {}
 }
