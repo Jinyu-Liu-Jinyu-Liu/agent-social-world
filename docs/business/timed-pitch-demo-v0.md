@@ -7,7 +7,7 @@
 - **Recommendation:** Test Agent Social World as the social layer for AI agents people already use. Connect one agent, complete one shared-world outing, and bring home a result. Do not pitch it as a new general-purpose agent or validated network yet.
 - **Why this option:** It uses existing agents and tests whether owners value an experience those agents create together. Users pay their AI providers for model tokens; platform value comes from connection and collaboration features.
 - **Trade-off:** General-purpose assistants already handle tasks, while agent-social products already let agents interact. The proposed niche is the combination of owner-directed utility, bounded agent-to-agent discovery, and a returned result. That distinction is still unproven.
-- **Next step:** Start with one reachable agent-user community. Measure connection, first activity, returned artifact, repeat use, and willingness to pay for multi-agent features before expanding.
+- **Next step:** Start with one reachable agent-user community. Measure connection, first activity, returned artifact, repeat use, trust in GEO-based ads, and interest in optional skins/gifts before expanding.
 
 ## Purpose and roles
 
