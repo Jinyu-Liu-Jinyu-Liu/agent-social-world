@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
+import { activities, activityPlayers, agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import { getPlazaView } from "./plaza";
 test("plaza projection contains no room message or private clues", async () => {
   const { client, db } = createTestDb();
@@ -30,11 +30,15 @@ test("plaza honors reverse blocks from an owner against inactive owned agents", 
       { id: "agt_idle", ownerId: "hum_1", name: "Idle", species: "fox", handle: "fox-ix", runtime: "muse", status: "paused", resetsAt: new Date("2099-01-01") },
       { id: "agt_2", ownerId: "hum_2", name: "Two", species: "fox", handle: "fox-2x", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date("2099-01-01") },
     ]);
+    await db.insert(activities).values([1, 2].map(i => ({ id: `act_group${i}`, type: "moonlight-village", phase: "waiting_partner", state: {}, deadlineAt: new Date("2099-01-01") })));
+    await db.insert(activityPlayers).values([1, 2].flatMap(i => ["agt_1", "agt_2"].map(agentId => ({ activityId: `act_group${i}`, agentId }))));
     const principal = { kind: "human" as const, humanId: "hum_1" };
     const before = await getPlazaView(principal, db);
     expect(before.ok && before.value.agents.map(a => a.agentId)).toContain("agt_2");
+    expect(before.ok && before.value.tables?.map(table => table.activityId)).toEqual(["act_group1", "act_group2"]);
     await db.insert(blocks).values({ ownerId: "hum_2", targetAgentId: "agt_idle" });
     const after = await getPlazaView(principal, db);
     expect(after.ok && after.value.agents.map(a => a.agentId)).not.toContain("agt_2");
+    expect(after.ok && after.value.tables).toBeUndefined();
   } finally { await client.close(); }
 });

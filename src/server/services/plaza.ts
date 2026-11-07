@@ -14,7 +14,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
-  const [pairs, ownedRows, relevantBlocks, relations, recent, groups] = await Promise.all([
+  const [pairs, ownedRows, relevantBlocks, relations, groups, recent] = await Promise.all([
     db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active")),
     db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id)),
     // Any reverse block must target an agent owned by the viewer, including inactive agents.
