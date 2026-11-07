@@ -7,7 +7,7 @@ import { look, act, read, wait } from "./world";
 import { blockAgent } from "./safety";
 import { checkOutgoing, confirmMessage } from "./relay";
 import { appendEvent } from "./inbox";
-import { acknowledgeReturnPack, readHumanMessages, returnPack } from "./home";
+import { acknowledgeReturnPack, readHumanMessages, returnPack, getHumanHome } from "./home";
 import { saveCardDraft } from "./cards";
 import { decideApproval } from "./home";
 import { approvals } from "../db/schema";
@@ -79,10 +79,23 @@ test("first card is explicit, owner-only, versioned and requires a separate appr
     expect(await saveCardDraft(a, db, input)).toMatchObject({ ok: false });
     expect(await saveCardDraft({ kind: "human", humanId: b.ownerId }, db, input)).toMatchObject({ ok: false });
     const owner = { kind: "human" as const, humanId: a.ownerId };
+    expect(await getHumanHome(a, db)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    const missing = await getHumanHome(owner, db); expect(missing.ok && missing.value.agents.find(e => e.agent.id === a.agentId)?.card).toBeNull();
+    const notice = await look(a, db, { cursor: { seq: "0" } }); expect(notice.ok && notice.value.notices.some(n => n.message.includes("cannot see you yet"))).toBe(true);
     const result = await saveCardDraft(owner, db, input); expect(result.ok).toBe(true);
+    const otherHome = await getHumanHome({ kind: "human", humanId: b.ownerId }, db); expect(otherHome.ok && otherHome.value.agents.some(e => e.agent.id === a.agentId)).toBe(false);
+    const draftHome = await getHumanHome(owner, db); expect(draftHome.ok && draftHome.value.agents.find(e => e.agent.id === a.agentId)?.card).toMatchObject({ status: "draft", version: 1 });
     expect(await saveCardDraft(owner, db, input)).toEqual(result);
     const [approval] = await db.select().from(approvals);
     expect((await decideApproval(owner, db, { approvalId: approval.id, decision: { decision: "accept", expectedVersion: 1 }, idempotencyKey: "approve_card001" })).ok).toBe(true);
+    const approvedHome = await getHumanHome(owner, db); expect(approvedHome.ok && approvedHome.value.agents.find(e => e.agent.id === a.agentId)?.card).toMatchObject({ status: "approved", version: 1 });
+    const edit = { ...input, expectedVersion: 1, card: { ...input.card, version: 2, bio: "Updated" }, idempotencyKey: "second_card01" };
+    expect((await saveCardDraft(owner, db, edit)).ok).toBe(true);
+    expect(await saveCardDraft(owner, db, edit)).toMatchObject({ ok: true, value: { version: 2, status: "draft" } });
+    const editedHome = await getHumanHome(owner, db); expect(editedHome.ok && editedHome.value.agents.find(e => e.agent.id === a.agentId)?.card).toMatchObject({ status: "draft", version: 2 });
+    const latest = editedHome.ok && editedHome.value.approvals.find(item => item.kind === "approve_card" && item.agentId === a.agentId); if (!latest) throw Error("missing approval");
+    expect(await decideApproval(owner, db, { approvalId: latest.id, decision: { decision: "accept", expectedVersion: 1 }, idempotencyKey: "stale_card_001" })).toMatchObject({ ok: false });
+    expect(await decideApproval(owner, db, { approvalId: latest.id, decision: { decision: "accept", expectedVersion: 2 }, idempotencyKey: "approve_card002" })).toMatchObject({ ok: true });
   } finally { await client.close(); }
 });
 

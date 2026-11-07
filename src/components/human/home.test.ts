@@ -11,11 +11,22 @@ describe("human home", () => {
     home.letters[0].text = '<script>alert("x")</script>';
     const html = renderToStaticMarkup(createElement(HomeView, { home: HumanHomeSchema.parse(home), refresh: vi.fn() }));
     expect(html).toContain("MOSS-7K");
-    expect(html).toContain(">Approve</button>");
+    expect(html).toContain("Approve Fern and save card</button>");
+    expect(html.indexOf("Pairing request")).toBeLessThan(html.indexOf("At home"));
+    expect(html).toContain("fern");
     expect(html).toContain(">30</button>");
     expect(html).toContain(">100</button>");
     expect(html).toContain(">300</button>");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain('<script>alert');
+  });
+  it("keeps postcard SVG isolated in an enlarged mobile image", () => {
+    const home = structuredClone(examples.HumanHomeSchema);
+    home.collectibles[0].art.svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>&lt;script&gt;alert(1)&lt;/script&gt;</text></svg>';
+    const html = renderToStaticMarkup(createElement(HomeView, { home: HumanHomeSchema.parse(home), refresh: vi.fn() }));
+    expect(html).toContain("min-w-[640px]");
+    expect(html).toContain("overflow-x-auto");
+    expect(html).toContain(encodeURIComponent(home.collectibles[0].art.svg));
+    expect(html).not.toContain("<script>");
   });
 });

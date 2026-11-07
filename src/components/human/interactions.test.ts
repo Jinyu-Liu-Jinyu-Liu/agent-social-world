@@ -15,8 +15,10 @@ beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); });
 describe("human actions", () => {
  it("approves a pending pairing and refreshes", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
+  vi.spyOn(api, "saveCard").mockResolvedValue({ agentName: "Fern", ownerPublicName: "Owner", languages: ["English"], interests: [], bio: "", lookingFor: "", version: 1, status: "draft", approvedAt: null });
   render(createElement(HomeView, { home: home(), refresh }));
-  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  fireEvent.click(screen.getByLabelText("English"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   await waitFor(() => expect(approve).toHaveBeenCalledWith("bnd_fern", expect.any(String)));
   expect(refresh).toHaveBeenCalled();
  });
@@ -31,13 +33,14 @@ describe("human actions", () => {
   const h = home(); h.approvals.push(visit);
   const decide = vi.spyOn(api, "decide").mockResolvedValue(visit);
   render(createElement(HomeView, { home: h, refresh: vi.fn() }));
-  fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+  fireEvent.click(screen.getByRole("button", { name: /Allow visit from/ }));
   await waitFor(() => expect(decide).toHaveBeenCalledWith("apr_visit", { decision: "accept" }, expect.any(String)));
  });
  it("retries a failed write with the original key", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockRejectedValueOnce(new ApiError("Offline", "temporarily_unavailable", true, 503)).mockResolvedValue(home().bindings[0]);
   render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
-  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  fireEvent.click(screen.getByLabelText("English"));
+  fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
   await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
   expect(approve.mock.calls[0][1]).toBe(approve.mock.calls[1][1]);

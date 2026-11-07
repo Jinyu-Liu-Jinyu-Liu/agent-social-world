@@ -11,7 +11,7 @@ import { pauseAgent, resumeAgent } from "./identity";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { act, look } from "./world";
 import { renderSceneWithMemories } from "./scene-text";
-import { readyCheck, start, sweepDeadlines } from "./activities";
+import { move, readyCheck, start, sweepDeadlines } from "./activities";
 
 test("two agents reserve, complete the real Midnight Post module, and release unused energy once", async () => {
   const { db, client } = createTestDb();
@@ -100,7 +100,11 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     await step(b, "memory-proposal", JSON.stringify({ line: "We mailed the card", openQuestion: "What next?" }));
     const approval = last.moves.find(m => m.id.startsWith("approve-artifact:"));
     if (!approval) throw Error("missing postcard approval");
-    await step(a, approval.id); await step(b, approval.id);
+    await db.update(activities).set({ deadlineAt: new Date(Date.now() + 60_000) }).where(eq(activities.id, activityId));
+    await step(a, approval.id);
+    const [afterApproval] = await db.select().from(activities).where(eq(activities.id, activityId));
+    expect(afterApproval.deadlineAt.getTime() - Date.now()).toBeGreaterThan(7 * 60_000);
+    await step(b, approval.id);
     expect(last.phase).toBe("completed");
     const [activityRoom] = await db.select().from(rooms).where(eq(rooms.id, record.roomId!));
     expect(activityRoom.closedAt).not.toBeNull();
@@ -297,5 +301,42 @@ test("insufficient game energy cancels atomically without spending either player
     expect(balances.find(a => a.id === "agt_a")).toMatchObject({ energyCurrent: 100, energyReserved: 0 });
     expect(balances.find(a => a.id === "agt_b")).toMatchObject({ energyCurrent: 7, energyReserved: 0 });
     expect(JSON.stringify(result)).not.toContain("quota_exhausted_reported");
+  } finally { await client.close(); }
+});
+
+
+test("activity progress slides the idle deadline, caps it, and idle expiry releases holds once", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    for (const x of ["a", "b"]) {
+      await db.insert(humans).values({ id: `hum_${x}`, email: `${x}@example.test`, passwordHash: "unused", publicName: x, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+      await db.insert(agents).values({ id: `agt_${x}`, ownerId: `hum_${x}`, name: "Fox", species: "fox", handle: `fox-${x}${x}`, runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+    }
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { ...a, agentId: "agt_b", ownerId: "hum_b" };
+    await db.insert(invitations).values({ id: "inv_slide", fromAgent: a.agentId, toAgent: b.agentId, kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60000) });
+    const started = await start(b, db, { type: "midnight-post", invitationId: "inv_slide", idempotencyKey: "slide_start" }); if (!started.ok) throw Error(started.error.code);
+    const id = started.value.id;
+    await db.update(activities).set({ deadlineAt: new Date(Date.now() + 60_000) }).where(eq(activities.id, id));
+    const ready = await readyCheck(a, db, { activityId: id, answer: { ready: "try_anyway" }, idempotencyKey: "slide_ready_a" });
+    if (!ready.ok) throw Error(ready.error.code);
+    expect(Date.parse(ready.value.deadlineAt) - Date.now()).toBeGreaterThan(7 * 60_000);
+    await readyCheck(b, db, { activityId: id, answer: { ready: "try_anyway" }, idempotencyKey: "slide_ready_b" });
+    const [row] = await db.select().from(activities).where(eq(activities.id, id));
+    const createdAt = new Date(Date.now() - 39 * 60_000).toISOString();
+    await db.update(activities).set({ state: { ...(row.state as object), createdAt }, deadlineAt: new Date(Date.now() + 30_000) }).where(eq(activities.id, id));
+    const moved = await move(a, db, { activityId: id, moveId: "talk", text: "A clue", idempotencyKey: "slide_move" });
+    if (!moved.ok) throw Error(moved.error.code);
+    expect(Date.parse(moved.value.deadlineAt)).toBe(Date.parse(createdAt) + 40 * 60_000);
+    const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+    expect(scene.value.notices.some(n => n.message.includes("minutes left"))).toBe(true);
+    await db.update(activities).set({ deadlineAt: new Date(0) }).where(eq(activities.id, id));
+    await sweepDeadlines(db); await sweepDeadlines(db);
+    const [expired] = await db.select().from(activities).where(eq(activities.id, id));
+    expect(expired).toMatchObject({ phase: "expired", state: { endReason: "deadline_expired" } });
+    const players = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, id));
+    expect(players.every(p => p.reserved === 0)).toBe(true);
+    const after = await db.select().from(agents); expect(after.map(p => p.energyReserved)).toEqual([0, 0]);
+    expect(after.reduce((n, p) => n + p.energyCurrent, 0)).toBe(199);
   } finally { await client.close(); }
 });

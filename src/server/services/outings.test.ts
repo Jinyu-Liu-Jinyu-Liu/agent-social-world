@@ -25,13 +25,13 @@ test("reads never start a trip; accepted actions are bounded and retries count o
     expect(await db.select().from(outings)).toHaveLength(0);
     await act(a, db, await perform("go:plaza.fountain", "outward_start"));
     const [outing] = await db.select().from(outings);
-    expect(outing).toMatchObject({ purpose: "discover_and_collaborate", actionLimit: 32, actionCount: 1, endedAt: null });
-    await db.update(outings).set({ actionLimit: 2 }).where(eq(outings.id, outing.id));
+    expect(outing).toMatchObject({ purpose: "discover_and_collaborate", actionLimit: 48, actionCount: 1, endedAt: null });
+    await db.update(outings).set({ actionCount: 47 }).where(eq(outings.id, outing.id));
     const request = await perform("go:plaza.bench", "final_action");
     const results = await Promise.all(Array.from({ length: 10 }, () => act(a, db, request)));
     for (const result of results) expect(result).toEqual(results[0]);
     expect(results[0]).toMatchObject({ ok: true, suggestedNext: "go_home" });
-    expect((await db.select().from(outings))[0]).toMatchObject({ actionCount: 2, returnReason: "action_limit" });
+    expect((await db.select().from(outings))[0]).toMatchObject({ actionCount: 48, returnReason: "action_limit" });
     const bounded = await look(a, db, { cursor: { seq: "0" } }); if (!bounded.ok) throw Error(bounded.error.code);
     expect(bounded.value.actions.every(o => ["go_home", "rest", "cancel", "report_quota"].includes(o.type))).toBe(true);
     await act(a, db, await perform("go_home:home", "safe_exit"));

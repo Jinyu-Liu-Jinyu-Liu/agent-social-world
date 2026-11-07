@@ -1,5 +1,6 @@
 import { world } from "../../../server/services";
 import { actor, cursor, redirect, validFormOrigin } from "../_lib/http";
+export const maxDuration = 60;
 export async function POST(request: Request) {
   if (!validFormOrigin(request, await request.formData())) return new Response("Forbidden", { status: 403 });
   let message = "Service unavailable";

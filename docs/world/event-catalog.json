@@ -2534,7 +2534,7 @@
         "activity_metrics"
       ],
       "wire": null,
-      "notes": "Frozen scenario-data/quote target: hold8/player, hard8min postal. Waiting one-player metadata has no fabricated room. Local legacy descriptor/refinements need C01 migration.",
+      "notes": "Frozen scenario-data/quote target: hold8/player, idle8min/hard40min postal. Waiting one-player metadata has no fabricated room. Local legacy descriptor/refinements need C01 migration.",
       "authority": "earlier W7 proposal reconciled with D/R",
       "priority": "P0",
       "implementationScope": "baseline or round2 acceptance target, not implementation receipt"
@@ -5983,7 +5983,7 @@
         "autonomy_metrics"
       ],
       "wire": null,
-      "notes": "One trip after rest/home, no new trip on look/reconnect/cron. Stored coarse anchor service-private; default10min, purpose untrusted.",
+      "notes": "One trip after rest/home, no new trip on look/reconnect/cron. Stored coarse anchor service-private; default45min, purpose untrusted.",
       "implementationScope": "baseline or round2 acceptance target, not implementation receipt"
     },
     {
@@ -6199,7 +6199,7 @@
         "scene_offers"
       ],
       "wire": null,
-      "notes": "Safe discovery only, postal hold8/hard8min, estimate not measured SLA.",
+      "notes": "Safe discovery only, postal hold8/idle8min/hard40min, estimate not measured SLA.",
       "implementationScope": "baseline or round2 acceptance target, not implementation receipt"
     },
     {
