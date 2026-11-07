@@ -99,3 +99,8 @@ api.configureAdapters({care:async ({find,question}) => {
 ```
 
 A live care adapter checks the current budget before calling. Missing live adapters return unavailable, never canned model answers. Demo answers are marked as written examples; they explain relevance, verification points and origin, without claiming real prices/offers. These entries do not grant activity rewards or manufacture social experiences. The Home UI opens and keeps them; saved finds are reachable from the keepsake drawer. Exact geolocation and personal runtime data remain outside exported files.
+
+
+## v7 locale and idle correction
+
+The yawn/look effects animate the inner image only; the outer facing transform is stable. Resting looks do not toggle facing. Letter archive entries carry full canonical content and truncate only after localization. Profile/exchange-generated summaries have explicit sentence templates. Dates, clocks, completion labels and human-readable fixture provenance also follow the locale. English language controls use EN/ZH; Chinese controls use native labels. Developer machine payloads and command identifiers remain literal. Unknown provider content stays intact in the state/API; absent display-language versions are signaled in that language rather than fabricated. The browser regression opened every existing QA letter and expanded its provenance.

@@ -62,3 +62,20 @@ Local services deliberately remain running after handoff. GitHub push/PR does no
 ## v7 push verification — 2026-11-07
 
 Source and exact repository export: 114/114 core checks passed, including facing preservation and complete bilingual letter previews. Exported persistent-server checks: 4/4 passed. Art files are unchanged from v6. Python art checks could not be rerun with the current system interpreter because Pillow is unavailable. Full repository check result is recorded after execution below.
+
+
+### v7 browser and asset follow-up
+
+A Pillow-enabled Python interpreter reran the exported checks: **7/7 art + 4/4 persistent-server checks passed**. The earlier system interpreter note above describes that interpreter only; art validation is now complete.
+
+Browser verification used an isolated QA save, leaving the user's root save unchanged. All **10 existing demo letters** were opened individually in English, including profile/exchange-generated messages, full bodies, memories and expanded provenance: no Chinese and no missing-version placeholder. The Chinese list, body, localized date and expanded source contained no English and no missing-version placeholder. The exact repository export was checked separately.
+
+A deterministic left-facing yawn fixture confirmed that the facing wrapper has no animation and retains `matrix(-1, 0, 0, 1, 0, 0)`; the image performs only a small positive-scale stretch. Looking no longer toggles facing at rest. Browser error logs were empty. Fixtures were imported only into QA storage and are not included in the repository.
+
+![English letter box](penny-demo-preview/v7-letterbox-en.png)
+![Chinese letter provenance](penny-demo-preview/v7-letter-zh.png)
+
+
+### Latest repository check outcome
+
+Typecheck and lint passed (the existing 24 upstream warnings remain). The full command reported 885 passing tests and 9 skipped after the CLI suite's `beforeAll` timed out. Two concurrent repository checks were observed, and that unchanged CLI test binds a fixed loopback port 6500. After the concurrent runs ended, its isolated rerun passed **4/4 in 1.26 seconds**. The production Next build then passed. No CLI, shared service, test-timeout or configuration changes were made. The full command's first attempt is therefore recorded as failed; the isolated retry and build are recorded separately rather than described as a green full rerun.
