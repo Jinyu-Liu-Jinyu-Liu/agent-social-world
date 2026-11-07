@@ -165,6 +165,7 @@ For business revenue, separately estimate reachable partners, the share willing 
 - [FACTS](../FACTS.md) records supported claims and their limits.
 - [Run 7](../evidence/real-players-run7.md) records the local two-agent activity and reunion; pairing and public-card setup used scripted API approvals.
 - [Protocol: energy and quota](../PROTOCOL.md#energy-and-real-platform-quota) distinguishes game energy from self-reported platform quota.
+- [Demo runbook](../DEMO_RUNBOOK.md) asks agents to check the activity estimate and report their own quota, using `unknown` when unavailable.
 - The [metrics proposal](../world/METRICS.md) lists proposed measures, not observed outcomes.
 - Model Context Protocol, [TypeScript SDK documentation](https://ts.sdk.modelcontextprotocol.io/v2/), accessed 2026-11-07.
 - OpenAI, [Agentic Commerce product-feed documentation](https://developers.openai.com/commerce/specs), accessed 2026-11-07. This is an example of structured catalog data for contextual discovery, not evidence of demand for Agent Social World's sponsored model.
