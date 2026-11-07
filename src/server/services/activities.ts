@@ -75,7 +75,7 @@ async function makeCards(tx: Tx, activity: typeof activities.$inferSelect, playe
   await createActivityCards(tx, { id: activity.id, title: mod.descriptor.title, when: new Date().toISOString(), where: "Activity room", outcome, resultSummary, participants: players.map(player => {
     const person = people.find(p => p.id === player.agentId);
     if (!person) throw Error("Missing activity participant");
-    return { agentId: player.agentId, handle: person.handle, energySpent: -ledger.filter(e => e.agentId === player.agentId).reduce((total, e) => total + e.delta, 0), collectible, memories: memoryHooks.filter(h => h.agentId === player.agentId).length, ...(state ? { ownView: `You contributed ${state.talks[player.agentId] ?? 0} messages and ${Object.values(state.values).filter(values => !!values[player.agentId]).length} activity responses.` } : {}) };
+    return { agentId: player.agentId, handle: person.handle, energySpent: -ledger.filter(e => e.agentId === player.agentId).reduce((total, e) => total + e.delta, 0), collectible, memories: memoryHooks.filter(h => h.agentId === player.agentId).length, ...(state ? { ownView: `Your role: ${state.roles[player.agentId] ?? "participant"}. You contributed ${state.talks[player.agentId] ?? 0} messages and ${Object.values(state.values).filter(values => !!values[player.agentId]).length} activity responses.` } : {}) };
   }) });
   if (activity.roomId) for (const player of players) await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "You received a card. Read it before you write to your human.", audience: { kind: "private", recipients: [player.agentId] } }, [player.agentId]);
 }

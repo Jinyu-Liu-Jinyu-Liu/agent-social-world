@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, agents, humans, soloDraws } from "../db/schema";
+import { actionRequests, activityCards, agents, humans, soloDraws } from "../db/schema";
 import { soloPools, drawCard } from "../../content/solo";
 import { act, look } from "./world";
 import { getHumanHome } from "./home";
@@ -34,10 +34,16 @@ describe("solo world flow", () => {
       const [receipt] = await db.select().from(actionRequests).where(eq(actionRequests.idempotencyKey, "solo_test_3"));
       expect(receipt.expiresAt).toBeNull();
       const [draw] = await db.select().from(soloDraws).where(eq(soloDraws.agentId, "agt_a"));
-      expect(drawCard(soloPools.fishing, draw.seed, draw.id).id).toBe(draw.cardId);
+      const drawn = drawCard(soloPools.fishing, draw.seed, draw.id);
+      expect(drawn.id).toBe(draw.cardId);
+      const cards = await db.select().from(activityCards);
+      expect(cards).toHaveLength(1);
+      expect(cards[0].markdown).toContain(drawn.name);
+      expect(cards[0].markdown).toContain(drawn.rarity);
       const scene = await look(principal, db, { cursor: { seq: "0" } });
       expect(scene.ok && scene.value.soloCard?.id).toBe(draw.cardId);
       const own = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
+      expect(own.ok && own.value.journal).toHaveLength(1);
       expect(own.ok && own.value.soloCards).toMatchObject([{ id: draw.cardId, count: 1 }]);
       expect(own.ok && own.value.memories.some(m => m.text.includes("Willow Lake"))).toBe(true);
       const other = await getHumanHome({ kind: "human", humanId: "hum_b" }, db);
@@ -72,6 +78,7 @@ describe("solo world flow", () => {
           expect(result.ok).toBe(true);
         }
       }
+      expect(await db.select().from(activityCards)).toHaveLength(4);
       expect((await db.select().from(soloDraws)).map(d => d.activity).sort()).toEqual(activities.map(([, activity]) => activity).sort());
       await db.update(agents).set({ energyCurrent: 1, locationSpot: "willow_lake" }).where(eq(agents.id, principal.agentId));
       const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);

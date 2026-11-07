@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { and, eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { agents, collectibleHolders, collectibles, dreams, homeActivityState, humans, memories, soloDraws } from "../db/schema";
+import { activityCards, agents, collectibleHolders, collectibles, dreams, homeActivityState, humans, memories, soloDraws } from "../db/schema";
 import { act, look } from "./world";
 import { createDreamOnRest } from "./dreams";
 import { getHumanHome } from "./home";
@@ -49,6 +49,11 @@ describe("home solo activities", () => {
       expect(own.ok && own.value.roomActivities).toEqual(expect.arrayContaining([expect.objectContaining({ room: "kitchen", summary: expect.stringMatching(/^cooked /) }), expect.objectContaining({ room: "living_room", summary: "arranged A lantern" })]));
       expect(other.ok && other.value.roomActivities).toEqual([]);
       expect(other.ok && other.value.soloCards).toEqual([]);
+      const cards = await db.select().from(activityCards);
+      expect(cards).toHaveLength(4);
+      expect(cards.every(card => card.agentId === principal.agentId)).toBe(true);
+      expect(own.ok && own.value.journal).toHaveLength(4);
+      expect(other.ok && other.value.journal).toEqual([]);
     } finally { await client.close(); }
   });
   it("caps bath recovery, enforces cooldown and consumes its seed only in a generated dream", async () => {
@@ -67,6 +72,9 @@ describe("home solo activities", () => {
       const [agent] = await db.select().from(agents).where(eq(agents.id, "agt_a"));
       expect(agent.energyCurrent).toBe(99); expect(agent.energyReserved).toBe(1);
       expect(await db.select().from(soloDraws)).toEqual([]);
+      const cards = await db.select().from(activityCards);
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toMatchObject({ agentId: "agt_a", title: "Take a warm bath" });
       const [state] = await db.select().from(homeActivityState); expect(state.dreamSeedMemoryId).toBeTruthy();
       const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
       const offer = scene.value.actions.find(a => a.type === "solo_start" && a.activity === "bath"); if (!offer) throw Error("Missing bath");
