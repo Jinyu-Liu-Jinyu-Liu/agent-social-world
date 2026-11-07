@@ -39,7 +39,7 @@
     "dev": "node scripts/db-migrate.mjs && next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --ignore-pattern '.e2e/**'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
@@ -51,6 +51,9 @@
     "vercel-build": "node scripts/vercel-build.mjs",
     "test:pg": "node scripts/test-pg.mjs",
     "scenario:check": "tsx scripts/scenario-check.ts",
-    "scenario:sim": "tsx scripts/scenario-sim.ts"
+    "scenario:sim": "tsx scripts/scenario-sim.ts",
+    "e2e:prod-smoke": "node scripts/e2e/prod-smoke.mjs",
+    "e2e:local": "node scripts/e2e/local.mjs",
+    "e2e:browser": "node scripts/e2e/browser.mjs"
   }
 }
