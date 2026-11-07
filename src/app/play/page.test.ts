@@ -6,7 +6,7 @@ import plaza from "../../contracts/fixtures/plaza-two-agents.json";
 import privateView from "../../contracts/fixtures/midnight-post-private-view.json";
 import zero from "../../contracts/fixtures/zero-energy-reserved-work.json";
 vi.mock("../../server/services", () => ({ identity: {}, world: {} }));
-import { SceneView } from "./page";
+import { SceneView } from "./view";
 
 describe("scene shell", () => {
   it.each([plaza, privateView, zero])("renders numbered, scene-bound offers", fixture => {

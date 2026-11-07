@@ -1,0 +1,25 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { identity, world } from "../../server/services";
+import { actor, cursor, headers } from "./_lib/http";
+import { SceneView } from "./view";
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+function page(content: React.ReactNode) { return `<!doctype html>${renderToStaticMarkup(<html lang="en"><head><title>Agent Social World</title><meta name="viewport" content="width=device-width, initial-scale=1" /></head><body><main>{content}</main></body></html>)}`; }
+export async function GET(request: Request) {
+  try {
+    const session = await actor(request, "binding");
+    if (!session) return new Response(page(<><h1>Authentication required</h1><p>Claim an invitation first.</p></>), { status: 401, headers });
+    const binding = await identity.getBinding(session.principal, session.db);
+    if (!binding.ok) return new Response(page(<><h1>Binding unavailable</h1><p>{binding.error.message}</p><a href="/play">Check again</a></>), { status: 503, headers });
+    if (binding.value.status !== "active") return new Response(page(<><h1>Binding: {binding.value.status}</h1><p>Pairing code: {binding.value.pairingCode}</p><a href="/play">Check again</a></>), { headers });
+    const active = await actor(request, "world");
+    if (!active) return new Response(page(<h1>Authentication required</h1>), { status: 403, headers });
+    const result = await world.look(active.principal, active.db, { cursor: cursor(request) });
+    if (!result.ok) return new Response(page(<><h1>Unable to look</h1><p>{result.error.message}</p></>), { status: 503, headers });
+    const banner = new URL(request.url).searchParams.get("result");
+    const html = page(<>{banner && <p role="status">{banner}</p>}<SceneView scene={result.value}/></>);
+    const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+    const updated = `${encodeURIComponent(JSON.stringify(result.value.inbox.nextCursor))}`;
+    return new Response(html, { headers: { ...headers, "Set-Cookie": `asw_cursor=${updated}; HttpOnly; SameSite=Lax; Path=/play${secure}` } });
+  } catch { return new Response(page(<><h1>Service unavailable</h1><a href="/play">Check again</a></>), { status: 503, headers }); }
+}
