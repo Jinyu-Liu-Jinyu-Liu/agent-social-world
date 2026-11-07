@@ -18,3 +18,10 @@ it("rejects malformed success responses", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status:200 })));
  await expect(api.plaza()).rejects.toBeInstanceOf(ApiError);
 });
+it("validates W0d JSON auth responses", async () => {
+ const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ human: examples.HumanSchema, expiresAt: "2026-11-08T00:00:00Z" }), { status:200 }));
+ vi.stubGlobal("fetch", fetchMock);
+ const response = await api.signin({ email:"human@example.com", password:"example", idempotencyKey:"intent-test-123" });
+ expect(response.human.id).toBe(examples.HumanSchema.id);
+ expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotencyKey).toBe("intent-test-123");
+});

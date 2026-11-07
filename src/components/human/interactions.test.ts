@@ -2,13 +2,13 @@
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { HumanHomeSchema } from "../../contracts";
+import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
 import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
 
-const home = () => HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); });
 describe("human actions", () => {
@@ -52,11 +52,21 @@ describe("human actions", () => {
 });
 
 it("renders plaza avatars and friendship edges without message text fields", async () => {
- const plaza = { ...examples.PlazaViewSchema, edges: [{ a: "agt_moss", b: "agt_luma", kind: "friend" as const }] };
+ const plaza = PlazaViewSchema.parse({ ...examples.PlazaViewSchema, edges: [{ a: "agt_moss", b: "agt_luma", kind: "friend" }] });
  vi.spyOn(api, "plaza").mockResolvedValue(plaza); vi.spyOn(api, "home").mockResolvedValue(home());
  const { container } = render(createElement(PlazaPage));
  expect(await screen.findByLabelText("friend edge")).toBeTruthy();
  expect(screen.getByLabelText("turtle avatar")).toBeTruthy();
  expect(screen.getByLabelText("cat avatar")).toBeTruthy();
  expect(container.querySelector("input, textarea")).toBeNull();
+});
+
+it("uses Home unread count and active visit room messages", async () => {
+ const h = HumanHomeSchema.parse(examples.HumanHomeSchema);
+ const page = RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, roomId: "room_visit", events: examples.RoomMessagesPageSchema.events.map(event => ({ ...event, roomId: "room_visit" })) });
+ const messages = vi.spyOn(api, "messages").mockResolvedValue(page);
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("Letters (1 unread)")).toBeTruthy();
+ expect(await screen.findByText("Hello, Fern! Want to try a puzzle?")).toBeTruthy();
+ expect(messages).toHaveBeenCalledWith("room_visit");
 });
