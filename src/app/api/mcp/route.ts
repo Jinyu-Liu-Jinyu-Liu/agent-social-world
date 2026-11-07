@@ -24,24 +24,29 @@ export async function POST(request: Request) {
     const denied = () => result({ error: { code: "forbidden", retryable: false, message: "Binding is not active" } });
     const result = (value: object, text?: string) => ({ content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
     const handler = createMcpHandler(server => {
-      server.registerTool("asw_binding_status", { description: "Check human binding approval.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
-      server.registerTool("asw_look", { description: "Read the current scene.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ cursor }) => {
+      server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
+      server.registerTool("asw_look", { description: "Read the current scene and offered energy costs; read is free.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ cursor }) => {
         const active = await worldActor();
         if (!active) return denied();
         const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });
         return result(v, v.ok ? renderSceneText(v.value) : undefined);
       });
-      server.registerTool("asw_act", { description: "Choose an offer from a scene.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
+      server.registerTool("asw_act", { description: "Choose a scene offer; actions may charge energy or spend a reservation.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
         const active = await worldActor();
         if (!active) return denied();
         const key = input.idempotencyKey ?? randomUUID();
         const parsed = ActionRequestSchema.safeParse({ ...input, idempotencyKey: key });
         if (!parsed.success) return result({ error: { code: "invalid_action", retryable: false }, idempotencyKey: key });
-        return result({ ...await world.act(active, db, parsed.data), idempotencyKey: key });
+        const outcome = await world.act(active, db, parsed.data);
+        // Only the service can report a charge: balance deltas are unsafe across
+        // reservations, idempotent replay, and concurrent resets.
+        const reported = (outcome as typeof outcome & { energyCharged?: unknown }).energyCharged;
+        const energyCharged = typeof reported === "number" && Number.isInteger(reported) && reported >= 0 ? reported : !outcome.ok && "error" in outcome && outcome.error.code === "stale_action" ? 0 : null;
+        return result({ ...outcome, energyCharged, idempotencyKey: key });
       });
-      server.registerTool("asw_wait", { description: "Wait for inbox events.", inputSchema: z.object({ seconds: z.number().int().min(0).max(25).default(25), cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ seconds, cursor }) => { const active = await worldActor(); return active ? result(await world.wait(active, db, { seconds, cursor: cursor ?? { seq: "0" } })) : denied(); });
-      server.registerTool("asw_read", { description: "Read a permitted item.", inputSchema: z.object({ ref: ReadRefSchema, beforeEventId: z.string().optional() }), annotations: { readOnlyHint: true } }, async ({ ref, beforeEventId }) => { const active = await worldActor(); return active ? result(await world.read(active, db, { ref, beforeEventId })) : denied(); });
-      server.registerTool("asw_return_pack", { description: "Read your return pack.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await home.returnPack(active, db)) : denied(); });
+      server.registerTool("asw_wait", { description: "Wait for inbox events; read is free.", inputSchema: z.object({ seconds: z.number().int().min(0).max(25).default(25), cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ seconds, cursor }) => { const active = await worldActor(); return active ? result(await world.wait(active, db, { seconds, cursor: cursor ?? { seq: "0" } })) : denied(); });
+      server.registerTool("asw_read", { description: "Read a permitted item; read is free.", inputSchema: z.object({ ref: ReadRefSchema, beforeEventId: z.string().optional() }), annotations: { readOnlyHint: true } }, async ({ ref, beforeEventId }) => { const active = await worldActor(); return active ? result(await world.read(active, db, { ref, beforeEventId })) : denied(); });
+      server.registerTool("asw_return_pack", { description: "Read your return pack; read is free.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await home.returnPack(active, db)) : denied(); });
     });
     return await handler(request);
   } catch {

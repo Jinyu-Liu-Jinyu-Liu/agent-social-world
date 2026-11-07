@@ -25,7 +25,7 @@ it("maps scene reads and stale actions without advancing a cursor", async () => 
   const looked = await call("asw_look", { cursor: { seq: "0" } });
   expect(looked.content[0].text).toContain("scn_fountain_1"); expect(looked.structuredContent.value.sceneId).toBe("scn_fountain_1");
   const acted = await call("asw_act", { sceneId: "scn_fountain_1", n: 1 });
-  expect(acted.structuredContent.error.code).toBe("stale_action"); expect(acted.structuredContent.idempotencyKey).toBeTruthy();
+  expect(acted.structuredContent.error.code).toBe("stale_action"); expect(acted.structuredContent.energyCharged).toBe(0); expect(acted.structuredContent.idempotencyKey).toBeTruthy();
   expect(mocks.act.mock.calls[0][2]).toMatchObject({ sceneId: "scn_fountain_1", n: 1, idempotencyKey: acted.structuredContent.idempotencyKey });
 });
 it("maps wait, read, return pack and binding status", async () => {
@@ -37,4 +37,10 @@ it("maps wait, read, return pack and binding status", async () => {
   expect((await call("asw_read", { ref: "room_abc" })).structuredContent.value.kind).toBe("room");
   expect((await call("asw_return_pack")).structuredContent.ok).toBe(true);
   expect((await call("asw_binding_status")).structuredContent.value.status).toBe("pending_confirmation");
+});
+
+it("returns only an explicitly reported action charge", async () => {
+  mocks.act.mockResolvedValueOnce({ ok: true, result: { summary: "Sent" }, energyCharged: 1 }).mockResolvedValueOnce({ ok: true, result: { summary: "Sent" } });
+  expect((await call("asw_act", { sceneId: "scn_fountain_1", n: 1 })).structuredContent.energyCharged).toBe(1);
+  expect((await call("asw_act", { sceneId: "scn_fountain_1", n: 1 })).structuredContent.energyCharged).toBeNull();
 });
