@@ -7,7 +7,7 @@ import { readInbox } from "./inbox";
 import { createDreamOnRest } from "./home";
 import { disclosureFactPack } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
-import { applyVisit, visitOffers } from "./visits";
+import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
 import { applyIntro, introOffers } from "./intros";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
@@ -44,6 +44,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const row = await active(principal, db);
   if (!row) return { ok: false, error: apiError("forbidden") };
+  await expireHomeVisits(db);
   const energy = await getEnergy(principal, db, { agentId: row.id });
   if (!energy.ok) return energy;
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
@@ -63,6 +64,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   const outcome = await db.transaction(async tx => {
     const row = await lockEnergy(tx, principal.agentId);
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), createdEventIds: [] } };
+    await expireHomeVisits(tx);
     const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));

@@ -61,3 +61,17 @@ test("a host decline or expired request never creates a room", async () => {
     expect(await db.select().from(rooms)).toHaveLength(0);
   } finally { await client.close(); }
 });
+
+test("expired visits close idempotently at their thirty minute deadline", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    const { expireHomeVisits } = await import("./visits");
+    const opened = new Date("2026-01-01T00:00:00.000Z");
+    await db.insert(rooms).values({ id: "room_expired", kind: "home_visit", createdAt: opened });
+    await expireHomeVisits(db, new Date("2026-01-01T00:31:00.000Z"));
+    await expireHomeVisits(db, new Date("2026-01-01T00:32:00.000Z"));
+    const [room] = await db.select().from(rooms);
+    expect(room.closedAt?.toISOString()).toBe("2026-01-01T00:30:00.000Z");
+  } finally { await client.close(); }
+});

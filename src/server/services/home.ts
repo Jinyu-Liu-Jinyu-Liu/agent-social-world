@@ -6,7 +6,7 @@ import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
 import { disclosureFactPack } from "./disclosure";
-import { canVisit } from "./visits";
+import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
 import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
@@ -17,6 +17,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const human = await getHuman(principal, db);
   if (!human.ok) return human;
+  await expireHomeVisits(db);
   const rows = await db.select().from(agents).where(eq(agents.ownerId, principal.humanId));
   const ids = rows.map(row => row.id);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
@@ -195,6 +196,7 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
   if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
   const hash = createHash("sha256").update(JSON.stringify(["human_message", input.roomId, input.text])).digest("hex");
   return db.transaction(async tx => {
+    await expireHomeVisits(tx);
     const [room] = await tx.select().from(rooms).where(eq(rooms.id, input.roomId)).for("update");
     const [member] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
     if (!room || !member || member.leftAt || !["home_visit", "group4"].includes(room.kind)) return { ok: false, error: apiError("forbidden") };

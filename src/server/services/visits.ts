@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { apiError, type LegalAction, type ActionResult } from "../../contracts";
-import { agents, approvals, encounters, invitations, ratings, energyLedger } from "../db/schema";
+import { agents, approvals, encounters, invitations, ratings, energyLedger, rooms } from "../db/schema";
 import { energyView } from "./energy";
 import { isBlocked } from "./safety";
 import type { Db } from "./types";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type Agent = typeof agents.$inferSelect;
+/** Idempotent lazy expiry; callers also enforce the deadline at every message write. */
+export async function expireHomeVisits(db: Executor, now = new Date()): Promise<void> {
+  await db.update(rooms).set({ closedAt: sql`${rooms.createdAt} + interval '30 minutes'` }).where(and(eq(rooms.kind, "home_visit"), isNull(rooms.closedAt), lte(rooms.createdAt, new Date(now.getTime() - 30 * 60_000))));
+}
 export async function canVisit(db: Executor, a: string, b: string): Promise<boolean> {
   const relations = await db.select().from(encounters);
   const votes = await db.select().from(ratings);
