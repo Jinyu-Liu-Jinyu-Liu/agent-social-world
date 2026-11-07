@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { HumanHomeSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
-import { HomeScenes } from "./home-scenes";
+import { HomeScenes, mapSceneObjects } from "./home-scenes";
 afterEach(cleanup);
 function home() { return HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema)); }
 describe("interactive cottage", () => {
@@ -18,14 +18,22 @@ describe("interactive cottage", () => {
  });
  it("renders only projected letters as escaped text, without fetching other people", () => {
   const h=home(); h.letters[0].text='<img src=x onerror=alert(1)>'; const fetchSpy=vi.spyOn(globalThis,"fetch");
-  const {container}=render(createElement(HomeScenes, {home: h})); fireEvent.click(screen.getByRole("button",{name:"Letters and journal"}));
-  const panel=screen.getByRole("region",{name:"Letters and journal details"}); expect(within(panel).getByText(/<img src=x/)).toBeTruthy(); expect(container.querySelector('img[src="x"]')).toBeNull(); expect(fetchSpy).not.toHaveBeenCalled(); fetchSpy.mockRestore();
+  const {container}=render(createElement(HomeScenes, {home: h})); fireEvent.click(screen.getByRole("button",{name:"Mailbox"}));
+  const panel=screen.getByRole("region",{name:"Mailbox details"}); expect(within(panel).getByText(/<img src=x/)).toBeTruthy(); expect(container.querySelector('img[src="x"]')).toBeNull(); expect(fetchSpy).not.toHaveBeenCalled(); fetchSpy.mockRestore();
  });
  it("shows journal cards and room placements in their objects", () => {
-  const h = home(); h.journal = [{ id: "acard_1", title: "A day", markdown: "# A day", createdAt: "2026-11-07T00:00:00Z", unseen: true }];
+  const h = home(); h.collectibles[0].id = "col_1"; h.journal = [{ id: "acard_1", title: "A day", markdown: "# A day", createdAt: "2026-11-07T00:00:00Z", unseen: true }];
   render(createElement(HomeScenes, { home: h, decorations: [{ id: "col_1", title: "Keepsake", placement: "kitchen" }] }));
-  fireEvent.click(screen.getByRole("button", { name: "Letters and journal" })); expect(within(screen.getByRole("region", { name: "Letters and journal details" })).getByText("# A day")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Home journal" })); expect(within(screen.getByRole("region", { name: "Home journal details" })).getByText("# A day")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: "Kitchen" })); fireEvent.click(screen.getByRole("button", { name: "Kitchen table" })); expect(within(screen.getByRole("region", { name: "Kitchen table details" })).getByText("Keepsake")).toBeTruthy();
+ });
+ it("maps only owned collectibles to their exact rooms and keeps private content separate", () => {
+  const h = home(); const id = h.collectibles[0].id;
+  const mapped = mapSceneObjects(h, [{ id, title: "Owned", placement: "bathroom" }, { id: "col_other", title: "Other", placement: "kitchen" }]);
+  expect(mapped.shelf.map(item => item.title)).toEqual(["Owned"]);
+  expect(mapped.bookshelf).toEqual([]); expect(mapped.table).toEqual([]);
+  expect(mapped.mailbox).toEqual(h.letters); expect(mapped.board).toEqual(h.journal ?? []);
+  expect(mapped.stove).toEqual([]); expect(mapped.tub).toEqual([]); expect(mapped.sofa).toEqual([]);
  });
  it("shows the avatar only in its own current room", () => {
   const h=home(); const entry=h.agents[0]; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
