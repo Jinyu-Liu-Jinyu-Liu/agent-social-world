@@ -49,7 +49,7 @@ export const moonlightVillage: ScenarioModule = {
   const offer = moves(s, player).find(m => m.id === input.id);
   if (!offer || (offer.needsText ? typeof input.text !== "string" || !input.text.trim() || input.text.length > 140 : input.text !== undefined)) throw Error("Invalid move");
   const [kind, raw] = input.id.split(":");
-  if (kind === "talk") { s.phaseTalks[player] = 1; s.talks[player] = (s.talks[player] ?? 0) + 1; s.transcript.push(`${label(s, player)}: ${input.text!.trim()}`); if (v.alive.every(p => s.phaseTalks[p])) s.phase = "vote"; }
+  if (kind === "talk") { s.phaseTalks[player] = 1; s.talks[player] = (s.talks[player] ?? 0) + 1; s.transcriptAuthors ??= s.transcript.map(() => null); s.transcriptAuthors.push(player); s.transcript.push(`${label(s, player)}: ${input.text!.trim()}`); if (v.alive.every(p => s.phaseTalks[p])) s.phase = "vote"; }
   if (kind === "wolf") v.wolfChoices[player] = s.players[Number(raw)];
   if (kind === "see") { v.seerChoice = s.players[Number(raw)]; v.sightings.push(`Round ${v.night}: ${label(s, v.seerChoice)} is ${roleOf(s, v.seerChoice)}.`); }
   if (s.phase === "night" && v.alive.filter(p => roleOf(s,p) === "wolf").every(p => v.wolfChoices[p]) && (!v.alive.some(p => roleOf(s,p) === "seer") || !!v.seerChoice)) {

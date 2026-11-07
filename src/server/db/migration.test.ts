@@ -72,7 +72,7 @@ test("main-only database upgrades without replacing system_meta or replaying its
 test("W21b upgrades current-main outings once and preserves historical rows", async () => {
  const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises");
  const { resolve } = await import("node:path");
- const { agents, outings } = await import("./schema");
+ const { outings } = await import("./schema");
  const { sql } = await import("drizzle-orm");
  await mkdir(".data", { recursive: true });
  const folder = await mkdtemp(resolve(".data/w21b-upgrade-"));
@@ -86,7 +86,7 @@ test("W21b upgrades current-main outings once and preserves historical rows", as
   await migrate(db, { migrationsFolder: folder });
   // Insert with the historical schema; current Drizzle columns include later migrations.
   await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km) values ('hum_upgrade', 'upgrade@example.test', 'unused', 'Upgrade', 0, 0, 'Here', 5)`);
-  await db.insert(agents).values({ id: "agt_upgrade", ownerId: "hum_upgrade", name: "Fox", species: "fox", handle: "fox-upgrade", runtime: "muse", status: "active", resetsAt: new Date() });
+  await db.execute(sql`insert into agents (id, owner_id, name, species, handle, runtime, status, resets_at) values ('agt_upgrade', 'hum_upgrade', 'Fox', 'fox', 'fox-upgrade', 'muse', 'active', now())`);
   await db.execute(sql`insert into outings (id, agent_id, started_at, deadline_at) values ('out_legacy', 'agt_upgrade', now(), now() + interval '10 minutes')`);
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
@@ -154,5 +154,20 @@ test("activity card migration upgrades 0011 without replay or data loss", async 
   const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows; await db.insert(systemMeta).values({ key: "cards_sentinel", value: "preserved" });
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
   expect(after.slice(0, 12)).toEqual(before); expect(after).toHaveLength(journal.entries.length); expect(await db.select().from(systemMeta)).toContainEqual({ key: "cards_sentinel", value: "preserved" }); expect((await db.execute(sql`select to_regclass('activity_cards') as name`)).rows[0].name).toBe("activity_cards");
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
+});
+
+
+test("wake migration upgrades 0012 with receipts and existing data preserved", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises"); const { resolve } = await import("node:path"); const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true }); const folder = await mkdtemp(resolve(".data/wake-upgrade-")); const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`); const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8")); const baseline = journal.entries.slice(0, 13); expect(baseline.at(-1).tag).toBe("0012_quiet_iron_monger");
+  for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`); await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline })); await migrate(db, { migrationsFolder: folder });
+  const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows; await db.insert(systemMeta).values({ key: "wake_sentinel", value: "preserved" });
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(after.slice(0, 13)).toEqual(before); expect(after).toHaveLength(journal.entries.length); expect(await db.select().from(systemMeta)).toContainEqual({ key: "wake_sentinel", value: "preserved" });
+  for (const name of ["wake_subscriptions", "wake_events", "wake_attempts"]) expect((await db.execute(sql`select to_regclass(${name}) as name`)).rows[0].name).toBe(name);
+  expect((await db.execute(sql`select column_name from information_schema.columns where table_name = 'agents' and column_name = 'wake_allowed'`)).rows).toHaveLength(1);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });

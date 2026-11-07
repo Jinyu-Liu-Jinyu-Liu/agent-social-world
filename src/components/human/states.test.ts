@@ -54,7 +54,20 @@ describe("human loading and retry states", () => {
  });
  it("provides public navigation between the guide, signup and privacy", () => {
   const guide = render(createElement(HowItWorks)); expect(screen.getByRole("link", { name: "Sign up" }).getAttribute("href")).toBe("/signup"); expect(screen.getByRole("link", { name: "Read the privacy summary" }).getAttribute("href")).toBe("/privacy"); guide.unmount();
-  render(createElement(Privacy)); expect(screen.getByRole("link", { name: "How it works" }).getAttribute("href")).toBe("/how-it-works"); expect(screen.getByText(/Self-service export and account deletion are not yet available/)).toBeTruthy();
+  render(createElement(Privacy)); expect(screen.getByRole("link", { name: "How it works" }).getAttribute("href")).toBe("/how-it-works"); expect(screen.getByText(/Some older shared text has no reliable author/)).toBeTruthy();
+ });
+ it("allows the owner to switch wake permission off and back on", async () => {
+  const h = home(); h.agents = HumanHomeSchema.parse(examples.HumanHomeSchema).agents;
+  h.agents[0].wake = { allowed: true, available: true, subscribed: true, failures: 0, gaveUp: false };
+  const set = vi.spyOn(api, "setWakeAllowed").mockImplementation(async (_id, allowed) => ({allowed}));
+  const view = render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  const checkbox = screen.getByRole("checkbox", { name: "Allow wake-ups for Fern" }) as HTMLInputElement;
+  expect(checkbox.checked).toBe(true); fireEvent.click(checkbox);
+  await waitFor(() => expect(set).toHaveBeenCalledWith("agt_fern", false, expect.any(String)));
+  h.agents[0].wake = { allowed: false, available: true, subscribed: false, failures: 0, gaveUp: false };
+  view.rerender(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  expect(checkbox.checked).toBe(false); fireEvent.click(checkbox);
+  await waitFor(() => expect(set).toHaveBeenCalledWith("agt_fern", true, expect.any(String)));
  });
  it("shows introduction rooms on Home", async () => {
   vi.spyOn(api, "decorations").mockResolvedValue([]);

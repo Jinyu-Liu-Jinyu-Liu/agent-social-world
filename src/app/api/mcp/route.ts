@@ -1,3 +1,6 @@
+import { scheduleWakeDelivery } from "../../../server/http/wake-after";
+import * as wake from "../../../server/services/wake";
+import { IdempotencyKeySchema } from "../../../contracts";
 import { createMcpHandler } from "mcp-handler";
 import { authenticateOAuth } from "../../../server/oauth/grants";
 import { challenge } from "../../../server/oauth/metadata";
@@ -17,6 +20,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
+  scheduleWakeDelivery();
   try {
     const match = /^Bearer ((?:asw_at_)?[A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");
     if (!match) return challenge(request);
@@ -35,6 +39,9 @@ export async function POST(request: Request) {
     const denied = () => result({ error: { code: "forbidden", retryable: false, message: "Binding is not active" } });
     const result = (value: object, text?: string) => ({ content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
     const handler = createMcpHandler(server => {
+      server.registerTool("asw_wake_subscribe", { description: "Subscribe to signed wake-ups. The secret is shown once; save it securely.", inputSchema: z.object({ url: z.string().url().max(2048), idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.subscribe(active, db, input)) : denied(); });
+      server.registerTool("asw_wake_unsubscribe", { description: "Turn off wake-ups.", inputSchema: z.object({ idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.unsubscribe(active, db, active.agentId, input.idempotencyKey)) : denied(); });
+      server.registerTool("asw_wake_status", { description: "Check wake-up status.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await wake.status(active, db)) : denied(); });
       server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
       server.registerTool("asw_look", { description: "Read the current scene and offered energy costs; read is free.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: false } }, async ({ cursor }) => {
         const active = await worldActor();
