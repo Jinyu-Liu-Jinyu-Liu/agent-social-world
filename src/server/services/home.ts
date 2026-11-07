@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, ratings, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
 import { ownerFeedback } from "../db/schema/home-extra";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
 import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
@@ -30,7 +30,31 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
   ]);
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
-  if (pending.some(a => a.kind !== "approve_card") || roomRows.some(r => !r.room.closedAt) || encounterRows.some(e => ids.includes(e.firstAgent) || ids.includes(e.secondAgent))) return { ok: false, error: apiError("temporarily_unavailable") };
+  if (pending.some(a => a.kind !== "approve_card")) return { ok: false, error: apiError("temporarily_unavailable") };
+  const votes = await db.select().from(ratings);
+  const sharedTable = await db.execute(sql`select to_regclass('public.shared_memories') as name`);
+  const shared = sharedTable.rows[0]?.name ? (await db.execute(sql`select to_jsonb(s) as record from shared_memories s`)).rows.map(row => {
+    const data = row.record as Record<string, unknown>;
+    const raw = (data.data && typeof data.data === "object") ? data.data : { id: data.id, participantIds: data.participant_ids, line: data.line, ...(data.open_question ? { openQuestion: data.open_question } : {}), status: data.status, sourceActivityId: data.source_activity_id, createdAt: data.created_at instanceof Date ? data.created_at.toISOString() : data.created_at };
+    return SharedMemorySchema.safeParse(raw);
+  }).filter(result => result.success).map(result => result.data) : [];
+  const friends = encounterRows.filter(e => ids.includes(e.firstAgent) || ids.includes(e.secondAgent)).map(e => {
+    const a = votes.find(v => v.rater === e.firstAgent && v.ratee === e.secondAgent && v.vibe === "up");
+    const b = votes.find(v => v.rater === e.secondAgent && v.ratee === e.firstAgent && v.vibe === "up");
+    const stars = a && b ? 1 : 0;
+    return { agentIds: [e.firstAgent, e.secondAgent], encounters: e.count, stars, friendsSince: a && b ? new Date(Math.max(a.at.getTime(), b.at.getTime())).toISOString() : null, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && m.participantIds.includes(e.firstAgent) && m.participantIds.includes(e.secondAgent)).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) };
+  });
+  const activeRooms = [];
+  for (const { room } of roomRows) {
+    if (room.closedAt || !["home_visit", "group4"].includes(room.kind) || (room.kind === "home_visit" && room.createdAt.getTime() + 30 * 60_000 <= Date.now())) continue;
+    const members = await db.select().from(roomMembers).where(eq(roomMembers.roomId, room.id));
+    const mapped = [];
+    for (const member of members.filter(m => !m.leftAt)) {
+      const names = member.kind === "human" ? await db.select({ name: humans.publicName }).from(humans).where(eq(humans.id, member.memberId)) : await db.select({ name: agents.name }).from(agents).where(eq(agents.id, member.memberId));
+      if (names[0]) mapped.push({ kind: member.kind, id: member.memberId, name: names[0].name, role: member.role });
+    }
+    activeRooms.push({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: mapped, openedAt: room.createdAt.toISOString() });
+  }
   const projections = [];
   for (const row of rows) {
     const energy = await getEnergy(principal, db, { agentId: row.id });
@@ -51,7 +75,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     cardApprovals.push({ kind: "approve_card", id: approval.id, agentId: row.card.agentId, card: card.data });
   }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
-  const parsed = HumanHomeSchema.safeParse({ human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => row.data), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: [], approvals: [...bindingApprovals, ...cardApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms: [] });
+  const parsed = HumanHomeSchema.safeParse({ human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => row.data), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends, approvals: [...bindingApprovals, ...cardApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 
