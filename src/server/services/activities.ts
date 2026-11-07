@@ -129,7 +129,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     if (moveKind === "talk" && player.messageCount >= mod.descriptor.maxMessagesPerAgent) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const cost = offer.free ? 0 : 1;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
-    if (input.text !== undefined) {
+    if (input.text !== undefined && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
       const detection = detectOutgoing(input.text), bodyHash = createHash("sha256").update(input.text).digest("hex");
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
       if (detection.tier !== "allow") {

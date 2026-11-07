@@ -1,10 +1,11 @@
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema } from "../../contracts";
-import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
 import { energyView } from "./energy";
+import { terminateActivity } from "./activities";
 import { nextLocalMidnight } from "./budget";
 import { notImplemented, type Db, type ServiceResult, type BootstrapPrincipal, type WriteOptions, type HumanSession } from "./types";
 
@@ -198,7 +199,7 @@ export async function revokeAgent(principal: Principal, db: Db, input: { agentId
 async function changeAgentStatus(principal: Principal, db: Db, input: { agentId: string } & WriteOptions, target: "paused" | "active" | "revoked"): Promise<ServiceResult<Agent>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const requestHash = sha(JSON.stringify(["agent_status", input.agentId, target]));
-  return db.transaction(async tx => {
+  const result = await db.transaction(async tx => {
     const [agent] = await tx.select().from(agents).where(eq(agents.id, input.agentId)).for("update");
     if (!agent || agent.ownerId !== principal.humanId) return { ok: false as const, error: apiError("forbidden") };
     const [request] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
@@ -221,6 +222,11 @@ async function changeAgentStatus(principal: Principal, db: Db, input: { agentId:
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;
   });
+  if (result.ok && (target === "paused" || target === "revoked")) {
+    const activeActivities = await db.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, input.agentId), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
+    for (const activity of activeActivities) await terminateActivity(db, activity.id, "partner_unavailable");
+  }
+  return result;
 }
 
 /** Verify only credential hashes; pending credentials are accepted only for binding purpose. */

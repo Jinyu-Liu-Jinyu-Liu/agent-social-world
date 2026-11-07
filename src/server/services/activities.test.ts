@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { activities, activityPlayers, activityResults, agents, humans, invitations, memories } from "../db/schema";
+import { pauseAgent } from "./identity";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { move, readyCheck, start, sweepDeadlines } from "./activities";
 
@@ -65,5 +66,14 @@ test("deadline terminates a started module and releases reservations exactly onc
     expect((record.state as { endReason: string }).endReason).toBe("deadline_expired");
     expect((await db.select().from(agents)).every(agent => agent.energyCurrent === 100 && agent.energyReserved === 0)).toBe(true);
     expect(await db.select().from(activityResults)).toHaveLength(0);
+    await db.insert(invitations).values({ id: "inv_b", fromAgent: "agt_a", toAgent: "agt_b", kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
+    const second = await start(b, db, { type: "midnight-post", invitationId: "inv_b", idempotencyKey: "start_002" });
+    if (!second.ok) throw Error("second start failed");
+    await readyCheck(a, db, { activityId: second.value.id, answer: { ready: "yes" }, idempotencyKey: "ready_a_002" });
+    await readyCheck(b, db, { activityId: second.value.id, answer: { ready: "yes" }, idempotencyKey: "ready_b_002" });
+    expect((await pauseAgent({ kind: "human", humanId: "hum_a" }, db, { agentId: "agt_a", idempotencyKey: "pause_a_002" })).ok).toBe(true);
+    const [cancelled] = await db.select().from(activities).where(eq(activities.id, second.value.id));
+    expect((cancelled.state as { endReason: string }).endReason).toBe("partner_unavailable");
+    expect((await db.select().from(agents)).every(agent => agent.energyReserved === 0)).toBe(true);
   } finally { await client.close(); }
 });
