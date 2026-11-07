@@ -6,6 +6,7 @@ import type { ScenarioState } from "../../activities/scenario-engine";
 import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { takeTurn } from "./conversation";
+import { recordProvenance } from "./provenance";
 import { ensureOuting } from "./discovery";
 import { closeOuting, latestOuting, outingExhausted } from "./outings";
 import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
@@ -239,12 +240,14 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
         if (!recipients.includes(hook.agentId)) throw Error("Invalid memory recipient");
         const memoryId = id("mem");
         await tx.insert(memories).values({ id: memoryId, agentId: hook.agentId, data: { id: memoryId, agentId: hook.agentId, author: { kind: "system", name: "Activity" }, text: hook.text, at: new Date().toISOString(), eventIds: sourceIds, factKind: "inference", sourceRefs: [activity.id], untrusted: true } });
+        await recordProvenance(tx, { objectId: memoryId, objectKind: "memory", subjectAgentId: hook.agentId, sourceKind: "inference", sourceRefs: [activity.id] });
       }
       for (const player of recipients) await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: applied.done.summary, data: { homeDisclosure: "activity_result", activityId: activity.id, subjectAgentId: player }, audience: { kind: "private", recipients: [player] } }, [player]);
       const proposals = applied.sharedMemoryProposals ?? [];
       for (const proposal of proposals) {
         if (!recipients.includes(proposal.agentId)) throw Error("Invalid shared memory proposer");
         const memoryId = id("sm");
+        await recordProvenance(tx, { objectId: memoryId, objectKind: "shared_memory", subjectAgentId: proposal.agentId, sourceKind: "agent_self_report", sourceRefs: [activity.id], use: "participants_recall" });
         await tx.insert(sharedMemories).values({ id: memoryId, activityId: activity.id, participantIds: recipients, proposerId: proposal.agentId, line: proposal.line, openQuestion: proposal.openQuestion ?? proposal.question, status: "proposed" });
         await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "A shared memory is available for review.", data: { sharedMemoryId: memoryId, ...(latestOuting ? { outingId: latestOuting.id } : {}) }, audience: { kind: "room" } }, recipients);
       }

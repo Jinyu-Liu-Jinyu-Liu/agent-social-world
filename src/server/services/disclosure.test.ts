@@ -1,3 +1,4 @@
+import { contentProvenance } from "../db/schema";
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
@@ -34,11 +35,14 @@ test("letter accepts own words but rejects private text and flags PII", async ()
     expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "", idempotencyKey: "letter_empty_1" })).toMatchObject({ ok: false, error: { message: expect.stringContaining("letter text") } });
     expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "Partner secret clue", idempotencyKey: "letter_bad_1" })).toMatchObject({ ok: false, error: { code: "forbidden", message: expect.stringContaining("private") } });
     expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "Email me at hello@example.com", idempotencyKey: "letter_pii_1" })).toMatchObject({ ok: false, error: { code: "relay_reconsider" } });
+    expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: JSON.stringify({ text: "My owner visited the station", sourceRefs: ["evt_1"], factKinds: ["event_fact"] }), idempotencyKey: "letter_upgrade" })).toMatchObject({ ok: false, error: { code: "invalid_action" } });
     const result = await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: JSON.stringify({ text: "I enjoyed spending time with a new friend.", sourceRefs: ["evt_1"], factKinds: ["agent_self_report"] }), idempotencyKey: "letter_good_1" });
     expect(result.ok).toBe(true);
     const saved = await db.select().from(letters); expect(saved).toHaveLength(1);
     expect(JSON.stringify(saved)).not.toContain("Partner secret clue");
     expect(saved[0].data).toMatchObject({ text: "I enjoyed spending time with a new friend.", factKinds: ["agent_self_report"], sourceRefs: ["evt_1"] });
+    const [provenance] = await db.select().from(contentProvenance);
+    expect(provenance).toMatchObject({ objectId: saved[0].id, objectKind: "letter", subjectAgentId: "agt_1", sourceKind: "agent_self_report", sourceRefs: ["evt_1"], worldOrReal: "world", use: "own_home", version: "1" });
     const first = await returnPack(principal, db); expect(first.ok).toBe(true);
     if (first.ok) { expect(first.value.items).toHaveLength(2); expect(JSON.stringify(first.value)).not.toContain("Partner secret clue"); }
     const second = await returnPack(principal, db); expect(second.ok && second.value.items).toEqual(first.ok && first.value.items);

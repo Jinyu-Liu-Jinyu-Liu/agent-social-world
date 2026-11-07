@@ -1,3 +1,4 @@
+import { contentProvenance } from "../db/schema";
 import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -98,6 +99,9 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const [activityRoom] = await db.select().from(rooms).where(eq(rooms.id, record.roomId!));
     expect(activityRoom.closedAt).not.toBeNull();
     expect(await db.select().from(activityResults)).toHaveLength(1);
+    const provenance = await db.select().from(contentProvenance);
+    expect(provenance.filter(p => p.objectKind === "memory")).toHaveLength(2);
+    expect(provenance.every(p => p.worldOrReal === "world" && p.sourceRefs instanceof Array && p.sourceRefs.includes(activityId))).toBe(true);
     expect(await db.select().from(memories)).toHaveLength(2);
     const proposals = await db.select().from(sharedMemories);
     expect(proposals).toHaveLength(2);

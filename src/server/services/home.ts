@@ -1,3 +1,4 @@
+import { recordProvenance } from "./provenance";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { safeDisplayName } from "./display-name";
 import { safeEventIdentity } from "./inbox";
@@ -312,6 +313,7 @@ export async function createDreamOnRest(tx: Parameters<Parameters<Db["transactio
   const id = `drm_${randomUUID()}`;
   const dream = DreamSchema.parse({ id, agentId, author: { kind: "system", name: "Dream" }, text: "Perhaps another shared adventure awaits tomorrow.", label: "suggestion", eventIds: memory.data.eventIds, untrusted: true });
   await tx.insert(dreams).values({ id, agentId, data: dream, createdAt: now });
+  await recordProvenance(tx, { objectId: id, objectKind: "dream", subjectAgentId: agentId, sourceKind: "fiction", sourceRefs: dream.eventIds });
 }
 
 /** Host closes an existing home visit; replay cannot close another room. */

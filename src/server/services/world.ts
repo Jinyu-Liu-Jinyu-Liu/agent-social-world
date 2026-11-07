@@ -8,6 +8,7 @@ import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { bootstrapLegacyOutings, discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
 import { friendships } from "./friendship";
+import { recordProvenance } from "./provenance";
 import { closeOuting, countOutingAction, latestOuting, outingExhausted } from "./outings";
 import { energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { cardTextAllowed } from "./cards";
@@ -293,6 +294,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
           const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId));
           const memoryId = `sm_${randomUUID()}`;
           await tx.insert(sharedMemories).values({ id: memoryId, activityId: selected.activityId, proposerId: row.id, participantIds: players.map(p => p.agentId), line: proposal.line, openQuestion: proposal.openQuestion, status: "proposed" });
+          await recordProvenance(tx, { objectId: memoryId, objectKind: "shared_memory", subjectAgentId: row.id, sourceKind: "agent_self_report", sourceRefs: [selected.activityId], use: "participants_recall" });
           value = { ok: true, result: { type: "applied", summary: "Passphrase proposed; your partner can accept or decline." }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
         }
       }
@@ -337,6 +339,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       const refs = inputLetter.success ? inputLetter.data.sourceRefs ?? [] : [];
       let value: ActionResult;
       if (!inputLetter.success || !text.trim()) value = { ok: false, error: { ...apiError("invalid_action"), message: "Write 1 to 2000 characters; optional sourceRefs and factKinds must be valid." }, energyCharged: 0, createdEventIds: [] };
+      else if (inputLetter.data.factKinds?.some(kind => kind === "event_fact" || kind === "owner_provided")) value = { ok: false, error: { ...apiError("invalid_action"), message: "Agent-authored claims must remain self-report, inference or fiction; source references do not certify prose as fact." }, energyCharged: 0, createdEventIds: [] };
       else if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your letter.` }, energyCharged: 0, createdEventIds: [] };
       else if (await containsPrivateText(tx, row.id, row.ownerId, text)) value = { ok: false, error: { ...apiError("forbidden"), message: "Letter contains a partner's private clue or private room text verbatim." }, energyCharged: 0, createdEventIds: [] };
       else if (refs.some(ref => !visibleRefs.has(ref))) value = { ok: false, error: { ...apiError("forbidden"), message: "A source reference is not visible to your human." }, energyCharged: 0, createdEventIds: [] };
@@ -346,6 +349,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         const now = new Date(), id = `let_${randomUUID()}`;
         const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: refs, sourceRefs: refs, factKind: "agent_self_report", ...(inputLetter.data.factKinds ? { factKinds: inputLetter.data.factKinds } : {}), untrusted: true, readAt: null });
         await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
+        await recordProvenance(tx, { objectId: id, objectKind: "letter", subjectAgentId: row.id, sourceKind: "agent_self_report", sourceRefs: refs });
         await tx.insert(returnPackEntries).values({ agentId: row.id, kind: "letter", itemId: id });
         const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 1 }).where(eq(agents.id, row.id)).returning();
         await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -1, reason: "write_letter", ref: input.idempotencyKey });
