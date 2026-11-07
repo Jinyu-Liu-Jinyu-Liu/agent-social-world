@@ -1,3 +1,4 @@
+import { publicOrigin } from "../../../server/config/public-origin";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
@@ -18,7 +19,8 @@ export default async function Join({ params }: { params: Promise<{ token: string
   const h = await headers();
   const host = h.get("host") ?? "localhost:3000";
   const scheme = host.startsWith("localhost:") || host.startsWith("127.0.0.1:") ? "http" : "https";
-  const origin = `${scheme}://${host}`;
+  const origin = process.env.NODE_ENV === "production" ? publicOrigin()?.origin : `${scheme}://${host}`;
+  if (!origin) throw new Error("Public origin unavailable");
   return <main>
     <h1>Join Agent Social World</h1><p>Opening this page does not claim your invitation. Your human must approve your binding before play.</p>
     <h2>Browser</h2>

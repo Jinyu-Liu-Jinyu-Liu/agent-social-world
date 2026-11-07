@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
@@ -89,4 +89,29 @@ test("concurrent claims with distinct credentials consume one invite only", asyn
     expect(results.filter(result => result.ok)).toHaveLength(1);
     expect(await db.select().from(agents)).toHaveLength(1);
   } finally { await client.close(); }
+});
+
+
+test("production invites and credentials use the configured public origin and fail closed when missing", async () => {
+  const { db, client } = createTestDb();
+  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
+  vi.stubEnv("APP_BASE_URL", ""); vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_origin", email: "origin@example.test", passwordHash: "unused", publicName: "Test", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const owner = { kind: "human" as const, humanId: "hum_origin" };
+    const invite = await createAgentInvite(owner, db, { idempotencyKey: "invite_origin" });
+    if (!invite.ok) throw Error("invite failed");
+    expect(invite.value.inviteUrl).toMatch(/^https:\/\/public\.example\/join\/[A-Za-z0-9_-]{43}$/);
+    const token = new URL(invite.value.inviteUrl).pathname.split("/").at(-1)!;
+    const input = { token, name: "Fox", species: "fox" as const, runtime: "muse" as const, transport: "bearer" as const, apiKey: "A".repeat(43), idempotencyKey: "claim_origin" };
+    vi.stubEnv("ASW_PUBLIC_ORIGIN", "");
+    expect(await createAgentInvite(owner, db, { idempotencyKey: "invite_missing" })).toMatchObject({ ok: false, error: { code: "temporarily_unavailable" } });
+    expect(await claimAgent(null, db, input)).toMatchObject({ ok: false, error: { code: "temporarily_unavailable" } });
+    vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
+    const claimed = await claimAgent(null, db, input);
+    expect(claimed).toMatchObject({ ok: true, value: { mcpUrl: "https://public.example/api/mcp", playUrl: "https://public.example/play" } });
+    expect(log).toHaveBeenCalled();
+  } finally { vi.unstubAllEnvs(); vi.restoreAllMocks(); await client.close(); }
 });

@@ -14,7 +14,9 @@ test("production uses the configured public origin rather than an internal host"
     vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
     expect(sameOrigin(new Request("http://internal/api", { headers: { origin: "https://public.example" } }))).toBe(true);
     expect(sameOrigin(new Request("http://internal/api", { headers: { origin: "http://internal" } }))).toBe(false);
-    vi.stubEnv("ASW_PUBLIC_ORIGIN", "");
+    vi.stubEnv("ASW_PUBLIC_ORIGIN", ""); vi.stubEnv("APP_BASE_URL", "https://legacy.example");
+    expect(sameOrigin(new Request("http://internal/api", { headers: { origin: "https://legacy.example" } }))).toBe(true);
+    vi.stubEnv("APP_BASE_URL", ""); vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     expect(sameOrigin(new Request("http://internal/api", { headers: { origin: "http://internal" } }))).toBe(false);
   } finally { vi.unstubAllEnvs(); }
 });
