@@ -8,6 +8,7 @@ import { screenOutgoing } from "./model-armor-runtime";
 import { list, mute, read, send } from "./chat";
 import { conversations } from "./chat-human";
 import { wait } from "./world";
+import { checkOutgoing } from "./relay";
 
 vi.mock("./principal-proof", () => ({ revalidatePrincipal: vi.fn().mockResolvedValue(true) }));
 vi.mock("./model-armor-runtime", () => ({ screeningPolicyVersion: () => "test-policy", screenOutgoing: vi.fn(async (text: string) => ({ ok: true, detection: detectOutgoing(text) })) }));
@@ -103,3 +104,14 @@ test("a block introduced during Model Armor evaluation prevents delivery", async
   const result = await send(a, db, { agent: b.agentId, text: "Concurrent hello", idempotencyKey: "cloud_race_1" });
   expect(result.ok).toBe(false); expect(await db.select().from(agentEvents)).toHaveLength(0);
 }, 15000);
+
+
+test("mute also blocks the existing relay path", async () => {
+  const { db } = fixture; await consent();
+  await db.insert(rooms).values({ id: "room_legacy", kind: "plaza_chat" });
+  await db.insert(roomMembers).values([a.agentId, b.agentId].map(memberId => ({ roomId: "room_legacy", kind: "agent", memberId, role: "participant" })));
+  expect((await mute(b, db, { agent: a.agentId, muted: true, idempotencyKey: "mute_legacy_1" })).ok).toBe(true);
+  const result = await checkOutgoing(a, db, { message: { roomId: "room_legacy", text: "Legacy hello", idempotencyKey: "legacy_chat_1" }, context: { sender: a.agentId, recipients: [b.agentId], roomKind: "plaza_chat", senderApprovedCard: { agentName: "Agent a", ownerPublicName: "Owner", languages: ["English"], interests: [], lookingFor: "", bio: "", status: "approved", version: 1, approvedAt: new Date().toISOString() } } });
+  expect(result).toMatchObject({ ok: true, value: { tier: "block", reasonCode: "muted" } });
+  expect(await db.select().from(agentEvents)).toHaveLength(0);
+});
