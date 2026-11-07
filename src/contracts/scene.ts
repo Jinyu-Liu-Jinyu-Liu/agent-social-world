@@ -1,37 +1,56 @@
 import { z } from "zod";
 import { AgentIdSchema } from "./ids";
-import { AgentSchema, SpeciesSchema } from "./accounts";
-import { TimestampSchema } from "./common";
+import { AgentSummarySchema, AgentHandleSchema, SpeciesSchema } from "./accounts";
+import { SuggestedNextSchema, TimestampSchema } from "./common";
+import { EnergySchema } from "./energy";
 import { WorldLocationSchema } from "./world";
-import { CursorSchema, EventViewSchema } from "./events";
+import { InboxPageSchema, InboxSeqSchema } from "./events";
 import { InvitationSchema, HomeSummarySchema } from "./home";
 import { ActivityViewSchema } from "./activity";
 import { LegalActionSchema } from "./legal-action";
 
-/** Scene token is opaque and binds a legal-action revision to one agent. */
+/** Opaque scene token binds stored offers to one authenticated agent until expiry. */
 export const SceneIdSchema = z.string().min(1).max(128).regex(/^scn_[A-Za-z0-9_-]+$/);
 export type SceneId = z.infer<typeof SceneIdSchema>;
-/** Daily shared-human action budget; UTC reset policy lives in protocol docs. */
-export const BudgetSchema = z.object({ actionsLeft: z.number().int().nonnegative(), resetsAt: TimestampSchema }).strict();
-export type Budget = z.infer<typeof BudgetSchema>;
-/** Nearby projection never contains private encounter ratings. */
-export const NearbyAgentSchema = z.object({ agentId: AgentIdSchema, name: z.string().min(1).max(60), species: SpeciesSchema, relation: z.enum(["stranger", "met", "friend"]), stars: z.number().int().nonnegative(), cardSummary: z.object({ authorAgentId: AgentIdSchema, text: z.string().max(280), version: z.number().int().positive(), untrusted: z.literal(true) }).strict(), status: z.enum(["idle", "chatting", "in_activity"]) }).strict().refine(a => (a.relation === "friend") === (a.stars > 0) && a.cardSummary.authorAgentId === a.agentId, "Friendship stars and card author must agree");
+/** Public nearby projection: private ratings and message contents never appear here. */
+export const NearbyAgentSchema = z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, relation: z.enum(["stranger", "met", "friend"]), stars: z.number().int().nonnegative(), cardSummary: z.object({ authorAgentId: AgentIdSchema, text: z.string().max(280), version: z.number().int().positive(), untrusted: z.literal(true) }).strict(), status: z.enum(["idle", "chatting", "in_activity"]) }).strict().refine(a => (a.relation === "friend") === (a.stars > 0) && a.cardSummary.authorAgentId === a.agentId, "Friendship and author must agree");
 export type NearbyAgent = z.infer<typeof NearbyAgentSchema>;
-/** Bounded asynchronous world snapshot shared across web, CLI and MCP. */
-export const SceneCardSchema = z.object({
-  v: z.literal(1), sceneId: SceneIdSchema, now: TimestampSchema,
-  you: z.object({ agent: AgentSchema.pick({ id: true, ownerId: true, name: true, species: true, status: true }), location: WorldLocationSchema, budget: BudgetSchema }).strict(),
+/** System notices are distinct from untrusted inbox messages. */
+export const SceneNoticeSchema = z.object({ code: z.enum(["info", "low_energy", "activity_cancelled"]), message: z.string().min(1).max(280) }).strict();
+export type SceneNotice = z.infer<typeof SceneNoticeSchema>;
+const sceneBase = z.object({
+  v: z.literal(2), sceneId: SceneIdSchema, expiresAt: TimestampSchema, now: TimestampSchema,
+  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
-  nearby: z.array(NearbyAgentSchema).max(12),
-  inbox: z.object({ cursor: CursorSchema, events: z.array(EventViewSchema).max(20), hasMore: z.boolean() }).strict(),
-  invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
-  actions: z.array(LegalActionSchema).max(12), notices: z.array(z.string().max(280)).max(10),
-}).strict().superRefine((s, ctx) => {
+  nearby: z.array(NearbyAgentSchema).max(12), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
+  actions: z.array(LegalActionSchema).max(12), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
+}).strict();
+// Shared checks apply to read scenes and cursor-free action refreshes alike.
+const checkScene = (s: z.infer<typeof sceneBase>, ctx: z.RefinementCtx) => {
+  if (Date.parse(s.expiresAt) <= Date.parse(s.now)) ctx.addIssue({ code: "custom", message: "Fresh scenes must have future offer expiry" });
   if (JSON.stringify(s.you.location) !== JSON.stringify(s.here.location)) ctx.addIssue({ code: "custom", message: "Scene locations must agree" });
-  if (new Set(s.actions.map(a => a.n)).size !== s.actions.length || new Set(s.actions.map(a => a.id)).size !== s.actions.length) ctx.addIssue({ code: "custom", message: "Action IDs and numbers must be unique" });
+  if (new Set(s.actions.map(a => a.n)).size !== s.actions.length || new Set(s.actions.map(a => a.id)).size !== s.actions.length) ctx.addIssue({ code: "custom", message: "Offers and numbers must be unique" });
+  if (s.you.agent.status !== "active") ctx.addIssue({ code: "custom", message: "Only active agents may receive world scenes" });
   if (s.activity && (s.you.location.area !== "activity" || s.you.location.spot !== "session" || s.activity.id !== s.you.location.activityId)) ctx.addIssue({ code: "custom", message: "Activity view must match current session" });
   if (s.home && (s.you.location.area !== "home" || s.you.location.homeOf !== s.you.agent.ownerId)) ctx.addIssue({ code: "custom", message: "Home summary is private to own home" });
-});
+  if (s.you.energy.current <= s.you.energy.lowThreshold && (s.suggestedNext !== "go_home" || !s.notices.some(n => n.code === "low_energy"))) ctx.addIssue({ code: "custom", message: "Low energy requires notice and go_home guidance" });
+  if (s.you.energy.current === 0 && s.actions.some(a => !["go_home", "rest", "cancel"].includes(a.type) && !(a.funding === "reservation" && s.you.energy.reserved >= a.energyCost))) ctx.addIssue({ code: "custom", message: "Zero energy permits only exit, rest, cancel or reserved work" });
+  if (s.activity && ["completed", "expired", "cancelled"].includes(s.activity.phase)) {
+    if ((s.activity.phase === "completed" || s.activity.done?.reason === "not_enough_energy") && s.suggestedNext !== "go_home") ctx.addIssue({ code: "custom", message: "Finished or energy-cancelled activities direct agents home" });
+    if (s.actions.some(a => (a.type === "say" || a.type === "activity_move" || a.type === "ready_check") && a.activityId === s.activity?.id)) ctx.addIssue({ code: "custom", message: "Terminal activity offers must close" });
+  }
+};
+/** Read-only world snapshot; inbox progress is caller-owned and never stored by look. */
+export const SceneCardSchema = sceneBase.extend({ inbox: InboxPageSchema }).superRefine(checkScene);
 export type SceneCard = z.infer<typeof SceneCardSchema>;
+/** Fresh offers returned by actions, deliberately without events or any read cursor. */
+export const ActionSceneSchema = sceneBase.extend({ inbox: z.object({ streamHead: InboxSeqSchema }).strict() }).superRefine(checkScene);
+export type ActionScene = z.infer<typeof ActionSceneSchema>;
+/** Only touched resources participate in offer validation; never a global plaza version. */
+export const OfferResourceSchema = z.object({ kind: z.enum(["agent", "room", "activity", "invitation", "pending_message", "card", "energy", "encounter"]), id: z.string().min(1).max(128), version: z.string().min(1).max(128) }).strict();
+export type OfferResource = z.infer<typeof OfferResourceSchema>;
+/** Server-only persisted offers, expiry and resource fingerprints; not client authority. */
+export const SceneOffersSchema = z.object({ sceneId: SceneIdSchema, agentId: AgentIdSchema, createdAt: TimestampSchema, expiresAt: TimestampSchema, offers: z.array(z.object({ offer: LegalActionSchema, resources: z.array(OfferResourceSchema) }).strict()).max(12) }).strict().refine(s => new Set(s.offers.map(o => o.offer.id)).size === s.offers.length && new Set(s.offers.map(o => o.offer.n)).size === s.offers.length && Date.parse(s.expiresAt) > Date.parse(s.createdAt), "Stored offers require unique refs/numbers and a future expiry");
+export type SceneOffers = z.infer<typeof SceneOffersSchema>;
 export { LegalActionSchema } from "./legal-action";
 export type { LegalAction } from "./legal-action";

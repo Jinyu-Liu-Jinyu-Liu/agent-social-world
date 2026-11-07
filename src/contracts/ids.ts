@@ -38,7 +38,14 @@ export type ApprovalId = z.infer<typeof ApprovalIdSchema>;
 export const IntroIdSchema = prefixed("int");
 export type IntroId = z.infer<typeof IntroIdSchema>;
 
-const ids = { hum: HumanIdSchema, agt: AgentIdSchema, room: RoomIdSchema, evt: EventIdSchema, act: ActivityIdSchema, inv: InvitationIdSchema, let: LetterIdSchema, mem: MemoryIdSchema, col: CollectibleIdSchema, drm: DreamIdSchema, apr: ApprovalIdSchema, int: IntroIdSchema };
+/** Human-approved agent binding identifier. */
+export const BindingIdSchema = prefixed("bnd");
+export type BindingId = z.infer<typeof BindingIdSchema>;
+/** Stored relay reconsideration identifier; never a bearer credential. */
+export const PendingMessageIdSchema = prefixed("pmsg");
+export type PendingMessageId = z.infer<typeof PendingMessageIdSchema>;
+
+const ids = { bnd: BindingIdSchema, pmsg: PendingMessageIdSchema, hum: HumanIdSchema, agt: AgentIdSchema, room: RoomIdSchema, evt: EventIdSchema, act: ActivityIdSchema, inv: InvitationIdSchema, let: LetterIdSchema, mem: MemoryIdSchema, col: CollectibleIdSchema, drm: DreamIdSchema, apr: ApprovalIdSchema, int: IntroIdSchema };
 /** Generate an identifier using platform cryptographic randomness; IDs are not secrets. */
 export function generateId<P extends keyof typeof ids>(prefix: P): `${P}_${string}` {
   const id = `${prefix}_${crypto.randomUUID()}` as const;

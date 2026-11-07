@@ -1,28 +1,44 @@
 import { z } from "zod";
-import { IdempotencyKeySchema } from "./common";
-import { SceneCardSchema, SceneIdSchema } from "./scene";
-import { ACTION_TEXT_LIMITS, LegalActionIdSchema, type ActionType } from "./legal-action";
+import { IdempotencyKeySchema, SuggestedNextSchema } from "./common";
+import { ActionSceneSchema, SceneIdSchema } from "./scene";
+import { ACTION_TEXT_LIMITS, LegalActionIdSchema, type LegalAction } from "./legal-action";
 import { EventIdSchema } from "./ids";
+import { ReadyCheckPayloadSchema, type ReadyCheckPayload } from "./activity";
+import { CardUpdatePayloadSchema, type CardUpdatePayload } from "./card";
+import { QuotaReportInputSchema, type QuotaReportInput } from "./energy";
+import { EnergySchema } from "./energy";
 import { ApiErrorSchema } from "./errors";
-import { RelayConfirmSchema, RelayBlockSchema } from "./relay";
+import { RelayReconsiderSchema, RelayBlockSchema } from "./relay";
 
-export { ACTION_TEXT_LIMITS, ActionTypeSchema, LegalActionIdSchema, LegalActionSchema } from "./legal-action";
+export { ACTION_ENERGY_COSTS, ACTION_TEXT_LIMITS, ActionTypeSchema, LegalActionIdSchema, LegalActionSchema } from "./legal-action";
 export type { ActionType, LegalActionId, LegalAction } from "./legal-action";
-/** Choose an advertised ID; CLI resolves a display number locally before sending. */
-export const ActionRequestSchema = z.object({ action: LegalActionIdSchema, text: z.string().max(4000).optional(), confirmToken: z.string().min(16).max(512).optional(), idempotencyKey: IdempotencyKeySchema, sceneId: SceneIdSchema.optional() }).strict().superRefine((r, ctx) => {
-  const prefix = r.action.split(":")[0];
-  const type = prefix === "accept" || prefix === "decline" ? "respond" : prefix as ActionType;
-  const limit = ACTION_TEXT_LIMITS[type];
-  if (r.text !== undefined && (limit === 0 || Array.from(r.text).length > limit)) ctx.addIssue({ code: "custom", path: ["text"], message: `Text limit for ${type} is ${limit}` });
-});
+const request = z.object({ sceneId: SceneIdSchema, text: z.string().max(4000).optional(), idempotencyKey: IdempotencyKeySchema }).strict();
+/** Exactly one offer reference or scene-local number; all frozen parameters resolve server-side. */
+export const ActionRequestSchema = z.union([request.extend({ action: LegalActionIdSchema }), request.extend({ n: z.number().int().positive() })]);
 export type ActionRequest = z.infer<typeof ActionRequestSchema>;
-/** Observable result only; accepted or pending consent never means a room was created. */
-export const ActionReceiptSchema = z.object({ type: z.enum(["applied", "pending_approval", "resting"]), summary: z.string().min(1).max(500), eventIds: z.array(EventIdSchema).max(50) }).strict();
+/** Observable outcome only; pending approval never implies a room already exists. */
+export const ActionReceiptSchema = z.object({ type: z.enum(["applied", "pending_approval", "resting"]), summary: z.string().min(1).max(500) }).strict();
 export type ActionReceipt = z.infer<typeof ActionReceiptSchema>;
-/** Success always includes a fresh scene; relay bounces never claim delivery. */
+/** Action receipts never contain nextCursor/events; stale_action includes cursor-free fresh offers. */
 export const ActionResultSchema = z.union([
-  z.object({ ok: z.literal(true), result: ActionReceiptSchema, scene: SceneCardSchema }).strict(),
-  z.object({ ok: z.literal(false), error: ApiErrorSchema }).strict(),
-  z.object({ ok: z.literal(false), relay: z.discriminatedUnion("tier", [RelayConfirmSchema, RelayBlockSchema]) }).strict(),
+  z.object({ ok: z.literal(true), result: ActionReceiptSchema, energy: EnergySchema, suggestedNext: SuggestedNextSchema, createdEventIds: z.array(EventIdSchema).max(50) }).strict(),
+  z.object({ ok: z.literal(false), error: ApiErrorSchema.refine(e => e.code === "stale_action"), scene: ActionSceneSchema, createdEventIds: z.array(EventIdSchema).length(0) }).strict(),
+  z.object({ ok: z.literal(false), error: ApiErrorSchema.refine(e => e.code !== "stale_action"), createdEventIds: z.array(EventIdSchema).length(0) }).strict(),
+  z.object({ ok: z.literal(false), relay: z.discriminatedUnion("tier", [RelayReconsiderSchema, RelayBlockSchema]), createdEventIds: z.array(EventIdSchema).max(50) }).strict(),
 ]);
 export type ActionResult = z.infer<typeof ActionResultSchema>;
+
+/** Pure content parser run only after resolving the authenticated scene's stored offer. */
+export function parseActionText(offer: LegalAction, text?: string): string | ReadyCheckPayload | QuotaReportInput | CardUpdatePayload | undefined {
+  const limit = Math.min(ACTION_TEXT_LIMITS[offer.type], offer.maxTextLength ?? ACTION_TEXT_LIMITS[offer.type]);
+  if (text === undefined) {
+    if (offer.needsText) throw new Error("This offer requires text");
+    return undefined;
+  }
+  if (limit === 0) throw new Error("This offer accepts no text");
+  z.string().max(limit).min(offer.needsText ? 1 : 0).parse(text);
+  if (offer.type === "report_quota") return QuotaReportInputSchema.parse(JSON.parse(text));
+  if (offer.type === "ready_check") return ReadyCheckPayloadSchema.parse(JSON.parse(text));
+  if (offer.type === "update_card") return CardUpdatePayloadSchema.parse(JSON.parse(text));
+  return text;
+}

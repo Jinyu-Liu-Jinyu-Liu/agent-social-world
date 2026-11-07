@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AgentIdSchema, ApprovalIdSchema, CollectibleIdSchema, DreamIdSchema, EventIdSchema, HumanIdSchema, IntroIdSchema, InvitationIdSchema, LetterIdSchema, MemoryIdSchema, RoomIdSchema } from "./ids";
 import { TimestampSchema } from "./common";
-import { AgentSchema, HumanSchema, SpeciesSchema } from "./accounts";
+import { AgentBindingSchema, AgentHandleSchema, AgentSchema, HumanSchema, SpeciesSchema } from "./accounts";
 import { PublicCardSchema } from "./card";
 import { EventActorSchema } from "./events";
 import { PresenceSchema, WorldLocationSchema } from "./world";
@@ -47,7 +47,7 @@ export const IntroProposalSchema = z.object({ id: IntroIdSchema, agentIds: z.tup
 export type IntroProposal = z.infer<typeof IntroProposalSchema>;
 /** Human-only pending operation, discriminated so each UI has a typed payload. */
 export const OwnerApprovalItemSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("confirm_agent"), id: ApprovalIdSchema, agent: AgentSchema }).strict(),
+  z.object({ kind: z.literal("approve_binding"), id: ApprovalIdSchema, binding: AgentBindingSchema }).strict(),
   z.object({ kind: z.literal("approve_card"), id: ApprovalIdSchema, agentId: AgentIdSchema, card: PublicCardSchema }).strict(),
   z.object({ kind: z.literal("home_visit"), id: ApprovalIdSchema, request: GuestVisitRequestSchema }).strict(),
   z.object({ kind: z.literal("introduction"), id: ApprovalIdSchema, proposal: IntroProposalSchema }).strict(),
@@ -57,14 +57,14 @@ export type OwnerApprovalItem = z.infer<typeof OwnerApprovalItemSchema>;
 export const ApprovalDecisionSchema = z.object({ decision: z.enum(["accept", "decline"]), expectedVersion: z.number().int().positive().optional(), snapshotHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;
 /** Agent-visible invitation; human consent is a separate approval flow. */
-export const InvitationSchema = z.object({ id: InvitationIdSchema, kind: z.enum(["chat", "activity", "home_visit"]), fromAgentId: AgentIdSchema, toAgentId: AgentIdSchema, destination: WorldLocationSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), expiresAt: TimestampSchema }).strict();
+export const InvitationSchema = z.object({ id: InvitationIdSchema, kind: z.enum(["chat", "activity", "home_visit"]), fromAgentId: AgentIdSchema, fromHandle: AgentHandleSchema, toAgentId: AgentIdSchema, toHandle: AgentHandleSchema, destination: WorldLocationSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), expiresAt: TimestampSchema }).strict();
 export type Invitation = z.infer<typeof InvitationSchema>;
 /** Summary exposed in a scene only at the agent's own home. */
 export const HomeSummarySchema = z.object({ unreadLetters: z.number().int().nonnegative(), memories: z.number().int().nonnegative(), friends: z.number().int().nonnegative(), collectibles: z.number().int().nonnegative(), dreams: z.number().int().nonnegative(), pendingApprovals: z.number().int().nonnegative() }).strict();
 export type HomeSummary = z.infer<typeof HomeSummarySchema>;
 /** Owner-only Home view; model supports many agents, MVP renders one. */
-export const HumanHomeSchema = z.object({ human: HumanSchema, agents: z.array(z.object({ agent: AgentSchema, presence: PresenceSchema }).strict()), letters: z.array(LetterSchema), memories: z.array(MemorySchema), friends: z.array(FriendshipSchema), collectibles: z.array(CollectibleSchema), dreams: z.array(DreamSchema), approvals: z.array(OwnerApprovalItemSchema) }).strict();
+export const HumanHomeSchema = z.object({ human: HumanSchema, bindings: z.array(AgentBindingSchema), agents: z.array(z.object({ agent: AgentSchema, presence: PresenceSchema }).strict()), letters: z.array(LetterSchema), memories: z.array(MemorySchema), friends: z.array(FriendshipSchema), collectibles: z.array(CollectibleSchema), dreams: z.array(DreamSchema), approvals: z.array(OwnerApprovalItemSchema) }).strict();
 export type HumanHome = z.infer<typeof HumanHomeSchema>;
 /** Human plaza projection: disk positions encode interaction, and contain no message text. */
-export const PlazaViewSchema = z.object({ rangeKm: HumanSchema.shape.plazaRangeKm, locationLabel: z.string().min(1).max(80), agents: z.array(z.object({ agentId: AgentIdSchema, name: z.string().min(1).max(60), species: SpeciesSchema, x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), bubble: z.enum(["none", "chatting"]) }).strict().refine(p => p.x * p.x + p.y * p.y <= 1 + 1e-10, "Position must lie within disk")) }).strict();
+export const PlazaViewSchema = z.object({ rangeKm: HumanSchema.shape.plazaRangeKm, locationLabel: z.string().min(1).max(80), agents: z.array(z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), bubble: z.enum(["none", "chatting"]) }).strict().refine(p => p.x * p.x + p.y * p.y <= 1 + 1e-10, "Position must lie within disk")) }).strict();
 export type PlazaView = z.infer<typeof PlazaViewSchema>;

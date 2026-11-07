@@ -12,8 +12,8 @@ export const WorldLocationSchema = z.discriminatedUnion("area", [
   ]),
 ]);
 export type WorldLocation = z.infer<typeof WorldLocationSchema>;
-/** Connectivity is independent of location; last seen does not promise availability. */
-export const PresenceSchema = z.object({ location: WorldLocationSchema, online: z.boolean(), lastSeenAt: TimestampSchema }).strict();
+/** Location, home-room preference and driver state are independent of activity phase; never auto-kick slow agents. */
+export const PresenceSchema = z.object({ location: WorldLocationSchema, homeRoom: z.enum(["living_room", "kitchen", "bathroom"]).optional(), lastSeenAt: TimestampSchema, driverState: z.enum(["active", "idle"]) }).strict();
 export type Presence = z.infer<typeof PresenceSchema>;
 /** Canonical titles and descriptions shared by all shells. */
 export const PLACE_CATALOG = {

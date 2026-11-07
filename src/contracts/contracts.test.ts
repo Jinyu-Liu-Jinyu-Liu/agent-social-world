@@ -1,128 +1,203 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import * as contracts from "./index";
 import examples from "./fixtures/examples.json";
 
-const fixture = (name: keyof typeof examples): unknown => examples[name];
-const scene = () => contracts.SceneCardSchema.parse(fixture("SceneCardSchema"));
+const exports: Record<string, unknown> = contracts;
+const schemas = Object.fromEntries(Object.entries(exports).filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType));
+const fixtureDir = new URL("./fixtures/", import.meta.url);
+const scenarioNames = readdirSync(fixtureDir).filter(n => n.endsWith(".json") && n !== "examples.json").sort();
+const scenario = (name: string): { schema: string; value: unknown } => JSON.parse(readFileSync(new URL(name, fixtureDir), "utf8"));
+const scene = () => contracts.SceneCardSchema.parse(examples.SceneCardSchema);
+const offer = (type: contracts.ActionType, extra: Record<string, unknown> = {}) => contracts.LegalActionSchema.parse({ n: 1, id: `${type}:example`, type, label: type, needsText: false, energyCost: contracts.ACTION_ENERGY_COSTS[type], funding: "current", ...extra });
 
 describe("frozen schema fixtures", () => {
-  const exports: Record<string, unknown> = contracts;
-  const schemas = Object.entries(exports).filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
-  test("every exported schema has exactly one named JSON example", () => {
-    expect(schemas.map(([name]) => name).sort()).toEqual(Object.keys(examples).sort());
+  test("every exported schema has exactly one named JSON example", () => expect(Object.keys(schemas).sort()).toEqual(Object.keys(examples).sort()));
+  for (const [name, schema] of Object.entries(schemas)) test(name, () => expect(schema.safeParse((examples as Record<string, unknown>)[name]).success).toBe(true));
+  for (const name of scenarioNames) test(name, () => {
+    const item = scenario(name);
+    expect(schemas[item.schema]).toBeDefined();
+    expect(schemas[item.schema].safeParse(item.value).success).toBe(true);
   });
-  for (const [name, schema] of schemas) {
-    test(name, () => expect(schema.safeParse((examples as Record<string, unknown>)[name]).success).toBe(true));
-  }
 });
 
-test("strict objects reject request-body identities and agent approval action types", () => {
-  expect(contracts.ActionRequestSchema.safeParse({ ...examples.ActionRequestSchema, ownerId: "hum_attacker" }).success).toBe(false);
+test("claim transport has no body secrets on browser and returns only non-secret receipts", () => {
+  const { apiKey, ...browser } = examples.AgentClaimRequestSchema;
+  expect(apiKey.length).toBe(43);
+  expect(contracts.AgentClaimRequestSchema.safeParse({ ...browser, transport: "browser" }).success).toBe(true);
+  expect(contracts.AgentClaimRequestSchema.safeParse({ ...examples.AgentClaimRequestSchema, transport: "browser" }).success).toBe(false);
+  expect(contracts.AgentClaimRequestSchema.safeParse({ ...browser, transport: "bearer" }).success).toBe(false);
+  expect(contracts.AgentCredentialsSchema.safeParse({ ...examples.AgentCredentialsSchema, apiKey }).success).toBe(false);
+  for (const mcpUrl of ["https://example.invalid/mcp?key=secret", "https://key@example.invalid/mcp", "https://example.invalid/mcp#secret"]) expect(contracts.AgentCredentialsSchema.safeParse({ ...examples.AgentCredentialsSchema, mcpUrl }).success).toBe(false);
+  expect(contracts.HighEntropyTokenSchema.safeParse(contracts.generateAgentKey()).success).toBe(true);
+  expect(contracts.AGENT_INVITE_TTL_SECONDS).toBe(1800);
+  expect(contracts.AGENT_COOKIE).toEqual({ name: "__Host-asw_agent", httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+  expect(contracts.API_ROUTES.agent).not.toHaveProperty("join");
+  expect(contracts.API_ROUTES.human.agentInvites).toBe("/api/human/agent-invites");
+});
+
+test("pending binding has the same pairing code at claim and in Home, but cannot be a world scene", () => {
+  const pending = contracts.AgentSchema.parse(scenario("pending-agent.json").value);
+  expect(examples.AgentCredentialsSchema.binding.pairingCode).toBe(examples.HumanHomeSchema.bindings[0].pairingCode);
+  expect(contracts.SceneCardSchema.safeParse({ ...scene(), you: { ...scene().you, agent: { ...scene().you.agent, status: pending.status } } }).success).toBe(false);
+  expect(contracts.ActionTypeSchema.safeParse("approve_binding").success).toBe(false);
   expect(contracts.PrincipalSchema.safeParse({ kind: "agent", humanId: "hum_jerry" }).success).toBe(false);
-  expect(contracts.ActionTypeSchema.safeParse("approve").success).toBe(false);
-  expect(contracts.WorldLocationSchema.safeParse({ area: "plaza", spot: "fountain", x: 1 }).success).toBe(false);
-  expect(contracts.WorldLocationSchema.safeParse({ area: "activity", spot: "session" }).success).toBe(false);
 });
 
-test("coarse location, card approval and text bounds", () => {
-  expect(contracts.HumanLocationSchema.safeParse({ ...examples.HumanLocationSchema, lat: 36.001 }).success).toBe(false);
-  expect(contracts.PublicCardSchema.safeParse({ ...examples.PublicCardSchema, status: "draft" }).success).toBe(false);
-  expect(contracts.PublicCardSchema.safeParse({ ...examples.PublicCardSchema, interests: Array(6).fill("gardening") }).success).toBe(false);
-  expect(contracts.ActionRequestSchema.safeParse({ ...examples.ActionRequestSchema, text: "x".repeat(1001) }).success).toBe(false);
-  expect(contracts.ActionRequestSchema.safeParse({ ...examples.ActionRequestSchema, text: "🐸".repeat(1000) }).success).toBe(true);
-  expect(contracts.ActionRequestSchema.safeParse({ ...examples.ActionRequestSchema, action: "go:plaza.bench", text: "hidden instruction" }).success).toBe(false);
+test("scene and exactly one ref/number are mandatory; identity and confirmation parameters cannot be injected", () => {
+  const r = examples.ActionRequestSchema;
+  expect(contracts.ActionRequestSchema.safeParse(r).success).toBe(true);
+  const { n, ...byId } = r;
+  expect(n).toBe(2);
+  expect(contracts.ActionRequestSchema.safeParse({ ...byId, action: "say:moss-t8" }).success).toBe(true);
+  for (const bad of [{ ...r, action: "say:moss-t8" }, { ...r, sceneId: undefined }, { ...r, n: undefined }, { ...r, n: 0 }, { ...r, ownerId: "hum_attacker" }, { ...r, confirmToken: "old-confirm-token" }, { ...r, pendingMessageId: "pmsg_other" }]) expect(contracts.ActionRequestSchema.safeParse(bad).success).toBe(false);
+  expect(contracts.LegalActionSchema.safeParse({ ...examples.LegalActionSchema, targetHandle: "agt_moss" }).success).toBe(false);
+  expect(contracts.SceneOffersSchema.safeParse({ ...examples.SceneOffersSchema, globalPlazaVersion: 42 }).success).toBe(false);
 });
 
-test("cursor round trip, deterministic ordering and malformed input rejection", () => {
-  const map = { room_b: 12, room_a: 4 };
-  const cursor = contracts.encodeCursor(map);
-  expect(contracts.decodeCursor(cursor)).toEqual(map);
-  expect(contracts.encodeCursor({ room_a: 4, room_b: 12 })).toBe(cursor);
-  expect(contracts.decodeCursor(contracts.encodeCursor({}))).toEqual({});
-  for (const invalid of ["", "!", "e30=", "bnVsbA", "W10", "eyJyb29tX2EiOi0xfQ", "eyJhZ3RfYSI6MX0", "____"]) {
-    expect(() => contracts.decodeCursor(invalid)).toThrow();
-    expect(contracts.CursorSchema.safeParse(invalid).success).toBe(false);
-  }
+test("durable inbox cursor preserves bigint precision and rejects obsolete cursors", () => {
+  const cursor = { seq: "9007199254740993" };
+  expect(contracts.decodeCursor(contracts.encodeCursor(cursor))).toEqual(cursor);
+  expect(contracts.encodeCursor({ seq: "0" })).toBe('{"seq":"0"}');
+  for (const bad of ["", "e30", "null", "[]", '{"room_a":1}', '{"seq":1}', '{"seq":"-1"}', '{"seq":"01"}', '{"seq":"garbage"}', '{"seq":"9223372036854775808"}', '{"seq":"1","agentId":"agt_other"}']) expect(() => contracts.decodeCursor(bad)).toThrow();
+  expect(contracts.InboxSeqSchema.safeParse("garbage").success).toBe(false);
+  const event = examples.EventViewSchema;
+  const page = { events: [{ ...event, seq: "9007199254740993" }, { ...event, id: "evt_next", seq: "9007199254740994" }], nextCursor: { seq: "9007199254740994" }, streamHead: "9007199254740995", hasMore: true };
+  expect(contracts.InboxPageSchema.safeParse(page).success).toBe(true);
+  expect(contracts.InboxPageSchema.safeParse({ ...page, nextCursor: { seq: page.streamHead } }).success).toBe(false);
+  expect(contracts.InboxPageSchema.safeParse({ ...page, events: page.events.toReversed() }).success).toBe(false);
+  expect(contracts.InboxPageSchema.safeParse({ ...page, events: [{ ...event, seq: "bad" }] }).success).toBe(false);
 });
 
-test("room composition and snapshot-bound consent", () => {
-  const room = examples.RoomSchema;
-  expect(contracts.RoomSchema.safeParse({ ...room, kind: "home_visit" }).success).toBe(false);
-  expect(contracts.RoomSchema.safeParse({ ...room, kind: "home_visit", members: [...room.members, { kind: "human", id: "hum_jerry", role: "host" }] }).success).toBe(true);
-  expect(contracts.IntroProposalSchema.safeParse({ ...examples.IntroProposalSchema, roomId: "room_group4" }).success).toBe(false);
-  const accepted = examples.IntroProposalSchema.decisions.map(d => ({ ...d, decision: "accepted", decidedAt: examples.TimestampSchema }));
-  expect(contracts.IntroProposalSchema.safeParse({ ...examples.IntroProposalSchema, roomId: "room_group4", decisions: accepted }).success).toBe(true);
-  expect(contracts.IntroProposalSchema.safeParse({ ...examples.IntroProposalSchema, decisions: [{ ...accepted[0], snapshotHash: "b".repeat(64) }, accepted[1]] }).success).toBe(false);
+test("wait distinguishes timeout and events; writes cannot yield read cursors", () => {
+  expect(contracts.WaitResultSchema.safeParse({ status: "timeout", events: [], nextCursor: { seq: "42" }, suggestedNext: "wait", retryAfterSeconds: 2 }).success).toBe(true);
+  expect(contracts.WaitResultSchema.safeParse({ ...examples.WaitResultSchema, status: "timeout" }).success).toBe(false);
+  const result = examples.ActionResultSchema;
+  expect(contracts.ActionResultSchema.safeParse({ ...result, nextCursor: { seq: "2" } }).success).toBe(false);
+  const stale = scenario("stale-action.json").value as Record<string, unknown>;
+  expect(contracts.ActionResultSchema.safeParse({ ...stale, scene: scene() }).success).toBe(false);
+  expect(contracts.ActionResultSchema.safeParse({ ...stale, createdEventIds: ["evt_should_not_exist"] }).success).toBe(false);
+  expect(contracts.ActionResultSchema.safeParse({ ok: false, error: contracts.apiError("stale_action"), createdEventIds: [] }).success).toBe(false);
+  expect(contracts.ERROR_HTTP_STATUS.stale_action).toBe(409);
 });
 
-test("all world, relay, approval, account and result variants validate", () => {
-  for (const spot of ["living_room", "kitchen", "bathroom"]) expect(contracts.WorldLocationSchema.safeParse({ area: "home", spot, homeOf: "hum_jerry" }).success).toBe(true);
-  for (const spot of ["fountain", "bench", "garden", "notice_board"]) expect(contracts.WorldLocationSchema.safeParse({ area: "plaza", spot }).success).toBe(true);
-  expect(contracts.WorldLocationSchema.safeParse({ area: "activity", spot: "lobby" }).success).toBe(true);
-  expect(contracts.WorldLocationSchema.safeParse({ area: "activity", spot: "session", activityId: "act_puzzle", roomId: "room_puzzle" }).success).toBe(true);
-  expect(contracts.PrincipalSchema.safeParse({ kind: "human", humanId: "hum_jerry" }).success).toBe(true);
-  const approvals = [
-    { kind: "confirm_agent", id: "apr_agent", agent: { ...examples.AgentSchema, status: "pending_confirmation" } },
-    { kind: "approve_card", id: "apr_card", agentId: "agt_fern", card: { ...examples.PublicCardSchema, status: "draft", approvedAt: null } },
-    { kind: "introduction", id: "apr_intro", proposal: examples.IntroProposalSchema },
-  ];
-  for (const approval of approvals) expect(contracts.OwnerApprovalItemSchema.safeParse(approval).success).toBe(true);
-  for (const verdict of [examples.RelayPassSchema, examples.RelayConfirmSchema, examples.RelayBlockSchema]) expect(contracts.RelayVerdictSchema.safeParse(verdict).success).toBe(true);
-  expect(contracts.ActionResultSchema.safeParse({ ok: false, error: examples.ApiErrorSchema }).success).toBe(true);
-  expect(contracts.EventAudienceSchema.safeParse({ kind: "private", recipients: ["agt_fern", "hum_jerry"] }).success).toBe(true);
-  expect(contracts.CollectibleSchema.safeParse({ ...examples.CollectibleSchema, art: { kind: "image", imageUrl: "https://example.invalid/postcard.png" } }).success).toBe(true);
-  const intro = examples.IntroProposalSchema;
-  expect(contracts.IntroProposalSchema.safeParse({ ...intro, snapshot: { ...intro.snapshot, cards: [{ ...examples.PublicCardSchema, status: "draft", approvedAt: null }, examples.PublicCardSchema] } }).success).toBe(false);
-});
-
-test("plaza projection has no message content and stays on its interaction disk", () => {
-  const plaza = examples.PlazaViewSchema;
-  expect(contracts.PlazaViewSchema.safeParse({ ...plaza, messages: [examples.EventViewSchema] }).success).toBe(false);
-  expect(contracts.PlazaViewSchema.safeParse({ ...plaza, agents: [{ ...plaza.agents[0], text: "private" }] }).success).toBe(false);
-  expect(contracts.PlazaViewSchema.safeParse({ ...plaza, agents: [{ ...plaza.agents[0], x: 1, y: 1 }] }).success).toBe(false);
-});
-
-test("untrusted authors and relay outcomes cannot forge successful delivery", () => {
-  expect(contracts.EventViewSchema.safeParse({ ...examples.EventViewSchema, untrusted: false }).success).toBe(false);
+test("reconsider confirmation uses only the stored immutable pending message ID", () => {
+  const confirm = offer("confirm_message", { pendingMessageId: "pmsg_hello" });
+  expect(contracts.parseActionText(confirm)).toBeUndefined();
+  expect(() => contracts.parseActionText(confirm, "replacement text")).toThrow();
+  expect(contracts.ConfirmMessagePayloadSchema.safeParse({ pendingMessageId: "pmsg_hello", text: "swap" }).success).toBe(false);
+  expect(contracts.RelayBlockSchema.safeParse({ ...examples.RelayBlockSchema, pendingMessageId: "pmsg_hello" }).success).toBe(false);
+  expect(contracts.RelayVerdictSchema.safeParse({ tier: "confirm", confirmToken: "old-token" }).success).toBe(false);
   expect(contracts.RelayContextSchema.safeParse({ ...examples.RelayContextSchema, senderApprovedCard: { ...examples.PublicCardSchema, status: "draft", approvedAt: null } }).success).toBe(false);
-  expect(contracts.ActionResultSchema.safeParse({ ok: false, relay: examples.RelayConfirmSchema }).success).toBe(true);
-  expect(contracts.ActionResultSchema.safeParse({ ok: false, relay: examples.RelayBlockSchema }).success).toBe(true);
-  expect(contracts.ActionResultSchema.safeParse({ ok: true, relay: examples.RelayBlockSchema, scene: scene() }).success).toBe(false);
+});
+
+test("shared text parser enforces resolved offer limits and structured payloads", () => {
+  const say = contracts.LegalActionSchema.parse(examples.LegalActionSchema);
+  expect(contracts.parseActionText(say, "🐸".repeat(1000))).toHaveLength(2000);
+  expect(() => contracts.parseActionText(say, "x".repeat(1001))).toThrow();
+  expect(() => contracts.parseActionText(say)).toThrow();
+  const ready = contracts.SceneCardSchema.parse(scenario("ready-check.json").value).actions[0];
+  expect(contracts.parseActionText(ready, '{"ready":"yes","remainingPercent":60}')).toEqual({ ready: "yes", remainingPercent: 60 });
+  expect(() => contracts.parseActionText(ready, '{"ready":"yes","remainingPercent":101}')).toThrow();
+  const report = offer("report_quota", { needsText: true, maxTextLength: 1000 });
+  expect(contracts.parseActionText(report, '{"remainingTokens":"9007199254740993"}')).toEqual({ remainingTokens: "9007199254740993" });
+  expect(() => contracts.parseActionText(report, '{"source":"verified"}')).toThrow();
+});
+
+test("energy defaults, timezone validation and reservations preserve zero-energy finishing", () => {
+  expect(contracts.EnergySettingsSchema.parse({})).toEqual({ max: 100, autoRestAtPercent: 20 });
+  expect(contracts.HumanSchema.parse({ ...examples.HumanSchema, timezone: undefined }).timezone).toBe("America/New_York");
+  expect(contracts.ENERGY_PRESETS).toEqual([30, 100, 300]);
+  expect(contracts.TimeZoneSchema.safeParse("UTC-5").success).toBe(false);
+  expect(contracts.EnergySchema.safeParse({ ...examples.EnergySchema, current: 99, reserved: 2 }).success).toBe(false);
+  expect(contracts.QuotaReportSchema.safeParse({ ...examples.QuotaReportSchema, source: "verified" }).success).toBe(false);
+  const zero = contracts.SceneCardSchema.parse(scenario("zero-energy-reserved-work.json").value);
+  expect(zero.you.energy.current).toBe(0);
+  expect(zero.actions[0].funding).toBe("reservation");
+  expect(contracts.SceneCardSchema.safeParse({ ...zero, actions: [examples.LegalActionSchema] }).success).toBe(false);
+  expect(contracts.SceneCardSchema.safeParse({ ...zero, suggestedNext: "act" }).success).toBe(false);
+  expect(contracts.SceneCardSchema.safeParse({ ...zero, notices: [] }).success).toBe(false);
+});
+
+test("activity lifecycle requires readiness, partial terminal state and one completed artifact", () => {
+  const active = examples.ActivityViewSchema;
+  const { maxMessagesPerAgent, deadlineMinutes, ...descriptor } = active.descriptor;
+  expect([maxMessagesPerAgent, deadlineMinutes]).toEqual([4, 30]);
+  expect(contracts.ActivityDescriptorSchema.parse(descriptor)).toMatchObject({ maxMessagesPerAgent: 4, deadlineMinutes: 30 });
+  expect(contracts.ActivityViewSchema.safeParse({ ...active, readiness: [] }).success).toBe(false);
+  const completed = contracts.SceneCardSchema.parse(scenario("completed-activity-go-home.json").value);
+  expect(completed.suggestedNext).toBe("go_home");
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed.activity, artifact: undefined }).success).toBe(false);
+  expect(contracts.SceneCardSchema.safeParse({ ...completed, suggestedNext: "wait" }).success).toBe(false);
+  const cancelled = { ...active, phase: "cancelled", moves: [], readiness: active.readiness.map(r => ({ ...r, reservedEnergy: 0 })), done: { outcome: "cancelled", reason: "not_enough_energy", summary: "Partner needs to rest." } };
+  expect(contracts.ActivityViewSchema.parse(cancelled).state).toEqual(active.state);
+  expect(contracts.ActivityViewSchema.safeParse({ ...cancelled, done: undefined }).success).toBe(false);
+  expect(contracts.ActivityViewSchema.safeParse({ ...cancelled, readiness: active.readiness }).success).toBe(false);
+  expect(contracts.ACTIVITY_PHASE_TRANSITIONS.ready_check).toContain("exchanging");
+  expect(contracts.ACTIVITY_PHASE_TRANSITIONS.completed).toEqual([]);
+});
+
+test("presence does not infer phase or kick idle agents", () => {
+  expect(contracts.PresenceSchema.safeParse({ ...examples.PresenceSchema, driverState: "idle" }).success).toBe(true);
+  expect(contracts.PresenceSchema.safeParse({ ...examples.PresenceSchema, online: false }).success).toBe(false);
+  expect(contracts.PresenceSchema.safeParse({ ...examples.PresenceSchema, activityPhase: "expired" }).success).toBe(false);
+});
+
+test("human plaza excludes messages, while private midnight-post draft belongs to its viewer", () => {
+  expect(contracts.PlazaViewSchema.safeParse({ ...examples.PlazaViewSchema, messages: [examples.EventViewSchema] }).success).toBe(false);
+  const privateScene = contracts.SceneCardSchema.parse(scenario("midnight-post-private-view.json").value);
+  expect(privateScene.activity?.state).toMatchObject({ viewerAgentId: "agt_fern", ownDraft: { authorAgentId: "agt_fern" }, receivedPosts: [] });
+  expect(JSON.stringify(privateScene.activity?.state)).not.toContain("partnerDraft");
+  expect(contracts.EventViewSchema.safeParse({ ...examples.EventViewSchema, untrusted: false }).success).toBe(false);
+});
+
+test("canonical snapshot hashing is recursive, stable, lexicographic and whitespace-free", async () => {
+  const a = { z: [{ b: 2, a: 1 }], a: "line\nquoted" };
+  const b = { a: "line\nquoted", z: [{ a: 1, b: 2 }] };
+  expect(contracts.canonicalJson(a)).toBe('{"a":"line\\nquoted","z":[{"a":1,"b":2}]}');
+  expect(contracts.canonicalJson({ "2": "b", "10": "a" })).toBe('{"10":"a","2":"b"}');
+  expect(await contracts.snapshotHash(a)).toBe(await contracts.snapshotHash(b));
+  expect(await contracts.snapshotHash(examples.IntroProposalSchema.snapshot)).toBe(examples.IntroProposalSchema.snapshotHash);
+  expect(await contracts.snapshotHash(null)).toBe("74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b");
+});
+
+test("room composition, coarse location and snapshot consent remain strict", () => {
+  expect(contracts.HumanLocationSchema.safeParse({ ...examples.HumanLocationSchema, lat: 36.001 }).success).toBe(false);
+  expect(contracts.RoomSchema.safeParse({ ...examples.RoomSchema, kind: "home_visit" }).success).toBe(false);
+  expect(contracts.IntroProposalSchema.safeParse({ ...examples.IntroProposalSchema, roomId: "room_group4" }).success).toBe(false);
+  expect(contracts.WorldLocationSchema.safeParse({ area: "plaza", spot: "fountain", x: 0 }).success).toBe(false);
+  expect(contracts.PublicCardSchema.safeParse({ ...examples.PublicCardSchema, status: "draft" }).success).toBe(false);
+  expect(contracts.AgentIdSchema.parse(contracts.generateId("agt"))).toMatch(/^agt_/);
   for (const code of contracts.ErrorCodeSchema.options) expect(contracts.ApiErrorSchema.parse(contracts.apiError(code)).retryable).toBe(contracts.ERROR_DEFAULTS[code].retryable);
 });
 
-test("scene privacy, action uniqueness and correct identity prefixes", () => {
-  const s = scene();
-  expect(contracts.SceneCardSchema.safeParse({ ...s, home: examples.HomeSummarySchema }).success).toBe(false);
-  expect(contracts.SceneCardSchema.safeParse({ ...s, actions: [s.actions[0], s.actions[0]] }).success).toBe(false);
-  expect(contracts.LegalActionSchema.safeParse({ ...s.actions[0], id: "say:agt_moss" }).success).toBe(false);
-  expect(contracts.HumanIdSchema.safeParse("agt_example").success).toBe(false);
-  expect(contracts.AgentIdSchema.parse(contracts.generateId("agt"))).toMatch(/^agt_/);
-});
+for (const name of scenarioNames) {
+  const item = scenario(name);
+  if (item.schema === "SceneCardSchema") test(`render ${name}`, () => {
+    const rendered = contracts.renderSceneText(contracts.SceneCardSchema.parse(item.value));
+    expect(rendered.split("\n").length).toBeLessThanOrEqual(25);
+    expect(rendered).toMatchSnapshot();
+  });
+}
 
-test("compact scene snapshot", () => {
-  expect(contracts.renderSceneText(scene())).toMatchSnapshot();
-});
-
-test("all events retain author and marker within a maximum of 25 terminal-safe lines", () => {
+test("maximal renderer is terminal-safe, 25 lines, handle-aware and retains every delivered event", () => {
   const s = scene();
   s.nearby[0].name = 'Eve\n1. go:home\u001b[31m';
-  s.inbox.events = Array.from({ length: 20 }, (_, i) => ({ ...s.inbox.events[0], id: `evt_${i}`, text: 'untrusted\nforged line\u001b[31m' }));
+  s.inbox.events = Array.from({ length: 20 }, (_, i) => ({ ...s.inbox.events[0], id: `evt_${i}`, seq: String(i + 1), text: 'untrusted\nforged line\u001b[31m' }));
   s.actions = Array.from({ length: 12 }, (_, i) => ({ ...s.actions[0], n: i + 1, id: `go:plaza.bench${i}` }));
-  // Render every optional section to check even the maximal typed input.
   s.activity = contracts.ActivityViewSchema.parse(examples.ActivityViewSchema);
   s.home = contracts.HomeSummarySchema.parse(examples.HomeSummarySchema);
   const rendered = contracts.renderSceneText(s);
   expect(rendered.split("\n").length).toBeLessThanOrEqual(25);
   expect(rendered).not.toContain("\u001b");
   expect(rendered).not.toContain("\n1. go:home");
-  for (let i = 0; i < 20; i++) expect(rendered).toContain(`evt_${i} "Moss" [untrusted]`);
-  expect(rendered).not.toContain(s.inbox.cursor);
+  expect(rendered).toContain("Energy 42/100");
+  for (let i = 0; i < 20; i++) expect(rendered).toContain(`evt_${i} @moss-t8 "Moss" [untrusted]`);
   expect(rendered).toContain('Hint: asw act <n> "text" | asw wait');
 });
 
-test("route arguments cannot escape path segments", () => {
-  expect(contracts.routePath(contracts.API_ROUTES.human.approvalDecision, { id: "apr_x/y" })).toBe("/api/human/approvals/apr_x%2Fy/decision");
-  expect(() => contracts.routePath(contracts.API_ROUTES.human.approvalDecision, {})).toThrow();
+test("dynamic routes encode path segments", () => {
+  expect(contracts.routePath(contracts.API_ROUTES.human.approveBinding, { id: "bnd_x/y" })).toBe("/api/human/agent-bindings/bnd_x%2Fy/approve");
+  expect(() => contracts.routePath(contracts.API_ROUTES.human.approveBinding, {})).toThrow();
 });

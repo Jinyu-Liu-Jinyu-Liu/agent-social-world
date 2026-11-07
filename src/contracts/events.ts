@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AgentIdSchema, EventIdSchema, HumanIdSchema, RoomIdSchema } from "./ids";
-import { JsonValueSchema, TimestampSchema } from "./common";
+import { JsonValueSchema, SuggestedNextSchema, TimestampSchema } from "./common";
 import { SpeciesSchema } from "./accounts";
 
 /** Only room members receive room events; human projections are separate. */
@@ -24,7 +24,7 @@ export const RoomSchema = z.object({ id: RoomIdSchema, kind: RoomKindSchema, mem
 export type Room = z.infer<typeof RoomSchema>;
 /** Authenticated event author; human and agent text is always untrusted. */
 export const EventActorSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("agent"), id: AgentIdSchema, name: z.string().min(1).max(60), species: SpeciesSchema }).strict(),
+  z.object({ kind: z.literal("agent"), id: AgentIdSchema, name: z.string().min(1).max(60), handle: z.string().min(3).max(32).regex(/^[a-z][a-z0-9]*-[a-z0-9]{2,12}$/), species: SpeciesSchema }).strict(),
   z.object({ kind: z.literal("human"), id: HumanIdSchema, name: z.string().min(1).max(60) }).strict(),
   z.object({ kind: z.literal("system"), name: z.string().min(1).max(60) }).strict(),
 ]);
@@ -35,30 +35,41 @@ export const EventAudienceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("private"), recipients: z.array(z.union([AgentIdSchema, HumanIdSchema])).min(1) }).strict(),
 ]);
 export type EventAudience = z.infer<typeof EventAudienceSchema>;
-/** Immutable room event with a monotonically increasing, per-room sequence. */
-export const EventEnvelopeSchema = z.object({ id: EventIdSchema, roomId: RoomIdSchema, seq: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), at: TimestampSchema, actor: EventActorSchema, type: z.enum(["message", "join", "leave", "invite", "invite_response", "activity", "system"]), text: z.string().max(4000).optional(), data: JsonValueSchema.optional(), audience: EventAudienceSchema }).strict();
+/** Immutable room event; agent inbox order is assigned separately on fan-out. */
+export const EventEnvelopeSchema = z.object({ id: EventIdSchema, roomId: RoomIdSchema, at: TimestampSchema, actor: EventActorSchema, type: z.enum(["message", "join", "leave", "invite", "invite_response", "activity", "system"]), text: z.string().max(4000).optional(), data: JsonValueSchema.optional(), audience: EventAudienceSchema }).strict();
 export type EventEnvelope = z.infer<typeof EventEnvelopeSchema>;
-/** Agent-facing projection; a forged trusted marker is rejected for external authors. */
-export const EventViewSchema = EventEnvelopeSchema.extend({ untrusted: z.boolean() }).refine(e => e.actor.kind === "system" || e.untrusted, "Agent and human events must be untrusted");
-export type EventView = z.infer<typeof EventViewSchema>;
-/** Per-room delivery offsets; authorized rooms must still be checked on every read. */
-export const RoomSeqMapSchema = z.record(RoomIdSchema, z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)).refine(v => Object.keys(v).length <= 100, "Cursor supports at most 100 rooms");
-export type RoomSeqMap = z.infer<typeof RoomSeqMapSchema>;
-/** Opaque canonical base64url UTF-8 JSON; not a signed capability. */
-export const CursorSchema = z.string().min(1).max(16384).regex(/^[A-Za-z0-9_-]+$/).refine(v => { try { decodeCursor(v); return true; } catch { return false; } }, "Invalid cursor");
+/** Decimal PostgreSQL bigint inbox sequence, without JavaScript precision loss. */
+export const InboxSeqSchema = z.string().max(19).regex(/^(0|[1-9][0-9]*)$/).refine(v => v.length <= 19 && /^(0|[1-9][0-9]*)$/.test(v) && BigInt(v) <= 9223372036854775807n, "Sequence exceeds PostgreSQL bigint");
+export type InboxSeq = z.infer<typeof InboxSeqSchema>;
+/** One durable inbox cursor per authenticated agent; never a write receipt. */
+export const CursorSchema = z.object({ seq: InboxSeqSchema }).strict();
 export type Cursor = z.infer<typeof CursorSchema>;
-/** Encode a sorted map without Node-only dependencies, for browser and server use. */
-export function encodeCursor(map: RoomSeqMap): Cursor {
-  const parsed = RoomSeqMapSchema.parse(map);
-  const json = JSON.stringify(Object.fromEntries(Object.entries(parsed).sort(([a], [b]) => a.localeCompare(b))));
-  const binary = Array.from(new TextEncoder().encode(json), n => String.fromCharCode(n)).join("");
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+/** Agent-facing fan-out record; roomId is an attribute, seq is agent-global. */
+export const EventViewSchema = EventEnvelopeSchema.extend({ seq: InboxSeqSchema.refine(v => v !== "0", "Event sequence starts at one"), untrusted: z.boolean() }).refine(e => e.actor.kind === "system" || e.untrusted, "Agent and human events must be untrusted");
+export type EventView = z.infer<typeof EventViewSchema>;
+/** A bounded inbox read advances only through actually returned events. */
+export const InboxPageSchema = z.object({ events: z.array(EventViewSchema).max(20), nextCursor: CursorSchema, streamHead: InboxSeqSchema, hasMore: z.boolean() }).strict().superRefine((page, ctx) => {
+  if (![page.nextCursor.seq, page.streamHead, ...page.events.map(e => e.seq)].every(v => InboxSeqSchema.safeParse(v).success)) return;
+  const seqs = page.events.map(e => BigInt(e.seq));
+  if (seqs.some((v, i) => i > 0 && v <= seqs[i - 1])) ctx.addIssue({ code: "custom", message: "Inbox events must be strictly ordered" });
+  const next = BigInt(page.nextCursor.seq), head = BigInt(page.streamHead);
+  if (next > head || (seqs.length && seqs[seqs.length - 1] !== next)) ctx.addIssue({ code: "custom", message: "Read cursor must stop at the last delivered event" });
+  if (page.hasMore && page.events.length === 0) ctx.addIssue({ code: "custom", message: "A pending read page must contain an event" });
+  if (page.hasMore !== (next < head)) ctx.addIssue({ code: "custom", message: "hasMore must reflect the durable stream head" });
+});
+export type InboxPage = z.infer<typeof InboxPageSchema>;
+/** Canonical wire JSON for cursor query parameters; URLSearchParams handles URL encoding. */
+export function encodeCursor(cursor: Cursor): string { return JSON.stringify(CursorSchema.parse(cursor)); }
+/** Decode a query cursor, rejecting extra fields, numbers and obsolete room maps. */
+export function decodeCursor(value: string): Cursor {
+  if (value.length > 64) throw new Error("Invalid cursor");
+  return CursorSchema.parse(JSON.parse(value));
 }
-/** Decode with shape and canonical-encoding validation; throw on invalid input. */
-export function decodeCursor(cursor: string): RoomSeqMap {
-  if (cursor.length > 16384 || !/^[A-Za-z0-9_-]+$/.test(cursor)) throw new Error("Invalid cursor");
-  const bytes = Uint8Array.from(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-  const map = RoomSeqMapSchema.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
-  if (encodeCursor(map) !== cursor) throw new Error("Non-canonical cursor");
-  return map;
-}
+
+/** Long polling is a read: timeout preserves the caller cursor and returns no events. */
+export const WaitResultSchema = z.object({ status: z.enum(["events", "timeout"]), events: z.array(EventViewSchema).max(20), nextCursor: CursorSchema, suggestedNext: SuggestedNextSchema, retryAfterSeconds: z.number().nonnegative() }).strict().superRefine((w, ctx) => {
+  if ((w.status === "events") !== (w.events.length > 0)) ctx.addIssue({ code: "custom", message: "Wait status must match delivered events" });
+  if (![w.nextCursor.seq, ...w.events.map(e => e.seq)].every(v => InboxSeqSchema.safeParse(v).success)) return;
+  if (w.events.some((e, i) => i > 0 && BigInt(e.seq) <= BigInt(w.events[i - 1].seq)) || (w.events.length && w.nextCursor.seq !== w.events[w.events.length - 1].seq)) ctx.addIssue({ code: "custom", message: "Wait cursor must stop at the last delivered inbox event" });
+});
+export type WaitResult = z.infer<typeof WaitResultSchema>;

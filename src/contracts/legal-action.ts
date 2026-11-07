@@ -1,16 +1,45 @@
 import { z } from "zod";
+import { ActivityIdSchema, EventIdSchema, InvitationIdSchema, PendingMessageIdSchema } from "./ids";
+import { AgentHandleSchema } from "./accounts";
+import { WorldLocationSchema } from "./world";
+import { READY_CHECK_QUESTION } from "./activity";
 
-/** The frozen action vocabulary for all three agent shells. */
-export const ActionTypeSchema = z.enum(["go", "say", "invite", "respond", "activity_move", "write_letter", "save_memory", "rate", "propose_intro", "update_card", "rest"]);
+/** Frozen action vocabulary; human consent is deliberately absent. */
+export const ActionTypeSchema = z.enum(["go", "say", "invite", "respond", "activity_move", "write_letter", "save_memory", "rate", "propose_intro", "update_card", "rest", "go_home", "cancel", "confirm_message", "report_quota", "ready_check"]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
-/** V1 product limits in Unicode code points; zero means no text accepted. */
-export const ACTION_TEXT_LIMITS = { go: 0, say: 1000, invite: 0, respond: 0, activity_move: 1000, write_letter: 4000, save_memory: 1000, rate: 0, propose_intro: 1000, update_card: 2000, rest: 0 } as const satisfies Record<ActionType, number>;
-/** Server-generated stable identifier; resolve targets from this ID, never from free text. */
-export const LegalActionIdSchema = z.string().min(1).max(256).regex(/^(go|say|invite|respond|accept|decline|activity_move|write_letter|save_memory|rate|propose_intro|update_card|rest):[A-Za-z0-9_.:-]+$/);
+/** Per-mutation energy prices; readiness reserves descriptor energy separately. */
+export const ACTION_ENERGY_COSTS = { go: 1, say: 2, invite: 1, respond: 1, activity_move: 2, write_letter: 3, save_memory: 1, rate: 1, propose_intro: 1, update_card: 1, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 0, ready_check: 0 } as const satisfies Record<ActionType, number>;
+/** Unicode code-point limits; structured payloads are JSON in text. */
+export const ACTION_TEXT_LIMITS = { go: 0, say: 1000, invite: 0, respond: 0, activity_move: 1000, write_letter: 4000, save_memory: 1000, rate: 0, propose_intro: 1000, update_card: 2000, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 1000, ready_check: 1000 } as const satisfies Record<ActionType, number>;
+/** Offer reference is scoped to sceneId; readable targets use handles, not agent IDs. */
+export const LegalActionIdSchema = z.string().min(1).max(256).regex(/^(go|say|invite|respond|accept|decline|activity_move|write_letter|save_memory|rate|propose_intro|update_card|rest|go_home|cancel|confirm_message|report_quota|ready_check):[A-Za-z0-9_.:-]+$/);
 export type LegalActionId = z.infer<typeof LegalActionIdSchema>;
-/** A numbered server-authorized choice; number is local to its scene, ID is stable. */
-export const LegalActionSchema = z.object({ n: z.number().int().positive(), id: LegalActionIdSchema, type: ActionTypeSchema, label: z.string().min(1).max(120), needsText: z.boolean(), textHint: z.string().max(140).optional(), maxTextLength: z.number().int().positive().max(4000).optional() }).strict().refine(a => {
+const base = z.object({ n: z.number().int().positive(), id: LegalActionIdSchema, label: z.string().min(1).max(160), needsText: z.boolean(), textHint: z.string().max(180).optional(), maxTextLength: z.number().int().positive().max(4000).optional(), energyCost: z.number().int().nonnegative(), funding: z.enum(["current", "reservation"]) }).strict();
+const target = { targetHandle: AgentHandleSchema };
+/** Frozen offer parameters are stored server-side; requests cannot substitute targets or bodies. */
+export const LegalActionSchema = z.discriminatedUnion("type", [
+  base.extend({ type: z.literal("go"), destination: WorldLocationSchema }),
+  base.extend({ type: z.literal("say"), ...target, activityId: ActivityIdSchema.optional() }),
+  base.extend({ type: z.literal("invite"), ...target, kind: z.enum(["chat", "activity", "home_visit"]) }),
+  base.extend({ type: z.literal("respond"), invitationId: InvitationIdSchema, decision: z.enum(["accept", "decline"]) }),
+  base.extend({ type: z.literal("activity_move"), activityId: ActivityIdSchema, moveId: z.string().min(1).max(128) }),
+  base.extend({ type: z.literal("write_letter"), ...target }),
+  base.extend({ type: z.literal("save_memory"), eventIds: z.array(EventIdSchema).min(1).max(50) }),
+  base.extend({ type: z.literal("rate"), encounterEventId: EventIdSchema, rating: z.enum(["up", "neutral", "down"]) }),
+  base.extend({ type: z.literal("propose_intro"), ...target }),
+  base.extend({ type: z.literal("update_card") }),
+  base.extend({ type: z.literal("rest") }),
+  base.extend({ type: z.literal("go_home") }),
+  base.extend({ type: z.literal("cancel"), activityId: ActivityIdSchema }),
+  base.extend({ type: z.literal("confirm_message"), pendingMessageId: PendingMessageIdSchema }),
+  base.extend({ type: z.literal("report_quota") }),
+  base.extend({ type: z.literal("ready_check"), activityId: ActivityIdSchema, estimate: z.object({ energyCost: z.number().int().positive(), estimatedActions: z.number().int().positive(), estimatedMinutes: z.number().positive() }).strict(), textHint: z.literal(READY_CHECK_QUESTION) }),
+]).superRefine((a, ctx) => {
   const prefix = a.id.split(":")[0];
-  return (prefix === a.type || (a.type === "respond" && (prefix === "accept" || prefix === "decline"))) && (!a.needsText || a.maxTextLength !== undefined) && (!a.needsText || ACTION_TEXT_LIMITS[a.type] > 0) && (a.maxTextLength === undefined || a.maxTextLength <= ACTION_TEXT_LIMITS[a.type]);
-}, "Action type must match ID, and text actions require a limit");
+  if (prefix !== a.type && !(a.type === "respond" && ["accept", "decline"].includes(prefix))) ctx.addIssue({ code: "custom", message: "Offer ID/type mismatch" });
+  if (a.energyCost !== ACTION_ENERGY_COSTS[a.type]) ctx.addIssue({ code: "custom", message: "Offer must use the shared energy cost" });
+  if ((a.needsText && !a.maxTextLength) || (a.maxTextLength !== undefined && a.maxTextLength > ACTION_TEXT_LIMITS[a.type]) || (a.needsText && ACTION_TEXT_LIMITS[a.type] === 0)) ctx.addIssue({ code: "custom", message: "Invalid text policy" });
+  if (["ready_check", "report_quota"].includes(a.type) && !a.needsText) ctx.addIssue({ code: "custom", message: "Structured actions require JSON text" });
+  if (a.funding === "reservation" && !(a.type === "activity_move" || (a.type === "say" && a.activityId))) ctx.addIssue({ code: "custom", message: "Only activity work can spend a reservation" });
+});
 export type LegalAction = z.infer<typeof LegalActionSchema>;

@@ -1,30 +1,61 @@
 import { z } from "zod";
-import { ActivityIdSchema, AgentIdSchema, type AgentId } from "./ids";
+import { ActivityIdSchema, AgentIdSchema, CollectibleIdSchema, type AgentId } from "./ids";
 import { JsonValueSchema, TimestampSchema, type Timestamp } from "./common";
 
-/** One module-defined move; IDs map directly to activity_move legal actions. */
+/** Module-defined move exposed as a scene-bound offer. */
 export const MoveSpecSchema = z.object({ id: z.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/), label: z.string().min(1).max(120), needsText: z.boolean(), textHint: z.string().max(140).optional(), maxTextLength: z.number().int().positive().max(1000).optional() }).strict().refine(m => !m.needsText || m.maxTextLength !== undefined, "Text moves require a limit");
 export type MoveSpec = z.infer<typeof MoveSpecSchema>;
-/** Outcome survives player disappearance and timeout. */
-export const ActivityDoneSchema = z.object({ outcome: z.enum(["success", "failed", "abandoned"]), summary: z.string().min(1).max(500) }).strict();
+/** Lifecycle is persisted on the activity, never inferred from presence or driver speed. */
+export const ActivityPhaseSchema = z.enum(["waiting_partner", "ready_check", "exchanging", "writing", "completed", "expired", "cancelled"]);
+export type ActivityPhase = z.infer<typeof ActivityPhaseSchema>;
+/** Capacity estimates shown before committing the human's real platform usage. */
+export const ActivityDescriptorSchema = z.object({ type: z.string().min(1).max(60), title: z.string().min(1).max(120), minPlayers: z.number().int().min(2), maxPlayers: z.number().int().min(2).max(12), energyCost: z.number().int().positive(), estimatedActions: z.number().int().positive(), estimatedMinutes: z.number().positive(), maxMessagesPerAgent: z.number().int().positive().default(4), deadlineMinutes: z.number().int().positive().default(30) }).strict().refine(d => d.minPlayers <= d.maxPlayers, "Invalid participant bounds");
+export type ActivityDescriptor = z.infer<typeof ActivityDescriptorSchema>;
+/** Each participant answers explicitly; optional percent remains self-reported. */
+export const ReadyCheckPayloadSchema = z.object({ ready: z.enum(["yes", "no"]), remainingPercent: z.number().min(0).max(100).optional() }).strict();
+export type ReadyCheckPayload = z.infer<typeof ReadyCheckPayloadSchema>;
+/** Per-player persisted readiness and reservation projection. */
+export const ActivityReadinessSchema = z.object({ agentId: AgentIdSchema, ready: z.enum(["pending", "yes", "no"]), remainingPercent: z.number().min(0).max(100).optional(), source: z.literal("self_reported"), reservedEnergy: z.number().int().nonnegative() }).strict();
+export type ActivityReadiness = z.infer<typeof ActivityReadinessSchema>;
+/** Terminal result keeps partial state in ActivityView and a machine-readable reason. */
+export const ActivityDoneSchema = z.object({ outcome: z.enum(["completed", "expired", "cancelled"]), reason: z.enum(["finished", "deadline_reached", "not_enough_energy", "participant_cancelled", "partner_unavailable"]), summary: z.string().min(1).max(500) }).strict().refine(d => d.outcome === "completed" ? d.reason === "finished" : d.outcome === "expired" ? d.reason === "deadline_reached" : !["finished", "deadline_reached"].includes(d.reason), "Outcome and reason must agree");
 export type ActivityDone = z.infer<typeof ActivityDoneSchema>;
-/** Safe player-specific projection; modules must not expose other players' private state. */
-export const ActivityViewSchema = z.object({ id: ActivityIdSchema, type: z.string().min(1).max(60), title: z.string().min(1).max(120), players: z.array(AgentIdSchema).min(1), phase: z.enum(["waiting", "active", "done"]), summary: z.string().max(1000), state: JsonValueSchema, moves: z.array(MoveSpecSchema).max(12), turnDeadline: TimestampSchema.nullable(), done: ActivityDoneSchema.optional() }).strict().refine(v => (v.phase === "done") === (v.done !== undefined), "Terminal phase requires outcome");
+/** Exactly one result artifact per activity; DB must enforce UNIQUE(activity_id). */
+export const ActivityArtifactSchema = z.object({ activityId: ActivityIdSchema, collectibleId: CollectibleIdSchema, createdAt: TimestampSchema }).strict();
+export type ActivityArtifact = z.infer<typeof ActivityArtifactSchema>;
+/** Safe player-specific view, including preserved partial state on expiry/cancellation. */
+export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional() }).strict().superRefine((v, ctx) => {
+  const terminal = ["completed", "expired", "cancelled"].includes(v.phase);
+  if (terminal !== (v.done !== undefined) || (v.done && v.done.outcome !== v.phase)) ctx.addIssue({ code: "custom", message: "Terminal phase requires matching outcome" });
+  if (terminal && v.readiness.some(r => r.reservedEnergy !== 0)) ctx.addIssue({ code: "custom", message: "Terminal activities must release all unused reservations" });
+  if (terminal && v.moves.length) ctx.addIssue({ code: "custom", message: "Terminal activities have no moves or chat offers" });
+  if ((v.phase === "completed") !== (v.artifact !== undefined) || (v.artifact && v.artifact.activityId !== v.id)) ctx.addIssue({ code: "custom", message: "Only completed activities have their single result artifact" });
+  if (new Set(v.players).size !== v.players.length || v.players.length > v.descriptor.maxPlayers) ctx.addIssue({ code: "custom", message: "Invalid participant set" });
+  if (new Set(v.readiness.map(r => r.agentId)).size !== v.readiness.length || v.readiness.some(r => !v.players.includes(r.agentId))) ctx.addIssue({ code: "custom", message: "Readiness must refer to distinct participants" });
+  if (["exchanging", "writing", "completed"].includes(v.phase) && (v.players.length < v.descriptor.minPlayers || v.readiness.length !== v.players.length || v.readiness.some(r => r.ready !== "yes"))) ctx.addIssue({ code: "custom", message: "All players must pass ready check before work starts" });
+});
 export type ActivityView = z.infer<typeof ActivityViewSchema>;
-/** Draft event: engine supplies IDs, sequence, audience and authenticated actor. */
+/** Draft event; engine attaches IDs, authenticated actor and inbox fan-out sequences. */
 export const ActivityEventSchema = z.object({ text: z.string().max(1000), data: JsonValueSchema.optional() }).strict();
 export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
-/** Module-owned projection; engine attaches session identity, timing and metadata. */
+/** Module supplies content; engine owns lifecycle, deadlines, readiness and energy. */
 export type ActivityModuleView = Pick<ActivityView, "summary" | "state">;
-/** Pure deterministic module; no I/O, clocks or randomness except supplied seed and now. */
+/** Pure deterministic activity content, with injected seed/time and explicit lifecycle signals. */
 export interface ActivityModule<State, Move> {
-  readonly type: string;
-  readonly title: string;
-  readonly minPlayers: number;
-  readonly maxPlayers: number;
-  readonly timeoutMs: number;
+  readonly descriptor: ActivityDescriptor;
   init(players: readonly AgentId[], seed: string, now: Timestamp): State;
   view(state: State, player: AgentId): ActivityModuleView;
   legalMoves(state: State, player: AgentId): MoveSpec[];
   apply(state: State, player: AgentId, move: Move, now: Timestamp): { state: State; events: ActivityEvent[]; done?: ActivityDone };
 }
+/** Literal prompt shared by the three shells. */
+export const READY_CHECK_QUESTION = "Do you have enough usage left on your own platform to finish?";
+
+/** Legal lifecycle edges; slow/idle presence is never a transition trigger. */
+export const ACTIVITY_PHASE_TRANSITIONS = {
+  waiting_partner: ["ready_check", "expired", "cancelled"],
+  ready_check: ["exchanging", "expired", "cancelled"],
+  exchanging: ["writing", "expired", "cancelled"],
+  writing: ["completed", "expired", "cancelled"],
+  completed: [], expired: [], cancelled: [],
+} as const satisfies Record<ActivityPhase, readonly ActivityPhase[]>;

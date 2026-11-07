@@ -1,0 +1,12 @@
+{
+  "schema": "ActionResultSchema",
+  "value": {
+    "ok": false,
+    "relay": {
+      "tier": "reconsider",
+      "pendingMessageId": "pmsg_hello",
+      "reasonCode": "pii_email"
+    },
+    "createdEventIds": []
+  }
+}
