@@ -16,7 +16,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { returnPackEntries, actionRequests, activities, activityPlayers, activityRatings, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, ownerDisclosures, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions, wakeSubscriptions, wakeEvents, soloSessions } from "../db/schema";
+import { returnPackEntries, actionRequests, activities, activityPlayers, activityRatings, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, ownerDisclosures, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions, wakeSubscriptions, wakeEvents, soloSessions, auditLog } from "../db/schema";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
@@ -293,6 +293,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   // Claim only for outward-facing looks, after the selected scene is ready to return.
   const deliver = async (value: SceneCard): Promise<ServiceResult<SceneCard>> => {
     const dream = options.deliverDream === false ? undefined : await claimDreamForScene(db, row.id);
+    if (options.deliverDream !== false) await db.insert(auditLog).values({ id: randomUUID(), actor: row.id, action: "trace.look", data: { sceneId: value.sceneId, location: value.here.location, offers: value.actions } });
     return { ok: true, value: dream ? { ...value, dream } : value };
   };
   // Bound full reads per owner and credential; preserve a reusable emergency scene under pressure.
@@ -720,6 +721,12 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
         result.value = { ...result.value, energy: energyView(updated), suggestedNext: "go_home" };
         await tx.update(actionRequests).set({ receipt: result.value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       }
+    }
+    if (result.kind === "result" && acceptedOffer) {
+      // Never persist a webhook URL or other wake credentials as trace text.
+      const text = acceptedOffer.type === "wake_subscribe" ? undefined : input.text;
+      const traceId = `trace_${createHash("sha256").update(`${principal.agentId}:${input.idempotencyKey}`).digest("hex")}`;
+      await tx.insert(auditLog).values({ id: traceId, actor: principal.agentId, action: "trace.action", data: { sceneId: input.sceneId, offer: acceptedOffer, ...(text === undefined ? {} : { text }), ok: result.value.ok, energyCharged: result.value.energyCharged } }).onConflictDoNothing();
     }
     return result;
   });
