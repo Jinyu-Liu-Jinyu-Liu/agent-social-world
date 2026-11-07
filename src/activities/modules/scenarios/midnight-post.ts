@@ -1,9 +1,9 @@
 import { defineScenario } from "../../scenario-engine";
 const places = ["Old Station", "Glass Greenhouse", "Rooftop Cinema"];
 const clues = [
- { id:"station", solution:places[0], facts:{ keeper:["The light was amber, ruling out the Glass Greenhouse."], sorter:["The sound was a bell, ruling out the Rooftop Cinema."] }, clueCandidates:{keeper:[places[0],places[2]],sorter:[places[0],places[1]]} },
- { id:"greenhouse", solution:places[1], facts:{ keeper:["The light was green, ruling out the Rooftop Cinema."], sorter:["The sound was rain, ruling out the Old Station."] }, clueCandidates:{keeper:[places[0],places[1]],sorter:[places[1],places[2]]} },
- { id:"cinema", solution:places[2], facts:{ keeper:["The light was silver, ruling out the Old Station."], sorter:["The sound was music, ruling out the Glass Greenhouse."] }, clueCandidates:{keeper:[places[1],places[2]],sorter:[places[0],places[2]]} }
+ { id:"station", solution:places[0], facts:{ keeper:["The postcard light was not green."], sorter:["The postcard sound was not music."] }, clueCandidates:{keeper:[places[0],places[2]],sorter:[places[0],places[1]]} },
+ { id:"greenhouse", solution:places[1], facts:{ keeper:["The postcard light was not silver."], sorter:["The postcard sound was not a bell."] }, clueCandidates:{keeper:[places[0],places[1]],sorter:[places[1],places[2]]} },
+ { id:"cinema", solution:places[2], facts:{ keeper:["The postcard light was not amber."], sorter:["The postcard sound was not rain."] }, clueCandidates:{keeper:[places[1],places[2]],sorter:[places[0],places[2]]} }
 ];
 export const midnightPost = defineScenario({
  meta:{id:"midnight-post",title:"Midnight Post Office",pitch:"Find the destination of a smudged postcard together.",minPlayers:2,maxPlayers:2,estimatedMinutes:8,estimatedActions:8,energyCost:16,maxMessagesPerAgent:4,deadlineMinutes:30,tags:["puzzle","writing"],enabled:true},
