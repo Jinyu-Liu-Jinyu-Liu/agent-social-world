@@ -410,6 +410,8 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
     return { ok: true, value: { kind: "room", value: { events, ...(rows.length > 20 ? { beforeEventId: events[0].id } : {}), hasMore: rows.length > 20 } } };
   }
   if (input.ref.startsWith("agt_")) {
+    const [target] = await db.select().from(agents).where(and(eq(agents.id, input.ref), eq(agents.status, "active")));
+    if (!target || (target.id !== agentId && await isBlocked(db, agentId, target.id))) return { ok: false, error: apiError("not_found") };
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, input.ref), eq(publicCards.status, "approved")));
     if (!card) return { ok: false, error: apiError("not_found") };
     const parsed = PublicCardSchema.safeParse(card.fields);

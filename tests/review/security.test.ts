@@ -156,7 +156,8 @@ it.fails("W9-08: human blocks remain effective without an active owned agent", a
   expect(plaza.value.agents.some(row => row.agentId === b.agentId)).toBe(false);
 });
 
-it.fails("W9-09: direct card reference respects an existing block", async () => {
+it("W9-09: direct card reference respects an existing block", async () => {
+  expect((await read(a, db, { ref: b.agentId })).ok).toBe(true);
   const blocked = await blockAgent(owner, db, { targetAgentId: b.agentId, idempotencyKey: "block_card_review" });
   if (!blocked.ok) throw Error("Card block fixture failed");
   const result = await read(a, db, { ref: b.agentId });
