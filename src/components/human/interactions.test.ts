@@ -11,7 +11,7 @@ import { HomePage, HomeView } from "./home";
 
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); });
+beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); vi.spyOn(api, "decorations").mockResolvedValue([]); });
 describe("human actions", () => {
  it("approves a pending pairing and refreshes", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();

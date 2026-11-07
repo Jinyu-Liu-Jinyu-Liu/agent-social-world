@@ -153,3 +153,39 @@ test("home includes at most three accepted shared memories for both friends", as
     }
   } finally { await client.close(); }
 });
+
+test("room membership does not disclose agent-to-agent broadcasts to humans", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { rooms, roomMembers, roomMessages } = await import("../db/schema");
+  const { readHumanMessages } = await import("./home");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(rooms).values({ id: "room_private", kind: "group4" });
+    await db.insert(roomMembers).values({ roomId: "room_private", kind: "human", memberId: "hum_1", role: "participant", joinedAt: new Date(0) });
+    const event = { id: "evt_private", roomId: "room_private", at: new Date().toISOString(), actor: { kind: "agent", id: "agt_1", name: "Fox", handle: "fox-aa", species: "fox" }, type: "message", text: "agent only", audience: { kind: "room" } };
+    await db.insert(roomMessages).values({ id: event.id, roomId: event.roomId, event });
+    expect(await readHumanMessages({ kind: "human", humanId: "hum_1" }, db, { roomId: "room_private" })).toMatchObject({ ok: true, value: { events: [] } });
+    expect(await readHumanMessages({ kind: "human", humanId: "hum_2" }, db, { roomId: "room_private" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  } finally { await client.close(); }
+});
+
+test("only a participating human can end a four-party room", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { rooms, roomMembers } = await import("../db/schema");
+  const { closeHomeVisit } = await import("./home");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(rooms).values({ id: "room_group", kind: "group4" });
+    await db.insert(roomMembers).values({ roomId: "room_group", kind: "human", memberId: "hum_1", role: "participant" });
+    const input = { roomId: "room_group", idempotencyKey: "close_group_1" };
+    expect((await closeHomeVisit({ kind: "human", humanId: "hum_2" }, db, input)).ok).toBe(false);
+    const result = await closeHomeVisit({ kind: "human", humanId: "hum_1" }, db, input);
+    expect(result.ok).toBe(true);
+    expect(await closeHomeVisit({ kind: "human", humanId: "hum_1" }, db, input)).toEqual(result);
+    expect((await db.select().from(rooms))[0].closedAt).not.toBeNull();
+  } finally { await client.close(); }
+});
