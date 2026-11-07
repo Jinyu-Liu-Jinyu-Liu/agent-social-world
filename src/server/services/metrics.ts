@@ -38,7 +38,7 @@ export async function metricSnapshot(db: Executor, cutoff = new Date()) {
     const d = e.data as { deadlineAt: string };
     return new Date(d.deadlineAt).getTime() + 24 * 60 * 60_000 <= cutoff.getTime();
   });
-  const endorsed = mature.filter(o => feedback.some(f => f.outingId === o.outingId && f.ownerRef === o.ownerRef && (f.data as { kind?: string }).kind === "worth_reading"));
+  const endorsed = mature.filter(o => feedback.some(f => f.outingId === o.outingId && f.ownerRef === o.ownerRef && f.at >= o.at && f.at.getTime() <= new Date((o.data as { deadlineAt: string }).deadlineAt).getTime() + 24 * 60 * 60_000 && (f.data as { kind?: string }).kind === "worth_reading"));
   const completions = events.filter(e => e.name === "activity.completed");
   const pairs = new Map<string, typeof completions>();
   for (const event of completions) {
@@ -49,7 +49,7 @@ export async function metricSnapshot(db: Executor, cutoff = new Date()) {
   }
   const maturePairs = [...pairs.values()].filter(p => p[0].at.getTime() + 7 * 24 * 60 * 60_000 <= cutoff.getTime());
   const counts = { guidance: 0, approval: 0, correction: 0, takeover: 0 };
-  for (const e of events.filter(e => e.name === "owner.intervention_recorded")) {
+  for (const e of events.filter(e => e.name === "owner.intervention_recorded" && started.some(s => s.outingId === e.outingId))) {
     const kind = (e.data as MetricData).kind;
     if (kind && kind in counts) counts[kind as keyof typeof counts]++;
   }

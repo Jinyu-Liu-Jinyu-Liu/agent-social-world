@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, approvals, encounters, humans, ratings, roomMembers, rooms } from "../db/schema";
+import { metricEvents, agents, approvals, encounters, humans, ratings, roomMembers, rooms } from "../db/schema";
 import { act, look } from "./world";
 import { blockAgent } from "./safety";
 import { closeHomeVisit, decideApproval, getHumanHome, sendHumanMessage } from "./home";
@@ -29,6 +29,9 @@ test("home visit requires guest acceptance and host human approval", async () =>
     const home = await getHumanHome({ kind: "human", humanId: "hum_1" }, db); expect(home.ok && home.value.approvals.some(a => a.kind === "home_visit")).toBe(true);
     const result = await decideApproval({ kind: "human", humanId: "hum_1" }, db, decision); expect(result.ok).toBe(true);
     expect(await decideApproval({ kind: "human", humanId: "hum_1" }, db, decision)).toEqual(result);
+    const interventionFacts = (await db.select().from(metricEvents)).filter(event => event.name === "owner.intervention_recorded");
+    expect(interventionFacts).toHaveLength(1);
+    expect(interventionFacts[0]).toMatchObject({ actorKind: "human", ownerRef: "hum_1", data: { kind: "approval", decision: "accept", source: "authenticated_consent" } });
     expect(await db.select().from(rooms)).toHaveLength(1);
     expect(await db.select().from(roomMembers)).toHaveLength(3);
     const [opened] = await db.select().from(rooms);
