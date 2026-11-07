@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, HumanHomeSchema, PlazaViewSchema, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
+import { HomeSchema, PlazaSchema, MessagesSchema } from "./w0d";
+import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
 
 export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
@@ -26,13 +27,13 @@ export const api = {
   signin: (input: { email: string; password: string; idempotencyKey: string }) => request(API_ROUTES.human.signin, z.object({ human: HumanSchema }), "POST", input),
   signout: (idempotencyKey: string) => request(API_ROUTES.human.signout, z.object({ success: z.literal(true) }), "POST", { idempotencyKey }),
   me: () => request(API_ROUTES.human.me, HumanSchema),
-  home: () => request(API_ROUTES.human.home, HumanHomeSchema),
-  plaza: () => request(API_ROUTES.human.plaza, PlazaViewSchema),
+  home: () => request(API_ROUTES.human.home, HomeSchema),
+  plaza: () => request(API_ROUTES.human.plaza, PlazaSchema),
   invite: (idempotencyKey: string) => write(API_ROUTES.human.agentInvites, AgentInviteSchema, {}, idempotencyKey),
   approveBinding: (id: string, idempotencyKey: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema, {}, idempotencyKey),
   decide: (id: string, decision: ApprovalDecision, idempotencyKey: string) => write(path(API_ROUTES.human.approvalDecision, id), OwnerApprovalItemSchema, { decision }, idempotencyKey),
   lifecycle: (id: string, action: "pause" | "resume" | "revoke", idempotencyKey: string) => write(path(action === "pause" ? API_ROUTES.human.pauseAgent : action === "resume" ? API_ROUTES.human.resumeAgent : API_ROUTES.human.revokeAgent, id), AgentSchema, {}, idempotencyKey),
   settings: (settings: { publicName?: string; location?: HumanLocation; plazaRangeKm?: PlazaRangeKm; timezone?: string; agentEnergy?: { agentId: string; settings: EnergySettings } }, idempotencyKey: string) => write(API_ROUTES.human.settings, HumanSchema, settings, idempotencyKey, "PATCH"),
-  messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), z.array(EventEnvelopeSchema)),
+  messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), MessagesSchema),
   sendMessage: (id: string, text: string, idempotencyKey: string) => write(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, { text }, idempotencyKey),
 };

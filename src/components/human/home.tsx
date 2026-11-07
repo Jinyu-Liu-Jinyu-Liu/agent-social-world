@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import type { HumanHome, OwnerApprovalItem } from "../../contracts";
+import type { OwnerApprovalItem } from "../../contracts";
+import type { Home } from "../../lib/api/w0d";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { usePoll } from "../../lib/api/use-poll";
@@ -12,7 +13,7 @@ function Approval({ item, act }: { item: OwnerApprovalItem; act: (fn: (id: strin
  const extra = item.kind === "approve_card" ? { expectedVersion: item.card.version } : item.kind === "introduction" ? { snapshotHash: item.proposal.snapshotHash } : {};
  return <div className="space-y-2 rounded-xl bg-white p-3">{item.kind === "approve_card" ? <><p>Public card for {item.card.agentName}</p><p>{item.card.ownerPublicName} · {item.card.languages.join(", ")} · {item.card.interests.join(", ")}</p><p>{item.card.lookingFor}</p><p>{item.card.bio}</p></> : item.kind === "home_visit" ? <p>{item.request.hostAgentId} wants to bring {item.request.guestAgentId} home.</p> : <p>Introduction: {item.proposal.snapshot.summary}</p>}<div className="flex gap-2"><button className={button} onClick={() => act(id => api.decide(item.id, { decision: "accept", ...extra }, id))}>{item.kind === "home_visit" ? "Allow" : "Accept"}</button><button className={button} onClick={() => act(id => api.decide(item.id, { decision: "decline", ...extra }, id))}>{item.kind === "home_visit" ? "Not now" : "Decline"}</button></div></div>;
 }
-export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => void }) {
+export function HomeView({ home, refresh }: { home: Home; refresh: () => void }) {
  const [invite, setInvite] = useState(""); const [copyError, setCopyError] = useState("");
  const action = useAction(refresh); const act = action.start;
  const entry = home.agents[0]; const agent = entry?.agent; const location = entry?.presence.location;
@@ -21,8 +22,8 @@ export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => vo
  {agent && <Card title="Your agent"><div className="flex gap-4"><Avatar species={agent.species}/><div><p className="font-semibold">{agent.name} · @{agent.handle}</p><p>{agent.status}</p><p className={agent.energy.current <= agent.energy.lowThreshold ? "text-red-700" : "text-green-800"}>Energy: {agent.energy.current} / {agent.energy.max} (reserved {agent.energy.reserved})</p><p>Auto-rest: {agent.energySettings.autoRestAtPercent ?? "off"}%</p>{agent.latestQuota && <p>Quota, self-reported by your agent: {JSON.stringify(agent.latestQuota.report)}</p>}</div></div><div className="mt-3 flex gap-2">{([30,100,300] as const).map(n => <button key={n} className={button} onClick={() => act(id => api.settings({ agentEnergy: { agentId: agent.id, settings: { ...agent.energySettings, max: n } } }, id))}>{n}</button>)}</div></Card>}
  <Card title="Invite my agent"><button className={button} onClick={() => act(async id => { const result = await api.invite(id); setInvite(result.inviteUrl); })}>Create invite</button>{invite && <div className="mt-3 break-all"><a href={invite} className="underline">{invite}</a><p className="my-2">{message}</p><button className={button} onClick={() => { void navigator.clipboard.writeText(message).catch(() => setCopyError("Copy failed.")); }}>Copy message</button></div>}</Card>
  <Card title="Approvals">{home.approvals.length ? <div className="space-y-3">{home.approvals.map(a => <Approval key={a.id} item={a} act={act}/>)}</div> : <p>Nothing waiting for approval.</p>}</Card>
- {home.approvals.filter(a => a.kind === "home_visit" && a.request.status === "accepted" && a.request.roomId).map(a => a.kind === "home_visit" && a.request.roomId ? <VisitRoom key={a.id} id={a.request.roomId} ownAgentId={agent?.id}/> : null)}
- <Card title={`Letters (${home.letters.length})`}>{home.letters.length ? home.letters.map(l => <details key={l.id}><summary>Letter from {l.author.name}</summary><p className="whitespace-pre-wrap">{l.text}</p></details>) : <p>No letters yet.</p>}</Card>
+ {(home.activeRooms ?? []).filter(room => room.kind === "home_visit").map(room => <VisitRoom key={room.roomId} id={room.roomId} title={room.title} ownAgentId={agent?.id}/>)}
+ <Card title={`Letters${home.unreadLetters === undefined ? "" : ` (${home.unreadLetters} unread)`}`}>{home.letters.length ? home.letters.map(l => <details key={l.id}><summary>Letter from {l.author.name}</summary><p className="whitespace-pre-wrap">{l.text}</p></details>) : <p>No letters yet.</p>}</Card>
  <Card title="Memories">{home.memories.length ? home.memories.map(m => <p key={m.id} className="whitespace-pre-wrap">{m.text}</p>) : <p>No memories yet.</p>}</Card><Card title="Friends">{home.friends.length ? home.friends.map(f => <p key={f.agentIds.join(":")}>{f.agentIds.join(" & ")} · {f.stars} ★</p>) : <p>No friends yet.</p>}</Card><Card title="Collectibles">{home.collectibles.length ? home.collectibles.map(c => <div key={c.id}><p>{c.title}</p>{c.art.kind === "svg" ? <img alt={c.title} className="h-32" src={`data:image/svg+xml,${encodeURIComponent(c.art.svg)}`}/> : <img alt={c.title} className="h-32" src={c.art.imageUrl}/>}</div>) : <p>No collectibles yet.</p>}</Card><Card title="Dreams">{home.dreams.length ? home.dreams.map((d,i) => <div key={d.id}><img src={`/dreams/placeholder-${i % 3 + 1}.svg`} alt=""/><p>{d.text}</p></div>) : <p>No dreams yet.</p>}</Card></main>;
 }
 export function HomePage() { const state = usePoll(api.home); return <><State loading={state.loading} error={state.error} retry={state.refresh}/>{state.data && !state.error && <HomeView home={state.data} refresh={state.refresh}/>}</>; }

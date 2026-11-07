@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { HumanHomeSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
+import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
 
 const home = () => HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
@@ -48,4 +49,14 @@ describe("human actions", () => {
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("Your cottage")).toBeTruthy();
  });
+});
+
+it("renders plaza avatars and friendship edges without message text fields", async () => {
+ const plaza = { ...examples.PlazaViewSchema, edges: [{ a: "agt_moss", b: "agt_luma", kind: "friend" as const }] };
+ vi.spyOn(api, "plaza").mockResolvedValue(plaza); vi.spyOn(api, "home").mockResolvedValue(home());
+ const { container } = render(createElement(PlazaPage));
+ expect(await screen.findByLabelText("friend edge")).toBeTruthy();
+ expect(screen.getByLabelText("turtle avatar")).toBeTruthy();
+ expect(screen.getByLabelText("cat avatar")).toBeTruthy();
+ expect(container.querySelector("input, textarea")).toBeNull();
 });
