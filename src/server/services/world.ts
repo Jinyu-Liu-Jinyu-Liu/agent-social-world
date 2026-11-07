@@ -28,6 +28,10 @@ import { applyIntro, introOffers } from "./intros";
 import { isBlocked } from "./safety";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
+class ActivityStartFailure extends Error {
+  constructor(readonly serviceError: ReturnType<typeof apiError>) { super("Activity start rejected"); }
+}
+
 const sceneTTL = 5 * 60_000;
 function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): WorldLocation {
   if (activity) return { area: "activity", spot: "session", activityId: activity.view.id, roomId: activity.roomId };
@@ -477,9 +481,19 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
             await tx.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, invite.id));
           }
         } else if (invite.kind === "activity" && invite.activityType) {
-          await tx.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, invite.id));
-          const started = await startActivity(principal, nestedDb, { type: invite.activityType, invitationId: invite.id, idempotencyKey: nestedKey }, true);
-          if (!started.ok) throw Error("Activity could not be started");
+          try {
+            // Roll back the accepted invitation and all nested start writes together on failure.
+            await tx.transaction(async savepoint => {
+              await savepoint.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, invite.id));
+              const started = await startActivity(principal, savepoint as unknown as Db, { type: invite.activityType!, invitationId: invite.id, idempotencyKey: nestedKey }, true);
+              if (!started.ok) throw new ActivityStartFailure(started.error);
+            });
+          } catch (cause) {
+            if (!(cause instanceof ActivityStartFailure)) throw cause;
+            error = cause.serviceError.code === "conflict"
+              ? { ...cause.serviceError, message: "The activity cannot start because the invitation or participant state changed." }
+              : cause.serviceError;
+          }
         } else error = apiError("invalid_action");
         if (!error && invite) await invitationEvent(tx, row, invite.fromAgent, invite.id, "invite_response", { decision: selected.decision });
       } else if (selected.type === "say" && typeof parsedText === "string") {
