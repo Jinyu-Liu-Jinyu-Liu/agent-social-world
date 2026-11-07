@@ -60,13 +60,31 @@ export async function seedDemo(db: Db, password: string, keys: readonly [string,
   });
 }
 
+/** Generate defaults only for a local embedded database, never a remote or production target. */
+export function demoCredentials(env: Partial<NodeJS.ProcessEnv>): { password: string; keys: [string, string] } {
+  const production = !!(env.NODE_ENV === "production" || env.VERCEL_ENV);
+  if (production && env.ASW_SEED_PROD !== "1") throw new Error("Production seed requires ASW_SEED_PROD=1");
+  const local = !production && !env.DATABASE_URL;
+  const password = env.ASW_DEMO_PASSWORD ?? (local ? randomBytes(24).toString("base64url") : undefined);
+  const frog = env.ASW_DEMO_FROG_KEY ?? (local ? randomBytes(32).toString("base64url") : undefined);
+  const fox = env.ASW_DEMO_FOX_KEY ?? (local ? randomBytes(32).toString("base64url") : undefined);
+  if (!password || !frog || !fox) throw new Error("Remote/production seed requires ASW_DEMO_PASSWORD, ASW_DEMO_FROG_KEY and ASW_DEMO_FOX_KEY");
+  return { password, keys: [frog, fox] };
+}
+
 async function main() {
   if ((process.env.NODE_ENV === "production" || process.env.VERCEL_ENV) && process.env.ASW_SEED_PROD !== "1") throw new Error("Production seed requires ASW_SEED_PROD=1");
-  const password = process.env.ASW_DEMO_PASSWORD;
-  if (!password) throw new Error("Set ASW_DEMO_PASSWORD before running the demo seed");
-  const frogKey = process.env.ASW_DEMO_FROG_KEY, foxKey = process.env.ASW_DEMO_FOX_KEY;
-  if (!frogKey || !foxKey) throw new Error("Set ASW_DEMO_FROG_KEY and ASW_DEMO_FOX_KEY before running the demo seed");
-  await seedDemo(getConnection().db, password, [frogKey, foxKey]);
-  console.log("Demo identities: JL and Penny (humans); Frog and Fox (agents). No credentials printed.");
+  const production = !!(process.env.NODE_ENV === "production" || process.env.VERCEL_ENV);
+  const { password, keys } = demoCredentials(process.env);
+  const connection = getConnection();
+  try {
+    if (!production && connection.kind === "pglite") {
+      const { migrate } = await import("drizzle-orm/pglite/migrator");
+      await migrate(connection.db as unknown as Parameters<typeof migrate>[0], { migrationsFolder: "./src/server/db/migrations" });
+    }
+    await seedDemo(connection.db, password, keys);
+    console.log("Demo identities: JL and Penny (humans); Frog and Fox (agents).");
+    if (!production && !process.env.DATABASE_URL) console.log(JSON.stringify({ localDevOnly: true, password, frogKey: keys[0], foxKey: keys[1] }));
+  } finally { await connection.close(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(error => { console.error(error instanceof Error ? error.message : "Seed failed"); process.exitCode = 1; });

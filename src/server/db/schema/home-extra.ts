@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { bigint, unique, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { agents, humans } from "./identity";
 
@@ -18,7 +19,7 @@ export const reports = pgTable("reports", {
 });
 export const returnPackProgress = pgTable("return_pack_progress", {
   agentId: text("agent_id").primaryKey().references(() => agents.id),
-  ackSeq: bigint("ack_seq", { mode: "bigint" }).notNull().default(0n),
+  ackSeq: bigint("ack_seq", { mode: "bigint" }).notNull().default(sql`0`),
 });
 /** One independently verified mutual-up encounter, populated by the activity engine. */
 export const friendshipStars = pgTable("friendship_stars", {

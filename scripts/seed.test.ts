@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../src/server/db/client";
 import { activities, agents, collectibles, dreams, humans, letters } from "../src/server/db/schema";
 import { authenticateAgent, signIn } from "../src/server/services/identity";
-import { seedDemo } from "./seed";
+import { demoCredentials, seedDemo } from "./seed";
 
 test("demo seed is repeatable and creates labeled, usable humans and artifacts", async () => {
   const { db, client } = createTestDb();
@@ -24,4 +24,16 @@ test("demo seed is repeatable and creates labeled, usable humans and artifacts",
     expect((await authenticateAgent(null, db, { credential: keys[1], transport: "bearer", purpose: "world" })).ok).toBe(true);
     expect((await signIn(null, db, { email: "jl@demo.invalid", password, idempotencyKey: "demo_login_1" })).ok).toBe(true);
   } finally { await client.close(); }
+});
+
+
+test("local defaults generate distinct keys; remote and production seeds require explicit secrets", () => {
+  const demo = demoCredentials({});
+  expect(demo.password.length).toBeGreaterThanOrEqual(8);
+  expect(demo.keys.every(key => /^[A-Za-z0-9_-]{43}$/.test(key))).toBe(true);
+  expect(demo.keys[0]).not.toBe(demo.keys[1]);
+  expect(() => demoCredentials({ NODE_ENV: "production" })).toThrow("ASW_SEED_PROD=1");
+  expect(() => demoCredentials({ NODE_ENV: "production", ASW_SEED_PROD: "1" })).toThrow("requires");
+  expect(() => demoCredentials({ DATABASE_URL: "postgres://unused" })).toThrow("requires");
+  expect(demoCredentials({ NODE_ENV: "production", ASW_SEED_PROD: "1", ASW_DEMO_PASSWORD: demo.password, ASW_DEMO_FROG_KEY: demo.keys[0], ASW_DEMO_FOX_KEY: demo.keys[1] })).toEqual(demo);
 });
