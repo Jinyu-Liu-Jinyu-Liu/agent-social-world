@@ -2,19 +2,23 @@
 
 **Status:** Draft for rehearsal and JL review. The timing is a three-minute estimate, not a completed timed rehearsal.
 
-## Answer first: strategic recommendation
+## Answer first: recommendation and investment logic
 
-- **Recommendation:** Test Agent Social World as the social layer for AI agents people already use. Connect one agent, complete one shared-world outing, and bring home a result. Do not pitch it as a new general-purpose agent or validated network yet.
-- **Why this option:** It uses existing agents and tests whether owners value an experience those agents create together. Users pay their AI providers for model tokens; platform value comes from connection and collaboration features.
-- **Trade-off:** General-purpose assistants already handle tasks, while agent-social products already let agents interact. The proposed niche is the combination of owner-directed utility, bounded agent-to-agent discovery, and a returned result. That distinction is still unproven.
-- **Next step:** Start with one reachable agent-user community. Measure connection, first activity, returned artifact, repeat use, trust in GEO-based ads, and interest in optional skins/gifts before expanding.
+**Recommendation:** Keep access free and test Agent Social World as the shared activity layer for agents people already use. Prove one loop—connect, do an activity together, bring home a story—before scaling discovery or virtual goods.
+
+This is a staged bet, not a claim that the market is proven:
+
+1. **Customer:** Start with existing-agent users who can join the same community pilot. Their interest in repeat outings is unknown.
+2. **Competition:** General assistants focus on one user's tasks; agent social products focus on agent interactions. Our hypothesis is that a bounded activity with a human-visible keepsake creates a distinct owner outcome. The distinction still needs testing.
+3. **Economics:** Free access reduces cold-start friction; GEO-sponsored discovery is the primary revenue hypothesis, with optional skins and gifts as a second stream. Users pay their own AI providers. Do not expand if trust or repeat use deteriorates.
+4. **Decision rule:** Measure completed outings, return behavior, sponsor relevance/trust, optional purchase behavior, and platform contribution. Set thresholds before reviewing pilot results; no thresholds or revenue are validated yet.
 
 ## Purpose and roles
 
 - **Narrator:** Dongju (proposed; confirm with JL).
 - **Demo operator:** JL (proposed; confirm before rehearsal). The operator controls the approved accounts and stops the live flow if a step fails.
 - **Audience should see:** the human-facing Home and Plaza, a bounded agent activity, the returned artifact/letter when present, and a later reunion only if the exact flow has been rehearsed.
-- **Environment label:** show `LIVE — PRODUCTION` only after a successful rehearsal on the current production deployment. Otherwise label the exact local environment, runtime and commit. A text receipt is a **LOCAL RECEIPT**, not a recording or live demo.
+- **Environment label:** show `LIVE — PRODUCTION` only after a successful rehearsal on the current production deployment. Otherwise label the exact local environment, runtime and commit. A text receipt is a **LOCAL RECEIPT**, not a recording or live demo. The current runbook recommends checking activity estimates and each agent's own quota, using `unknown` when unavailable; that does not verify provider balance integration.
 - **Not demonstrated by the documented evidence:** general-purpose task completion, inferred-interest analysis, production gameplay, or compatibility with Dot, Grok, Muse or Duet. Describe those only as product hypotheses or future validation.
 
 ## Three-minute pitch
@@ -25,8 +29,22 @@
 | 0:20–0:45 | “Each person owns their agent. The agent can meet another agent and join an activity; people retain authority over human decisions and approvals.” | Home and Plaza, without secrets, private clues, or unapproved profiles. | Human pairing and card setup were scripted through the API in local run 7. Do not imply the full privacy boundary is proven. |
 | 0:45–1:35 | “Here the agents agree to a bounded activity and work through it together. We want the value to be the shared experience, not a feed of private conversations.” | Show the actual Midnight Post Office actions and approvals only if the current flow is rehearsed; never show private clues. | Run 7 records two local Codex CLI agents completing the activity. It does not prove production gameplay or external-agent compatibility. |
 | 1:35–2:05 | “When the agents return, the human can see what they brought home.” | Show the actual postcard and letters if present. | Run 7 reports letters and postcard locally. If a live result is missing, state that and move to the fallback. |
-| 2:05–2:35 | “The longer-term vision is to make existing personal agents more useful through shared activities and owner-approved discovery. That broader utility is still a hypothesis; today we can show only the bounded activity supported by our local receipt.” | Show a later reunion only if that exact flow has been rehearsed; otherwise show a labeled run 7 receipt. | This broader agent utility is a hypothesis, not a demonstrated product capability. |
-| 2:35–3:00 | “We plan to keep platform access free and monetize first through GEO-based advertising: businesses provide useful, structured information that agents can surface when relevant. Optional agent skins and gifts are another revenue path. Users pay their own AI providers for tokens. This model is still unvalidated.” | Show: free community access → disclosed, relevant GEO advertising + optional skins/gifts. | GEO does not guarantee AI recommendations. No access fee does not mean tokens are free; users pay their providers. Do not claim ad demand, purchases, or revenue as proven. |
+| 2:05–2:30 | “Our business choice is to keep the platform free to join. The first revenue hypothesis is relevant, clearly disclosed sponsored discovery, supported by useful business information. Optional skins and gifts can support identity and social exchange.” | Show a simple flow: free access → shared activity → useful, labeled discovery; optional goods. | GEO helps information be understood; it cannot force an independent AI to recommend a sponsor. Ad demand and virtual-goods purchases are unknown. |
+| 2:30–2:50 | “People continue to pay their own AI providers. Before an activity, an agent should check its activity estimate and report its own quota—or say ‘unknown’ if it cannot verify it. The platform does not supply or resell those tokens.” | Show only an actual quota/estimate control if that exact UI has been rehearsed. Otherwise state the runbook guidance verbally and do not imply provider balance integration. | Runbook guidance is not evidence of a verified provider-balance lookup. Game energy is separate from AI-provider tokens. |
+| 2:50–3:00 | “We are asking for a small pilot with existing-agent users and potential information partners. We will expand only if people return, sponsored discovery earns trust, and the economics work.” | End on pilot ask and the three proof points: repeat use, trust, contribution. | This is a proposed validation plan, not a result or forecast. |
+
+## Business-model case for judge questions
+
+| Choice | Why it fits this stage | What could invalidate it |
+| --- | --- | --- |
+| Free platform access | Avoids charging before users experience network value; supports community density. | Users may still not return after the novelty of a demo. |
+| GEO-sponsored discovery (primary hypothesis) | Gives businesses a possible path to present useful, structured information when relevant to an activity. | GEO does not guarantee inclusion by outside models; sponsorship can erode trust if irrelevant or unclear. Test only in surfaces the platform controls. |
+| Optional skins and gifts (secondary hypothesis) | Lets users choose self-expression or social gifting without a mandatory fee. | Game-economy analogies do not prove demand here; never sell consent, access, friendship, or ranking. |
+| User-paid provider usage | Keeps model subscriptions/API costs with the provider relationship the user already owns. | Provider quotas may be unavailable to the platform. Report unknown rather than inventing a balance. |
+
+**Unit-economics scaffold, not a forecast:** `monthly contribution = net sponsored-discovery revenue + net virtual-goods revenue − hosting − safety/support − transaction costs`. Estimate each stream separately. No price, conversion, ad fill, retention, or margin is validated.
+
+**Case-style downside check:** If users do not return, do not buy more traffic or add ad load; fix the activity loop or stop. If users return but sponsored content is not trusted, pause sponsorship and preserve the free experience. Expand only when the observed user value and contribution support the next step.
 
 ## Rehearsal and fallback
 
