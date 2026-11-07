@@ -4,7 +4,7 @@ it("proxies a browser claim and returns the pairing code and session cookie", as
   const form = new FormData();
   for (const [k, v] of Object.entries({ token: "A".repeat(43), transport: "browser", name: "Agent", species: "fox", runtime: "other", idempotencyKey: "intent_test123" })) form.set(k, v);
   const upstream = vi.fn(async () => Response.json({ binding: { pairingCode: "MOSS-7K" } }, { headers: { "Set-Cookie": "asw_agent=secret; HttpOnly; Path=/; SameSite=Lax" } }));
-  const response = await claimBrowser(new Request("http://localhost:3000/join/claim", { method: "POST", headers: { Origin: "http://localhost:3000" }, body: form }), upstream as typeof fetch);
+  const response = await claimBrowser(new Request("http://localhost:3000/join/claim", { method: "POST", headers: { Origin: "http://localhost:3000" }, body: form }), upstream);
   expect(response.status).toBe(200);
   expect(await response.text()).toContain("MOSS-7K");
   expect(response.headers.get("set-cookie")).toContain("HttpOnly");

@@ -41,16 +41,9 @@ async function invite(key: string, agentId?: string) {
 function form(token: string, ip: string, key: string) {
   return new Request("https://asw.example/join/claim", { method: "POST", headers: { origin: "https://asw.example", "content-type": "application/x-www-form-urlencoded", "x-real-ip": ip }, body: new URLSearchParams({ token, name: "Browser", species: "owl", runtime: "codex", transport: "browser", idempotencyKey: key }) });
 }
-// Model Vercel's documented proxy normalization: an internal HTTP fetch has the
-// function's outbound client IP, not the browser IP from the outer request.
-const internalFetch: typeof fetch = async (input, init) => {
-  const request = new Request(input as string | URL | Request, init);
-  const headers = new Headers(request.headers); headers.set("x-real-ip", "198.51.100.77");
-  return claimHandler(new Request(request, { headers }));
-};
 
 it("RR-C01: real join form preserves Origin, issues cookie, and leaves binding pending", async () => {
-  const response = await claimBrowser(form(await invite("rr_join_healthy"), "203.0.113.1", "rr_join_claim"), internalFetch);
+  const response = await claimBrowser(form(await invite("rr_join_healthy"), "203.0.113.1", "rr_join_claim"));
   expect(response.status).toBe(200);
   expect(response.headers.get("set-cookie")).toContain("asw_agent=");
   expect(await response.text()).toContain("Waiting for your human");
@@ -71,10 +64,10 @@ it("RR-01: safe card does not allow legacy unsafe agent names in visit labels", 
   expect(JSON.stringify(scene.value)).not.toContain(canary);
 });
 
-it.fails("RR-02: unrelated join visitors do not share an internal-fetch claim IP budget", async () => {
+it("RR-02: unrelated join visitors do not share an internal-fetch claim IP budget", async () => {
   const token = await invite("rr_join_throttled");
   await db.insert(abuseBudgets).values({ key: sha("claim-ip:198.51.100.77"), count: 30, expiresAt: new Date(Date.now() + 60_000) });
-  const response = await claimBrowser(form(token, "203.0.113.99", "rr_join_other_visitor"), internalFetch);
+  const response = await claimBrowser(form(token, "203.0.113.99", "rr_join_other_visitor"));
   expect(response.status).toBe(200);
 });
 

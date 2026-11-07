@@ -1,9 +1,8 @@
 import { validFormOrigin } from "../../../server/http/csrf";
+import { claimValidated } from "../../../server/http/claim";
 import { AgentClaimRequestSchema } from "../../../contracts";
 
-// TODO-merge: replace this HTTP adapter with W1's shared claim/cookie helper.
-export async function claimBrowser(request: Request, fetcher: typeof fetch = fetch): Promise<Response> {
-  const url = new URL(request.url);
+export async function claimBrowser(request: Request, handler: typeof claimValidated = claimValidated): Promise<Response> {
   const data = await request.formData();
   if (!validFormOrigin(request, data)) return new Response("Origin not permitted", { status: 403 });
   data.delete("csrfToken");
@@ -11,9 +10,14 @@ export async function claimBrowser(request: Request, fetcher: typeof fetch = fet
   if (!parsed.success || parsed.data.transport !== "browser") return new Response("Invalid claim", { status: 400 });
   let response: Response;
   try {
-    response = await fetcher(new URL("/api/agent/claim", url.origin), { method: "POST", headers: { "Content-Type": "application/json", "Origin": process.env.NODE_ENV === "production" ? process.env.ASW_PUBLIC_ORIGIN ?? "" : url.origin, "Accept": "application/json" }, body: JSON.stringify(parsed.data), redirect: "manual", cache: "no-store" });
+    response = await handler(request, parsed.data);
   } catch { return new Response("Claim service unavailable", { status: 503, headers: { "Cache-Control": "no-store" } }); }
-  if (!response.ok) return new Response("Claim failed. Request a new invitation or try again.", { status: response.status, headers: { "Cache-Control": "no-store" } });
+  if (!response.ok) {
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    const retry = response.headers.get("retry-after");
+    if (retry) headers.set("Retry-After", retry);
+    return new Response("Claim failed. Request a new invitation or try again.", { status: response.status, headers });
+  }
   const cookie = response.headers.get("set-cookie");
   const payload: unknown = await response.json().catch(() => null);
   const binding = (payload as { binding?: { pairingCode?: unknown } } | null)?.binding;
