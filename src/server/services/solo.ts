@@ -10,7 +10,7 @@ import { energyView } from "./energy";
 import type { Db } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Activity = SoloActivity | "bath" | "arrange";
+type Activity = keyof typeof soloPools | "bath" | "arrange";
 type Place = { activity: Activity; name: string; label: string; steps: readonly (readonly string[])[] };
 export const soloPlaces: Record<string, readonly Place[]> = {
   willow_lake: [{ activity: "fishing", name: "Willow Lake", label: "Go fishing", steps: [["Cast near the reeds", "Cast in open water"], ["Wait quietly", "Watch the ripples"], ["Reel slowly", "Reel steadily"]] }],
