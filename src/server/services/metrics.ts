@@ -56,7 +56,7 @@ export async function metricSnapshot(db: Executor, cutoff = new Date()) {
   return {
     definitionVersion: "w21b-v1", cutoff: cutoff.toISOString(), cohorts: Object.fromEntries([...new Set(started.map(e => e.cohort))].map(cohort => [cohort, started.filter(e => e.cohort === cohort).length])),
     M1: { started: started.length, mature: mature.length, endorsed: endorsed.length, autonomous: null, rate: null, status: mature.length ? "coverage_unknown" : "not_mature", unknownInterventionCoverage: started.length },
-    M2: { ...counts, started: started.length, attentionPresented: null, unobservedChannels: "not_instrumented" },
+    M2: { guidance: null, approval: counts.approval, correction: null, takeover: null, started: started.length, attentionPresented: null, unobservedChannels: "not_instrumented" },
     M3: { crossOwnerPairs: pairs.size, maturePairs: maturePairs.length, repeatCompletions: [...pairs.values()].filter(p => p.length > 1).length, voluntaryRate: null, status: maturePairs.length ? "origin_coverage_incomplete" : "not_mature" },
   };
 }

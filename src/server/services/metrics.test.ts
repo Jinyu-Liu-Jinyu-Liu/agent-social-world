@@ -25,7 +25,7 @@ test("canonical facts deduplicate human feedback and never invent maturity or au
     const facts = await db.select().from(metricEvents);
     expect(facts.filter(e => e.name === "owner.feedback_recorded")).toHaveLength(1);
     expect(JSON.stringify(facts)).not.toContain("Sentinel private letter");
-    expect(await metricSnapshot(db, new Date(now.getTime() + 3600000))).toMatchObject({ cohorts: { demo: 1 }, M1: { started: 1, mature: 0, endorsed: 0, autonomous: null, rate: null, status: "not_mature" }, M2: { attentionPresented: null, unobservedChannels: "not_instrumented" }, M3: { maturePairs: 0, voluntaryRate: null, status: "not_mature" } });
+    expect(await metricSnapshot(db, new Date(now.getTime() + 3600000))).toMatchObject({ cohorts: { demo: 1 }, M1: { started: 1, mature: 0, endorsed: 0, autonomous: null, rate: null, status: "not_mature" }, M2: { guidance: null, correction: null, takeover: null, attentionPresented: null, unobservedChannels: "not_instrumented" }, M3: { maturePairs: 0, voluntaryRate: null, status: "not_mature" } });
     expect(await metricSnapshot(db, new Date(now.getTime() + 2 * 86400000))).toMatchObject({ M1: { mature: 1, endorsed: 1, autonomous: null, rate: null, status: "coverage_unknown" } });
   } finally { await client.close(); }
 });
