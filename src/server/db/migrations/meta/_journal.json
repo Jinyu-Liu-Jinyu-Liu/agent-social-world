@@ -12,15 +12,8 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1794032972537,
-      "tag": "0001_redundant_echo",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1794033106010,
-      "tag": "0002_omniscient_zeigeist",
+      "when": 1794033877486,
+      "tag": "0001_even_brood",
       "breakpoints": true
     }
   ]
