@@ -45,7 +45,7 @@ export function storyboardSvg(panels: { operations: DrawingPrimitive[]; caption:
     // Discrete opacity gives a four-panel looping slideshow, including in image elements.
     const values = panels.map((_, n) => n === i ? 1 : 0).concat(i === 0 ? 1 : 0).join(";");
     const times = Array.from({ length: panels.length + 1 }, (_, n) => n / panels.length).join(";");
-    const captionLines = Array.from(panel.caption).slice(0, 96).join("").match(/.{1,48}/gu) ?? [];
+    const captionLines = Array.from(panel.caption.replace(/\s/g, " ")).slice(0, 96).join("").match(/.{1,48}/gu) ?? [];
     return `<g opacity="${i === 0 ? 1 : 0}"><animate attributeName="opacity" values="${values}" keyTimes="${times}" calcMode="discrete" dur="${duration}s" repeatCount="indefinite"/>${renderPrimitives(panel.operations)}<text x="3" y="106" font-size="3">Panel ${i + 1}</text>${captionLines.map((line, n) => `<text x="3" y="${110 + n * 4}" font-size="2.5">${escapeXml(line)}</text>`).join("")}</g>`;
   }).join("")}</svg>`;
 }

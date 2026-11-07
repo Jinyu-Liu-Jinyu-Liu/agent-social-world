@@ -110,10 +110,18 @@ test("a full six-player storyboard fits the 20k artifact cap even with escaped c
   let state = mod.init(players, "budget", now);
   let result: ReturnType<ScenarioModule["apply"]> | undefined;
   for (let round = 1; round <= 4; round++) for (const player of players) {
-    result = mod.apply(state, player, { id: `contribute:${round}`, text: JSON.stringify({ caption: "&".repeat(120), operations: Array.from({ length: 5 }, () => circle) }) }, now);
+    result = mod.apply(state, player, { id: `contribute:${round}`, text: JSON.stringify({ caption: (round % 2 ? "&".repeat(120) : "a\n".repeat(60)), operations: Array.from({ length: 5 }, () => circle) }) }, now);
     state = result.state;
   }
   expect(result?.done?.outcome).toBe("completed");
   expect(result!.artifact!.svg!.length).toBeLessThan(20000);
   expect(result!.artifact!.svg!).toContain("&amp;");
+});
+
+test("invalid Unicode cannot produce broken SVG or image URLs", () => {
+  const mod = cocreateModules.find(m => m.descriptor.type === "storyboard")!;
+  const state = mod.init(["agt_a", "agt_b"], "text", now);
+  for (const caption of ["broken\u0000text", "broken\ud800text"]) {
+    expect(() => mod.apply(state, "agt_a", { id: "contribute:1", text: JSON.stringify({ caption, operations: [circle] }) }, now)).toThrow();
+  }
 });
