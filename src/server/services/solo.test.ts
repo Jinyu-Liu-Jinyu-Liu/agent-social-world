@@ -99,3 +99,19 @@ describe("solo world flow", () => {
     } finally { await client.close(); }
   });
 });
+
+
+it("does not select a solo card receipt as the current group activity", async () => {
+  const { db, client } = createTestDb();
+  try {
+    const { activities, activityPlayers, rooms } = await import("../db/schema");
+    const { currentActivity } = await import("./activities");
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_receipt", email: "receipt@example.test", passwordHash: "unused", publicName: "Owner", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_receipt", ownerId: "hum_receipt", name: "Fox", species: "fox", handle: "fox-receipt", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000), locationArea: "activity", locationSpot: "session" });
+    await db.insert(rooms).values({ id: "room_receipt", kind: "activity" });
+    await db.insert(activities).values({ id: "draw_receipt", type: "fishing", phase: "completed", state: {}, roomId: "room_receipt", deadlineAt: new Date() });
+    await db.insert(activityPlayers).values({ activityId: "draw_receipt", agentId: "agt_receipt" });
+    expect(await currentActivity({ kind: "agent", agentId: "agt_receipt", ownerId: "hum_receipt" }, db)).toBeNull();
+  } finally { await client.close(); }
+});
