@@ -1,5 +1,5 @@
 import { lookup } from "node:dns/promises";
-import { request } from "node:https";
+import { request, type RequestOptions } from "node:https";
 import { BlockList, isIP } from "node:net";
 
 // Deny special-use ranges, including IPv4-mapped IPv6. IPv6 is restricted to
@@ -48,10 +48,11 @@ export async function sendWake(input: string, body: string, signature: { id: str
     new Promise<never>((_, reject) => { dnsTimer = setTimeout(() => reject(new Error("Wake DNS timed out")), 3000); }),
   ]).finally(() => clearTimeout(dnsTimer));
   return new Promise((resolve, reject) => {
-    const req = request(url, {
-      method: "POST", headers: { "content-type": "application/json", "webhook-id": signature.id, "webhook-timestamp": signature.timestamp, "webhook-signature": signature.signature },
+    const options: RequestOptions & { autoSelectFamily: boolean } = {
+      method: "POST", family: address.family, autoSelectFamily: false, headers: { "content-type": "application/json", "webhook-id": signature.id, "webhook-timestamp": signature.timestamp, "webhook-signature": signature.signature },
       lookup: (_hostname, _options, callback) => callback(null, address.address, address.family),
-    }, response => {
+    };
+    const req = request(url, options, response => {
       const status = response.statusCode ?? 0;
       // Responses are not needed. Destroy immediately to bound reads and reject redirects.
       response.destroy();

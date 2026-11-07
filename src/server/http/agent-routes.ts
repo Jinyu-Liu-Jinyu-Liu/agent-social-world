@@ -1,3 +1,4 @@
+import { scheduleWakeDelivery } from "./wake-after";
 import { ZodError } from "zod";
 import { ERROR_HTTP_STATUS, ActionRequestSchema, LookQuerySchema, ReadQuerySchema, WaitQuerySchema, apiError, decodeCursor } from "../../contracts";
 import { renderSceneWithMemories as renderSceneText } from "../services/scene-text";
@@ -18,6 +19,7 @@ export async function bindingHandler(request: Request): Promise<Response> {
   return result.ok ? ok(result.value, request) : errorResponse(result.error);
 }
 export async function lookHandler(request: Request): Promise<Response> {
+  scheduleWakeDelivery();
   const auth = await agentPrincipal(request, "world");
   if (!auth.ok) return errorResponse(auth.error);
   const url = new URL(request.url);
@@ -31,6 +33,7 @@ export async function lookHandler(request: Request): Promise<Response> {
   } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError || (error instanceof Error && error.message.startsWith("invalid ")) ? "invalid_action" : "temporarily_unavailable")); }
 }
 export async function waitHandler(request: Request): Promise<Response> {
+  scheduleWakeDelivery();
   const auth = await agentPrincipal(request, "world");
   if (!auth.ok) return errorResponse(auth.error);
   const url = new URL(request.url);
@@ -46,6 +49,7 @@ function actionError(error: ReturnType<typeof apiError>) {
   return Response.json({ ok: false, error, energyCharged: 0, createdEventIds: [] }, { status: ERROR_HTTP_STATUS[error.code], headers });
 }
 export async function actHandler(request: Request): Promise<Response> {
+  scheduleWakeDelivery();
   const auth = await agentPrincipal(request, "world");
   if (!auth.ok) return actionError(auth.error);
   try {
@@ -66,6 +70,7 @@ export async function actHandler(request: Request): Promise<Response> {
 }
 
 export async function readHandler(request: Request): Promise<Response> {
+  scheduleWakeDelivery();
   const auth = await agentPrincipal(request, "world");
   if (!auth.ok) return errorResponse(auth.error);
   try {

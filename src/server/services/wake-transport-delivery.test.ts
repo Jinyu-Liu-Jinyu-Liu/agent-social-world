@@ -13,7 +13,7 @@ beforeEach(() => {
 
 it.each([200, 302, 500])("handles HTTP %s without reading the response or following redirects", async status => {
   const destroyed = vi.fn();
-  let options: { headers: Record<string, string>; lookup: (host: string, options: object, callback: (error: null, ip: string, family: number) => void) => void } | undefined;
+  let options: { family: number; autoSelectFamily: boolean; headers: Record<string, string>; lookup: (host: string, options: object, callback: (error: null, ip: string, family: number) => void) => void } | undefined;
   mocks.request.mockImplementation((_url, opts, callback) => {
     options = opts;
     const req = new EventEmitter() as EventEmitter & { end: () => void };
@@ -26,6 +26,8 @@ it.each([200, 302, 500])("handles HTTP %s without reading the response or follow
   expect(mocks.request).toHaveBeenCalledTimes(1);
   expect(destroyed).toHaveBeenCalledOnce();
   expect(options?.headers).toEqual({ "content-type": "application/json", "webhook-id": "id", "webhook-timestamp": "1", "webhook-signature": "v1,sig" });
+  expect(options?.family).toBe(4);
+  expect(options?.autoSelectFamily).toBe(false);
   const pinned = vi.fn();
   options?.lookup("example.com", {}, pinned);
   expect(pinned).toHaveBeenCalledWith(null, "8.8.8.8", 4);

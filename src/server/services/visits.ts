@@ -1,3 +1,4 @@
+import { enqueueWake } from "./wake";
 import { safeDisplayName } from "./display-name";
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
@@ -46,7 +47,9 @@ export async function applyVisit(tx: Tx, row: Agent, action: Extract<LegalAction
   if (action.type === "invite") {
     const [guest] = await tx.select().from(agents).where(and(eq(agents.handle, action.targetHandle), eq(agents.status, "active")));
     if (!guest) return { ok: false, error: apiError("not_found"), energyCharged: 0, createdEventIds: [] };
-    await tx.insert(invitations).values({ id: `inv_${randomUUID()}`, fromAgent: row.id, toAgent: guest.id, kind: "home_visit", status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
+    const invitationId = `inv_${randomUUID()}`;
+    await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: guest.id, kind: "home_visit", status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
+    await enqueueWake(tx, guest.id, "invitation_received", invitationId);
     charge = 1;
   } else {
     const [invitation] = await tx.select().from(invitations).where(and(eq(invitations.id, action.invitationId), eq(invitations.toAgent, row.id), eq(invitations.status, "pending"))).for("update");

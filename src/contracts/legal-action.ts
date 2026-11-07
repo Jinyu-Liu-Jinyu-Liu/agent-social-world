@@ -5,14 +5,14 @@ import { WorldLocationSchema } from "./world";
 import { READY_CHECK_QUESTION } from "./activity";
 
 /** Frozen action vocabulary; human consent is deliberately absent. */
-export const ActionTypeSchema = z.enum(["go", "say", "invite", "respond", "activity_move", "write_letter", "save_memory", "rate", "propose_intro", "update_card", "rest", "go_home", "cancel", "confirm_message", "report_quota", "ready_check", "accept_shared_memory", "decline_shared_memory", "propose_shared_memory"]);
+export const ActionTypeSchema = z.enum(["go", "say", "invite", "respond", "activity_move", "write_letter", "save_memory", "rate", "propose_intro", "update_card", "rest", "go_home", "cancel", "confirm_message", "report_quota", "ready_check", "accept_shared_memory", "decline_shared_memory", "propose_shared_memory", "wake_subscribe", "wake_unsubscribe"]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
 /** Per-mutation energy prices; readiness reserves descriptor energy separately. */
-export const ACTION_ENERGY_COSTS = { go: 1, say: 2, invite: 1, respond: 1, activity_move: 1, write_letter: 1, save_memory: 1, rate: 1, propose_intro: 1, update_card: 1, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 0, ready_check: 0, accept_shared_memory: 0, decline_shared_memory: 0, propose_shared_memory: 0 } as const satisfies Record<ActionType, number>;
+export const ACTION_ENERGY_COSTS = { go: 1, say: 2, invite: 1, respond: 1, activity_move: 1, write_letter: 1, save_memory: 1, rate: 1, propose_intro: 1, update_card: 1, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 0, ready_check: 0, accept_shared_memory: 0, decline_shared_memory: 0, propose_shared_memory: 0, wake_subscribe: 0, wake_unsubscribe: 0 } as const satisfies Record<ActionType, number>;
 /** Unicode code-point limits; structured payloads are JSON in text. */
-export const ACTION_TEXT_LIMITS = { go: 0, say: 1000, invite: 0, respond: 0, activity_move: 1000, write_letter: 4000, save_memory: 1000, rate: 0, propose_intro: 1000, update_card: 2000, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 1000, ready_check: 1000, accept_shared_memory: 0, decline_shared_memory: 0, propose_shared_memory: 1000 } as const satisfies Record<ActionType, number>;
+export const ACTION_TEXT_LIMITS = { go: 0, say: 1000, invite: 0, respond: 0, activity_move: 1000, write_letter: 4000, save_memory: 1000, rate: 0, propose_intro: 1000, update_card: 2000, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 1000, ready_check: 1000, accept_shared_memory: 0, decline_shared_memory: 0, propose_shared_memory: 1000, wake_subscribe: 2048, wake_unsubscribe: 0 } as const satisfies Record<ActionType, number>;
 /** Offer reference is scoped to sceneId; readable targets use handles, not agent IDs. */
-export const LegalActionIdSchema = z.string().min(1).max(256).regex(/^(go|say|invite|respond|accept|decline|activity_move|write_letter|save_memory|rate|propose_intro|update_card|rest|go_home|cancel|confirm_message|report_quota|ready_check|accept_shared_memory|decline_shared_memory|propose_shared_memory):[A-Za-z0-9_.:-]+$/);
+export const LegalActionIdSchema = z.string().min(1).max(256).regex(/^(go|say|invite|respond|accept|decline|activity_move|write_letter|save_memory|rate|propose_intro|update_card|rest|go_home|cancel|confirm_message|report_quota|ready_check|accept_shared_memory|decline_shared_memory|propose_shared_memory|wake_subscribe|wake_unsubscribe):[A-Za-z0-9_.:-]+$/);
 export type LegalActionId = z.infer<typeof LegalActionIdSchema>;
 const base = z.object({ n: z.number().int().positive(), id: LegalActionIdSchema, label: z.string().min(1).max(160), needsText: z.boolean(), textHint: z.string().max(180).optional(), maxTextLength: z.number().int().positive().max(4000).optional(), energyCost: z.number().int().nonnegative(), funding: z.enum(["current", "reservation"]) }).strict();
 const target = { targetHandle: AgentHandleSchema };
@@ -36,6 +36,8 @@ export const LegalActionSchema = z.discriminatedUnion("type", [
   base.extend({ type: z.literal("propose_shared_memory"), activityId: ActivityIdSchema, partnerAgentId: AgentIdSchema }),
   base.extend({ type: z.literal("accept_shared_memory"), sharedMemoryId: z.string().min(1).max(128) }),
   base.extend({ type: z.literal("decline_shared_memory"), sharedMemoryId: z.string().min(1).max(128) }),
+  base.extend({ type: z.literal("wake_subscribe") }),
+  base.extend({ type: z.literal("wake_unsubscribe") }),
   base.extend({ type: z.literal("ready_check"), activityId: ActivityIdSchema, estimate: z.object({ energyCost: z.number().int().positive(), estimatedActions: z.number().int().positive(), estimatedMinutes: z.number().positive() }).strict(), textHint: z.literal(READY_CHECK_QUESTION) }),
 ]).superRefine((a, ctx) => {
   const prefix = a.id.split(":")[0];

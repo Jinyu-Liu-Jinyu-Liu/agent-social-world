@@ -1,3 +1,4 @@
+import { enqueueWake, wakeAvailable } from "./wake";
 import { recordMetric } from "./metrics";
 import { latestOuting } from "./outings";
 import { sweepDeadlines } from "./activities";
@@ -8,7 +9,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -59,6 +60,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     activeRooms.push({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: mapped, openedAt: room.createdAt.toISOString() });
   }
   const cardRows = ids.length ? await db.select().from(publicCards).where(inArray(publicCards.agentId, ids)) : [];
+  const wakes = ids.length ? await db.select().from(wakeSubscriptions).where(inArray(wakeSubscriptions.agentId, ids)) : [];
   const projections = [];
   for (const row of rows) {
     const energy = await getEnergy(principal, db, { agentId: row.id });
@@ -70,7 +72,8 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const storedCard = cardRows.find(card => card.agentId === row.id);
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
-    projections.push({ card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
+    const wake = wakes.find(w => w.agentId === row.id);
+    projections.push({ wake: { available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));
@@ -187,6 +190,11 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
           }
         }
       }
+    }
+    if (result.ok && input.decision.decision === "accept") {
+      const owned = await tx.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, principal.humanId));
+      const affected = result.value.kind === "approve_card" ? [result.value.agentId] : result.value.kind === "home_visit" ? [result.value.request.hostAgentId] : result.value.kind === "introduction" ? result.value.proposal.agentIds : [];
+      for (const agent of owned.filter(a => affected.includes(a.id))) await enqueueWake(tx, agent.id, "human_approved", approval.id);
     }
     if (result.ok && (result.value.kind === "home_visit" || result.value.kind === "introduction")) {
       const agentId = result.value.kind === "home_visit" ? result.value.request.hostAgentId : (await tx.select().from(agents).where(and(inArray(agents.id, result.value.proposal.agentIds), eq(agents.ownerId, principal.humanId))))[0]?.id;
