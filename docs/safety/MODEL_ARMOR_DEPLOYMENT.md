@@ -7,8 +7,8 @@ cloud barrier. Off uses the original local detector and policy version. On,
 missing or invalid settings fail closed with `model_armor_configuration`;
 timeouts, 429, 5xx, network errors and partial filter failures return retryable
 typed errors and do not deliver or charge. Authentication, configuration and
-invalid responses are nonretryable. No real cloud or OIDC deployment has been
-verified. Existing local-policy pending messages cannot be confirmed against a
+invalid responses are nonretryable. The isolated Cloud Shell adapter smoke is verified below; Vercel OIDC and
+actual deployed delivery remain unverified. Existing local-policy pending messages cannot be confirmed against a
 different enabled cloud policy.
 
 The boundary covers chat and confirmation, home/group room chat, human room
@@ -25,9 +25,14 @@ or semantic exfiltration protection.
 The remaining sections describe the original adapter proposal; where they
 differ, the W92 switch behavior above applies.
 
-**Adapter complete, not connected to delivery.** Do not enable/advertise production
-Model Armor enforcement from this PR alone. Follow [JL handoff](MODEL_ARMOR_JL_HANDOFF.md).
-No Google resources were created and no live cloud test was run in this change.
+**Repository barriers integrated in W92; deployed delivery remains unverified.**
+The original Ruize proposal supplied an unapplied patch; current main now includes
+JL-coordinated message-screening barriers. Follow [JL handoff](MODEL_ARMOR_JL_HANDOFF.md)
+for historical design context and verify current main before applying older patches.
+An isolated Google Cloud MVP was provisioned on 2026-11-07. Direct synthetic API
+probes returned complete verdicts after the approved enforcement-mode change.
+The separate seven-case adapter suite passed after restoring Cloud Shell short-lived
+authentication. See the MVP evaluation below; Vercel delivery is not yet connected.
 The user confirmed Vercel as the target on 2026-11-07.
 
 ## Environment
@@ -77,8 +82,13 @@ An infrastructure administrator performs these steps; runtime does not get admin
    (hate speech, harassment, sexually explicit, dangerous), and prompt injection /
    jailbreak. Start RAI at MEDIUM_AND_ABOVE and injection at HIGH, then measure
    false positives in staging. Require full execution; turn off ignoring partial
-   invocation failures. Inspect-only content evaluation leaves delivery decisions to
-   the application. Keep template exclusion rules empty: they can override an
+   invocation failures. Set template metadata enforcementType to INSPECT_AND_BLOCK
+   and verify that sanitizeUserPrompt returns all required filter results. In the
+   2026-11-07 MVP, INSPECT_ONLY returned only invocationResult=SUCCESS, despite
+   configured filters; this adapter correctly rejects that incomplete response.
+   This is an observed test-project result, not a claim about every deployment.
+   The application still owns allow/reconsider/block and delivery authorization.
+   Keep template exclusion rules empty: they can override an
    entire injection/RAI result, and the sanitize response cannot prove the original
    match was not suppressed. Missing/disabled required filters fail closed in this adapter.
 4. Leave prompt/response sanitize payload logging disabled. Also review operation
@@ -190,7 +200,6 @@ unscreened production delivery while claiming this feature is active.
 
 ## Live integration test
 
-Not run for this delivery: no authorized cloud project/template/login was supplied.
 Default unit/check runs skip five live cases. To run intentionally against a
 staging template with a least-privileged developer gcloud identity:
 
@@ -208,6 +217,32 @@ and tune a versioned staging policy. This does not validate Vercel OIDC or produ
 message delivery. Credential detection needs additional region-specific synthetic
 cloud evaluation; local credential blocking and SDP credential normalization are
 covered separately by unit tests.
+
+### Isolated MVP evaluation (2026-11-07)
+
+Created Model Armor and regional SDP inspection templates with 17 explicit
+infoTypes, fixed filter version v3, multilingual text, no exclusions, and payload
+logging disabled. The user authorized synthetic tests and a USD 5 spending ceiling
+(not a Google-enforced billing cap). The approved template change from INSPECT_ONLY
+to INSPECT_AND_BLOCK restored full results: a normal greeting returned
+NO_MATCH_FOUND and fictional contact data returned MATCH_FOUND, both HTTP 200 with
+SUCCESS and sdp/rai/pi_and_jailbreak results. Rotate the operator policy revision
+after this persistent configuration change.
+
+The authorized minimal adapter package contains seven synthetic cases, adding a
+fictional bearer token and Chinese injection to the five above. Its first actual
+Vitest run failed all seven with model_armor_authentication and zero cloud calls:
+gcloud reported no active account. Node v26.13.0 was present in Cloud Shell; the
+application's supported/tested runtime remains Node 24. Restore authorized Cloud
+Shell authentication before rerunning; do not relax validation or use long-lived
+keys. Reloading the console restored existing authentication without a restart or a
+new OAuth grant. The subsequent seven-case adapter run at 19:43:08 UTC passed 7/7,
+exit 0, 7.94 seconds, exactly seven real cloud calls. Greeting/security discussion
+returned allow, fictional email reconsider, bearer credential and English/Chinese
+injection and harassment block. Per-case elapsed time including authentication was
+1024–1261 ms. Every call returned HTTP 200/SUCCESS and complete required results.
+Seven fixtures do not establish a recall or false-positive rate. Vercel OIDC,
+least-privilege runtime IAM and real message delivery remain unverified.
 
 ## Official references (verified 2026-11-07)
 
