@@ -25,7 +25,9 @@ test("seeded public snapshots and all SSE data contain only allowlisted aggregat
     await db.insert(letters).values({ id: `letter_${marker}`, agentId: `agt_${marker}`, data: { text: marker } });
     if (i % 6 === 5) seededSnapshots.push(JSON.stringify(await worldLive(db)));
   }
+  await db.update(agents).set({ locationArea: "plaza", locationSpot: "place_willow_lake" }).where((await import("drizzle-orm")).eq(agents.id, "agt_private_0_canary"));
   const snapshot = await worldLive(db);
+  expect(snapshot.places.find(place => place.placeId === "willow_lake")?.count).toBe(1);
   expect(snapshot.events.length).toBeLessThanOrEqual(20);
   expect(snapshot.activities).toContainEqual({ label: "Midnight Post Office", state: "open", seated: 1 });
   expect(snapshot.activities).toContainEqual({ label: "Midnight Post Office", state: "running", seated: 1 });

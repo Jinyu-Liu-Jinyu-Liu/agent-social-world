@@ -101,3 +101,24 @@ test("rest retries create one private dream and a new rest creates another", asy
     expect(concurrent.every(result => result.ok)).toBe(true);
   } finally { await client.close(); }
 });
+
+test("plaza gates lead to places and their available activities", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000), locationArea: "plaza", locationSpot: "fountain" });
+    const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+    const move = async (id: string) => { const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code); const offer = scene.value.actions.find(a => a.id === id); if (!offer) throw Error(`Missing ${id}`); expect((await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `test_${id}` })).ok).toBe(true); return scene.value; };
+    const plaza = await move("go:plaza.gate_outdoor");
+    expect(renderSceneText(plaza)).toContain("Choose outdoor places");
+    const gate = await move("go:plaza.place_willow_lake");
+    expect(gate.actions.some(a => a.id === "go:plaza.place_school")).toBe(false);
+    const lake = await look(principal, db, { cursor: { seq: "0" } }); if (!lake.ok) throw Error(lake.error.code);
+    expect(lake.value.here.title).toBe("Lake");
+    expect(lake.value.actions.some(a => a.id === "solo_start:fishing")).toBe(true);
+    expect(renderSceneText(lake.value)).toContain("Go fishing");
+    const fishing = lake.value.actions.find(a => a.id === "solo_start:fishing")!;
+    expect((await act(principal, db, { sceneId: lake.value.sceneId, n: fishing.n, idempotencyKey: "fishing_start" })).ok).toBe(true);
+  } finally { await client.close(); }
+});

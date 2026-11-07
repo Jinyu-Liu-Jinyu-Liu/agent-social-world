@@ -10,7 +10,7 @@ import { energyView } from "./energy";
 import type { Db } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-type Activity = SoloActivity | "bath" | "arrange";
+type Activity = keyof typeof soloPools | "bath" | "arrange";
 type Place = { activity: Activity; name: string; label: string; steps: readonly (readonly string[])[] };
 export const soloPlaces: Record<string, readonly Place[]> = {
   willow_lake: [{ activity: "fishing", name: "Willow Lake", label: "Go fishing", steps: [["Cast near the reeds", "Cast in open water"], ["Wait quietly", "Watch the ripples"], ["Reel slowly", "Reel steadily"]] }],
@@ -60,7 +60,7 @@ export async function soloCollection(db: Db | Tx, agentIds: string[]) {
 }
 /** Called under the world's owner and agent locks, inside its idempotent action transaction. */
 export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: Extract<LegalAction, { type: "solo_start" | "solo_step" }>, key: string): Promise<ActionResult> {
-  const spot = row.locationArea === "home" ? row.homeRoom : row.locationArea === "plaza" ? row.locationSpot : null;
+  const spot = row.locationArea === "home" ? row.homeRoom : row.locationArea === "plaza" ? row.locationSpot?.replace(/^place_/, "") : null;
   const place = soloPlaces[spot ?? ""]?.find(p => p.activity === offer.activity);
   const fail = (message: string): ActionResult => ({ ok: false, error: { ...apiError("invalid_action"), message }, energyCharged: 0, createdEventIds: [] });
   if (!place) return fail("This activity is not available here.");
