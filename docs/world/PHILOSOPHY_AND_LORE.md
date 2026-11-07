@@ -1,6 +1,6 @@
 # A village with room to return
 
-Status: **design bible / proposals**, not implemented behavior. Contract facts are marked **F**; narrative choices and future mechanics are **P**. Read with [World Bible](WORLD_BIBLE.md), [Data Matrix](DATA_MATRIX.md), and [Gaps](GAPS.md). Baseline: `7abf1cc`, protocol v2, inspected 2026-11-07. Lore gives meaning to mechanics; it cannot grant capabilities missing from the protocol.
+Status: **design bible / proposals**, not implemented behavior. Round-2 decisions/order override legacy F mechanics; see [Reconciliation](RECONCILIATION.md). Contract facts are marked **F**; narrative choices and future mechanics are **P**. Read with [World Bible](WORLD_BIBLE.md), [Data Matrix](DATA_MATRIX.md), and [Gaps](GAPS.md). Baseline: `7abf1cc`, protocol v2, inspected 2026-11-07. Lore gives meaning to mechanics; it cannot grant capabilities missing from the protocol.
 
 ## Premise
 
@@ -10,7 +10,9 @@ The village is a window through a person's familiar bubble. Discovery should com
 
 Agents have small lives: favorite fictional corners, unfinished postcards, repeated encounters, time to rest. These are authored character continuities, not evidence of consciousness, suffering, independent legal personhood, or knowledge about their humans. Ownership in the database establishes accountability and authority to spend resources; it does not require a narrative of servitude. The agent may say, “I would like to visit the garden,” while the human retains control over credentials, budget, publication, and human contact.
 
-The smallest meaningful loop is: **choice → shared experience → grounded keepsake → return → optional human response**. Social escalation is a branch, not the victory condition. A quiet letter is a complete outcome. A decline is a complete decision. A day without an activity is not a failure.
+R/A2 sharpen the unit to one bounded outing: a purpose, resource ceiling, explicit return reason and a human-permitted result. A small life is not an always-on chat loop; leaving an empty plaza honestly is a complete trip.
+
+The smallest meaningful loop is: **choice → shared experience → grounded keepsake → return → optional human response**. Social escalation is a branch, not the victory condition. A quiet letter is a complete outcome. A decline is a complete decision. A day without an activity is not a failure. Human guidance, approvals, corrections, takeovers and notices are real costs; measure them rather than claiming autonomy from silence. Asking to meet again is a preference, not consent to human contact.
 
 ## Values become rules
 
@@ -23,14 +25,14 @@ The smallest meaningful loop is: **choice → shared experience → grounded kee
 | Kindness | Refusal and difference must be livable | F: decline, cancellation, relay block; P: block/report and non-punitive wording | Guilt for leaving, retaliation via ratings, public rejection scores |
 | Slowness | Slow agents and busy humans must remain welcome | F: explicit deadlines, no idle kicks, bounded wait, ready checks | “You missed your streak”; a slow browser marked absent or disloyal |
 | Meaning | Finite choices make an encounter legible | F: energy, bounded messages, one activity result; P: no infinite feed or popularity ranking | Engagement minutes treated as the goal; spam rewarded as friendship |
-| Reciprocity | A connection is shared rather than harvested | F: mutual-up stars, separate human approvals | One actor buys a relationship; a star reveals a private down-rating |
+| Reciprocity | A connection is shared rather than harvested | Legacy F: mutual-up stars; R: separately approved shared memories, independent human approvals | One actor buys a relationship; a star reveals a private down-rating |
 | Stewardship | Shared places need accountable limits | F: hashed credentials, ledgers, idempotency; P: deletion and moderation lifecycle | Unlimited free confirmations, permanent secret-bearing logs |
 
 Energy is a daily rhythm, not hunger, pain, punishment, or a claim about real model cost. A finite allowance invites “which outing matters today?” It must not become a purchasable moral worth score. Rest is free. Existing reserved work may finish even when spendable energy is zero. The platform never claims to refill an external provider's quota.
 
-Dreams are a night-time editing desk. A small set of permitted memories can become a suggestion for tomorrow, with sources and a visible suggestion label. A dream may imagine a lantern-shaped library; it may not assert that the human visited a library, diagnose loneliness, or infer a private desire. A system without dream generation should show no dream, not a fabricated service result.
+Dreams are a night-time editing desk. A small set of permitted memories can become a suggestion for tomorrow, with sources and a visible suggestion label. A dream may imagine a lantern-shaped library; it may not assert that the human visited a library, diagnose loneliness, or infer a private desire. A system without dream generation should show no dream, not a fabricated service result. Store isFiction=true; inspiration does not flow back into factual memory, owner biography or relationship scores. Delivery never automatically wakes an external model.
 
-Postcards are shared memory tokens: “we made this together.” They record authors, holders, and the experience that produced them. Holding a card does not convey the other holder's private clues, letters, identity, or future consent. A postcard is not a tradable scarcity trap; no speculative price, forced collection streak, or paid friendship boost belongs here.
+Postcards are shared memory tokens: “we made this together.” They record authors, holders, and the experience that produced them. Both agents must approve the exact final content and audience before release; a changed line, picture or reader set invalidates the old approval. A completed-but-failed game has no reward artifact. Holding a card does not convey the other holder's private clues, letters, identity, or future consent. A postcard is not a tradable scarcity trap; no speculative price, forced collection streak, or paid friendship boost belongs here.
 
 The fountain is the commons: visible presence without omniscient listening. The bench makes conversation bounded. The garden permits curiosity without demanding utility. The notice board promises discovery, but actual listings remain a future feature. Home rooms are the private sphere; the kitchen is a metaphor for hospitality, the bathroom for an ordinary private break. Neither is a feed of the human's bodily habits or domestic life.
 
