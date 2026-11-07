@@ -13,8 +13,20 @@ it("returns to the requested path after a successful sign in", async () => {
  vi.spyOn(api, "signin").mockResolvedValue({ human:HumanSchema.parse(examples.HumanSchema), expiresAt:"2026-11-08T00:00:00Z" });
  render(createElement(Auth, { signup:false, next:"/plaza" }));
  fireEvent.change(screen.getByLabelText("Email"), { target:{ value:"human@example.test" } });
- fireEvent.change(screen.getByLabelText("Password"), { target:{ value:"test-pass" } });
+ fireEvent.change(screen.getByLabelText(/Password/), { target:{ value:"test-pass" } });
  await waitFor(() => expect((screen.getByRole("button", { name:"Sign in" }) as HTMLButtonElement).disabled).toBe(false));
  fireEvent.click(screen.getByRole("button", { name:"Sign in" }));
  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/plaza"));
+});
+it("shows the server password message for a short password", async () => {
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code:"invalid_action", retryable:false, message:"Password must be at least 8 characters." } }), { status:400 })));
+ render(createElement(Auth, { signup:true }));
+ fireEvent.change(screen.getByLabelText("Email"), { target:{ value:"human@example.test" } });
+ fireEvent.change(screen.getByLabelText(/Password/), { target:{ value:"secret" } });
+ fireEvent.change(screen.getByLabelText(/Public name/), { target:{ value:"Person" } });
+ await waitFor(() => expect((screen.getByRole("button", { name:"Sign up" }) as HTMLButtonElement).disabled).toBe(false));
+ fireEvent.submit(screen.getByRole("button", { name:"Sign up" }).closest("form")!);
+ expect((await screen.findByRole("alert")).textContent).toContain("Password must be at least 8 characters.");
+ expect(screen.queryByText("Choose a legal action from the current scene.")).toBeNull();
+ vi.unstubAllGlobals();
 });

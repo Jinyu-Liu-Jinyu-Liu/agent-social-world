@@ -32,3 +32,7 @@ pnpm scenario:sim midnight-post --seed 3 --runs 50
 纯选择（`choose`、`vote`、`pick_detail`）的动作标记 `free: true`，不消耗预留；消息、提交答案、公开线索、撰文、审批和共同记忆提议各消耗 1 点。聊天和共同记忆提议共用每人 `maxMessagesPerAgent` 上限，避免额外提议耗尽活动预算。`defineScenario` 沿所有分支计算每人的保守最坏付费动作数，必须不超过 `energyCost`；为确保存在有限上限，阶段图不接受循环。审批阶段只允许审批和不改变产物的记忆提议。
 
 午夜邮局的预留为 8：最多 4 条聊天或提议、2 次答案、1 行文字、1 次审批；场景细节选择免费。预留由平台执行，校验器不能代替真实扣款验证。平台按 W0e 在取消、就绪超时、伙伴不可用、额度耗尽自报、截止、风控阻断或系统错误时调用 `terminate(state, reason, now)`；不得代替缺席者提交内容，也不得把非成功终止写成完成。`completed` 只能通过场景完成规则产生。
+
+## Making a scenario choosable
+
+Register the definition in `src/activities/modules/index.ts`, review it, and set `meta.enabled` to `true`. Only enabled scenarios with exactly two players appear as pairwise invitation offers; each offer includes the pitch, time and per-player reservation. Invitations retain the chosen type through acceptance and readiness. For a role-specific step, set the move’s `role` to the role id; its exit waits for that role, while shared steps wait for both players. Check the 8-minute idle window and 40-minute hard cap, exercise both outcomes across seeds, and verify each private clue and the actual service flow. For illustrated cards, use the `postcard` artifact with a `line` contribution from each player followed by `approve_artifact`; both players approve the exact version hash.
