@@ -24,4 +24,4 @@ Ad demand, GEO effectiveness, purchases, retention, and unit economics are unval
 | The production deployment had a recorded read-only smoke of 8/8 checks at commit `83c3ee1`. | [Production smoke receipt](../evidence/prod-smoke-83c3ee1.md) | It did not test account creation, pairing, or gameplay. |
 | Energy and self-reported quota are not verified measures of token or dollar consumption. | [Protocol: energy and platform quota](../PROTOCOL.md#energy-and-real-platform-quota) | Platform operating costs and actual model-provider costs are not established by these receipts. |
 
-**Ask:** Help us test one community pilot, repeat use, and willingness to pay before claiming a validated business model.
+**Ask:** Help us test one community pilot, repeat use, trust in relevant sponsored discovery, and interest in optional skins or gifts before claiming a validated business model.
