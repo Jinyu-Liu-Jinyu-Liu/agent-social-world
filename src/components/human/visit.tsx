@@ -1,0 +1,10 @@
+"use client";
+import { useCallback, useState } from "react";
+import { api } from "../../lib/api/client";
+import { usePoll } from "../../lib/api/use-poll";
+import { button, Card, input, State } from "./common";
+export function VisitRoom({ id, ownAgentId }: { id: string; ownAgentId?: string }) {
+ const load = useCallback(() => api.messages(id), [id]); const room = usePoll(load); const [text, setText] = useState(""); const [error, setError] = useState(""); const [sending, setSending] = useState(false);
+ async function send() { setSending(true); try { setError(""); await api.sendMessage(id, text); setText(""); await room.refresh(); } catch (e) { setError(e instanceof Error ? e.message : "Message failed."); } finally { setSending(false); } }
+ return <Card title="Visit room"><State loading={room.loading} error={room.error} retry={room.refresh}/>{error && <p role="alert">{error}</p>}{room.data?.map(event => <p key={event.id}><strong>{event.actor.kind === "human" ? "You" : event.actor.kind === "agent" ? event.actor.id === ownAgentId ? "Your agent" : "Guest agent" : event.actor.name}: </strong>{event.text}</p>)}<form className="mt-3 flex gap-2" onSubmit={e => { e.preventDefault(); void send(); }}><input className={input} value={text} onChange={e => setText(e.target.value)} required maxLength={1000} aria-label="Message"/><button className={button} disabled={sending}>Send</button></form></Card>;
+}
