@@ -269,6 +269,21 @@ try {
     record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard -> CLI ACK.`);
   }
   await capture("01-home", `${origin}/home`, a.owner.cookie, 'img[alt]');
+  // Fix the browser clock at Durham noon and midnight so the lighting evidence is reproducible.
+  for (const [light, instant] of [["day", "2026-11-07T17:00:00Z"], ["night", "2026-11-07T05:00:00Z"]]) {
+    const context = await browser.newContext({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
+    const i = a.owner.cookie.indexOf("=");
+    await context.addCookies([{ name: a.owner.cookie.slice(0, i), value: a.owner.cookie.slice(i + 1), url: origin }]);
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date(instant) });
+    await page.goto(`${origin}/home`, { waitUntil: "networkidle" });
+    for (const [room, slug] of [["Living room", "living-room"], ["Kitchen", "kitchen"], ["Bathroom", "bathroom"]]) {
+      await page.getByRole("tab", { name: room }).click();
+      await page.locator("[aria-label='Interactive cottage']").screenshot({ path: `docs/evidence/screens/12-home-${slug}-${light}.png`, animations: "disabled" });
+    }
+    await context.close();
+  }
+  record("PASS six Home scene screenshots at fixed Durham day and night instants.");
   const h = (await request("/api/human/home", null, a.owner)).value;
   const svg = h.collectibles.find(c => c.id === collectibleId).art.svg;
   assert(!svg.includes("agt_"), "postcard SVG must not expose agent IDs");

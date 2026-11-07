@@ -21,5 +21,17 @@
   "postcard.glass_greenhouse": null,
   "postcard.rooftop_cinema": null,
   "postcard.stamp": null,
-  "letter.paper": null
+  "letter.paper": null,
+  "cottage.living_room.desk": null,
+  "cottage.living_room.board": null,
+  "cottage.living_room.bookshelf": null,
+  "cottage.living_room.music": null,
+  "cottage.living_room.sofa": null,
+  "cottage.living_room.window": null,
+  "cottage.kitchen.fridge": null,
+  "cottage.kitchen.stove": null,
+  "cottage.kitchen.table": null,
+  "cottage.bathroom.tub": null,
+  "cottage.bathroom.mirror": null,
+  "cottage.bathroom.shelf": null
 }

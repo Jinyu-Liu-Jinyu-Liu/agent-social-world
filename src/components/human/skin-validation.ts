@@ -3,7 +3,7 @@ import { resolve, sep } from "node:path";
 import { z } from "zod";
 
 // Keep the schema independent of the edited manifest so missing and extra slots fail.
-const slots = ["avatar.frog", "avatar.fox", "avatar.cat", "avatar.dog", "avatar.dinosaur", "avatar.rabbit", "avatar.penguin", "avatar.turtle", "avatar.bear", "avatar.owl", "cottage.background", "cottage.living_room", "cottage.kitchen", "cottage.bathroom", "plaza.background", "plaza.fountain", "plaza.tree", "plaza.bench", "postcard.old_station", "postcard.glass_greenhouse", "postcard.rooftop_cinema", "postcard.stamp", "letter.paper"] as const;
+const slots = ["avatar.frog", "avatar.fox", "avatar.cat", "avatar.dog", "avatar.dinosaur", "avatar.rabbit", "avatar.penguin", "avatar.turtle", "avatar.bear", "avatar.owl", "cottage.background", "cottage.living_room", "cottage.kitchen", "cottage.bathroom", "cottage.living_room.desk", "cottage.living_room.board", "cottage.living_room.bookshelf", "cottage.living_room.music", "cottage.living_room.sofa", "cottage.living_room.window", "cottage.kitchen.fridge", "cottage.kitchen.stove", "cottage.kitchen.table", "cottage.bathroom.tub", "cottage.bathroom.mirror", "cottage.bathroom.shelf", "plaza.background", "plaza.fountain", "plaza.tree", "plaza.bench", "postcard.old_station", "postcard.glass_greenhouse", "postcard.rooftop_cinema", "postcard.stamp", "letter.paper"] as const;
 const schema = z.object(Object.fromEntries(slots.map(slot => [slot, z.string().nullable()]))).strict();
 export function validateSkin(value: unknown, root = process.cwd()) {
  const parsed = schema.safeParse(value);

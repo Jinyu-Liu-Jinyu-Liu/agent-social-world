@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { HumanHomeSchema } from "../../contracts";
+import examples from "../../contracts/fixtures/examples.json";
+import { HomeScenes } from "./home-scenes";
+afterEach(cleanup);
+function home() { return HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema)); }
+describe("interactive cottage", () => {
+ it("switches by tabs, arrows and swipe; opens empty fridge", () => {
+  render(createElement(HomeScenes, {home: home()}));
+  fireEvent.click(screen.getByRole("tab",{name:"Kitchen"}));
+  fireEvent.click(screen.getByRole("button",{name:"Fridge"}));
+  expect(screen.getByRole("region",{name:"Fridge details"}).textContent).toContain("No recipe cards yet");
+  fireEvent.keyDown(screen.getByRole("tablist"),{key:"ArrowRight"}); expect(screen.getByRole("tab",{name:"Bathroom"}).getAttribute("aria-selected")).toBe("true");
+  const scene=screen.getByRole("tabpanel"); fireEvent.touchStart(scene,{touches:[{clientX:250}]}); fireEvent.touchEnd(scene,{changedTouches:[{clientX:100}]}); expect(screen.getByRole("tab",{name:"Living room"}).getAttribute("aria-selected")).toBe("true");
+ });
+ it("renders only projected letters as escaped text, without fetching other people", () => {
+  const h=home(); h.letters[0].text='<img src=x onerror=alert(1)>'; const fetchSpy=vi.spyOn(globalThis,"fetch");
+  const {container}=render(createElement(HomeScenes, {home: h})); fireEvent.click(screen.getByRole("button",{name:"Letters and journal"}));
+  const panel=screen.getByRole("region",{name:"Letters and journal details"}); expect(within(panel).getByText(/<img src=x/)).toBeTruthy(); expect(container.querySelector('img[src="x"]')).toBeNull(); expect(fetchSpy).not.toHaveBeenCalled(); fetchSpy.mockRestore();
+ });
+ it("shows the avatar only in its own current room", () => {
+  const h=home(); const entry=h.agents[0]; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
+  render(createElement(HomeScenes, {home: h})); expect(screen.queryByLabelText(`${entry.agent.name} is in the Living room`)).toBeNull(); fireEvent.click(screen.getByRole("tab",{name:"Kitchen"})); expect(screen.getByLabelText(`${entry.agent.name} is in the Kitchen`)).toBeTruthy();
+ });
+});
