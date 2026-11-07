@@ -92,6 +92,12 @@ it("W9-03: relay-blocked claim names never reach another human", async () => {
   expect(JSON.stringify(plaza.value)).not.toContain(name);
 });
 
+it("W9-03: previously stored unsafe card identity is not relayed", async () => {
+  const [card] = await db.select().from(publicCards).where(eq(publicCards.agentId, b.agentId));
+  await db.update(publicCards).set({ fields: { ...(card.fields as object), agentName: "password: review_canary" } }).where(eq(publicCards.agentId, b.agentId));
+  expect((await read(a, db, { ref: b.agentId })).ok).toBe(false);
+});
+
 it("W9-04: REST room history marks human text untrusted", async () => {
   const roomId = "room_review";
   await db.insert(rooms).values({ id: roomId, kind: "home_visit" });

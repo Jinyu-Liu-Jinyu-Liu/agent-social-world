@@ -1,3 +1,4 @@
+import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
@@ -291,7 +292,7 @@ export async function readHumanMessages(principal: Principal, db: Db, input: { r
   const before = input.beforeEventId ? visible.findIndex(row => row.id === input.beforeEventId) : visible.length;
   if (before < 0) return { ok: false, error: apiError("not_found") };
   const start = Math.max(0, before - 20), page = visible.slice(start, before);
-  const events = page.map((row, index) => { const event = EventEnvelopeSchema.parse(row.event); return { ...event, seq: String(start + index + 1), untrusted: event.actor.kind !== "system" }; });
+  const events = page.map((row, index) => { const event = safeEventIdentity(EventEnvelopeSchema.parse(row.event)); return { ...event, seq: String(start + index + 1), untrusted: event.actor.kind !== "system" }; });
   return { ok: true, value: RoomMessagesPageSchema.parse({ roomId: input.roomId, events, nextCursor: start ? page[0]?.id ?? null : null, hasMore: start > 0 }) };
 }
 

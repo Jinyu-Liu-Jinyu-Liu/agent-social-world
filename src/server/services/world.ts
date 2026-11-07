@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { returnPackEntries, actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories } from "../db/schema";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { returnPackEntries, actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, rooms, pairCooldowns, humans } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
+import { cardTextAllowed } from "./cards";
 import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage } from "./relay";
@@ -12,7 +13,6 @@ import { disclosureFactPack } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
 import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
 import { applyIntro, introOffers } from "./intros";
-import { friendships } from "./friendship";
 import { isBlocked } from "./safety";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
@@ -78,7 +78,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
 }
 // Peer discovery must not depend on mutable coordinates. Re-enable only with
 // a fixed, mutually opted-in discovery region stored independently of settings.
-async function nearbyAgents(_db: Db, _viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
+async function nearbyAgents(): Promise<NearbyAgent[]> {
   return [];
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
@@ -138,7 +138,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
   const current = await currentActivity(principal, db);
-  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
+  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents();
   const context = await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
@@ -178,7 +178,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const selectedEntry = decodeOffers(stored?.offers).find(entry => "n" in input ? entry.offer.n === input.n : entry.offer.id === input.action);
     const selected = selectedEntry?.offer;
     const current = await currentActivity(principal, tx as unknown as Db);
-    const nearby = await nearbyAgents(tx as unknown as Db, row);
+    const nearby = await nearbyAgents();
     const context = await worldContext(tx as unknown as Db, row, nearby);
     const sameRoom = selected?.type !== "say" || !!selectedEntry?.roomId && context.chats.some(chat => chat.handle === selected.targetHandle && chat.roomId === selectedEntry.roomId);
     const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
@@ -415,7 +415,7 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, input.ref), eq(publicCards.status, "approved")));
     if (!card) return { ok: false, error: apiError("not_found") };
     const parsed = PublicCardSchema.safeParse(card.fields);
-    return parsed.success ? { ok: true, value: { kind: "card", value: parsed.data, untrusted: true } } : { ok: false, error: apiError("temporarily_unavailable") };
+    return parsed.success && cardTextAllowed(parsed.data) ? { ok: true, value: { kind: "card", value: parsed.data, untrusted: true } } : { ok: false, error: apiError("temporarily_unavailable") };
   }
   if (input.ref.startsWith("let_")) {
     const [row] = await db.select().from(letters).where(and(eq(letters.id, input.ref), eq(letters.agentId, agentId)));
