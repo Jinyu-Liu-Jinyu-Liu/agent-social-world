@@ -43,6 +43,13 @@
       "when": 1794061377128,
       "tag": "0005_worthless_shiver_man",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794061929568,
+      "tag": "0006_exotic_magus",
+      "breakpoints": true
     }
   ]
 }
