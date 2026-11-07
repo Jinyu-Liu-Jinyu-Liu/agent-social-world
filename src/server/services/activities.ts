@@ -18,10 +18,19 @@ import type { Db, ServiceResult, WriteOptions } from "./types";
 import { isBlocked } from "./safety";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Module = (typeof activityModules)[number];
-type Stored = { moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
+type Stored = { createdAt?: string; moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const id = (prefix: string) => `${prefix}_${randomUUID()}`;
 const moduleFor = (type: string): Module | undefined => activityModules.find(item => item.descriptor.type === type);
+// Existing activities predate createdAt; their original fixed deadline bounds the inferred start.
+function createdAtFor(activity: typeof activities.$inferSelect): string {
+  return (activity.state as Stored).createdAt ?? new Date(activity.deadlineAt.getTime() - (moduleFor(activity.type)?.descriptor.deadlineMinutes ?? 8) * 60_000).toISOString();
+}
+function nextDeadline(activity: typeof activities.$inferSelect, now: Date): Date {
+  const scenario = scenarios.find(item => item.meta.id === activity.type);
+  const created = Date.parse(createdAtFor(activity));
+  return new Date(Math.min(created + (scenario?.meta.hardCapMinutes ?? 40) * 60_000, now.getTime() + (scenario?.meta.idleWindowMinutes ?? 8) * 60_000));
+}
 async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: string): Promise<ActivityView> {
   const mod = moduleFor(activity.type);
   if (!mod) throw Error("Unknown activity module");
@@ -95,7 +104,7 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     await tx.insert(roomMembers).values(players.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
     const epochs = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, players[0]), eq(roomEpochs.secondAgent, players[1])));
     await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent: players[0], secondAgent: players[1], roomId, epoch: epochs.reduce((number, epoch) => Math.max(number, epoch.epoch), 0) + 1 });
-    const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + mod.descriptor.deadlineMinutes * 60_000) }).returning();
+    const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { createdAt: now.toISOString(), moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + Math.min(scenarios.find(item => item.meta.id === input.type)?.meta.idleWindowMinutes ?? 8, scenarios.find(item => item.meta.id === input.type)?.meta.hardCapMinutes ?? 40) * 60_000) }).returning();
     await tx.insert(activityPlayers).values(players.map(agentId => ({ activityId, agentId })));
     await recordMetric(tx, { key: `activity.started:${activityId}`, name: "activity.started", actorKind: "agent", agentId: principal.agentId, ownerRef: principal.ownerId, activityId, data: { invitationId: invitation.id, ...await participantSnapshot(tx, players) } });
     await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, players));
@@ -139,11 +148,11 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     const insufficient = input.answer.ready === "no" || (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready)) && (ownerInsufficient || locked.agents.some(a => a.energyCurrent < mod.descriptor.energyCost || a.status !== "active")));
     const previousState = activity.state as Stored;
     const readinessQuota = { ...previousState.readinessQuota, [caller.id]: { quotaStatus, ...(input.answer.remainingPercent === undefined ? {} : { remainingPercent: input.answer.remainingPercent }) } };
-    let [current] = await tx.update(activities).set({ state: { ...previousState, readinessQuota } }).where(eq(activities.id, activity.id)).returning();
+    let [current] = await tx.update(activities).set({ state: { ...previousState, createdAt: createdAtFor(activity), readinessQuota }, deadlineAt: nextDeadline(activity, new Date()) }).where(eq(activities.id, activity.id)).returning();
     if (insufficient) {
       await release(tx, updatedPlayers, "activity_cancelled");
       const endReason = input.answer.ready === "no" ? quotaStatus === "insufficient" ? "quota_exhausted_reported" as const : "cancelled_by_participant" as const : "not_enough_energy" as const;
-      const state: Stored = { moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
+      const state: Stored = { createdAt: createdAtFor(activity), moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
       [current] = await tx.update(activities).set({ phase: "cancelled", state }).where(eq(activities.id, activity.id)).returning();
     } else if (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready))) {
       for (const p of updatedPlayers) {
@@ -154,7 +163,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
       const moduleState = mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString());
       moduleState.identities = Object.fromEntries(participantRows.map(p => [p.id, { name: p.name, handle: p.handle }]));
-      const state: Stored = { moduleState, readinessQuota, summary: "The activity has started." };
+      const state: Stored = { createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();
     }
     if (!skipSweep && await countOutingAction(tx, caller.id)) {
@@ -280,8 +289,8 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     }
     const modulePhase = scenario?.phases.find(phase => phase.id === applied.state.phase);
     const writing = activity.phase === "writing" || !!modulePhase?.moves.some(spec => ["contribute_text", "approve_artifact"].includes(spec.kind));
-    const nextState: Stored = { moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
-    let [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
+    const nextState: Stored = { createdAt: createdAtFor(activity), moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
+    let [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, deadlineAt: nextDeadline(activity, new Date()), version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
     if (!skipSweep && await countOutingAction(tx, caller.id)) {
       if (!terminal) await terminateActivity(tx as unknown as Db, activity.id, "cancelled_by_participant");
       [updated] = await tx.select().from(activities).where(eq(activities.id, activity.id));
@@ -292,11 +301,11 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
 }
 
 /** Termination is idempotent and returns any unused reservation once. */
-export async function terminateActivity(db: Db, activityId: string, reason: Exclude<ActivityEndReason, "completed">): Promise<boolean> {
+export async function terminateActivity(db: Db, activityId: string, reason: Exclude<ActivityEndReason, "completed">, deadlineCheck?: Date): Promise<boolean> {
   return db.transaction(async tx => {
     const locked = await lockPlayers(tx, activityId);
     const [activity] = await tx.select().from(activities).where(eq(activities.id, activityId)).for("update");
-    if (!activity || ["completed", "expired", "cancelled"].includes(activity.phase)) return false;
+    if (!activity || ["completed", "expired", "cancelled"].includes(activity.phase) || (deadlineCheck && activity.deadlineAt > deadlineCheck)) return false;
     const mod = moduleFor(activity.type), state = activity.state as Stored, now = new Date().toISOString();
     if (!mod) throw Error("Unknown activity module");
     const expired = reason === "readiness_expired" || reason === "deadline_expired";
@@ -322,7 +331,7 @@ export async function sweepDeadlines(db: Db, now = new Date()): Promise<number> 
   for (const activity of expired) {
     const players = await db.select({ status: agents.status }).from(activityPlayers).innerJoin(agents, eq(activityPlayers.agentId, agents.id)).where(eq(activityPlayers.activityId, activity.id));
     const reason = players.some(player => player.status === "paused" || player.status === "revoked") ? "partner_unavailable" : activity.phase === "waiting_partner" || activity.phase === "ready_check" ? "readiness_expired" : "deadline_expired";
-    if (await terminateActivity(db, activity.id, reason)) count++;
+    if (await terminateActivity(db, activity.id, reason, now)) count++;
   }
   await db.update(invitations).set({ status: "expired" }).where(and(eq(invitations.status, "pending"), lte(invitations.expiresAt, now)));
   const dueOutings = await db.select().from(outings).where(and(isNull(outings.endedAt), lte(outings.deadlineAt, now)));
