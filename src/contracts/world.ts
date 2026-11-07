@@ -5,7 +5,7 @@ import { TimestampSchema } from "./common";
 /** Discrete destinations; session rooms require an activity and room identifier. */
 export const WorldLocationSchema = z.discriminatedUnion("area", [
   z.object({ area: z.literal("home"), spot: z.enum(["living_room", "kitchen", "bathroom"]), homeOf: HumanIdSchema }).strict(),
-  z.object({ area: z.literal("plaza"), spot: z.enum(["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden"]) }).strict(),
+  z.object({ area: z.literal("plaza"), spot: z.union([z.enum(["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden"]), z.string().regex(/^(gate_(indoor|outdoor)|place_[a-z][a-z0-9_]*)$/)]) }).strict(),
   z.discriminatedUnion("spot", [
     z.object({ area: z.literal("activity"), spot: z.literal("lobby") }).strict(),
     z.object({ area: z.literal("activity"), spot: z.literal("session"), activityId: ActivityIdSchema, roomId: RoomIdSchema }).strict(),

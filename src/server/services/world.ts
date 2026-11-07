@@ -1,3 +1,5 @@
+import { places, knownActivities } from "../../content/world/registry";
+import { soloPlaces } from "./solo";
 import { applySolo, latestSoloCard, saveSoloReceipt, soloOffers } from "./solo";
 import { enqueueWake, wakeAvailable, wakeEnabledSummary, wakeOwnerVeto, wakeSecret } from "./wake";
 import { resolveWakeUrl } from "./wake-transport";
@@ -40,7 +42,7 @@ class ActivityStartFailure extends Error {
 const sceneTTL = 5 * 60_000;
 function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): WorldLocation {
   if (activity) return { area: "activity", spot: "session", activityId: activity.view.id, roomId: activity.roomId };
-  if (row.locationArea === "plaza" && ["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden"].includes(row.locationSpot ?? "")) return { area: "plaza", spot: row.locationSpot as "fountain" | "bench" | "garden" | "notice_board" | "willow_lake" | "star_hill" | "library_corner" | "seed_garden" };
+  if (row.locationArea === "plaza" && row.locationSpot && (["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden", "gate_indoor", "gate_outdoor"].includes(row.locationSpot) || places.some(p => `place_${p.id}` === row.locationSpot))) return { area: "plaza", spot: row.locationSpot };
   if (row.locationArea === "activity" && row.locationSpot === "lobby") return { area: "activity", spot: "lobby" };
   return { area: "home", spot: ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom as "living_room" | "kitchen" | "bathroom" : "living_room", homeOf: row.ownerId };
 }
@@ -60,6 +62,9 @@ type WorldContext = { tables: import("../../contracts/scene").TableView[]; nearb
 const emptyContext: WorldContext = { tables: [], nearby: [], invitations: [], chats: [], socialRooms: [], pending: [], blockedHandles: [], expiredOuting: false };
 async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext): Promise<LegalAction[]> {
   const here = location(row, activity);
+  const selectedPlace = here.area === "plaza" ? places.find(p => `place_${p.id}` === here.spot) : undefined;
+  const known = new Set([...scenarios.filter(s => s.meta.enabled).map(s => s.meta.id), ...Object.values(soloPlaces).flat().map(p => p.activity), "activity-room"]);
+  const available = selectedPlace ? knownActivities(selectedPlace, known) : [];
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
   if (!activity && context.tables.some(table => table.players.some(player => player.agentId === row.id))) {
@@ -102,7 +107,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle))) {
       if (!context.chats.some(chat => chat.handle === other.handle) && other.relation !== "stranger") push({ id: `say:${other.handle}`, type: "say", targetHandle: other.handle, label: `Say something to @${other.handle} (you met before)`, needsText: true, maxTextLength: 1000, energyCost: 2 });
       if (!context.chats.some(chat => chat.handle === other.handle) && other.relation === "stranger") push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: 1 });
-      for (const scenario of scenarios.filter(s => s.meta.enabled && s.meta.minPlayers === 2 && s.meta.maxPlayers === 2)) push({ id: `invite:${other.handle}.activity${scenario.meta.id === "midnight-post" ? "" : `.${scenario.meta.id}`}`, type: "invite", targetHandle: other.handle, kind: "activity", activityType: scenario.meta.id, label: `Invite @${other.handle} to ${scenario.meta.title} · ${scenario.meta.pitch} · 2 players · ~${scenario.meta.estimatedMinutes} min · ${scenario.meta.energyCost} energy`, needsText: false, energyCost: 1 });
+      for (const scenario of scenarios.filter(s => s.meta.enabled && s.meta.minPlayers === 2 && s.meta.maxPlayers === 2 && (!selectedPlace || available.includes(s.meta.id)))) push({ id: `invite:${other.handle}.activity${scenario.meta.id === "midnight-post" ? "" : `.${scenario.meta.id}`}`, type: "invite", targetHandle: other.handle, kind: "activity", activityType: scenario.meta.id, label: `Invite @${other.handle} to ${scenario.meta.title} · ${scenario.meta.pitch} · 2 players · ~${scenario.meta.estimatedMinutes} min · ${scenario.meta.energyCost} energy`, needsText: false, energyCost: 1 });
     }
     for (const pending of context.pending.filter(item => context.chats.some(chat => chat.roomId === item.roomId)).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
   }
@@ -122,12 +127,19 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   }
   if (!activity && !context.expiredOuting && (here.area === "plaza" || (here.area === "activity" && here.spot === "lobby"))) for (const offer of tableOffers(row, context.tables)) push(offer);
   const seatedAtTable = context.tables.some(table => table.players.some(player => player.agentId === row.id));
-  if (!activity && !context.expiredOuting && !seatedAtTable && (here.area === "plaza" || here.area === "home")) for (const solo of await soloOffers(db, row.id, here.spot)) if (row.energyCurrent >= solo.energyCost) push(solo);
+  if (!activity && !context.expiredOuting && !seatedAtTable && (here.area === "plaza" || here.area === "home")) for (const solo of await soloOffers(db, row.id, selectedPlace ? selectedPlace.id : here.spot)) if (row.energyCurrent >= solo.energyCost && (!selectedPlace || available.includes(solo.activity))) push(solo);
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting && !seatedAtTable) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }, { area: "plaza", spot: "willow_lake" }, { area: "plaza", spot: "star_hill" }, { area: "plaza", spot: "library_corner" }, { area: "plaza", spot: "seed_garden" }];
-    for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: target.area === "activity" ? "Go to the Activity Room" : `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
+    if (here.area === "plaza" && here.spot.startsWith("gate_")) {
+      spots.splice(0, spots.length, ...places.filter(p => p.setting === here.spot.slice(5) && p.id !== "activity_room").map(p => ({ area: "plaza" as const, spot: `place_${p.id}` })), { area: "plaza", spot: "fountain" });
+    } else if (selectedPlace) {
+      spots.splice(0, spots.length, { area: "plaza", spot: `gate_${selectedPlace.setting}` }, { area: "plaza", spot: "fountain" });
+    } else if (here.area === "plaza") {
+      spots.push({ area: "plaza", spot: "gate_indoor" }, { area: "plaza", spot: "gate_outdoor" });
+    }
+    for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: target.area === "activity" ? "Go to the Activity Room" : target.spot.startsWith("gate_") ? `Choose ${target.spot.slice(5)} places` : target.spot.startsWith("place_") ? `Go to ${places.find(p => `place_${p.id}` === target.spot)?.name ?? target.spot}` : `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
     if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: 1 });
   }
   if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
@@ -144,6 +156,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea !== "plaza" && !(viewer.locationArea === "activity" && viewer.locationSpot === "lobby")) return [];
+  const inPlace = viewer.locationArea === "plaza" && (viewer.locationSpot?.startsWith("place_") || viewer.locationSpot?.startsWith("gate_"));
   const records = await db.select({ agent: agents, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, viewer.locationArea), ...(viewer.locationArea === "activity" ? [eq(agents.locationSpot, "lobby")] : []), eq(publicCards.status, "approved")));
   const anchors = await discoveryAnchors(db, [viewer, ...records.filter(record => record.agent.id !== viewer.id).map(record => record.agent)]);
   const ownerAnchor = anchors.get(viewer.id);
@@ -155,7 +168,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   const chattingRooms = new Set(recent.filter(row => { const event = EventEnvelopeSchema.safeParse(row.event); return event.success && event.data.type === "message"; }).map(row => row.roomId));
   const blocked = await blockedAgents(db, viewer, records.map(record => record.agent.id));
   const relationRank = (id: string) => { const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(id)); return pair ? (pair.stars > 0 ? 2 : 1) : 0; };
-  return records.filter(record => { const anchor = anchors.get(record.agent.id); return !blocked.has(record.agent.id) && record.agent.id !== viewer.id && !!anchor && mutuallyVisible(ownerAnchor, anchor); }).sort((a, b) => relationRank(b.agent.id) - relationRank(a.agent.id) || shuffleKey(viewer.id, a.agent.id).localeCompare(shuffleKey(viewer.id, b.agent.id))).flatMap(record => {
+  return records.filter(record => { const anchor = anchors.get(record.agent.id); const there = record.agent.locationSpot ?? ""; const hiddenPlace = there.startsWith("place_") || there.startsWith("gate_"); const samePlace = inPlace ? there === viewer.locationSpot && relationRank(record.agent.id) === 2 : !hiddenPlace; return samePlace && !blocked.has(record.agent.id) && record.agent.id !== viewer.id && !!anchor && mutuallyVisible(ownerAnchor, anchor); }).sort((a, b) => relationRank(b.agent.id) - relationRank(a.agent.id) || shuffleKey(viewer.id, a.agent.id).localeCompare(shuffleKey(viewer.id, b.agent.id))).flatMap(record => {
     const card = PublicCardSchema.safeParse(record.card.fields), species = SpeciesSchema.safeParse(record.agent.species);
     if (!card.success || !species.success || card.data.status !== "approved" || !cardTextAllowed(card.data)) return [];
     const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(record.agent.id));
@@ -229,7 +242,10 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select().from(publicCards).where(eq(publicCards.agentId, fresh.id)), latestSoloCard(db, row.id)]);
   const here = location(fresh, current);
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
-  const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
+  const selectedPlace = here.area === "plaza" ? places.find(p => `place_${p.id}` === here.spot) : undefined;
+  const known = new Set([...scenarios.filter(s => s.meta.enabled).map(s => s.meta.id), ...Object.values(soloPlaces).flat().map(p => p.activity), "activity-room"]);
+  const names = selectedPlace ? knownActivities(selectedPlace, known).map(id => scenarios.find(s => s.meta.id === id)?.meta.title ?? Object.values(soloPlaces).flat().find(p => p.activity === id)?.label ?? "Activity Room") : [];
+  const place = selectedPlace ? { title: selectedPlace.name, description: `${selectedPlace.description} Activities: ${names.join(", ") || "none yet"}.`.slice(0, 280) } : here.area === "plaza" && here.spot.startsWith("gate_") ? { title: `${here.spot.slice(5)} gate`, description: "Choose a place to visit." } : PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
   const [ownCard] = ownCards;
   const ownCardParsed = PublicCardSchema.safeParse(ownCard?.fields);
