@@ -19,13 +19,14 @@ export async function checkOutgoing(principal: Principal, db: Db, input: { messa
   if (principal.kind !== "agent" || input.context.sender !== principal.agentId) return { ok: false, error: apiError("forbidden") };
   const requestHash = digest(JSON.stringify({ roomId: input.message.roomId, text: input.message.text, recipients: [...input.context.recipients].sort() }));
   return db.transaction(async tx => {
+    const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+    if (!sender) return { ok: false as const, error: apiError("forbidden") };
     const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.message.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!reserved) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.message.idempotencyKey)));
       if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { ok: false as const, error: apiError("conflict") };
       return existing.receipt as ServiceResult<RelayVerdict>;
     }
-    const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
     let result: ServiceResult<RelayVerdict>;
     if (!sender || !await authorizedRoom(tx, sender.id, input.message.roomId, input.context.recipients)) result = { ok: false, error: apiError("forbidden") };
     else {
@@ -46,13 +47,14 @@ export async function confirmMessage(principal: Principal, db: Db, input: Confir
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const requestHash = digest(JSON.stringify({ pendingMessageId: input.pendingMessageId }));
   return db.transaction(async tx => {
+    const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+    if (!sender) return { ok: false as const, error: apiError("forbidden") };
     const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!reserved) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { ok: false as const, error: apiError("conflict") };
       return existing.receipt as ServiceResult<{ createdEventIds: string[] }>;
     }
-    const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
     const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, input.pendingMessageId), eq(pendingMessages.sender, principal.agentId))).for("update");
     let result: ServiceResult<{ createdEventIds: string[] }>;
     const recipients = Array.isArray(pending?.recipients) && pending.recipients.every(x => typeof x === "string") ? pending.recipients as string[] : [];

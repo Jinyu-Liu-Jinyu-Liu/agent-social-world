@@ -39,16 +39,16 @@ export async function consumeEnergy(principal: Principal, db: Db, input: { actio
   if (input.funding !== "current" || input.activityId) return { ok: false, error: apiError("invalid_action") };
   const requestHash = createHash("sha256").update(JSON.stringify([input.actionType, input.funding])).digest("hex");
   return db.transaction(async tx => {
+    const row = await lockEnergy(tx, principal.agentId);
+    if (!row || !permitted(principal, row)) return { ok: false as const, error: apiError("forbidden") };
     const inserted = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!inserted.length) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { ok: false as const, error: apiError("conflict") };
       return existing.receipt as ServiceResult<Energy>;
     }
-    const row = await lockEnergy(tx, principal.agentId);
     let result: ServiceResult<Energy>;
-    if (!row || !permitted(principal, row)) result = { ok: false, error: apiError("forbidden") };
-    else if (row.energyCurrent < ACTION_ENERGY_COSTS[input.actionType]) result = { ok: false, error: apiError("energy_exhausted") };
+    if (row.energyCurrent < ACTION_ENERGY_COSTS[input.actionType]) result = { ok: false, error: apiError("energy_exhausted") };
     else {
       const cost = ACTION_ENERGY_COSTS[input.actionType];
       const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost }).where(eq(agents.id, row.id)).returning();
@@ -65,16 +65,16 @@ export async function reportQuota(principal: Principal, db: Db, input: { report:
   if (!parsed.success) return { ok: false, error: apiError("invalid_action") };
   const requestHash = createHash("sha256").update(JSON.stringify(parsed.data)).digest("hex");
   return db.transaction(async tx => {
+    const row = await lockEnergy(tx, principal.agentId);
+    if (!row || !permitted(principal, row)) return { ok: false as const, error: apiError("forbidden") };
     const inserted = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!inserted.length) {
       const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (!previous || previous.requestHash !== requestHash || previous.status !== "completed") return { ok: false as const, error: apiError("conflict") };
       return previous.receipt as ServiceResult<QuotaReport>;
     }
-    const row = await lockEnergy(tx, principal.agentId);
     let result: ServiceResult<QuotaReport>;
-    if (!row || !permitted(principal, row)) result = { ok: false, error: apiError("forbidden") };
-    else {
+    {
       const now = new Date();
       const value: QuotaReport = { source: "self_reported", reportedAt: now.toISOString(), report: parsed.data, untrusted: true };
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsed.data, createdAt: now });

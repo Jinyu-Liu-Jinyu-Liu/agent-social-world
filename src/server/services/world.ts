@@ -53,17 +53,13 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden"), createdEventIds: [] };
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const outcome = await db.transaction(async tx => {
+    const row = await lockEnergy(tx, principal.agentId);
+    if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), createdEventIds: [] } };
     const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), createdEventIds: [] } };
       return { kind: "result" as const, value: existing.receipt as ActionResult };
-    }
-    const row = await lockEnergy(tx, principal.agentId);
-    if (!row || row.ownerId !== principal.ownerId || row.status !== "active") {
-      const value = { ok: false as const, error: apiError("forbidden"), createdEventIds: [] };
-      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
-      return { kind: "result" as const, value };
     }
     const [stored] = await tx.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, new Date())));
     const selected = Array.isArray(stored?.offers) ? stored.offers.map(x => LegalActionSchema.safeParse(x)).filter(x => x.success).map(x => x.data).find(a => "n" in input ? a.n === input.n : a.id === input.action) : undefined;

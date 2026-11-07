@@ -26,5 +26,6 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     expect(await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { status: "timeout", nextCursor: { seq: "0" } } });
     await db.update(agents).set({ status: "pending_confirmation" }).where(eq(agents.id, "agt_a"));
     expect(await look(principal, db, { cursor: { seq: "0" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await act(principal, db, input)).toMatchObject({ ok: false, error: { code: "forbidden" } });
   } finally { await client.close(); }
 });
