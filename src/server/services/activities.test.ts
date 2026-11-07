@@ -253,7 +253,7 @@ test("failed scenario completion persists no artifact or collectible", async () 
     expect((await choose(a, "talk", "first clue", "talk_a_fail")).ok).toBe(true);
     expect((await choose(b, "talk", "second clue", "talk_b_fail")).ok).toBe(true);
     expect((await choose(a, "answer", "not a destination", "answer_001")).ok).toBe(true);
-    expect((await choose(a, "answer", "still not a destination", "answer_002")).ok).toBe(true);
+    expect((await choose(b, "answer", "not a destination", "answer_002")).ok).toBe(true);
     const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
     expect(scene.value.activity).toMatchObject({ phase: "completed", outcome: "failed" });
     expect(scene.value.activity?.artifact).toBeUndefined();
