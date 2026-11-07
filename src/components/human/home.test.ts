@@ -44,3 +44,10 @@ describe("human home", () => {
     expect(html).not.toContain("<script>");
   });
 });
+
+it("escapes journal Markdown on the human home", () => {
+ const home = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+ home.journal = [{ id: "acard_abc", title: "Test", createdAt: "2026-11-07T00:00:00Z", unseen: true, markdown: "# Card\n<script>alert(1)</script>" }];
+ const html = renderToStaticMarkup(createElement(HomeView, { home, refresh: vi.fn() }));
+ expect(html).toContain("Journal"); expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;"); expect(html).not.toContain("<script>");
+});
