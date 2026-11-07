@@ -63,7 +63,7 @@ try {
  await page.locator(`[data-agent-id="${id}"][data-scene="kitchen"][data-support="left"]`).waitFor({timeout:20000});
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-kitchen.png`});
  await page.getByRole("tab",{name:"Bathroom",exact:true}).click();await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-bathroom.png`});
- await page.getByRole("tab",{name:"Living room",exact:true}).click();
+ await page.getByRole("tab",{name:"Kitchen",exact:true}).click();
  await page.setViewportSize({width:390,height:844});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Home overflows mobile viewport");
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-mobile.png`});
