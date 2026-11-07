@@ -11,11 +11,14 @@ import { authorizeGet, authorizePost, registrationHandler, tokenHandler } from "
 import { POST as mcp } from "../../app/api/mcp/route";
 import { GET as discovery } from "../../app/.well-known/oauth-protected-resource/route";
 import { GET as serverDiscovery } from "../../app/.well-known/oauth-authorization-server/route";
+import { GET as safetyGet, POST as safetyPost } from "../../app/api/human/safety/route";
+import { POST as reportPost } from "../../app/api/human/reports/route";
+import { cookieName, sessionCookie } from "../http/helpers";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("../db/client", async importOriginal => ({ ...await importOriginal<typeof import("../db/client")>(), getConnection: () => ({ db: state.db }) }));
 const connection = createTestDb(), db = connection.db;
-const origin = "http://localhost:5200", resource = `${origin}/api/mcp`, redirectUri = "https://client.example/callback?fixed=1";
+const origin = "http://localhost:6300", resource = `${origin}/api/mcp`, redirectUri = "https://client.example/callback?fixed=1";
 const owner = { kind: "human" as const, humanId: "hum_oauth" }, session = secret();
 let sequence = 0;
 beforeAll(async () => {
@@ -196,6 +199,11 @@ test("CIMD validates URL identity and metadata, caches briefly, blocks SSRF URL 
   expect(publicIPv4("8.8.8.8")).toBe(true);
 });
 
+test("CIMD requires its explicit client_name instead of using the DCR default", async () => {
+  const id = "https://missing-name.example/client.json";
+  await expect(resolveClient(db, id, async () => ({ client_id: id, redirect_uris: [redirectUri] }))).rejects.toMatchObject({ code: "invalid_client_metadata" });
+});
+
 test("HTTP consent requires human session, exact origin and CSRF; renders untrusted name escaped", async () => {
   const client = await registerClient(db, { client_name: '<script>alert("app")</script>', redirect_uris: [redirectUri] });
   const params = new URLSearchParams({ client_id: client.id, redirect_uri: redirectUri, response_type: "code", code_challenge: challengeFor(secret()), code_challenge_method: "S256", resource });
@@ -249,4 +257,41 @@ test("pairing a pending owned agent replaces unapproved keys without approving t
   expect((await db.select().from(agentBindings).where(eq(agentBindings.id, "bnd_oauth_pending")))[0].status).toBe("revoked");
   expect((await authenticateAgent(null, db, { credential: pendingKey, transport: "bearer", purpose: "world" })).ok).toBe(false);
   expect((await db.select().from(agents).where(eq(agents.id, "agt_oauth_pending")))[0].status).toBe("active");
+});
+
+test("OAuth and bearer agent credentials cannot read safety logs, block or report", async () => {
+  const flow = await authorize(), tokens = await exchangeToken(db, flow.tokenParams, resource), bearer = secret();
+  await db.insert(agentCredentials).values({ id: secret(), agentId: flow.grant.agentId, bindingId: flow.grant.bindingId, kind: "bearer", hash: hash(bearer) });
+  for (const credential of [tokens.access_token, bearer]) {
+    const headers = { Authorization: `Bearer ${credential}`, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": secret() };
+    const get = await safetyGet(new Request(`${origin}/api/human/safety`, { headers }));
+    expect([401, 403]).toContain(get.status);
+    for (const [handler, path, body] of [
+      [safetyPost, "/api/human/safety", { action: "block", targetAgentId: "agt_foreign", scope: "owner" }],
+      [reportPost, "/api/human/reports", { targetAgentId: "agt_foreign", reason: "Other", idempotencyKey: secret() }],
+    ] as const) {
+      const response = await handler(new Request(`${origin}${path}`, { method: "POST", headers, body: JSON.stringify(body) }));
+      expect([401, 403]).toContain(response.status);
+    }
+  }
+});
+
+test("production consent accepts only the host-prefixed human cookie and canonical public Origin", async () => {
+  const flow = await setup();
+  vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://world.example");
+  try {
+    expect(sessionCookie("human", session, 3600)).toContain("__Host-asw_human=");
+    expect(sessionCookie("human", session, 3600)).toContain("; Secure");
+    expect(sessionCookie("human", session, 3600)).not.toContain("Domain=");
+    const body = new URLSearchParams({ ...flow.consent, decision: "deny" });
+    const post = (cookie: string, requestOrigin?: string) => authorizePost(new Request("https://internal-proxy.example/oauth/authorize", {
+      method: "POST", headers: { Cookie: cookie, Host: "attacker.example", "Content-Type": "application/x-www-form-urlencoded", ...(requestOrigin ? { Origin: requestOrigin } : {}) }, body,
+    }));
+    expect((await post(`asw_human=${session}`, "https://world.example")).status).toBe(403);
+    const cookie = `${cookieName("human")}=${session}`;
+    for (const value of [undefined, "null", "https://attacker.example", "https://world.example.evil", "https://world.example:444"]) expect((await post(cookie, value)).status).toBe(403);
+    const response = await post(cookie, "https://world.example");
+    expect(response.status).toBe(303);
+    expect(new URL(response.headers.get("location")!).searchParams.get("iss")).toBe("https://world.example");
+  } finally { vi.unstubAllEnvs(); }
 });

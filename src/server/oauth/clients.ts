@@ -70,6 +70,8 @@ export async function resolveClient(db: Db, clientId: string, load = fetchMetada
   if (cached && (!cached.metadataExpiresAt || cached.metadataExpiresAt > new Date())) return cached;
   metadataUrl(clientId);
   const document = await load(clientId);
+  // CIMD requires an explicit display name; DCR's default is not applicable.
+  if (!document || typeof document !== "object" || !("client_name" in document) || typeof document.client_name !== "string") throw new OAuthError("invalid_client_metadata");
   const metadata = parseMetadata(document);
   if (metadata.client_id !== clientId) throw new OAuthError("invalid_client");
   const [client] = await db.insert(oauthClients).values({ id: clientId, name: metadata.client_name, redirectUris: metadata.redirect_uris, grantTypes: metadata.grant_types, metadataExpiresAt: new Date(Date.now() + 300_000) })
