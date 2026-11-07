@@ -1,4 +1,4 @@
-import { visitFlow, introductionFlow } from "./friendship-flow.mjs";
+import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
 import { spawn, execFile } from "node:child_process";
@@ -102,6 +102,7 @@ try {
     let binding;
     if (browserMode) {
       actor.page = await browser.newPage();
+      configurePage(actor.page, record);
       await actor.page.goto(`${origin}${new URL(invite.inviteUrl).pathname}`);
       await actor.page.getByLabel("Name", { exact: true }).first().fill(actor.name);
       await actor.page.getByLabel(/Species/).first().selectOption(actor.species);
@@ -110,10 +111,9 @@ try {
       console.log("Join button:", JSON.stringify(await claimButton.evaluate(e => ({ rect: e.getBoundingClientRect().toJSON(), display: getComputedStyle(e).display, visibility: getComputedStyle(e).visibility }))));
       actor.page.on("request", req => { if (req.url().endsWith("/join/claim")) console.log("Browser claim Origin:", req.headers().origin ?? "<missing>"); });
       assert(await claimButton.isVisible(), "browser claim button must be visible");
-      await claimButton.click({ timeout: 10000 });
+      await claimButton.click();
       await new Promise(r => setTimeout(r, 1000));
-      console.log("Browser claim page after click:", actor.page.url(), (await actor.page.locator("body").innerText()).slice(0, 500));
-      const text = await actor.page.getByText(/Pairing code:/).textContent({ timeout: 5000 });
+      const text = await actor.page.getByText(/Pairing code:/).textContent();
       const code = text?.match(/[A-Z]{4}-[A-Z2-9]{2}/)?.[0]; assert(code, "browser pairing code");
       const pending = (await request("/api/human/home", null, owner)).value;
       binding = pending.bindings.find(b => b.pairingCode === code); assert(binding);

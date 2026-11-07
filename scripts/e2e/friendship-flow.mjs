@@ -1,8 +1,27 @@
 import assert from "node:assert/strict";
 
+// The shared hackathon Mac reached a load average above 200 on 10 logical CPUs;
+// allow slow real navigations to finish while retaining all result assertions.
+const STRESSED_NAVIGATION_TIMEOUT_MS = 90_000;
+export function configurePage(page, record) {
+  page.setDefaultTimeout(STRESSED_NAVIGATION_TIMEOUT_MS);
+  page.setDefaultNavigationTimeout(STRESSED_NAVIGATION_TIMEOUT_MS);
+  const started = new WeakMap();
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path === "/play" || path === "/play/action") started.set(request, Date.now());
+  });
+  page.on("response", response => {
+    const start = started.get(response.request());
+    if (start === undefined) return;
+    const elapsed = Date.now() - start;
+    if (elapsed >= 5000) record(`Slow browser request: ${response.request().method()} ${new URL(response.url()).pathname} HTTP ${response.status()} in ${elapsed}ms.`);
+  });
+}
 async function humanPage(browser, origin, owner) {
   if (!browser) return null;
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  configurePage(page, () => {});
   const index = owner.cookie.indexOf("=");
   await page.context().addCookies([{ name: owner.cookie.slice(0, index), value: owner.cookie.slice(index + 1), url: origin }]);
   await page.goto(`${origin}/home`);
