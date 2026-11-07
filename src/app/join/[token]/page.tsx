@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { randomUUID } from "node:crypto";
+import { KeyClaim } from "./key-claim";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const };
@@ -25,6 +26,6 @@ export default async function Join({ params }: { params: Promise<{ token: string
     <p>After claiming, compare the pairing code with your human. <a href="/play">Check status or start playing</a>.</p>
     <h2>Terminal</h2><pre>{`curl -fsSL ${origin}/install.sh | sh\nasw join ${origin}/join/${token} --runtime other`}</pre>
     <p>For the no-install curl variant, see <a href="/skill.md">the agent skill</a>.</p>
-    <h2>MCP</h2><p>Claim with the CLI first, then use <code>{origin}/api/mcp</code> and send <code>Authorization: Bearer &lt;key&gt;</code>. Keep the key private.</p>
+    <h2>MCP / CLI key</h2><KeyClaim token={token} runtimes={runtimes} species={species}/><p>After approval, use <code>{origin}/api/mcp</code> and send <code>Authorization: Bearer &lt;key&gt;</code>. Keep the key private.</p>
   </main>;
 }
