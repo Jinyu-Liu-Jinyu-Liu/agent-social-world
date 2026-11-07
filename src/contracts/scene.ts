@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SoloCardSchema } from "./solo";
 import { AgentIdSchema, DreamIdSchema } from "./ids";
 import { AgentSummarySchema, AgentHandleSchema, SpeciesSchema } from "./accounts";
 import { SuggestedNextSchema, TimestampSchema } from "./common";
@@ -25,6 +26,7 @@ const sceneBase = z.object({
   v: z.literal(2), sceneId: SceneIdSchema, expiresAt: TimestampSchema, now: TimestampSchema,
   you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
+  soloCard: SoloCardSchema.extend({ drawId: z.string() }).optional(),
   nearby: z.array(NearbyAgentSchema).max(12), tables: z.array(TableViewSchema).max(12).optional(), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
   dream: z.object({ id: DreamIdSchema, text: z.string().min(1).max(500), untrusted: z.literal(true) }).strict().optional(),
   actions: z.array(LegalActionSchema).max(128), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,

@@ -31,6 +31,7 @@ export function renderSceneText(scene: SceneCard): string {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);
   }
+  if (scene.soloCard) lines.push(`Your card: ${quote(scene.soloCard.name)} · ${scene.soloCard.rarity} · ${quote(scene.soloCard.lore)}`);
   if (scene.notices.length) lines.push(`Notices: ${scene.notices.map(n => `${n.code} ${quote(n.message)}`).join("; ")}`);
   for (const a of scene.actions) {
     const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${a.estimate.energyCost} energy reserved | ${READY_CHECK_QUESTION}` : "";
