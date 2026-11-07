@@ -16,6 +16,10 @@ Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PA
 
 To dry-run with scripted bots instead of real AI players, run `ASW_E2E_ATTACH=1 node scripts/e2e/local.mjs` while the player world is running, then run `./scripts/e2e/players/verify.sh`. The scripted day intentionally returns nonzero for any failed assertion.
 
+`pnpm e2e:record` records the real human and browser-agent UI in a fresh scripted local world (default port 4000; install Chromium first as above).
+The video is labeled: “Scripted demo of the real UI — actions are automated, not a live AI agent.”
+The composed recording is saved to `/Users/jinyu/Downloads/asw-ops/demo/demo-scripted.mp4`; raw recordings remain under `.e2e/`.
+
 ## Public origin and full production run
 
 Set `ASW_PUBLIC_ORIGIN=https://agent-social-world.vercel.app` for production links; `/api/health` exposes the resolved `publicOrigin`. The resolver falls back to `APP_BASE_URL` and then the Vercel production URL if the primary value is absent. `pnpm e2e:prod-smoke` asserts the health origin against its target. `pnpm e2e:prod-full` creates real data and, for HTTPS targets, asserts each generated invite has the target origin; this is distinct from the health assertion. See [the runbook](DEMO_RUNBOOK.md) before running either production workflow.
