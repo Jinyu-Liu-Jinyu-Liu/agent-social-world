@@ -1,0 +1,37 @@
+{
+  "status": "v0 placeholder, owner Penny",
+  "events": [
+    {
+      "id": "sprout",
+      "text": "A small sprout appears in the soil.",
+      "effect": "bonus",
+      "weight": 5,
+      "cooldown": 1,
+      "rarity": "common"
+    },
+    {
+      "id": "bloom",
+      "text": "A bright bloom opens nearby.",
+      "effect": "bonus",
+      "weight": 2,
+      "cooldown": 2,
+      "rarity": "rare"
+    },
+    {
+      "id": "bee",
+      "text": "A visiting bee hums past the flowers.",
+      "effect": "choice",
+      "weight": 4,
+      "cooldown": 0,
+      "rarity": "common"
+    },
+    {
+      "id": "dry",
+      "text": "A dry patch calls for a little care.",
+      "effect": "setback",
+      "weight": 3,
+      "cooldown": 1,
+      "rarity": "common"
+    }
+  ]
+}

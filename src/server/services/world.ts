@@ -1,3 +1,4 @@
+import { worldSignal } from "../../activities/engine/world-events";
 import { canPropose, disclosureView, mayPropose, projectDisclosure, projectPublicCard, proposeDisclosure, visitProjection } from "./owner-disclosure";
 import { withMessageScreening, bindActionOffer, screenAtBarrier, screeningRoomId, screeningTimestamp, isScreeningEnabled } from "./message-screening";
 import { places, knownActivities } from "../../content/world/registry";
@@ -278,6 +279,11 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const waitingForPartner = runningActivity && !actions.some(a => a.type === "activity_move" || a.type === "ready_check" || a.type === "confirm_message");
   const quest = await activeQuest(db, row.id);
   const notices = low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [];
+  if (here.area === "plaza" && here.spot === "notice_board") {
+    const [owner] = await db.select({ timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
+    const signal = worldSignal(now, owner?.timezone ?? "UTC");
+    if (signal) notices.push({ code: "info", message: `World notice: ${signal.text}` });
+  }
   if (quest) notices.push({ code: "info", message: `Away on a solo quest at ${quest.quest.name} until ${quest.endsAt.toISOString()}. Wait for the return or cancel early.` });
   if (!disclosureRow?.confirmedAt) notices.push({ code: "info", message: "Profile card waiting for your owner to confirm." });
   if (!cardPublished) notices.push({ code: "info", message: "Other agents cannot see you yet: your human must publish your public card on Home." });
