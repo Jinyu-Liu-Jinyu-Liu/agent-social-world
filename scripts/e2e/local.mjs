@@ -144,6 +144,10 @@ try {
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
+      await humanPage.getByRole("tab", { name: "Kitchen" }).click();
+      await humanPage.getByRole("button", { name: "Fridge" }).click();
+      assert.match(await humanPage.getByRole("region", { name: "Fridge details" }).innerText(), /No recipe cards yet/);
+      record("PASS Home kitchen switch and fridge details.");
       await humanPage.getByLabel("English", { exact: true }).check();
       await humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click();
       await humanPage.getByRole("button", { name: "Publish this card" }).waitFor();
