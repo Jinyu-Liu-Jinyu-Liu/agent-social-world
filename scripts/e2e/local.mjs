@@ -186,6 +186,10 @@ try {
     await humanPage.getByText(`@${a.handle}`, { exact: true }).waitFor({ timeout: 15000 });
     await act(a, o => o.type === "table_open" && o.activityType === "moonlight-village");
     await humanPage.getByText(/Moonlight Village · waiting partner · 1\/6 seats/).waitFor({ timeout: 15000 });
+    await humanPage.waitForTimeout(1200); // Let the reduced-motion-aware transform finish before inspecting the seat.
+    const board = await humanPage.getByLabel("Activity Room illustration").boundingBox();
+    const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
+    assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
     await humanPage.screenshot({ path: "docs/evidence/screens/11-activity-room.png", fullPage: true });
     await act(a, o => o.type === "table_leave");
     await act(a, o => o.type === "go" && o.destination.area === "plaza");

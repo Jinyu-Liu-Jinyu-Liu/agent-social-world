@@ -376,7 +376,7 @@ export async function currentActivity(principal: Principal, db: Db): Promise<{ v
     const [caller] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
     if (!caller || caller.locationArea !== "activity" || caller.locationSpot !== "session") return null;
     const rows = await tx.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(eq(activityPlayers.agentId, caller.id)).orderBy(sql`${activities.deadlineAt} DESC`);
-    const selected = rows.find(row => ["ready_check", "exchanging", "writing"].includes(row.activity.phase)) ?? rows[0];
+    const selected = rows.find(row => row.activity.roomId && ["ready_check", "exchanging", "writing"].includes(row.activity.phase)) ?? rows.find(row => row.activity.roomId);
     return selected?.activity.roomId ? { view: await view(tx, selected.activity, caller.id), roomId: selected.activity.roomId } : null;
   });
 }
