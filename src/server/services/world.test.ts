@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, humans } from "../db/schema";
+import { agents, humans, outings } from "../db/schema";
 import { act, look, wait } from "./world";
 
 test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
@@ -23,6 +23,13 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(99);
+    expect((await db.select().from(outings)).filter(outing => !outing.endedAt)).toHaveLength(1);
+    const atPlaza = await look(principal, db, { cursor: { seq: "0" } });
+    if (!atPlaza.ok) throw Error("look failed");
+    const goHome = atPlaza.value.actions.find(action => action.type === "go_home");
+    if (!goHome) throw Error("missing home action");
+    expect((await act(principal, db, { sceneId: atPlaza.value.sceneId, n: goHome.n, idempotencyKey: "go_home_001" })).ok).toBe(true);
+    expect((await db.select().from(outings)).every(outing => outing.endedAt !== null)).toBe(true);
     expect(await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { status: "timeout", nextCursor: { seq: "0" } } });
     await db.update(agents).set({ status: "pending_confirmation" }).where(eq(agents.id, "agt_a"));
     expect(await look(principal, db, { cursor: { seq: "0" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });

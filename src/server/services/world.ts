@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, gt, lt } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lte, lt } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers } from "../db/schema";
+import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
 import { sweepDeadlines } from "./activities";
@@ -79,6 +79,12 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (!["go", "go_home", "rest"].includes(selected.type)) { const value = { ok: false as const, error: apiError("temporarily_unavailable"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     const cost = ACTION_ENERGY_COSTS[selected.type];
     if (row.energyCurrent < cost) { const value = { ok: false as const, error: apiError("energy_exhausted"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    await tx.update(outings).set({ endedAt: new Date() }).where(and(eq(outings.agentId, row.id), isNull(outings.endedAt), lte(outings.deadlineAt, new Date())));
+    if (selected.type === "go_home" || selected.type === "rest") await tx.update(outings).set({ endedAt: new Date() }).where(and(eq(outings.agentId, row.id), isNull(outings.endedAt)));
+    else if (selected.type === "go") {
+      const [existingOuting] = await tx.select().from(outings).where(and(eq(outings.agentId, row.id), isNull(outings.endedAt)));
+      if (!existingOuting) { const startedAt = new Date(); await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId: row.id, startedAt, deadlineAt: new Date(startedAt.getTime() + 10 * 60_000) }); }
+    }
     const target = selected.type === "go" ? selected.destination : { area: "home" as const, spot: "living_room" as const, homeOf: row.ownerId };
     const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });

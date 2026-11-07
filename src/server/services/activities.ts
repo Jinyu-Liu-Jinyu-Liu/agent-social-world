@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { ActivityDescriptorSchema, ActivityViewSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
 import { activityModules, scenarios } from "../../activities/modules";
 import type { ScenarioState } from "../../activities/scenario-engine";
-import { actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, roomMembers, rooms, sharedMemories } from "../db/schema";
+import { actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, outings, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingMessages, relayChecks } from "../db/schema";
@@ -149,7 +149,8 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const sourceIds: string[] = [];
     if (input.text && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
       const eventId = id("evt"); sourceIds.push(eventId);
-      await appendEvent(tx, { id: eventId, roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: caller.id, name: caller.name, handle: caller.handle, species: SpeciesSchema.parse(caller.species) }, type: "message", text: input.text, audience: { kind: "room" } }, recipients);
+      const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, caller.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));
+      await appendEvent(tx, { id: eventId, roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: caller.id, name: caller.name, handle: caller.handle, species: SpeciesSchema.parse(caller.species) }, type: "message", text: input.text, ...(outing ? { data: { outingId: outing.id } } : {}), audience: { kind: "room" } }, recipients);
       if (moveKind === "talk") await tx.update(activityPlayers).set({ messageCount: sql`${activityPlayers.messageCount} + 1` }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, caller.id)));
     }
     for (const draft of applied.events) {
