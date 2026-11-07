@@ -31,3 +31,11 @@ test("refreshes on events and reconnect, and polls while disconnected", async ()
  expect(fetchPage).toHaveBeenCalledTimes(reconnected);
  hook.unmount(); expect(FakeSource.instance.closed).toBe(true);
 });
+
+
+test("activity room responds to plaza and activity invalidations", async () => {
+ vi.stubGlobal("EventSource", FakeSource); const fetchPage = vi.fn(async () => "ok");
+ const hook = renderHook(() => useLive(fetchPage, "activity-room", 1000)); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+ act(() => { FakeSource.instance.onopen?.(); FakeSource.instance.dispatchEvent(new Event("plaza")); }); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+ act(() => FakeSource.instance.dispatchEvent(new Event("activity"))); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(3)); hook.unmount();
+});

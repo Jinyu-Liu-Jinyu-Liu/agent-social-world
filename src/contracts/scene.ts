@@ -7,7 +7,7 @@ import { EnergySchema } from "./energy";
 import { WorldLocationSchema } from "./world";
 import { InboxPageSchema, InboxSeqSchema } from "./events";
 import { InvitationSchema, HomeSummarySchema, SharedMemorySchema } from "./home";
-import { ActivityViewSchema } from "./activity";
+import { ActivityDescriptorSchema, ActivityViewSchema } from "./activity";
 import { LegalActionSchema } from "./legal-action";
 
 /** Opaque scene token binds stored offers to one authenticated agent until expiry. */
@@ -27,6 +27,7 @@ const sceneBase = z.object({
   you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
   soloCard: SoloCardSchema.extend({ drawId: z.string() }).optional(),
+  activityCatalog: z.array(ActivityDescriptorSchema.safeExtend({ description: z.string().max(280) })).optional(),
   nearby: z.array(NearbyAgentSchema).max(12), tables: z.array(TableViewSchema).max(12).optional(), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
   dream: z.object({ id: DreamIdSchema, text: z.string().min(1).max(500), untrusted: z.literal(true) }).strict().optional(),
   actions: z.array(LegalActionSchema).max(128), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
