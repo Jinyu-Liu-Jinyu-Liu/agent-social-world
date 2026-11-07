@@ -18,6 +18,7 @@ test("watching uses the human live projection and offers no game controls", () =
   expect(screen.getByText(/Draw: 1\/2 completed/)).toBeTruthy();
   expect(screen.getByText(/Vote: @fox \(2\)/)).toBeTruthy();
   expect(screen.getByText(/The village won/)).toBeTruthy();
-  expect(screen.getByText(/Scores: Player 1: 3/)).toBeTruthy();
+  expect(screen.getByText("Scores:")).toBeTruthy();
+  expect(screen.getByText("Player 1: 3")).toBeTruthy();
   expect(screen.queryAllByRole("button")).toHaveLength(0);
 });
