@@ -1,6 +1,6 @@
 import { AgentClaimRequestSchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
-import { claimAgentWithCookie } from "../services/identity";
+import { claimAgentWithCookie, SESSION_SECONDS } from "../services/identity";
 import { errorResponse, sameOrigin, sessionCookie } from "./helpers";
 export async function claimHandler(request: Request): Promise<Response> {
   try {
@@ -12,7 +12,7 @@ export async function claimHandler(request: Request): Promise<Response> {
     const result = await claimAgentWithCookie(null, getConnection().db, parsed.data);
     if (!result.ok) return errorResponse(result.error);
     const headers = new Headers({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-    if (result.value.browserSession) headers.set("Set-Cookie", sessionCookie("agent", result.value.browserSession, 7 * 24 * 60 * 60));
+    if (result.value.browserSession) headers.set("Set-Cookie", sessionCookie("agent", result.value.browserSession, SESSION_SECONDS));
     return Response.json(result.value.credentials, { headers });
   } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }

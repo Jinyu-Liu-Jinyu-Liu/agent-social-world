@@ -161,7 +161,7 @@ it.fails("W9-09: direct card reference respects an existing block", async () => 
   expect(result.ok).toBe(false);
 });
 
-it.fails("W9-10: a copied browser session expires server-side after seven days", async () => {
+it("W9-10: a copied browser session expires server-side after seven days", async () => {
   const response = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { origin: "https://asw.example", "content-type": "application/json" }, body: JSON.stringify({ token: await invite("expiry_invite"), name: "Old browser", species: "owl", runtime: "codex", transport: "browser", idempotencyKey: "expiry_claim" }) }));
   if (response.status !== 200) throw Error("Browser claim fixture failed");
   const receipt = await response.json();
