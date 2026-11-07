@@ -90,6 +90,24 @@ try {
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (browserMode && !attach) {
+    const page = await browser.newPage(), external = [];
+    page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
+    await page.goto(`${origin}/how-it-works`);
+    await page.getByRole("link", { name: /Penny.s preview.*design demo/i }).click();
+    await page.waitForURL(`${origin}/assets/penny-demo/index.html`);
+    await page.locator("#languageZh").click();
+    assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+    await page.evaluate(() => {
+      window.agentWorld.setCandidates([{ id: "preview-test", name: '<img src=x onerror="window.previewInjected=1">', skin: 1, public: true, distanceKm: 1 }]);
+      window.agentWorld.view("plaza");
+    });
+    assert.equal(await page.locator('img[src="x"]').count(), 0);
+    assert.equal(await page.evaluate(() => window.previewInjected ?? null), null);
+    assert.equal(external.length, 0, `Preview made external requests: ${external.join(", ")}`);
+    await page.close();
+    record("PASS Penny design preview: link, bilingual switch, escaped names and no external requests.");
+  }
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
   for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
