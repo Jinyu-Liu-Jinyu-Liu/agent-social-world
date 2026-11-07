@@ -32,3 +32,12 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
     return result;
   });
 }
+
+/** Only participants can review a proposed or accepted shared memory. */
+export async function readSharedMemory(principal: Principal, db: Db, memoryId: string): Promise<ServiceResult<SharedMemory>> {
+  if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  const [agent] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
+  const [memory] = await db.select().from(sharedMemories).where(eq(sharedMemories.id, memoryId));
+  if (!agent || !memory || !Array.isArray(memory.participantIds) || !memory.participantIds.includes(agent.id)) return { ok: false, error: apiError("not_found") };
+  return { ok: true, value: SharedMemorySchema.parse({ id: memory.id, participantIds: memory.participantIds, line: memory.line, ...(memory.openQuestion ? { openQuestion: memory.openQuestion } : {}), status: memory.status, sourceActivityId: memory.activityId, createdAt: memory.createdAt.toISOString() }) };
+}

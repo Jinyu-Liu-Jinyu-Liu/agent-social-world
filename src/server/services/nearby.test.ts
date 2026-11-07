@@ -22,6 +22,7 @@ test("nearby shows only mutually accepted memories for the viewer and target", a
     expect(JSON.stringify(result.value)).not.toMatch(/pending private|other private/);
     expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_c", ownerId: "hum_a" }, db, "sm_pending", "accept_001")).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_b", ownerId: "hum_a" }, db, "sm_pending", "accept_001")).toMatchObject({ ok: true, value: { status: "mutually_accepted" } });
+    expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_b", ownerId: "hum_a" }, db, "sm_other", "accept_001")).toMatchObject({ ok: false, error: { code: "conflict" } });
     const refreshed = await look({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db, { cursor: { seq: "0" } });
     if (!refreshed.ok) throw Error(refreshed.error.code);
     expect(refreshed.value.nearby[0].sharedMemories?.map(m => m.line)).toContain("pending private");

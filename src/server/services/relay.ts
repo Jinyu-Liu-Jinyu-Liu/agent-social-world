@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, type Principal, type OutgoingMessage, type RelayContext, type RelayVerdict, type ConfirmMessagePayload } from "../../contracts";
 import { actionRequests, agents, outings, pendingActivityMoves, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
@@ -13,7 +13,9 @@ async function authorizedRoom(tx: Tx, agentId: string, roomId: string, recipient
   if (!room) return false;
   const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), isNull(roomMembers.leftAt)));
   const ids = members.filter(m => m.kind === "agent").map(m => m.memberId);
-  return ids.includes(agentId) && recipients.length > 0 && new Set(recipients).size === recipients.length && recipients.every(id => id !== agentId && ids.includes(id));
+  if (!ids.includes(agentId) || recipients.length === 0 || new Set(recipients).size !== recipients.length || !recipients.every(id => id !== agentId && ids.includes(id))) return false;
+  const activeRecipients = await tx.select({ id: agents.id }).from(agents).where(and(inArray(agents.id, [...recipients]), eq(agents.status, "active")));
+  return activeRecipients.length === recipients.length;
 }
 export async function checkOutgoing(principal: Principal, db: Db, input: { message: OutgoingMessage; context: RelayContext }): Promise<ServiceResult<RelayVerdict>> {
   if (principal.kind !== "agent" || input.context.sender !== principal.agentId) return { ok: false, error: apiError("forbidden") };

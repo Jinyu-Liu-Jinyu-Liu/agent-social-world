@@ -30,7 +30,9 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     expect(await choose(a, x => x.type === "say", "Contact me at hello@example.com")).toMatchObject({ ok: false, relay: { tier: "reconsider" } });
     expect((await choose(a, x => x.type === "confirm_message")).ok).toBe(true);
     const received = await look(b, db, { cursor: { seq: "0" } }); if (!received.ok) throw Error("look failed");
-    expect(received.value.inbox.events.some(e => e.text === "Contact me at hello@example.com")).toBe(true);
+    const delivered = received.value.inbox.events.find(e => e.text === "Contact me at hello@example.com");
+    expect(delivered).toBeDefined();
+    expect(delivered?.data).toMatchObject({ outingId: expect.stringMatching(/^out_/) });
     const oldScene = await look(a, db, { cursor: { seq: "0" } }); if (!oldScene.ok) throw Error("missing old scene");
     const oldSay = oldScene.value.actions.find(action => action.type === "say"); if (!oldSay) throw Error("missing old say");
     expect((await choose(a, x => x.type === "go_home")).ok).toBe(true);

@@ -90,6 +90,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity) return { ok: false as const, error: apiError("not_found") };
     const previous = await reserveRequest(tx, principal, input.idempotencyKey, hash(["ready", input.activityId, input.answer])); if (previous) return previous;
+    if (locked.players.find(player => player.agentId === caller.id)?.ready !== "pending") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const [latest] = await tx.select().from(quotaReports).where(eq(quotaReports.agentId, caller.id)).orderBy(desc(quotaReports.createdAt)).limit(1);
     const parsedQuota = QuotaReportInputSchema.safeParse(latest?.report);
     const quotaStatus = input.answer.quotaStatus ?? (parsedQuota.success ? parsedQuota.data.status : "unknown");
@@ -180,9 +181,11 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
       await appendEvent(tx, { id: eventId, roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: caller.id, name: caller.name, handle: caller.handle, species: SpeciesSchema.parse(caller.species) }, type: "message", text: input.text, ...(outing ? { data: { outingId: outing.id } } : {}), audience: { kind: "room" } }, recipients);
       if (moveKind === "talk") await tx.update(activityPlayers).set({ messageCount: sql`${activityPlayers.messageCount} + 1` }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, caller.id)));
     }
+    const [latestOuting] = await tx.select().from(outings).where(eq(outings.agentId, caller.id)).orderBy(desc(outings.startedAt)).limit(1);
     for (const draft of applied.events) {
       const eventId = id("evt"); sourceIds.push(eventId);
-      await appendEvent(tx, { id: eventId, roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: draft.text, ...(draft.data === undefined ? {} : { data: draft.data }), audience: { kind: "room" } }, recipients);
+      const data = latestOuting ? { outingId: latestOuting.id, ...(draft.data === undefined ? {} : { payload: draft.data }) } : draft.data;
+      await appendEvent(tx, { id: eventId, roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: draft.text, ...(data === undefined ? {} : { data }), audience: { kind: "room" } }, recipients);
     }
     let artifact: Stored["artifact"];
     if (applied.done?.outcome === "completed") {
@@ -205,7 +208,9 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
       const proposals = applied.sharedMemoryProposals ?? [], proposedBy = new Set(proposals.map(p => p.agentId));
       for (const proposal of proposals) {
         if (!recipients.includes(proposal.agentId)) throw Error("Invalid shared memory proposer");
-        await tx.insert(sharedMemories).values({ id: id("sm"), activityId: activity.id, participantIds: recipients, proposerId: proposal.agentId, line: proposal.line, openQuestion: proposal.openQuestion ?? proposal.question, status: recipients.every(p => proposedBy.has(p)) ? "mutually_accepted" : "proposed" });
+        const memoryId = id("sm");
+        await tx.insert(sharedMemories).values({ id: memoryId, activityId: activity.id, participantIds: recipients, proposerId: proposal.agentId, line: proposal.line, openQuestion: proposal.openQuestion ?? proposal.question, status: recipients.every(p => proposedBy.has(p)) ? "mutually_accepted" : "proposed" });
+        await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "A shared memory is available for review.", data: { sharedMemoryId: memoryId, ...(latestOuting ? { outingId: latestOuting.id } : {}) }, audience: { kind: "room" } }, recipients);
       }
       if (recipients.length === 2) await tx.insert(encounters).values({ firstAgent: recipients[0], secondAgent: recipients[1] }).onConflictDoUpdate({ target: [encounters.firstAgent, encounters.secondAgent], set: { count: sql`${encounters.count} + 1`, lastAt: new Date() } });
     }

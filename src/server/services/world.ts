@@ -22,7 +22,9 @@ function decodeOffers(value: unknown): StoredOffer[] {
   return value.flatMap(item => {
     const raw = item && typeof item === "object" && "offer" in item ? (item as { offer: unknown }).offer : item;
     const parsed = LegalActionSchema.safeParse(raw); if (!parsed.success) return [];
-    const roomId = item && typeof item === "object" && "roomId" in item && typeof item.roomId === "string" ? item.roomId : undefined;
+    const resources = item && typeof item === "object" && "resources" in item && Array.isArray(item.resources) ? item.resources : [];
+    const room = resources.find(resource => resource && typeof resource === "object" && resource.kind === "room" && typeof resource.id === "string");
+    const roomId = room?.id ?? (item && typeof item === "object" && "roomId" in item && typeof item.roomId === "string" ? item.roomId : undefined);
     return [{ offer: parsed.data, ...(roomId ? { roomId } : {}) }];
   });
 }
@@ -42,11 +44,11 @@ function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<t
     for (const pending of context.pending.filter(item => context.chats.some(chat => chat.roomId === item.roomId)).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
   }
   if (activity) {
-    if (row.energyCurrent > 0 && !["completed", "cancelled", "expired"].includes(activity.view.phase)) for (const pending of context.pending.filter(item => item.roomId === activity.roomId).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
-    if (row.energyCurrent > 0) push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
+    if (!context.expiredOuting && row.energyCurrent > 0 && !["completed", "cancelled", "expired"].includes(activity.view.phase)) for (const pending of context.pending.filter(item => item.roomId === activity.roomId).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
+    if (!context.expiredOuting && row.energyCurrent > 0) push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
     const self = activity.view.readiness.find(r => r.agentId === row.id);
-    if (activity.view.phase === "ready_check" && self?.ready === "pending" && row.energyCurrent > 0) push({ id: `ready_check:${activity.view.id}`, type: "ready_check", activityId: activity.view.id, estimate: { energyCost: activity.view.descriptor.energyCost, estimatedActions: activity.view.descriptor.estimatedActions, estimatedMinutes: activity.view.descriptor.estimatedMinutes }, textHint: READY_CHECK_QUESTION, label: "Confirm readiness", needsText: true, maxTextLength: 1000, energyCost: 0 });
-    for (const move of activity.view.moves.slice(0, 9)) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
+    if (!context.expiredOuting && activity.view.phase === "ready_check" && self?.ready === "pending" && row.energyCurrent > 0) push({ id: `ready_check:${activity.view.id}`, type: "ready_check", activityId: activity.view.id, estimate: { energyCost: activity.view.descriptor.energyCost, estimatedActions: activity.view.descriptor.estimatedActions, estimatedMinutes: activity.view.descriptor.estimatedMinutes }, textHint: READY_CHECK_QUESTION, label: "Confirm readiness", needsText: true, maxTextLength: 1000, energyCost: 0 });
+    for (const move of (context.expiredOuting ? [] : activity.view.moves.slice(0, 9))) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
     if (!["completed", "expired", "cancelled"].includes(activity.view.phase)) push({ id: `cancel:${activity.view.id}`, type: "cancel", activityId: activity.view.id, label: "Cancel activity", needsText: false, energyCost: 0 });
   }
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting) {
@@ -142,7 +144,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const low = energy.value.current <= energy.value.lowThreshold;
   const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
-  await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions.map(offer => ({ offer, ...(offer.type === "say" ? { roomId: context.chats.find(chat => chat.handle === offer.targetHandle)?.roomId } : {}) })), expiresAt: expires });
+  await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] })), expiresAt: expires });
   return { ok: true, value: scene.data };
 }
 export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
@@ -316,7 +318,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       await ensureOuting(tx, row.id);
     }
     const target = selected.type === "go" ? selected.destination : { area: "home" as const, spot: "living_room" as const, homeOf: row.ownerId };
-    const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
+    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     const energy = energyView(updated);
     const value: ActionResult = { ok: true, result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, energyCharged: cost, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : selected.type === "rest" ? "stop" : "act", createdEventIds: [] };
