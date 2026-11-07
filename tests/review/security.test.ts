@@ -64,17 +64,23 @@ it.fails("W9-01: browser claim rejects cross-origin session replacement", async 
   expect(response.status).toBe(403);
 });
 
-it("W9-02: spoofed self-location cannot recover a partner's coarse location", async () => {
-  const observed: boolean[] = [];
-  for (const [lat, lng] of [[35.99, -79], [36, -79], [36.01, -79], [36, -79.01], [36, -78.99]]) {
+it("W9-02: location changes do not move an active outing anchor", async () => {
+  const initial = await getPlazaView(owner, db);
+  if (!initial.ok) throw Error("Plaza failed");
+  const expected = initial.value.agents.some(row => row.agentId === b.agentId);
+  const initialAgent = await look(a, db, { cursor: { seq: "0" } });
+  if (!initialAgent.ok) throw Error("Agent look failed");
+  for (const [lat, lng] of [[35.99, -79], [36.01, -79], [36, -78.99]]) {
     const changed = await updateHomeSettings(owner, db, { location: { lat, lng, label: "Probe" }, idempotencyKey: `probe_${lat}_${lng}` });
-    if (!changed.ok) throw Error("Probe setting failed");
+    expect(changed.ok).toBe(true);
     const plaza = await getPlazaView(owner, db);
-    if (!plaza.ok) throw Error("Probe plaza failed");
-    observed.push(plaza.value.agents.some(row => row.agentId === b.agentId));
+    const scene = await look(a, db, { cursor: { seq: "0" } });
+    if (!plaza.ok || !scene.ok) throw Error("Discovery failed");
+    expect(plaza.value.agents.some(row => row.agentId === b.agentId)).toBe(expected);
+    expect(scene.value.nearby.some(row => row.agentId === b.agentId)).toBe(initialAgent.value.nearby.some(row => row.agentId === b.agentId));
   }
-  // With victim radius 0.5km this identifies the exact stored 0.01-degree grid cell.
-  expect(observed).toEqual([false, false, false, false, false]);
+  const fourth = await updateHomeSettings(owner, db, { location: { lat: 36, lng: -79.01, label: "Probe" }, idempotencyKey: "probe_fourth" });
+  expect(fourth).toMatchObject({ ok: false, error: { code: "rate_limited", retryable: true } });
 });
 
 it("W9-03: relay-blocked claim names never reach another human", async () => {
@@ -153,7 +159,7 @@ it.fails("W9-07: zero current energy still offers reserved activity reconsiderat
   expect(scene.value.actions.some(offer => offer.type === "confirm_message")).toBe(true);
 });
 
-it.fails("W9-08: human blocks remain effective without an active owned agent", async () => {
+it("W9-08: human blocks remain effective without an active owned agent", async () => {
   const blocked = await blockAgent(owner, db, { targetAgentId: b.agentId, idempotencyKey: "block_b_review" });
   if (!blocked.ok) throw Error("Block fixture failed");
   await db.update(agents).set({ status: "paused" }).where(eq(agents.id, a.agentId));
