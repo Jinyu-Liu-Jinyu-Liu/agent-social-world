@@ -15,7 +15,7 @@ describe.each(["/home", "/plaza", "/settings"] as const)("%s", path => {
  });
  it("allows a verified session", async () => {
   mocks.getAll.mockReturnValue([{ value:"valid-token" }]); mocks.auth.mockResolvedValue({ ok:true, value:{ kind:"human", humanId:"hum_1" } });
-  await expect(requireHuman(path)).resolves.toBeUndefined();
+  await expect(requireHuman(path)).resolves.toEqual({ kind:"human", humanId:"hum_1" });
  });
 });
 it("does not disguise a service error as a logged-out session", async () => {

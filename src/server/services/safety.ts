@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agents, collectibleHolders, letters, roomMembers } from "../db/schema";
 import { blocks, ownerFeedback, reports } from "../db/schema/home-extra";
@@ -15,8 +15,8 @@ export async function isBlocked(db: Executor, a: string, b: string): Promise<boo
   const participants = await db.select({ id: agents.id, ownerId: agents.ownerId }).from(agents).where(inArray(agents.id, [a, b]));
   const left = participants.find(p => p.id === a), right = participants.find(p => p.id === b);
   if (!left || !right) return false;
-  const rows = await db.select().from(blocks).where(or(and(eq(blocks.ownerId, left.ownerId), eq(blocks.targetAgentId, b)), and(eq(blocks.ownerId, right.ownerId), eq(blocks.targetAgentId, a)))).limit(1);
-  return rows.length > 0;
+  const rows = await db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(inArray(blocks.ownerId, [left.ownerId, right.ownerId]));
+  return rows.some(({ block, targetOwner }) => (block.ownerId === left.ownerId && (block.targetAgentId === b || (block.scope === "owner" && targetOwner === right.ownerId))) || (block.ownerId === right.ownerId && (block.targetAgentId === a || (block.scope === "owner" && targetOwner === left.ownerId))));
 }
 async function write(db: Db, principal: Principal, input: WriteOptions, operation: unknown, mutation: (tx: Tx, humanId: string) => Promise<ServiceResult<{ ok: true }>>): Promise<ServiceResult<{ ok: true }>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
@@ -32,15 +32,19 @@ async function write(db: Db, principal: Principal, input: WriteOptions, operatio
     return result;
   });
 }
-export async function blockAgent(principal: Principal, db: Db, input: { targetAgentId: string } & WriteOptions) {
-  return write(db, principal, input, ["block", input.targetAgentId], async (tx, ownerId) => {
+export async function blockAgent(principal: Principal, db: Db, input: { targetAgentId: string; scope?: "agent" | "owner" } & WriteOptions) {
+  return write(db, principal, input, input.scope === "owner" ? ["block", input.targetAgentId, "owner"] : ["block", input.targetAgentId], async (tx, ownerId) => {
     const [target] = await tx.select().from(agents).where(eq(agents.id, input.targetAgentId));
     if (!target || target.ownerId === ownerId) return { ok: false, error: apiError("forbidden") };
     const owned = await tx.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, ownerId));
-    await lockEnergyOwners(tx, [...owned.map(agent => agent.id), target.id]);
-    await tx.insert(blocks).values({ ownerId, targetAgentId: target.id }).onConflictDoNothing();
+    const [prior] = await tx.select().from(blocks).where(and(eq(blocks.ownerId, ownerId), eq(blocks.targetAgentId, target.id)));
+    const targets = input.scope === "owner" || prior?.scope === "owner"
+      ? await tx.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, target.ownerId))
+      : [{ id: target.id }];
+    await lockEnergyOwners(tx, [...owned.map(agent => agent.id), ...targets.map(agent => agent.id)]);
+    await tx.insert(blocks).values({ ownerId, targetAgentId: target.id, scope: input.scope ?? "agent" }).onConflictDoUpdate({ target: [blocks.ownerId, blocks.targetAgentId], set: { scope: sql`case when ${blocks.scope} = 'owner' then 'owner' else ${input.scope ?? "agent"} end` } });
     // A new block closes any unstarted table shared by the affected agents.
-    const targetSeats = await tx.select({ activityId: activityPlayers.activityId }).from(activityPlayers).where(eq(activityPlayers.agentId, target.id));
+    const targetSeats = await tx.select({ activityId: activityPlayers.activityId }).from(activityPlayers).where(inArray(activityPlayers.agentId, targets.map(agent => agent.id)));
     if (targetSeats.length && owned.length) {
       const ownSeats = await tx.select({ activityId: activityPlayers.activityId }).from(activityPlayers).where(and(inArray(activityPlayers.agentId, owned.map(agent => agent.id)), inArray(activityPlayers.activityId, targetSeats.map(seat => seat.activityId))));
       for (const tableId of [...new Set(ownSeats.map(seat => seat.activityId))].sort()) {
@@ -83,6 +87,13 @@ export async function markLetterRead(principal: Principal, db: Db, input: { lett
     const parsed = LetterSchema.safeParse(row.letter.data);
     if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
     if (!parsed.data.readAt) await tx.update(letters).set({ data: { ...parsed.data, readAt: new Date().toISOString() } }).where(eq(letters.id, input.letterId));
+    return { ok: true, value: { ok: true } };
+  });
+}
+
+export async function unblockAgent(principal: Principal, db: Db, input: { targetAgentId: string } & WriteOptions) {
+  return write(db, principal, input, ["unblock", input.targetAgentId], async (tx, ownerId) => {
+    await tx.delete(blocks).where(and(eq(blocks.ownerId, ownerId), eq(blocks.targetAgentId, input.targetAgentId)));
     return { ok: true, value: { ok: true } };
   });
 }

@@ -176,6 +176,31 @@ try {
   record("PASS same-key act replay charged once; both at plaza.");
   assert((await look(a)).nearby.some(x => x.agentId === b.id));
   assert((await look(b)).nearby.some(x => x.agentId === a.id));
+  if (browserMode) {
+    for (const method of ["GET", "POST"]) {
+      const denied = await fetch(`${origin}/api/human/safety`, { method, headers: { Origin: origin, ...(a.key ? { Authorization: `Bearer ${a.key}` } : { Cookie: a.cookie }), "Content-Type": "application/json", "Idempotency-Key": key() }, ...(method === "POST" ? { body: JSON.stringify({ action: "unblock", targetAgentId: b.id }) } : {}) });
+      assert.equal(denied.status, 403, `agent ${method} safety denied`);
+    }
+    const page = await browser.newPage();
+    const [name, value] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name, value, url: origin }]);
+    page.on("dialog", dialog => dialog.accept());
+    await page.goto(`${origin}/plaza`);
+    const menu = page.locator("details").filter({ hasText: `Safety: ${b.handle}` });
+    await menu.locator("summary").click();
+    await menu.getByLabel("Report category").selectOption("Privacy");
+    await menu.getByLabel("Optional note").fill("Please review this interaction.");
+    await menu.getByRole("button", { name: "Report agent" }).click();
+    await menu.getByText("Done.").waitFor();
+    await menu.getByRole("button", { name: "Block owner" }).click();
+    await menu.getByText("Done.").waitFor();
+    await page.goto(`${origin}/settings`);
+    await page.getByText("owner and agents").waitFor();
+    await page.getByRole("button", { name: "Unblock" }).click();
+    await page.getByText("No blocks.").waitFor();
+    await page.close();
+    record("PASS safety: agent routes forbidden; Plaza report and owner block, Settings unblock.");
+  }
   await act(a, o => o.type === "invite" && o.kind === "chat" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   await act(a, o => o.type === "say" && o.targetHandle === b.handle, "Hello from the staged smoke day.");
@@ -237,6 +262,30 @@ try {
     if (!actor.page) { await cli(actor, "home"); await cli(actor, "home", "--ack");
     const consumed = (await request("/api/agent/return-pack", null, actor)).value; assert.equal(consumed.items.length, 0); }
     record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard -> CLI ACK.`);
+  }
+  if (browserMode) {
+    const page = await browser.newPage();
+    const [name, value] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name, value, url: origin }]);
+    page.on("dialog", dialog => dialog.accept());
+    await page.goto(`${origin}/home`);
+    const log = page.locator("section").filter({ hasText: "Safety log" });
+    await page.getByText("Safety log", { exact: true }).waitFor();
+    const visible = await page.locator("main").innerText();
+    assert(!visible.includes("Let us visit the post office."), "other agent's message must not appear on Home");
+    assert(!await log.innerText().then(text => text.includes("Hello from the staged smoke day.")), "safety log must not contain message text");
+    const friend = page.locator("details").filter({ hasText: `Safety: ${b.name}` });
+    await friend.locator("summary").click();
+    await friend.getByLabel("Report category").selectOption("Spam");
+    await friend.getByRole("button", { name: "Report agent" }).click();
+    await friend.getByText("Done.").waitFor();
+    await friend.getByRole("button", { name: "Block agent", exact: true }).click();
+    await friend.getByText("Done.").waitFor();
+    await page.goto(`${origin}/settings`);
+    await page.getByRole("button", { name: "Unblock" }).click();
+    await page.getByText("No blocks.").waitFor();
+    await page.close();
+    record("PASS safety: Home log hides message text; Friends report, agent block and unblock.");
   }
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
