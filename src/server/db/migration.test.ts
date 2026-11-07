@@ -171,3 +171,17 @@ test("wake migration upgrades 0012 with receipts and existing data preserved", a
   expect((await db.execute(sql`select column_name from information_schema.columns where table_name = 'agents' and column_name = 'wake_allowed'`)).rows).toHaveLength(1);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
+
+test("home activities upgrade 0013 without replay or data loss", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises"); const { resolve } = await import("node:path"); const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true }); const folder = await mkdtemp(resolve(".data/home-upgrade-")); const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`); const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8")); const baseline = journal.entries.slice(0, 14); expect(baseline.at(-1).tag).toBe("0013_tidy_fenris");
+  for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`); await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline })); await migrate(db, { migrationsFolder: folder });
+  const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows; await db.insert(systemMeta).values({ key: "home_sentinel", value: "preserved" });
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(after.slice(0, 14)).toEqual(before); expect(after).toHaveLength(journal.entries.length); expect(await db.select().from(systemMeta)).toContainEqual({ key: "home_sentinel", value: "preserved" });
+  for (const name of ["home_activity_completions", "home_activity_state"]) expect((await db.execute(sql`select to_regclass(${name}) as name`)).rows[0].name).toBe(name);
+  expect((await db.execute(sql`select column_name from information_schema.columns where table_name = 'solo_sessions' and column_name = 'selection'`)).rows).toHaveLength(1);
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
+});

@@ -31,6 +31,9 @@ function Art({name, sky, elevation, azimuth}: {name:ObjectName;sky:string;elevat
 }
 function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home:HumanHome;phase:string;time:string;decorations: {id:string;title:string;placement:string}[]}) {
  const agent=home.agents[0]?.agent;
+ const room = name === "stove" ? "kitchen" : name === "tub" ? "bathroom" : ["sofa", "music", "bookshelf"].includes(name) ? "living_room" : null;
+ const activity = room ? home.roomActivities?.filter(item => item.room === room) ?? [] : [];
+ if (activity.length) return <>{activity.map(item => <p key={item.agentId}>{home.agents.find(entry => entry.agent.id === item.agentId)?.agent.name ?? "Agent"}: {item.summary}</p>)}{name === "sofa" && agent && <p>Energy: {agent.energy.available ?? agent.energy.current} / {agent.energy.limit ?? agent.energy.max}</p>}</>;
  if(name === "desk") return <>{home.letters.length ? home.letters.map(l => <p key={l.id} className="whitespace-pre-wrap border-b py-2"><strong>{l.author.name}:</strong> {l.text}</p>) : <p>No letters yet. Stories will find their way here.</p>}<div className="mt-3">{home.journal?.length ? home.journal.map(card => <article key={card.id}><pre className="whitespace-pre-wrap">{card.markdown}</pre></article>) : <p>No activity cards yet.</p>}</div></>;
  if (name === "board" || name === "table" || name === "shelf") { const placement = name === "board" ? "living_room" : name === "table" ? "kitchen" : "bathroom"; const items = decorations.filter(item => item.placement === placement); return items.length ? <ul>{items.map(item => <li key={item.id}>{item.title}</li>)}</ul> : <p>No collectibles have been placed here yet.</p>; }
  if(name === "sofa") return agent ? <><p>{agent.name} · {agent.status}</p><p>Energy: {agent.energy.available ?? agent.energy.current} / {agent.energy.limit ?? agent.energy.max}</p></> : <p>Your agent can rest here once they arrive.</p>;
