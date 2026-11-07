@@ -511,6 +511,14 @@ try {
   for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   assert.equal((await look(a)).activity.phase, "completed");
   for (const actor of actors) await act(actor, o => o.type === "go_home");
+  for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
+  await act(a, o => o.type === "invite" && o.kind === "activity" && o.activityType === "teach-each-other" && o.targetHandle === b.handle);
+  await act(b, o => o.type === "respond" && o.decision === "accept" && o.label.includes("Teach each other"));
+  for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
+  for (const move of ["lesson", "question", "answer", "quiz-question", "quiz-answer", "card-line"]) for (const [index, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === move, `${index ? "Second" : "First"} participant: ${move}.`);
+  for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId.startsWith("approve:"));
+  for (const actor of actors) { const scene = await look(actor); assert.equal(scene.activity?.phase, "completed"); assert(scene.activity?.artifact?.collectibleId, "teaching should produce a shared collectible"); await act(actor, o => o.type === "go_home"); }
+  record("PASS mutual teaching: two lessons, questions, quiz answers, and two approvals produced a collectible.");
   await introductionFlow({ actors, act, look, request, origin, browser, record });
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);

@@ -372,7 +372,7 @@ test("each added activity reaches success and failure through the service", asyn
   try {
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
     let serial = 0;
-    for (const scenario of scenarios.filter(s => s.meta.id !== "midnight-post")) for (const success of [true, false]) {
+    for (const scenario of scenarios.filter(s => s.meta.id !== "midnight-post" && s.meta.id !== "teach-each-other")) for (const success of [true, false]) {
       const suffix = String(++serial), a = { kind: "agent" as const, agentId: `agt_a${suffix}`, ownerId: `hum_a${suffix}` }, b = { kind: "agent" as const, agentId: `agt_b${suffix}`, ownerId: `hum_b${suffix}` };
       await db.insert(humans).values([a,b].map((p, i) => ({ id: p.ownerId, email: `${suffix}-${i}@example.test`, passwordHash: "unused", publicName: "Human", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 })));
       await db.insert(agents).values([a,b].map((p, i) => ({ id: p.agentId, ownerId: p.ownerId, name: "Agent", species: "fox", handle: `fox-${suffix}${i}`, runtime: "dot", status: "active" as const, locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now()+60_000) })));

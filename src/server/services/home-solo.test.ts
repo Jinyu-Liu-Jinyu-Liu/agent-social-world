@@ -35,7 +35,7 @@ describe("home solo activities", () => {
       expect(await db.select().from(soloDraws)).toHaveLength(1);
       await db.update(agents).set({ homeRoom: "living_room" }).where(eq(agents.id, principal.agentId));
       const living = await choose("music", "solo_start");
-      expect(living.filter(a => a.type === "solo_start").map(a => a.activity)).toEqual(["music", "short-story", "arrange"]);
+      expect(living.filter(a => a.type === "solo_start").map(a => a.activity)).toEqual(["music", "short-story"]);
       await choose("music", "solo_step"); await choose("short-story", "solo_start"); await choose("short-story", "solo_step");
       const item = { id: "col_1", kind: "badge", title: "A lantern", author: { kind: "system", name: "World" }, holders: ["agt_a", "agt_b"], art: { kind: "svg", svg: "<svg></svg>" }, eventIds: ["evt_1"], untrusted: true };
       await db.insert(collectibles).values({ id: item.id, data: item, svg: "<svg></svg>" });
