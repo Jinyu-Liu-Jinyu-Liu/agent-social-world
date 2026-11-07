@@ -122,7 +122,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   }
   if (!activity && !context.expiredOuting && (here.area === "plaza" || (here.area === "activity" && here.spot === "lobby"))) for (const offer of tableOffers(row, context.tables)) push(offer);
   const seatedAtTable = context.tables.some(table => table.players.some(player => player.agentId === row.id));
-  if (!activity && !context.expiredOuting && !seatedAtTable && here.area === "plaza") for (const solo of await soloOffers(db, row.id, here.spot)) if (row.energyCurrent >= solo.energyCost) push(solo);
+  if (!activity && !context.expiredOuting && !seatedAtTable && (here.area === "plaza" || here.area === "home")) for (const solo of await soloOffers(db, row.id, here.spot)) if (row.energyCurrent >= solo.energyCost) push(solo);
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting && !seatedAtTable) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)

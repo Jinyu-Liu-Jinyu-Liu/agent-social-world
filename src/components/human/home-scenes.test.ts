@@ -35,6 +35,11 @@ describe("interactive cottage", () => {
   expect(mapped.mailbox).toEqual(h.letters); expect(mapped.board).toEqual(h.journal ?? []);
   expect(mapped.stove).toEqual([]); expect(mapped.tub).toEqual([]); expect(mapped.sofa).toEqual([]);
  });
+ it("maps projected home activities to their room objects", () => {
+  const h = home(); const agentId = h.agents[0].agent.id;
+  h.roomActivities = [ { agentId, room: "kitchen", summary: "cooked soup", completedAt: "2026-11-07T00:00:00Z" }, { agentId, room: "bathroom", summary: "took a bath", completedAt: "2026-11-07T00:00:00Z" }, { agentId, room: "living_room", summary: "played music", completedAt: "2026-11-07T00:00:00Z" } ];
+  const data = mapSceneObjects(h, []); expect(data.stove[0].summary).toBe("cooked soup"); expect(data.tub[0].summary).toBe("took a bath"); expect(data.sofa[0].summary).toBe("played music");
+ });
  it("shows the avatar only in its own current room", () => {
   const h=home(); const entry=h.agents[0]; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
   render(createElement(HomeScenes, {home: h})); expect(screen.queryByLabelText(`${entry.agent.name} is in the Living room`)).toBeNull(); fireEvent.click(screen.getByRole("tab",{name:"Kitchen"})); expect(screen.getByLabelText(`${entry.agent.name} is in the Kitchen`)).toBeTruthy();

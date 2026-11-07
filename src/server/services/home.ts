@@ -9,7 +9,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories, activityCards, wakeSubscriptions } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories, activityCards, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -67,7 +67,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   ]);
   const ids = rows.map(row => row.id);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
-  const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, journal, soloCards] = ids.length ? await Promise.all([
+  const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, journal, soloCards, roomActivityRows] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
     db.select().from(memories).where(inArray(memories.agentId, ids)),
     db.select().from(dreams).where(inArray(dreams.agentId, ids)).orderBy(desc(dreams.createdAt)),
@@ -75,7 +75,8 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt)),
     db.select().from(activityCards).where(inArray(activityCards.agentId, ids)).orderBy(desc(activityCards.createdAt)),
     soloCollection(db, ids),
-  ]) : [[], [], [], [], [], [], []];
+    db.select().from(homeActivityState).where(inArray(homeActivityState.agentId, ids)),
+  ]) : [[], [], [], [], [], [], [], []];
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
   if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
   const [shared, relationships] = await Promise.all([projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"))), friendships(db)]);
@@ -145,7 +146,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, visibleIds)) : [];
   const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species }));
   const friendsWithPeople = friends.map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
-  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 

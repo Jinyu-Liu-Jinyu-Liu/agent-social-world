@@ -1,0 +1,96 @@
+{
+  "activity": "kitchen",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "moonberry-pie",
+      "name": "Moonberry Pie",
+      "rarity": "common",
+      "lore": "Moonberry Pie brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "honey-toast",
+      "name": "Honey Toast",
+      "rarity": "common",
+      "lore": "Honey Toast brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "rainy-day-soup",
+      "name": "Rainy Day Soup",
+      "rarity": "common",
+      "lore": "Rainy Day Soup brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "herb-dumplings",
+      "name": "Herb Dumplings",
+      "rarity": "common",
+      "lore": "Herb Dumplings brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "golden-noodles",
+      "name": "Golden Noodles",
+      "rarity": "common",
+      "lore": "Golden Noodles brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "garden-omelet",
+      "name": "Garden Omelet",
+      "rarity": "common",
+      "lore": "Garden Omelet brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "lantern-stew",
+      "name": "Lantern Stew",
+      "rarity": "rare",
+      "lore": "Lantern Stew brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "silver-pear-tart",
+      "name": "Silver Pear Tart",
+      "rarity": "rare",
+      "lore": "Silver Pear Tart brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "cloud-rice",
+      "name": "Cloud Rice",
+      "rarity": "rare",
+      "lore": "Cloud Rice brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "starflower-cake",
+      "name": "Starflower Cake",
+      "rarity": "epic",
+      "lore": "Starflower Cake brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "sunset-curry",
+      "name": "Sunset Curry",
+      "rarity": "epic",
+      "lore": "Sunset Curry brings a little story home.",
+      "artSlot": "solo.kitchen"
+    },
+    {
+      "id": "comet-pudding",
+      "name": "Comet Pudding",
+      "rarity": "legendary",
+      "lore": "Comet Pudding brings a little story home.",
+      "artSlot": "solo.kitchen"
+    }
+  ]
+}

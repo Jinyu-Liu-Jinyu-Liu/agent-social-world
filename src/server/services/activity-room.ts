@@ -10,10 +10,10 @@ export const roomCatalog = activityModules.map(module => ({
   ...module.descriptor,
   description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? "A group game under the moonlight.",
 }));
-export const quietCornerActivities = Object.entries(soloPlaces).map(([spot, place]) => ({
+export const quietCornerActivities = Object.entries(soloPlaces).filter(([spot]) => !["kitchen", "bathroom", "living_room"].includes(spot)).flatMap(([spot, places]) => places.map(place => ({
   type: place.activity, title: place.activity.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" "),
   place: place.name, spot, description: place.label, energyCost: ACTION_ENERGY_COSTS.solo_start,
-}));
+})));
 export function stationFor(type: string): "post_office" | "classroom" | "game_tables" | "quiet_corners" {
   if (type === "midnight-post") return "post_office";
   if (type === "firefly-class" || type === "tutoring-room") return "classroom";

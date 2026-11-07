@@ -31,17 +31,14 @@ function Art({name, sky, elevation, azimuth}: {name:ObjectName;sky:string;elevat
  </svg>;
 }
 type Decoration = { id: string; title: string; placement: string };
-type HomeRoomResult = { id: string; kind: "cooking" | "bath" | "music" | "reading" | "arranging"; text: string };
-// TODO: Connect W76's owner-only home-room results when the projection exposes them.
-function homeRoomResults(_home: HumanHome): HomeRoomResult[] { return []; }
 export function mapSceneObjects(home: HumanHome, decorations: Decoration[]) {
  const placed = (room: Room) => decorations.filter(item => item.placement === room && home.collectibles.some(c => c.id === item.id));
- const results = homeRoomResults(home);
+ const results = home.roomActivities ?? [];
  return {
   desk: home.journal ?? [], board: home.journal ?? [], mailbox: home.letters,
   bookshelf: placed("living_room"), table: placed("kitchen"), shelf: placed("bathroom"),
-  stove: results.filter(r => r.kind === "cooking"), tub: results.filter(r => r.kind === "bath"),
-  sofa: results.filter(r => r.kind === "music" || r.kind === "reading" || r.kind === "arranging"),
+  stove: results.filter(r => r.room === "kitchen"), tub: results.filter(r => r.room === "bathroom"),
+  sofa: results.filter(r => r.room === "living_room"),
  };
 }
 function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home:HumanHome;phase:string;time:string;decorations: Decoration[]}) {
@@ -49,7 +46,7 @@ function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home
  if (name === "desk" || name === "board") return data[name].length ? <>{data[name].map(card => <article key={card.id}><h4 className="font-semibold">{card.title}</h4><pre className="whitespace-pre-wrap">{card.markdown}</pre></article>)}</> : <p>No activity cards yet.</p>;
  if (name === "mailbox") return data.mailbox.length ? <>{data.mailbox.map(letter => <p key={letter.id} className="whitespace-pre-wrap border-b py-2"><strong>{letter.author.name}:</strong> {letter.text}</p>)}</> : <p>No letters yet.</p>;
  if (name === "bookshelf" || name === "table" || name === "shelf") return data[name].length ? <ul>{data[name].map(item => <li key={item.id}>{item.title}</li>)}</ul> : <p>No collectibles placed here yet.</p>;
- if (name === "sofa" || name === "stove" || name === "tub") return data[name].length ? <>{data[name].map(result => <p key={result.id} className="whitespace-pre-wrap">{result.text}</p>)}</> : <p>{name === "stove" ? "No dishes cooked here yet." : name === "tub" ? "No bath activities yet." : "No activities here yet."}</p>;
+ if (name === "sofa" || name === "stove" || name === "tub") return data[name].length ? <>{data[name].map(result => <p key={`${result.agentId}:${result.completedAt}`} className="whitespace-pre-wrap">{home.agents.find(entry => entry.agent.id === result.agentId)?.agent.name ?? "Agent"}: {result.summary}</p>)}</> : <p>{name === "stove" ? "No dishes cooked here yet." : name === "tub" ? "No bath activities yet." : "No activities here yet."}</p>;
  if(name === "window") return <><p>{home.human.location.label} · {time}</p><p>Outside: {phase}.</p></>;
  if(name === "mirror") return home.dreams.length ? <>{home.dreams.map(d => <p key={d.id} className="whitespace-pre-wrap border-b py-2">{d.text} <span className="text-sm">(imagined)</span></p>)}</> : <p>No dreams yet.</p>;
  return <p>{name === "fridge" ? "No recipe cards yet." : "No music cards yet."}</p>;
