@@ -40,6 +40,9 @@ test("proposal, confirmation, projections and relay respect owner consent and cu
     const proposed = await act(host, db, request); expect(proposed.ok).toBe(true); expect(await act(host, db, request)).toEqual(proposed);
     const pending = await look(host, db, { cursor: { seq: "0" } }); expect(pending.ok && pending.value.actions.some(a => a.type === "propose_disclosure")).toBe(false);
     expect((await confirmDisclosure(guest, db, "agt_1", { expectedVersion: 0, fields: entries }, "confirm_bad")).ok).toBe(false);
+    await db.update(humans).set({ placeLabel: "123 Main Street" }).where(eq(humans.id, "hum_1"));
+    expect(await confirmDisclosure({ kind: "human", humanId: "hum_1" }, db, "agt_1", { expectedVersion: 0, fields: { city: { value: ["123 Main Street"], level: "card", preferNotToSay: false } } }, "confirm_address")).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
+    await db.update(humans).set({ placeLabel: "Durham" }).where(eq(humans.id, "hum_1"));
     const input = { expectedVersion: 0, fields: entries };
     const confirmed = await confirmDisclosure({ kind: "human", humanId: "hum_1" }, db, "agt_1", input, "confirm_001");
     expect(confirmed.ok).toBe(true); expect(await confirmDisclosure({ kind: "human", humanId: "hum_1" }, db, "agt_1", input, "confirm_001")).toEqual(confirmed);

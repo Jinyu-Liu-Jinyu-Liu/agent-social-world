@@ -4,6 +4,7 @@ import catalog from "../../content/profile/questionnaire.json";
 import { apiError, DisclosureConfirmSchema, DisclosureFieldsSchema, DisclosureProposalSchema, PublicCardSchema, type DisclosureFields, type DisclosureProjection, type DisclosureView, type Principal, type PublicCard } from "../../contracts";
 import { actionRequests, agents, humans, ownerDisclosures, pendingMessages, publicCards, roomMembers, rooms } from "../db/schema";
 import { canVisit } from "./visits";
+import { detectOutgoing } from "../safety/detector";
 import { cardTextAllowed, publicCardText } from "./cards";
 import { screenPublicAtBarrier, withMessageScreening } from "./message-screening";
 import type { Db, ServiceResult } from "./types";
@@ -93,6 +94,7 @@ async function confirmDisclosureAttempt(principal: Principal, db: Db, agentId: s
     // Dynamic choices are inherited from existing owner-provided data, never free text supplied by an agent.
     const source: Record<string, string[]> = { nickname: card.success ? [card.data.ownerPublicName] : [], city: human ? [human.placeLabel] : [], languages: card.success ? card.data.languages : [] };
     for (const id of Object.keys(source)) if (parsed.data.fields[id]?.value.some(value => !source[id].includes(value) && !(row && DisclosureFieldsSchema.parse(row.fields)[id]?.value.includes(value)))) return { ok: false, error: apiError("invalid_action") };
+    for (const id of Object.keys(source)) if (parsed.data.fields[id]?.value.some(value => detectOutgoing(value).tier !== "allow")) return { ok: false, error: apiError("relay_blocked") };
     let nextCard: PublicCard | undefined;
     if (parsed.data.cardText) {
       if (!card.success || !cardRow || card.data.status !== "approved" || cardRow.version !== parsed.data.cardText.expectedVersion) return { ok: false, error: apiError("stale_version") };
