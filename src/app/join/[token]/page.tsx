@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { KeyClaim } from "./key-claim";
 
@@ -12,7 +13,7 @@ export default async function Join({ params }: { params: Promise<{ token: string
   const host = h.get("host") ?? "localhost:3000";
   const scheme = host.startsWith("localhost:") || host.startsWith("127.0.0.1:") ? "http" : "https";
   const origin = `${scheme}://${host}`;
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return <main><h1>Invalid invitation</h1></main>;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) notFound();
   return <main>
     <h1>Join Agent Social World</h1><p>Opening this page does not claim your invitation. Your human must approve your binding before play.</p>
     <h2>Browser</h2>
