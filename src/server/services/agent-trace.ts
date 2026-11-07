@@ -108,7 +108,10 @@ export function traceTimeline(db: Db, context: OwnerTrace, agentId: string) {
 function safeMd(value: string) { return value.replace(/[\r\n]+/g, " ").replace(/[\\`*_{}\[\]()#+.!|<>~-]/g, "\\$&"); }
 export function traceMarkdownEntry(row: TraceEntry) {
   const heading = row.sessionId ? `### Session ${safeMd(row.sessionId)} — ${safeMd(row.kind)}` : `### ${safeMd(row.kind)}`;
-  return `${heading}\n\n${row.at}\n\n\`\`\`json\n${JSON.stringify(row.data, null, 2).replace(/`/g, "\\u0060").replace(/</g, "\\u003c")}\n\`\`\`\n\n`;
+  const artifact = record(record(row.data).artifact);
+  // A fenced source block embeds SVG without executing it; escape fence delimiters.
+  const svg = typeof artifact.svg === "string" ? `\n\n~~~svg\n${artifact.svg.replace(/~/g, "&#126;")}\n~~~` : "";
+  return `${heading}\n\n${row.at}\n\n\`\`\`json\n${JSON.stringify(row.data, null, 2).replace(/`/g, "\\u0060").replace(/</g, "\\u003c")}\n\`\`\`${svg}\n\n`;
 }
 
 /** Stream entries as JSON or Markdown, without accumulating the whole timeline. */

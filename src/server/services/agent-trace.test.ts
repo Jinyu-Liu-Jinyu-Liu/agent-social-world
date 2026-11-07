@@ -7,7 +7,7 @@ vi.mock("./identity", () => mocks);
 import { createTestDb } from "../db/client";
 import { cocreateModules } from "../../activities/cocreate";
 import { abuseBudgets, activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, humans, rooms } from "../db/schema";
-import { projectCocreateArtifact, traceOwner, traceStream } from "./agent-trace";
+import { projectCocreateArtifact, traceMarkdownEntry, traceOwner, traceStream } from "./agent-trace";
 import { GET } from "../../app/api/human/agents/trace/route";
 
 const fixture = createTestDb();
@@ -91,4 +91,9 @@ test("reconstructed shared SVG contains only owned contributions", () => {
   expect(projection).toContain("<svg");
   expect(projection).not.toContain("Foreign caption");
   expect(projection).not.toContain("agt_2");
+});
+
+test("Markdown embeds SVG as fenced source and escapes fence delimiters", () => {
+  const markdown = traceMarkdownEntry({ at: date.toISOString(), id: "one", kind: "session", sessionId: "act_1", data: { artifact: { svg: "<svg>~~~</svg>" } } });
+  expect(markdown).toContain("~~~svg\n<svg>&#126;&#126;&#126;</svg>\n~~~");
 });
