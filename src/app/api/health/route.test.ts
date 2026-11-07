@@ -34,3 +34,16 @@ test("reports a missing production database as unavailable", async () => {
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ ok: false, db: "missing", dbOk: false, latestMigration: null });
 });
+
+test.each([
+  ["postgresql://user:secret@ep-test-123-pooler.us-east-2.aws.neon.tech/db", "ep-test-123-pooler"],
+  ["postgresql://user:secret@private.example/db", undefined],
+  ["postgresql://user:secret@ep-test.us-east-2.aws.neon.tech.attacker.example/db", undefined],
+  ["not a URL", undefined],
+])("exposes only a recognized Neon endpoint for %s", async (databaseUrl, expected) => {
+  vi.stubEnv("DATABASE_URL", databaseUrl);
+  fixture.connection = { db: { execute: () => { throw new Error("secret"); } } };
+  const body = await (await GET()).json();
+  expect(body.dbHost).toBe(expected);
+  expect(JSON.stringify(body)).not.toContain("secret");
+});
