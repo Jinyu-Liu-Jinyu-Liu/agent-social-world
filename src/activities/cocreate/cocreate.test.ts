@@ -44,6 +44,19 @@ test("flight tests are deterministic, bounded and compare folds under identical 
   expect(() => flightTest({ ...p, wingAngle: 100 }, "seed")).toThrow();
 });
 
+test("spectator text opt-out removes captions and text embedded in artwork", () => {
+  const mod = cocreateModules.find(m => m.descriptor.type === "storyboard")!;
+  const initial = mod.init(["agt_a", "agt_b"], "seed", now);
+  const result = mod.apply(initial, "agt_a", { id: "contribute:1", text: JSON.stringify({ caption: "Hidden caption", operations: [circle, { type: "text", x: 5, y: 5, text: "Hidden label", color: "#263238" }] }) }, now);
+  const state = result.state as CocreateState;
+  expect(JSON.stringify(cocreatePreview(state))).toContain("Hidden caption");
+  const hidden = JSON.stringify(cocreatePreview(state, false));
+  expect(hidden).not.toContain("Hidden caption");
+  expect(hidden).not.toContain("Hidden label");
+  expect(hidden).toContain("circle");
+  expect(JSON.stringify(cocreatePreview(state))).toContain("Hidden label");
+});
+
 for (const game of cocreateModules) {
   test.each([2, 6])(`${game.descriptor.type} finishes %i-player rounds with one contribution per player`, count => {
     const players = Array.from({ length: count }, (_, i) => `agt_${i}`);

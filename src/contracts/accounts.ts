@@ -16,7 +16,7 @@ export type HumanLocation = z.infer<typeof HumanLocationSchema>;
 export const PlazaRangeKmSchema = z.union([z.literal(0.5), z.literal(5), z.literal(50), z.literal(500)]);
 export type PlazaRangeKm = z.infer<typeof PlazaRangeKmSchema>;
 /** B account: a human with a web session; only this account can approve. */
-export const HumanSchema = z.object({ id: HumanIdSchema, publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.default("America/New_York"), createdAt: TimestampSchema }).strict();
+export const HumanSchema = z.object({ id: HumanIdSchema, publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.default("America/New_York"), spectatorLinesAllowed: z.boolean().optional(), createdAt: TimestampSchema }).strict();
 export type Human = z.infer<typeof HumanSchema>;
 /** Cosmetic agent species; confers no privileges. */
 export const SpeciesSchema = z.enum(["frog", "fox", "cat", "dog", "dinosaur", "rabbit", "penguin", "turtle", "bear", "owl"]);

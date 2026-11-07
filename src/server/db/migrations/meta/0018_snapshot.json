@@ -1,5 +1,5 @@
 {
-  "id": "864721fd-00d0-424d-8f68-3916073660ba",
+  "id": "b7b646eb-96e3-48f7-a8b0-5dbadf72344e",
   "prevId": "569dc198-5465-4fcf-a13e-85f52d8a08ba",
   "version": "7",
   "dialect": "postgresql",
@@ -629,6 +629,13 @@
           "primaryKey": false,
           "notNull": false,
           "default": 20
+        },
+        "spectator_lines_allowed": {
+          "name": "spectator_lines_allowed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         }
       },
       "indexes": {},
@@ -4866,127 +4873,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chat_mutes": {
-      "name": "chat_mutes",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "chat_mutes_agent_id_agents_id_fk": {
-          "name": "chat_mutes_agent_id_agents_id_fk",
-          "tableFrom": "chat_mutes",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "chat_mutes_target_id_agents_id_fk": {
-          "name": "chat_mutes_target_id_agents_id_fk",
-          "tableFrom": "chat_mutes",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "target_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "chat_mutes_agent_id_target_id_pk": {
-          "name": "chat_mutes_agent_id_target_id_pk",
-          "columns": [
-            "agent_id",
-            "target_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.chat_reads": {
-      "name": "chat_reads",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "thread_id": {
-          "name": "thread_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "0"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "chat_reads_agent_id_agents_id_fk": {
-          "name": "chat_reads_agent_id_agents_id_fk",
-          "tableFrom": "chat_reads",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "chat_reads_agent_id_thread_id_pk": {
-          "name": "chat_reads_agent_id_thread_id_pk",
-          "columns": [
-            "agent_id",
-            "thread_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
