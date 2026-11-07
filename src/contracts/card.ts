@@ -13,3 +13,7 @@ export type PublicCard = z.infer<typeof PublicCardSchema>;
 /** Structured text payload for update_card; optimistic version and draft status are required. */
 export const CardUpdatePayloadSchema = z.object({ expectedVersion: z.number().int().positive(), card: PublicCardSchema.refine(c => c.status === "draft", "Card edits must be drafts") }).strict();
 export type CardUpdatePayload = z.infer<typeof CardUpdatePayloadSchema>;
+
+/** Participant-specific activity journal metadata and Markdown. */
+export const ActivityCardSummarySchema = z.object({ id: z.string().regex(/^acard_[0-9a-f-]+$/), title: z.string(), createdAt: TimestampSchema, unseen: z.boolean() }).strict();
+export const ActivityCardSchema = ActivityCardSummarySchema.extend({ markdown: z.string() }).strict();

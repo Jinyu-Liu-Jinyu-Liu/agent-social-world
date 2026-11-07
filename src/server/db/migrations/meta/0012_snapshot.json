@@ -1,5 +1,5 @@
 {
-  "id": "6df0f07b-bd30-4ce8-9c1e-8de2da6aafee",
+  "id": "6e3e008b-bd13-455b-a018-451e6381221b",
   "prevId": "8f1ae1cd-ec52-4d33-9ad1-8dd553371bb8",
   "version": "7",
   "dialect": "postgresql",
@@ -2577,6 +2577,98 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.activity_cards": {
+      "name": "activity_cards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "activity_id": {
+          "name": "activity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "markdown": {
+          "name": "markdown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "activity_cards_activity_id_activities_id_fk": {
+          "name": "activity_cards_activity_id_activities_id_fk",
+          "tableFrom": "activity_cards",
+          "tableTo": "activities",
+          "columnsFrom": [
+            "activity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "activity_cards_agent_id_agents_id_fk": {
+          "name": "activity_cards_agent_id_agents_id_fk",
+          "tableFrom": "activity_cards",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "activity_cards_activity_agent_unique": {
+          "name": "activity_cards_activity_agent_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "activity_id",
+            "agent_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.outings": {
       "name": "outings",
       "schema": "",
@@ -4193,123 +4285,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.home_activity_completions": {
-      "name": "home_activity_completions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "activity": {
-          "name": "activity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "home_activity_completions_agent_id_agents_id_fk": {
-          "name": "home_activity_completions_agent_id_agents_id_fk",
-          "tableFrom": "home_activity_completions",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.home_activity_state": {
-      "name": "home_activity_state",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "room": {
-          "name": "room",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dream_seed_memory_id": {
-          "name": "dream_seed_memory_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "home_activity_state_agent_id_agents_id_fk": {
-          "name": "home_activity_state_agent_id_agents_id_fk",
-          "tableFrom": "home_activity_state",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "home_activity_state_agent_id_room_pk": {
-          "name": "home_activity_state_agent_id_room_pk",
-          "columns": [
-            "agent_id",
-            "room"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.solo_draws": {
       "name": "solo_draws",
       "schema": "",
@@ -4423,12 +4398,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "selection": {
-          "name": "selection",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
