@@ -139,6 +139,10 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity || !activity.roomId) return { ok: false as const, error: apiError("not_found") };
     const previous = await reserveRequest(tx, principal, input.idempotencyKey, hash(["move", input.activityId, input.moveId, input.text ?? null])); if (previous) return previous;
+    if (locked.agents.length !== locked.players.length || locked.agents.some(agent => agent.status !== "active")) {
+      await terminateActivity(tx as unknown as Db, activity.id, "partner_unavailable");
+      const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result;
+    }
     const mod = moduleFor(activity.type), state = activity.state as Stored;
     const offer = state.moduleState && mod ? mod.legalMoves(state.moduleState, principal.agentId).find(m => m.id === input.moveId) : undefined;
     if (!mod || !state.moduleState || !offer || !["exchanging", "writing"].includes(activity.phase) || activity.deadlineAt <= new Date()) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("stale_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }

@@ -35,7 +35,10 @@ function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<t
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
-    for (const invite of context.invitations.slice(0, 2)) for (const decision of ["accept", "decline"] as const) push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation from @${invite.fromHandle}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
+    for (const invite of context.invitations.slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
+      if (decision === "accept" && invite.kind !== "home_visit" && !context.nearby.some(sender => sender.agentId === invite.fromAgentId)) continue;
+      push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation from @${invite.fromHandle}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
+    }
     for (const chat of context.chats.slice(0, 2)) push({ id: `say:${chat.handle}`, type: "say", targetHandle: chat.handle, label: `Say something to @${chat.handle}`, needsText: true, maxTextLength: 1000, energyCost: 2 });
     for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle)).slice(0, 2)) {
       if (!context.chats.some(chat => chat.handle === other.handle)) push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: 1 });
