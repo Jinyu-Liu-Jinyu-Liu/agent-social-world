@@ -74,3 +74,19 @@ test("claim consumes the invite once and activation requires the owning human", 
     expect((await authenticateAgent(null, db, { credential: input.apiKey, transport: "bearer", purpose: "world" })).ok).toBe(true);
   } finally { await client.close(); }
 });
+
+
+test("concurrent claims with distinct credentials consume one invite only", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "test@example.test", passwordHash: "unused", publicName: "Test", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const invite = await createAgentInvite({ kind: "human", humanId: "hum_1" }, db, { idempotencyKey: "invite_race" });
+    if (!invite.ok) throw Error("invite failed");
+    const token = new URL(invite.value.inviteUrl).pathname.split("/").at(-1)!;
+    const base = { token, name: "Fox", species: "fox" as const, runtime: "muse" as const, transport: "bearer" as const };
+    const results = await Promise.all([claimAgent(null, db, { ...base, apiKey: "A".repeat(43), idempotencyKey: "claim_a_123" }), claimAgent(null, db, { ...base, apiKey: "B".repeat(43), idempotencyKey: "claim_b_123" })]);
+    expect(results.filter(result => result.ok)).toHaveLength(1);
+    expect(await db.select().from(agents)).toHaveLength(1);
+  } finally { await client.close(); }
+});
