@@ -85,7 +85,7 @@ try {
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record("PASS next dev on port 3100 with the fresh PGlite directory; curl GET /signin returned 200.");
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
   for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
@@ -105,6 +105,7 @@ try {
       const claimButton = actor.page.getByRole("button", { name: /using a browser.*claim/i });
       console.log("Join button:", JSON.stringify(await claimButton.evaluate(e => ({ rect: e.getBoundingClientRect().toJSON(), display: getComputedStyle(e).display, visibility: getComputedStyle(e).visibility }))));
       actor.page.on("request", req => { if (req.url().endsWith("/join/claim")) console.log("Browser claim Origin:", req.headers().origin ?? "<missing>"); });
+      assert(await claimButton.isVisible(), "browser claim button must be visible");
       await claimButton.click({ force: true, timeout: 5000 });
       await new Promise(r => setTimeout(r, 1000));
       console.log("Browser claim page after click:", actor.page.url(), (await actor.page.locator("body").innerText()).slice(0, 500));

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
 
 const origin = 'https://agent-social-world.vercel.app';
 let failures = 0;
@@ -20,9 +21,19 @@ for (const [path, contentType] of [['/skill.md', /text\/markdown|text\/plain/i],
     const r = await get(path); assert.equal(r.status, 200); assert.match(r.headers.get('content-type') ?? '', contentType); assert.ok((await r.text()).trim());
   });
 }
-await check('invalid join: repeatable page and expired state', async () => {
-  const path = `/join/${randomBytes(32).toString('base64url')}`;
-  for (let i = 0; i < 2; i++) { const r = await get(path); const body = await r.text(); assert.ok([200, 404].includes(r.status), `status ${r.status}`); const visible = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' '); assert.ok(/invalid|expired/i.test(visible), 'missing visible invalid or expired state'); }
+await check('invalid join: repeatable visible expired state', async () => {
+  process.env.PLAYWRIGHT_BROWSERS_PATH = resolve('.e2e/browsers');
+  const { chromium } = await import('@playwright/test');
+  const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--disable-gpu', '--disable-dev-shm-usage'] });
+  try {
+    const page = await browser.newPage();
+    const path = `/join/${randomBytes(32).toString('base64url')}`;
+    for (let i = 0; i < 2; i++) {
+      const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded' });
+      assert.ok([200, 404].includes(response.status()), `status ${response.status()}`);
+      await page.getByText(/invalid or expired/i).waitFor({ state: 'visible', timeout: 10000 });
+    }
+  } finally { await browser.close(); }
 });
 await check('play: sign in required', async () => {
   const r = await get('/play'); const body = await r.text(); assert.ok([200, 401].includes(r.status), `status ${r.status}`); assert.ok(/sign.?in|session required|authentication required/i.test(body), 'missing sign-in-required state');

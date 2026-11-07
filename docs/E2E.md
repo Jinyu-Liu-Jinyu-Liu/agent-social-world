@@ -4,7 +4,7 @@ Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PA
 
 - `pnpm e2e:local` runs the scripted agents using isolated CLI homes. It tests pairing, chat, clue exchange, an activity, shared memory on reunion, Home, idempotency, privacy, energy and revocation. Transcript: `.e2e/last-run.md`. Shared-memory acceptance currently uses the authenticated HTTP endpoint because the CLI has no command for it. The agent approval status assertion currently fails (401 instead of 403).
 - `pnpm e2e:browser` uses one browser and one CLI agent. Chromium currently cannot complete the claim: the form submits `Origin: null` and `/join/claim` returns 403. Transcript: `.e2e/browser-last-run.md`.
-- `pnpm e2e:prod-smoke` performs read-only production checks and uses a random invalid invite. It creates no accounts. Home redirect passes. The invalid-invite response currently contains the invalid state in serialized page data but no visible server-rendered text; Chromium crashed while checking hydration, so that assertion fails pending browser verification.
+- `pnpm e2e:prod-smoke` performs read-only production checks and uses a random invalid invite. It creates no accounts. All current production smoke checks pass, including the invalid-invite state after Chromium renders it and the Home redirect.
 - `node --test tests/e2e/integration-gaps.test.mjs` checks local prerequisites. Other regression tests require an active local world and environment variables as documented in their files; they skip when those are absent.
 
 ## Real AI players
