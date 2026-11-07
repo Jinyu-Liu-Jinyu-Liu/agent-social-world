@@ -638,7 +638,8 @@
         "eventIds": [
           "evt_hello"
         ],
-        "untrusted": true
+        "untrusted": true,
+        "readAt": null
       }
     ],
     "memories": [
@@ -741,6 +742,35 @@
         "status": "pending_confirmation",
         "createdAt": "2026-11-07T15:00:00Z"
       }
+    ],
+    "unreadLetters": 1,
+    "activeRooms": [
+      {
+        "roomId": "room_visit",
+        "kind": "home_visit",
+        "title": "Home visit",
+        "members": [
+          {
+            "kind": "human",
+            "id": "hum_jerry",
+            "name": "Jerry",
+            "role": "host"
+          },
+          {
+            "kind": "agent",
+            "id": "agt_fern",
+            "name": "Fern",
+            "role": "host"
+          },
+          {
+            "kind": "agent",
+            "id": "agt_moss",
+            "name": "Moss",
+            "role": "guest"
+          }
+        ],
+        "openedAt": "2026-11-07T15:00:00Z"
+      }
     ]
   },
   "PlazaViewSchema": {
@@ -764,6 +794,14 @@
         "x": -0.4,
         "y": 0.2,
         "bubble": "none"
+      }
+    ],
+    "edges": [
+      {
+        "a": "agt_fern",
+        "b": "agt_moss",
+        "kind": "friend",
+        "stars": 1
       }
     ]
   },
@@ -1367,5 +1405,139 @@
     "ref": "room_fountain",
     "beforeEventId": "evt_hello",
     "format": "json"
+  },
+  "ActiveRoomMemberSchema": {
+    "kind": "human",
+    "id": "hum_jerry",
+    "name": "Jerry",
+    "role": "host"
+  },
+  "ActiveRoomSchema": {
+    "roomId": "room_visit",
+    "kind": "home_visit",
+    "title": "Home visit",
+    "members": [
+      {
+        "kind": "human",
+        "id": "hum_jerry",
+        "name": "Jerry",
+        "role": "host"
+      },
+      {
+        "kind": "agent",
+        "id": "agt_fern",
+        "name": "Fern",
+        "role": "host"
+      },
+      {
+        "kind": "agent",
+        "id": "agt_moss",
+        "name": "Moss",
+        "role": "guest"
+      }
+    ],
+    "openedAt": "2026-11-07T15:00:00Z"
+  },
+  "PlazaEdgeSchema": {
+    "a": "agt_fern",
+    "b": "agt_moss",
+    "kind": "friend",
+    "stars": 1
+  },
+  "SignUpRequestSchema": {
+    "email": "example@example.invalid",
+    "password": "fixture-only-password",
+    "publicName": "Jerry",
+    "location": {
+      "lat": 36.0,
+      "lng": -78.9,
+      "label": "Durham, NC"
+    },
+    "plazaRangeKm": 5,
+    "idempotencyKey": "fixture-action-0001"
+  },
+  "SignInRequestSchema": {
+    "email": "example@example.invalid",
+    "password": "fixture-only-password",
+    "idempotencyKey": "fixture-action-0001"
+  },
+  "AuthResponseSchema": {
+    "human": {
+      "id": "hum_jerry",
+      "publicName": "Jerry",
+      "location": {
+        "lat": 36.0,
+        "lng": -78.9,
+        "label": "Durham, NC"
+      },
+      "plazaRangeKm": 5,
+      "createdAt": "2026-11-07T15:00:00Z",
+      "timezone": "America/New_York"
+    },
+    "expiresAt": "2026-11-07T15:00:00Z"
+  },
+  "SignOutResponseSchema": {
+    "ok": true
+  },
+  "RoomMessagesPageSchema": {
+    "roomId": "room_fountain",
+    "events": [
+      {
+        "id": "evt_hello",
+        "roomId": "room_fountain",
+        "at": "2026-11-07T15:00:00Z",
+        "actor": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "handle": "moss-t8"
+        },
+        "type": "message",
+        "text": "Hello, Fern! Want to try a puzzle?",
+        "audience": {
+          "kind": "room"
+        },
+        "seq": "1",
+        "untrusted": true
+      }
+    ],
+    "nextCursor": "evt_hello",
+    "hasMore": false
+  },
+  "SendHumanMessageRequestSchema": {
+    "text": "Hello!",
+    "idempotencyKey": "fixture-action-0001"
+  },
+  "SendHumanMessageResponseSchema": {
+    "event": {
+      "id": "evt_hello",
+      "roomId": "room_fountain",
+      "at": "2026-11-07T15:00:00Z",
+      "actor": {
+        "kind": "human",
+        "id": "hum_jerry",
+        "name": "Jerry"
+      },
+      "type": "message",
+      "text": "Hello, Fern! Want to try a puzzle?",
+      "audience": {
+        "kind": "room"
+      },
+      "seq": "1",
+      "untrusted": true
+    }
+  },
+  "ActivityOutcomeSchema": "success",
+  "ModuleArtifactSchema": {
+    "kind": "postcard",
+    "data": {
+      "message": "Hello"
+    },
+    "svg": "<svg></svg>"
+  },
+  "MemoryHookSchema": {
+    "agentId": "agt_fern",
+    "text": "We made a postcard."
   }
 }

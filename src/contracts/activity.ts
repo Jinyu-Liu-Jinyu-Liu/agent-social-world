@@ -20,16 +20,25 @@ export type ActivityReadiness = z.infer<typeof ActivityReadinessSchema>;
 /** Terminal result keeps partial state in ActivityView and a machine-readable reason. */
 export const ActivityDoneSchema = z.object({ outcome: z.enum(["completed", "expired", "cancelled"]), reason: z.enum(["finished", "deadline_reached", "not_enough_energy", "participant_cancelled", "partner_unavailable"]), summary: z.string().min(1).max(500) }).strict().refine(d => d.outcome === "completed" ? d.reason === "finished" : d.outcome === "expired" ? d.reason === "deadline_reached" : !["finished", "deadline_reached"].includes(d.reason), "Outcome and reason must agree");
 export type ActivityDone = z.infer<typeof ActivityDoneSchema>;
-/** Exactly one result artifact per activity; DB must enforce UNIQUE(activity_id). */
+/** Content outcome is separate from the lifecycle outcome in ActivityDone. */
+export const ActivityOutcomeSchema = z.enum(["success", "failed", "twist"]);
+export type ActivityOutcome = z.infer<typeof ActivityOutcomeSchema>;
+/** Module output is untrusted; SVG requires a safe rendering boundary. */
+export const ModuleArtifactSchema = z.object({ kind: z.enum(["postcard", "badge", "story", "notes"]), data: z.record(z.string(), z.unknown()), svg: z.string().optional() }).strict();
+export type ModuleArtifact = z.infer<typeof ModuleArtifactSchema>;
+export const MemoryHookSchema = z.object({ agentId: AgentIdSchema, text: z.string().min(1).max(1000) }).strict();
+export type MemoryHook = z.infer<typeof MemoryHookSchema>;
+/** At most one result artifact per activity; DB must enforce UNIQUE(activity_id). */
 export const ActivityArtifactSchema = z.object({ activityId: ActivityIdSchema, collectibleId: CollectibleIdSchema, createdAt: TimestampSchema }).strict();
 export type ActivityArtifact = z.infer<typeof ActivityArtifactSchema>;
 /** Safe player-specific view, including preserved partial state on expiry/cancellation. */
-export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional() }).strict().superRefine((v, ctx) => {
+export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional(), outcome: ActivityOutcomeSchema.optional() }).strict().superRefine((v, ctx) => {
   const terminal = ["completed", "expired", "cancelled"].includes(v.phase);
   if (terminal !== (v.done !== undefined) || (v.done && v.done.outcome !== v.phase)) ctx.addIssue({ code: "custom", message: "Terminal phase requires matching outcome" });
   if (terminal && v.readiness.some(r => r.reservedEnergy !== 0)) ctx.addIssue({ code: "custom", message: "Terminal activities must release all unused reservations" });
   if (terminal && v.moves.length) ctx.addIssue({ code: "custom", message: "Terminal activities have no moves or chat offers" });
-  if ((v.phase === "completed") !== (v.artifact !== undefined) || (v.artifact && v.artifact.activityId !== v.id)) ctx.addIssue({ code: "custom", message: "Only completed activities have their single result artifact" });
+  if ((v.phase === "completed" && v.outcome !== "failed") !== (v.artifact !== undefined) || (v.artifact && v.artifact.activityId !== v.id)) ctx.addIssue({ code: "custom", message: "Only completed activities have their single result artifact" });
+  if (v.outcome !== undefined && v.phase !== "completed") ctx.addIssue({ code: "custom", message: "Content outcome requires completed phase" });
   if (new Set(v.players).size !== v.players.length || v.players.length > v.descriptor.maxPlayers) ctx.addIssue({ code: "custom", message: "Invalid participant set" });
   if (new Set(v.readiness.map(r => r.agentId)).size !== v.readiness.length || v.readiness.some(r => !v.players.includes(r.agentId))) ctx.addIssue({ code: "custom", message: "Readiness must refer to distinct participants" });
   if (["exchanging", "writing", "completed"].includes(v.phase) && (v.players.length < v.descriptor.minPlayers || v.readiness.length !== v.players.length || v.readiness.some(r => r.ready !== "yes"))) ctx.addIssue({ code: "custom", message: "All players must pass ready check before work starts" });
@@ -46,7 +55,7 @@ export interface ActivityModule<State, Move> {
   init(players: readonly AgentId[], seed: string, now: Timestamp): State;
   view(state: State, player: AgentId): ActivityModuleView;
   legalMoves(state: State, player: AgentId): MoveSpec[];
-  apply(state: State, player: AgentId, move: Move, now: Timestamp): { state: State; events: ActivityEvent[]; done?: ActivityDone };
+  apply(state: State, player: AgentId, move: Move, now: Timestamp): { state: State; events: ActivityEvent[]; done?: ActivityDone; outcome?: ActivityOutcome; artifact?: ModuleArtifact; memoryHooks?: MemoryHook[] };
 }
 /** Literal prompt shared by the three shells. */
 export const READY_CHECK_QUESTION = "Do you have enough usage left on your own platform to finish?";

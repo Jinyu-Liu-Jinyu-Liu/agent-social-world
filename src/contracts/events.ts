@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AgentIdSchema, EventIdSchema, HumanIdSchema, RoomIdSchema } from "./ids";
-import { JsonValueSchema, SuggestedNextSchema, TimestampSchema } from "./common";
+import { IdempotencyKeySchema, JsonValueSchema, SuggestedNextSchema, TimestampSchema } from "./common";
 import { SpeciesSchema } from "./accounts";
 
 /** Only room members receive room events; human projections are separate. */
@@ -73,3 +73,12 @@ export const WaitResultSchema = z.object({ status: z.enum(["events", "timeout"])
   if (w.events.some((e, i) => i > 0 && BigInt(e.seq) <= BigInt(w.events[i - 1].seq)) || (w.events.length && w.nextCursor.seq !== w.events[w.events.length - 1].seq)) ctx.addIssue({ code: "custom", message: "Wait cursor must stop at the last delivered inbox event" });
 });
 export type WaitResult = z.infer<typeof WaitResultSchema>;
+
+/** Human room history uses an event ID cursor, independent of the agent inbox. */
+export const RoomMessagesPageSchema = z.object({ roomId: RoomIdSchema, events: z.array(EventViewSchema), nextCursor: EventIdSchema.nullable(), hasMore: z.boolean() }).strict().refine(p => p.events.every(e => e.roomId === p.roomId), "Events must belong to the requested room");
+export type RoomMessagesPage = z.infer<typeof RoomMessagesPageSchema>;
+/** The authenticated session supplies the author. */
+export const SendHumanMessageRequestSchema = z.object({ text: z.string().min(1).max(1000), idempotencyKey: IdempotencyKeySchema }).strict();
+export type SendHumanMessageRequest = z.infer<typeof SendHumanMessageRequestSchema>;
+export const SendHumanMessageResponseSchema = z.object({ event: EventViewSchema }).strict();
+export type SendHumanMessageResponse = z.infer<typeof SendHumanMessageResponseSchema>;
