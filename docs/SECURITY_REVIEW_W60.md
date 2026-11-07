@@ -2,7 +2,7 @@
 
 Scope: merge W55 safety UI and W51 MCP OAuth into `w60-sec` from `b299f6d`, adversarial review, local verification only. No production requests, deployment, push, dependencies, root config, contracts or external messages were added. No new P0/P1 was confirmed in the reviewed paths. This is a local source/test review, not a production penetration-test receipt.
 
-The original sections below record the pre-W59 gate at `6e9b4a6`; the W59 follow-up at the end supersedes current migration and test counts.
+Earlier sections retain historical receipts. The final production-dreams alignment section is authoritative for the current migration order, upgrade baseline and integrated check results.
 
 ## Integration and migrations
 
@@ -141,3 +141,49 @@ Change request for JL before production acceptance: configure or verify suppress
 Production Google client environment variables were reported configured by JL in the work order; this worker did not inspect or use them. Live Google/GitHub/Microsoft issuer behavior, provider console redirect configuration, Microsoft verified-email availability, deployed TLS/cookies/access-log redaction, Node 24 and Neon concurrency remain unverified. No deployment, push, production request or dependency/config/contract modification was performed.
 
 Additional official sources consulted: [OIDC Core ID token validation](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation), [Google OIDC](https://developers.google.com/identity/openid-connect/openid-connect), [GitHub OAuth code flow](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps), [Microsoft ID token claims](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference) and [signing-key rotation](https://learn.microsoft.com/en-us/entra/identity-platform/signing-key-rollover). Installed Next.js route-handler guidance was reread before integrating the routes.
+
+## Final alignment with production dreams 0004 — 2026-11-07
+
+Merged local `main` at `ccfcb23` in `fa6f034`, including W49 agent kit, W68 guide, W45 group tables and W53 dreams. Production's dreams-0004 status is coordinator-supplied; no production database was accessed. Main's SQL and snapshot for `0004_wakeful_lila_cheney`, and all five original journal entries, compare exactly with main.
+
+Authoritative migration order:
+
+1. `0000_skinny_edwin_jarvis`
+2. `0001_omniscient_korath`
+3. `0002_square_blonde_phantom`
+4. `0003_curvy_logan`
+5. `0004_wakeful_lila_cheney` — production dreams, unchanged
+6. `0005_overjoyed_wallop` — safety
+7. `0006_goofy_tana_nile` — MCP OAuth
+8. `0007_overconfident_masked_marvel` — provider login
+
+The branch-only safety/MCP/provider SQL, snapshots and journal entries were removed. Three sequential `pnpm db:generate` runs against the dreams baseline generated the final snapshots and migrations. Each generated SQL statement set matches its respective pre-merge migration at `4f43b6f` exactly after ignoring statement-breakpoint formatting/order. None of `0005`–`0007` contains `scene_delivered_at` or another dreams alteration. Generation logs: `.data/w60-generate-safety.log`, `.data/w60-generate-mcp.log`, `.data/w60-generate-provider.log`.
+
+Conflict resolution preserves the new `DreamsSection`, SafetyLog and Friends safety controls on Home. It also combines W45's waiting-table cancellation on block with owner-scoped/sticky blocks. An owner block now closes tables shared with any agent of the blocked owner, including when the selected target is not seated; the added group-table regression covers that integration boundary.
+
+Migration proofs in `src/server/db/migration.test.ts`:
+
+- Fresh database: runs all migrations and asserts all eight SHA-256 receipts in journal order, plus a working `system_meta` write/read.
+- Production-equivalent baseline: builds a local database from exactly main's first five migrations through dreams `0004`, inserts a historical dream with a non-null delivery timestamp and a metadata sentinel, then upgrades through `0007` twice. It asserts eight receipts, unchanged original five hashes, preserved dream data/delivery time and sentinel, all nine MCP/provider tables and the three safety/provider columns. Duplicate dream-column migration would fail this path.
+- Existing older-baseline upgrade tests remain intact. No existing local or production user database was rewritten.
+
+Final verification: every command exited 0 on the merged `fa6f034` source. Node remains 26.7.0 / pnpm 11.0.5; the previously documented production/live-provider limits still apply.
+
+| Gate | Result / evidence |
+| --- | --- |
+| `pnpm -s check` | **83 files / 563 tests PASS**, production build PASS; 0 lint errors, 16 warnings. `.data/w60-main-check.log`. |
+| Fresh `0000 → 0007` | PASS; eight exact ordered migration hashes/receipts. Full suite and focused migration run (`.data/w60-main-focused.log`, 4 files / 23 tests PASS). |
+| Production-equivalent dreams `0004 → 0007` | PASS; original five hashes, historical dream/delivery timestamp and sentinel preserved; second upgrade is a no-op. Same migration-test receipts. |
+| `ASW_E2E_PORT=6300 pnpm e2e:local` | PASS full activity, Home return, reunion and revocation flow. `.data/w60-main-local.log`. |
+| `ASW_E2E_PORT=6300 pnpm e2e:browser` | PASS pairing, merged Home/Settings safety UI, activity and return/revocation flow. `.data/w60-main-browser.log`. |
+| `ASW_E2E_PORT=6300 node scripts/e2e/oauth.mjs` | PASS all MCP OAuth gates. `.data/w60-main-mcp-oauth.log`, `.e2e/oauth-9iiufw/report.md`. |
+| `ASW_E2E_PORT=6300 node scripts/e2e/oidc.mjs` | PASS explicitly fake Google IdP → actual Next human sign-in → preserved MCP request → consent → real local `asw_look`, plus linking/onboarding/denial/replay cases. `.data/w60-main-google-mcp.log`. |
+
+Successful check tail:
+
+```text
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+All owned e2e children exited. Next dev's generated `next-env.d.ts` type-path change was restored. No production migration, deployment, push, external message or dependency/root-config edit was performed. The merge includes main's authorized contract and feature changes; local conflict-resolution additions are limited to preserving both Home features and block/table semantics.
