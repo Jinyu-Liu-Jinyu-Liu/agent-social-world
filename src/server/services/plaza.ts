@@ -3,7 +3,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
 import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
-import { bootstrapLegacyOutings, discoveryAnchors, mutuallyVisible, shuffleKey } from "./discovery";
+import { discoveryAnchors, mutuallyVisible, shuffleKey } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
 import { isBlocked } from "./safety";
@@ -16,7 +16,6 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
   const owned = new Set((await db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id))).map(p => p.id));
-  await bootstrapLegacyOutings(db, pairs.map(p => p.agent));
   const anchors = await discoveryAnchors(db, pairs.map(p => p.agent));
   const viewerAnchors = pairs.filter(p => p.human.id === viewer.id).map(p => anchors.get(p.agent.id)).filter(a => a !== undefined);
   const directBlocks = new Set((await db.select().from(blocks).where(eq(blocks.ownerId, viewer.id))).map(b => b.targetAgentId));

@@ -9,7 +9,7 @@ import { takeTurn } from "./conversation";
 import { participantSnapshot, recordMetric } from "./metrics";
 import { recordProvenance } from "./provenance";
 import { ensureOuting } from "./discovery";
-import { closeOuting, latestOuting, outingExhausted } from "./outings";
+import { closeOuting, countOutingAction, latestOuting as getLatestOuting, outingExhausted } from "./outings";
 import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
@@ -115,6 +115,10 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     if (!activity) return { ok: false as const, error: apiError("not_found") };
     const previous = await reserveRequest(tx, principal, input.idempotencyKey, hash(["ready", input.activityId, input.answer])); if (previous) return previous;
     if (locked.players.find(player => player.agentId === caller.id)?.ready !== "pending") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    if (outingExhausted(await getLatestOuting(tx, caller.id))) {
+      const result: ServiceResult<ActivityView> = { ok: false, error: apiError("stale_action") };
+      await saveRequest(tx, principal, input.idempotencyKey, result); return result;
+    }
     const [latest] = await tx.select().from(quotaReports).where(eq(quotaReports.agentId, caller.id)).orderBy(desc(quotaReports.createdAt)).limit(1);
     const parsedQuota = QuotaReportInputSchema.safeParse(latest?.report);
     const quotaStatus = input.answer.quotaStatus ?? (parsedQuota.success ? parsedQuota.data.status : "unknown");
@@ -150,6 +154,10 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       const state: Stored = { moduleState: mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString()), readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();
     }
+    if (!skipSweep && await countOutingAction(tx, caller.id)) {
+      await terminateActivity(tx as unknown as Db, activity.id, "cancelled_by_participant");
+      [current] = await tx.select().from(activities).where(eq(activities.id, activity.id));
+    }
     const result: ServiceResult<ActivityView> = { ok: true, value: await view(tx, current, principal.agentId) };
     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
   });
@@ -169,6 +177,10 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     if (locked.agents.length !== locked.players.length || locked.agents.some(agent => agent.status !== "active")) {
       await terminateActivity(tx as unknown as Db, activity.id, "partner_unavailable");
       const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result;
+    }
+    if (outingExhausted(await getLatestOuting(tx, caller.id))) {
+      const result: ServiceResult<ActivityView> = { ok: false, error: apiError("stale_action") };
+      await saveRequest(tx, principal, input.idempotencyKey, result); return result;
     }
     const mod = moduleFor(activity.type), state = activity.state as Stored;
     const offer = state.moduleState && mod ? mod.legalMoves(state.moduleState, principal.agentId).find(m => m.id === input.moveId) : undefined;
@@ -266,7 +278,11 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const modulePhase = scenario?.phases.find(phase => phase.id === applied.state.phase);
     const writing = activity.phase === "writing" || !!modulePhase?.moves.some(spec => ["contribute_text", "approve_artifact"].includes(spec.kind));
     const nextState: Stored = { moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
-    const [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
+    let [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
+    if (!skipSweep && await countOutingAction(tx, caller.id)) {
+      if (!terminal) await terminateActivity(tx as unknown as Db, activity.id, "cancelled_by_participant");
+      [updated] = await tx.select().from(activities).where(eq(activities.id, activity.id));
+    }
     const result: ServiceResult<ActivityView> = { ok: true, value: await view(tx, updated, principal.agentId) };
     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
   });
@@ -319,7 +335,7 @@ export async function sweepDeadlines(db: Db, now = new Date()): Promise<number> 
   // Retry settlement after a crash between the outing CAS and activity termination.
   const endedOutings = await db.select().from(outings).where(inArray(outings.returnReason, ["deadline", "action_limit"]));
   for (const outing of endedOutings) {
-    if ((await latestOuting(db, outing.agentId))?.id !== outing.id) continue;
+    if ((await getLatestOuting(db, outing.agentId))?.id !== outing.id) continue;
     const active = await db.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, outing.agentId), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
     for (const activity of active) if (await terminateActivity(db, activity.id, outing.returnReason === "deadline" ? "deadline_expired" : "cancelled_by_participant")) count++;
   }

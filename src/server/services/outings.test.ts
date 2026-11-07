@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { activities, agents, humans, invitations, metricEvents, outings } from "../db/schema";
 import { act, look, wait } from "./world";
-import { readyCheck, start, sweepDeadlines } from "./activities";
+import { move, readyCheck, start, sweepDeadlines } from "./activities";
 import { ownerEnergyView } from "./energy";
 
 test("reads never start a trip; accepted actions are bounded and retries count once", async () => {
@@ -59,5 +59,24 @@ test("outing expiry settles an active activity and releases both holds once", as
     expect((await db.select().from(activities))[0]).toMatchObject({ phase: "expired", state: { endReason: "deadline_expired" } });
     for (const owner of ["hum_a", "hum_b"]) expect(await db.transaction(tx => ownerEnergyView(tx, owner))).toMatchObject({ held: 0, spent: 0, available: 100 });
     expect((await db.select().from(outings).where(eq(outings.agentId, a.agentId)))[0].returnReason).toBe("deadline");
+    // A historical exhausted trip must not terminate the next real activity.
+    for (const actor of [a,b]) {
+      const scene = await look(actor, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+      const home = scene.value.actions.find(o => o.type === "go_home"); if (!home) throw Error("Missing safe exit");
+      await act(actor, db, { sceneId: scene.value.sceneId, n: home.n, idempotencyKey: `home_${actor.agentId}` });
+    }
+    await db.insert(invitations).values({ id: "inv_next", fromAgent: a.agentId, toAgent: b.agentId, kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
+    const next = await start(b, db, { type: "midnight-post", invitationId: "inv_next", idempotencyKey: "next_activity" }); if (!next.ok) throw Error(next.error.code);
+    for (const actor of [a,b]) await readyCheck(actor, db, { activityId: next.value.id, answer: { ready: "try_anyway" }, idempotencyKey: `next_ready_${actor.agentId}` });
+    await sweepDeadlines(db);
+    expect((await db.select().from(activities).where(eq(activities.id, next.value.id)))[0].phase).toBe("exchanging");
+    const trips = await db.select().from(outings).where(eq(outings.agentId, a.agentId));
+    const current = trips.find(trip => !trip.endedAt)!;
+    await db.update(outings).set({ actionLimit: current.actionCount + 1 }).where(eq(outings.id, current.id));
+    const capped = await move(a, db, { activityId: next.value.id, moveId: "talk", text: "A real clue", idempotencyKey: "last_direct_move" });
+    expect(capped).toMatchObject({ ok: true, value: { phase: "cancelled", endReason: "cancelled_by_participant" } });
+    expect((await db.select().from(outings).where(eq(outings.id, current.id)))[0].returnReason).toBe("action_limit");
+    for (const owner of ["hum_a", "hum_b"]) expect(await db.transaction(tx => ownerEnergyView(tx, owner))).toMatchObject({ held: 0 });
+    expect(await move(a, db, { activityId: next.value.id, moveId: "talk", text: "Bypass", idempotencyKey: "cannot_bypass" })).toMatchObject({ ok: false });
   } finally { await client.close(); }
 });

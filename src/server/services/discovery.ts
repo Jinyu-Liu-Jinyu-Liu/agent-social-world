@@ -44,7 +44,14 @@ export async function discoveryAnchors(db: Executor, candidates: (typeof agents.
     if (!outing) {
       const [prior] = await db.select().from(outings).where(eq(outings.agentId, agent.id)).limit(1);
       const [human] = await db.select().from(humans).where(eq(humans.id, agent.ownerId));
-      if (!prior && human && agent.locationArea === "plaza") result.set(agent.id, anchorFor(human));
+      if (!prior && human && agent.locationArea === "plaza") {
+        // Legacy already-outside agents need a stable read-only discovery region.
+        // One non-expiring snapshot preserves privacy without minting an outing.
+        const actorId = `legacy:${agent.id}`;
+        await db.insert(actionRequests).values({ actorKind: "discovery_anchor", actorId, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(human) }).onConflictDoNothing();
+        const [snapshot] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.actorId, actorId), eq(actionRequests.idempotencyKey, "snapshot")));
+        if (snapshot) result.set(agent.id, snapshot.receipt as DiscoveryAnchor);
+      }
       continue;
     }
     const [snapshot] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.actorId, outing.id), eq(actionRequests.idempotencyKey, "snapshot")));
@@ -52,8 +59,4 @@ export async function discoveryAnchors(db: Executor, candidates: (typeof agents.
     if (value && Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && [0.5, 5, 50, 500].includes(value.rangeKm)) result.set(agent.id, value);
   }
   return result;
-}
-/** Read compatibility hook intentionally does not create an outing. */
-export async function bootstrapLegacyOutings(_db: Db, _candidates: (typeof agents.$inferSelect)[]) {
-  void _db; void _candidates;
 }
