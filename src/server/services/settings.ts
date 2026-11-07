@@ -40,7 +40,7 @@ async function updateHomeSettingsAttempt(principal: Principal, db: Db, input: z.
       const now = new Date();
       if (agent && data.agentEnergy) {
         const maximum = data.agentEnergy.settings.max, spent = agent.energyMax - agent.energyCurrent - agent.energyReserved;
-        await tx.update(agents).set({ energyMax: maximum, energyCurrent: Math.max(0, maximum - agent.energyReserved - spent), autoRestAtPercent: data.agentEnergy.settings.autoRestAtPercent, ...(data.timezone ? { resetsAt: nextLocalMidnight(now, data.timezone) } : {}) }).where(eq(agents.id, agent.id));
+        await tx.update(agents).set({ energyMax: maximum, energyRestUpdatedAt: now, energyCurrent: Math.max(0, maximum - agent.energyReserved - spent), autoRestAtPercent: data.agentEnergy.settings.autoRestAtPercent, ...(data.timezone ? { resetsAt: nextLocalMidnight(now, data.timezone) } : {}) }).where(eq(agents.id, agent.id));
       }
       if (data.timezone) {
         const owned = await tx.select().from(agents).where(eq(agents.ownerId, human.id));

@@ -61,7 +61,7 @@ describe("home solo activities", () => {
     try {
       await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
       await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
-      await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", homeRoom: "bathroom", energyCurrent: 99, energyReserved: 1, resetsAt: new Date(Date.now() + 86400000) });
+      await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", homeRoom: "bathroom", energyCurrent: 9900, energyReserved: 100, resetsAt: new Date(Date.now() + 86400000) });
       const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
       for (let i = 0; i < 3; i++) {
         const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
@@ -70,7 +70,7 @@ describe("home solo activities", () => {
         const result = await act(principal, db, input); expect(result.ok).toBe(true); expect(await act(principal, db, input)).toEqual(result);
       }
       const [agent] = await db.select().from(agents).where(eq(agents.id, "agt_a"));
-      expect(agent.energyCurrent).toBe(99); expect(agent.energyReserved).toBe(1);
+      expect(agent.energyCurrent).toBe(9900); expect(agent.energyReserved).toBe(100);
       expect(await db.select().from(soloDraws)).toEqual([]);
       const cards = await db.select().from(activityCards);
       expect(cards).toHaveLength(1);

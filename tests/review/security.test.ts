@@ -151,13 +151,13 @@ it("W9-06: free reads and self reports have bounded persistent growth", async ()
     if (!result.ok || result.energyCharged !== 0) throw Error("Free report fixture failed");
   }
   const [agent] = await db.select().from(agents).where(eq(agents.id, a.agentId));
-  if (agent.energyCurrent !== 100) throw Error("Free report unexpectedly charged");
+  if (agent.energyCurrent !== 10000) throw Error("Free report unexpectedly charged");
   const offerRows = await db.select().from(sceneOffers), reports = await db.select().from(quotaReports);
   expect(offerRows.length + reports.length).toBeLessThan(24);
 });
 
 it("W9-07: zero current energy still offers reserved activity reconsideration", async () => {
-  await db.update(agents).set({ energyCurrent: 8 }).where(eq(agents.id, a.agentId));
+  await db.update(agents).set({ energyCurrent: 1600 }).where(eq(agents.id, a.agentId));
   const activityId = await activity();
   const result = await move(a, db, { activityId, moveId: "talk", text: "Contact me at review@example.test", idempotencyKey: "pending_talk" });
   if (result.ok || result.relay?.tier !== "reconsider") throw Error("Reconsider fixture failed");
@@ -166,12 +166,13 @@ it("W9-07: zero current energy still offers reserved activity reconsideration", 
   const confirmation = scene.value.actions.find(offer => offer.type === "confirm_message");
   expect(confirmation).toBeDefined();
   if (!confirmation) throw Error("Confirmation missing");
+  expect(confirmation).toMatchObject({ energyCost: 200, costPct: 2, costTokens: 4000, funding: "reservation" });
   const request = { sceneId: scene.value.sceneId, n: confirmation.n, idempotencyKey: "confirm_reserved_review" };
   const applied = await act(a, db, request);
-  expect(applied.ok).toBe(true);
+  expect(applied).toMatchObject({ ok: true, energyCharged: 200 });
   expect(await act(a, db, request)).toEqual(applied);
   const [after] = await db.select().from(agents).where(eq(agents.id, a.agentId));
-  expect(after.energyReserved).toBe(7);
+  expect(after.energyReserved).toBe(1400);
 });
 
 it("W9-08: human blocks remain effective without an active owned agent", async () => {

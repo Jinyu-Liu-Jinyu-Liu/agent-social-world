@@ -1,14 +1,24 @@
+import { actionBasisPoints, budgetTokens, plannedHoursForBasisPoints, plannedOutingHoursRemaining, TOKEN_ESTIMATES } from "../../lib/energy/token-estimates";
 import { randomUUID, createHash } from "node:crypto";
 import { lt, and, asc, eq, inArray, sql } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, QuotaReportInputSchema, apiError, type Principal, type Energy, type QuotaReport, type QuotaReportInput, type ActionType } from "../../contracts";
+import { QuotaReportInputSchema, apiError, type Principal, type Energy, type QuotaReport, type QuotaReportInput, type ActionType } from "../../contracts";
 import { takeBudget } from "./abuse";
 import { actionRequests, agents, energyLedger, humans, quotaReports } from "../db/schema";
 import { nextLocalMidnight } from "./budget";
+import { latestOuting } from "./outings";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-export function energyView(row: typeof agents.$inferSelect): Energy {
-  return { current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, limit: row.energyMax, spent: row.energyMax - row.energyCurrent - row.energyReserved, held: row.energyReserved, available: row.energyCurrent, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
+export function energyView(row: typeof agents.$inferSelect, budget: number = TOKEN_ESTIMATES.defaultDailyBudgetTokens, outingHoursRemaining = plannedOutingHoursRemaining()): Energy {
+  const energyPct = Math.round(row.energyCurrent / 10) / 10;
+  const hours = Math.min(plannedHoursForBasisPoints(row.energyCurrent, budget), outingHoursRemaining);
+  const estimatedTimeLeft = hours < 0.5 ? "less than half an hour left" : `about ${Math.round(hours)} h left`;
+  return { energyPct, estimatedTimeLeft, current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, limit: row.energyMax, spent: row.energyMax - row.energyCurrent - row.energyReserved, held: row.energyReserved, available: row.energyCurrent, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
+}
+export async function agentBudgetTokens(db: Db | Tx, agentId: string): Promise<number> {
+  const [latest] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, agentId)).orderBy(asc(quotaReports.createdAt)).limit(1);
+  const parsed = QuotaReportInputSchema.safeParse(latest?.report);
+  return budgetTokens(parsed.success ? parsed.data.dailyBudgetTokens : undefined);
 }
 /** Lock owner rows before all their agent rows, in canonical order on every energy path.
  * The owner budget is the aggregate of the existing agent ledger, not another grant.
@@ -22,12 +32,22 @@ export async function lockEnergyOwners(tx: Tx, agentIds: string[]) {
   const owners = await tx.select().from(humans).where(inArray(humans.id, ownerIds)).orderBy(asc(humans.id)).for("update");
   const rows = await tx.select().from(agents).where(inArray(agents.ownerId, ownerIds)).orderBy(asc(agents.id)).for("update");
   const now = new Date();
-  for (const row of rows) if (row.resetsAt <= now) {
-    const current = row.energyMax - row.energyReserved;
-    const timezone = owners.find(owner => owner.id === row.ownerId)!.timezone;
-    const resetsAt = nextLocalMidnight(now, timezone);
-    await tx.update(agents).set({ energyCurrent: current, resetsAt }).where(eq(agents.id, row.id));
-    await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: current - row.energyCurrent, reason: "daily_reset", ref: resetsAt.toISOString() });
+  for (const row of rows) {
+    if (row.resetsAt <= now) {
+      const current = row.energyMax - row.energyReserved;
+      const timezone = owners.find(owner => owner.id === row.ownerId)!.timezone;
+      const resetsAt = nextLocalMidnight(now, timezone);
+      await tx.update(agents).set({ energyCurrent: current, resetsAt, energyRestUpdatedAt: now }).where(eq(agents.id, row.id));
+      await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: current - row.energyCurrent, reason: "daily_reset", ref: resetsAt.toISOString() });
+    } else {
+      const eligible = row.locationArea === "home" && row.driverState === "idle";
+      const elapsed = Math.max(0, now.getTime() - row.energyRestUpdatedAt.getTime());
+      const recovered = eligible ? Math.min(row.energyMax - row.energyReserved - row.energyCurrent, Math.floor(elapsed * TOKEN_ESTIMATES.restBasisPointsPerHour / 3_600_000)) : 0;
+      const updatedAt = eligible && recovered > 0 && row.energyCurrent + row.energyReserved + recovered < row.energyMax
+        ? new Date(row.energyRestUpdatedAt.getTime() + Math.ceil(recovered * 3_600_000 / TOKEN_ESTIMATES.restBasisPointsPerHour)) : eligible && recovered === 0 && row.energyCurrent + row.energyReserved < row.energyMax ? row.energyRestUpdatedAt : now;
+      if (recovered) await tx.update(agents).set({ energyCurrent: row.energyCurrent + recovered, energyRestUpdatedAt: updatedAt }).where(eq(agents.id, row.id));
+      if (recovered) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: recovered, reason: "rest_regeneration", ref: now.toISOString() });
+    }
   }
 }
 /** Caller holds the owner lock; held energy is counted once even for same-owner pairs. */
@@ -54,7 +74,7 @@ export async function getEnergy(principal: Principal, db: Db, input: { agentId: 
     if (!existing || !permitted(principal, existing)) return { ok: false as const, error: apiError("forbidden") };
     const row = await lockEnergy(tx, input.agentId);
     if (!row || !permitted(principal, row)) return { ok: false as const, error: apiError("forbidden") };
-    return { ok: true as const, value: energyView(row) };
+    return { ok: true as const, value: energyView(row, await agentBudgetTokens(tx, row.id), plannedOutingHoursRemaining(await latestOuting(tx, row.id))) };
   });
 }
 export async function consumeEnergy(principal: Principal, db: Db, input: { actionType: ActionType; activityId?: string; funding: "current" | "reservation" } & WriteOptions): Promise<ServiceResult<Energy>> {
@@ -72,12 +92,12 @@ export async function consumeEnergy(principal: Principal, db: Db, input: { actio
       return existing.receipt as ServiceResult<Energy>;
     }
     let result: ServiceResult<Energy>;
-    if (row.energyCurrent < ACTION_ENERGY_COSTS[input.actionType] || !await ownerCanSpend(tx, row.ownerId, ACTION_ENERGY_COSTS[input.actionType])) result = { ok: false, error: apiError("energy_exhausted") };
+    const cost = actionBasisPoints(input.actionType, await agentBudgetTokens(tx, row.id));
+    if (row.energyCurrent < cost || !await ownerCanSpend(tx, row.ownerId, cost)) result = { ok: false, error: apiError("energy_exhausted") };
     else {
-      const cost = ACTION_ENERGY_COSTS[input.actionType];
-      const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost }).where(eq(agents.id, row.id)).returning();
+      const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost, energyRestUpdatedAt: new Date() }).where(eq(agents.id, row.id)).returning();
       if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: input.actionType, ref: input.idempotencyKey });
-      result = { ok: true, value: energyView(updated) };
+      result = { ok: true, value: energyView(updated, await agentBudgetTokens(tx, row.id)) };
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;

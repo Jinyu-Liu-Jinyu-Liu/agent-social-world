@@ -31,3 +31,20 @@ it("accepts only positive, safe daily token budgets in quota reports", async () 
     expect(QuotaReportInputSchema.safeParse({ status: "unknown", dailyBudgetTokens }).success).toBe(false);
   }
 });
+
+it("projects the documented outing pace and cost for a changed daily budget", async () => {
+  const { actionBasisPoints, plannedHoursForBasisPoints } = await import("./token-estimates");
+  expect(actionBasisPoints("go", 200000)).toBe(40);
+  expect(actionBasisPoints("go", 400000)).toBe(20);
+  expect(plannedHoursForBasisPoints(2360)).toBeCloseTo(3.2);
+  expect(plannedHoursForBasisPoints(1180, 400000)).toBeCloseTo(3.2);
+});
+
+it("decreases the outing estimate with elapsed time and respects the hard deadline", async () => {
+  const { plannedOutingHoursRemaining } = await import("./token-estimates");
+  const start = new Date("2026-11-07T12:00:00Z");
+  const outing = { startedAt: start, deadlineAt: new Date("2026-11-07T16:00:00Z"), endedAt: null };
+  expect(plannedOutingHoursRemaining(outing, start)).toBeCloseTo(3.2);
+  expect(plannedOutingHoursRemaining(outing, new Date("2026-11-07T13:00:00Z"))).toBeCloseTo(2.2);
+  expect(plannedOutingHoursRemaining({ ...outing, deadlineAt: new Date("2026-11-07T13:30:00Z") }, new Date("2026-11-07T13:00:00Z"))).toBeCloseTo(0.5);
+});

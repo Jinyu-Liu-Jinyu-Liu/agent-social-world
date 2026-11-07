@@ -10,6 +10,7 @@ import type { Db } from "./types";
 
 export const roomCatalog = activityModules.map(module => ({
   ...module.descriptor,
+  energyCost: module.descriptor.energyCost * ACTION_ENERGY_COSTS.activity_move,
   description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? cocreatePacks.find(p => p.id === module.descriptor.type)?.description ?? "A group game under the moonlight.",
 }));
 export const quietCornerActivities = Object.entries(soloPlaces).filter(([spot]) => !["kitchen", "bathroom", "living_room"].includes(spot)).flatMap(([spot, places]) => places.map(place => ({

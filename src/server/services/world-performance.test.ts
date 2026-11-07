@@ -37,7 +37,7 @@ test("warm look and idle tick statement budgets", async () => {
     await look(principal, f.db, { cursor: { seq: "0" } });
     f.reset();
     await look(principal, f.db, { cursor: { seq: "0" } });
-    expect(f.count()).toBe(39); // Includes quest recovery and away-state checks.
+    expect(f.count()).toBe(42); // Includes quota lookups for energy and action quotes.
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);

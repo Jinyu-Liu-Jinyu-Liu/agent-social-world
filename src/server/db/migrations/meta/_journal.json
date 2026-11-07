@@ -127,6 +127,13 @@
       "when": 1794086081559,
       "tag": "0017_edit_card",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794086082559,
+      "tag": "0018_energy_basis_points",
+      "breakpoints": true
     }
   ]
 }

@@ -13,7 +13,7 @@ test("identity migration preserves fractional range and enforces identity and en
     const base = { ownerId: "hum_1", name: "Fox", species: "fox", handle: "fox-k7", runtime: "muse", status: "pending_confirmation", resetsAt: new Date() };
     await db.insert(agents).values({ id: "agt_1", ...base });
     await expect(db.insert(agents).values({ id: "agt_2", ...base })).rejects.toThrow();
-    await expect(db.insert(agents).values({ id: "agt_3", ...base, handle: "fox-k8", energyCurrent: 101 })).rejects.toThrow();
+    await expect(db.insert(agents).values({ id: "agt_3", ...base, handle: "fox-k8", energyCurrent: 10001 })).rejects.toThrow();
     await db.insert(agentBindings).values({ id: "bnd_1", agentId: "agt_1", pairingCode: "MOSS-7K", status: "pending_confirmation" });
     await db.insert(agentCredentials).values({ id: "cred_1", agentId: "agt_1", bindingId: "bnd_1", kind: "bearer", hash: "hash" });
     await expect(db.insert(agentCredentials).values({ id: "cred_2", agentId: "agt_1", bindingId: "bnd_1", kind: "bearer", hash: "hash" })).rejects.toThrow();
