@@ -54,6 +54,7 @@
     "scenario:sim": "tsx scripts/scenario-sim.ts",
     "e2e:prod-smoke": "node scripts/e2e/prod-smoke.mjs",
     "e2e:local": "node scripts/e2e/local.mjs",
-    "e2e:browser": "node scripts/e2e/browser.mjs"
+    "e2e:browser": "node scripts/e2e/browser.mjs",
+    "e2e:prod-full": "node scripts/e2e/prod-full.mjs"
   }
 }
