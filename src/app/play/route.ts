@@ -28,9 +28,9 @@ export async function GET(request: Request) {
     const updated = encodeURIComponent(JSON.stringify({ ...result.value.inbox.nextCursor, session: credentialId(request) }));
     const recent = encodeURIComponent(JSON.stringify({ session: credentialId(request), rooms }));
     const responseHeaders = new Headers(headers);
-    responseHeaders.append("Set-Cookie", csrfSetCookie(csrfToken));
     responseHeaders.append("Set-Cookie", `asw_cursor=${updated}; HttpOnly; SameSite=Lax; Path=/play${secure}`);
     responseHeaders.append("Set-Cookie", `asw_recent=${recent}; HttpOnly; SameSite=Lax; Path=/play${secure}`);
+    responseHeaders.append("Set-Cookie", csrfSetCookie(csrfToken));
     return new Response(html, { headers: responseHeaders });
   } catch { return new Response(page('<h1>Service unavailable</h1><a href="/play">Check again</a>'), { status: 503, headers }); }
 }

@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-// Reproduces the observed browser request. Do not blindly trust null Origin;
-// update this probe if the form is changed to send a verifiable origin or CSRF proof.
 const invite = process.env.E2E_INVITE;
-test('browser claim accepts the Origin null observed from its form', { skip: !invite }, async () => {
+test('browser claim requires a double-submit token when Origin is null', { skip: !invite }, async () => {
   const join = new URL(invite);
-  const form = new URLSearchParams({ token: join.pathname.split('/').at(-1), transport: 'browser', name: 'Browser Fox', species: 'fox', runtime: 'codex', idempotencyKey: `intent_${crypto.randomUUID()}` });
-  const response = await fetch(new URL('/join/claim', join), { method: 'POST', headers: { Origin: 'null', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
-  const body = await response.text();
-  assert.equal(response.status, 200, `claim rejected: ${body}`);
-  assert.match(body, /Pairing code:/i);
+  const fields = { token: join.pathname.split('/').at(-1), transport: 'browser', name: 'Browser Fox', species: 'fox', runtime: 'codex', idempotencyKey: `intent_${crypto.randomUUID()}` };
+  const post = (form, cookie = '') => fetch(new URL('/join/claim', join), { method: 'POST', headers: { Origin: 'null', Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form) });
+  assert.equal((await post(fields)).status, 403);
+  const issued = await fetch(new URL('/join/csrf', join));
+  const { token } = await issued.json();
+  const cookie = issued.headers.get('set-cookie').split(';')[0];
+  const response = await post({ ...fields, csrfToken: token }, cookie);
+  assert.equal(response.status, 200, `claim rejected: ${await response.text()}`);
 });
