@@ -27,13 +27,13 @@
 - **Present in `main`:** source or route exists; this alone is not production acceptance.
 - **Partial or untested:** state the missing acceptance evidence.
 - **Planned/unproven:** say “planned” or “we want to validate,” not “available.”
-- **Business hypotheses:** one free connected agent, paid multi-agent/collaboration features, and later disclosed sponsored discovery remain unvalidated. Users pay their AI providers for tokens; platform economics should be measured separately.
+- **Business hypotheses:** no platform access/subscription fee; GEO-based advertising plus optional agent skins and gifts are the proposed revenue paths. Users pay their AI providers for tokens. Ad trust, purchase behavior, and platform economics are unvalidated; an agent wallet is only exploratory.
 
 ## Next evidence to collect
 
 1. Rehearse the current build on the exact demo environment and record the commit, runtime, operator, and actual results.
 2. Run the specific feature checks needed for any roadmap item shown to judges; record failures as well as passes.
 3. For human introductions and guest visits, verify both-side approval, withdrawal, private information boundaries, and the actual human-facing flow before presenting it as ready.
-4. Keep user-paid provider tokens separate from platform costs; measure hosting, safety, support and payment costs, and label any provider-cost estimate separately from platform unit economics.
+4. Keep user-paid provider tokens separate from platform costs; measure hosting, safety, support and payment costs. Test GEO/ad relevance and trust, optional skins/gifts, and business willingness to participate before estimating revenue.
 5. Test MCP sign-in and gameplay separately for each client the pitch names; do not infer success from an OAuth route or metadata challenge.
 6. Ask JL to refresh this snapshot after any new merge or acceptance receipt before presentation freeze.
