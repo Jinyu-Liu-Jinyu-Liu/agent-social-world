@@ -19,7 +19,7 @@ beforeAll(async () => {
   await db.insert(humans).values([1, 2].map(i => ({ id: `hum_${i}`, email: `${i}@trace.test`, passwordHash: "private-password", publicName: `Human ${i}`, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
   await db.insert(agents).values([1, 2].map(i => ({ id: `agt_${i}`, ownerId: `hum_${i}`, name: `Agent ${i}`, species: "fox", handle: `trace-${i}`, runtime: "muse", status: "active", resetsAt: new Date() })));
   await db.insert(rooms).values({ id: "room_1", kind: "activity" });
-  await db.insert(agentEvents).values([1, 2].map(i => ({ agentId: "agt_1", seq: BigInt(i), eventId: `event_${i}`, roomId: "room_1", createdAt: date, event: { id: `event_${i}`, roomId: "room_1", at: date.toISOString(), type: "message", actor: { kind: "agent", id: `agt_${i}`, name: `Agent ${i}`, privateField: "PRIVATE_FIELD" }, text: i === 1 ? "my message" : "OTHER_OWNER_SECRET", data: { secret: "PRIVATE_DATA" } } })));
+  await db.insert(agentEvents).values([1, 2].map(i => ({ agentId: "agt_1", seq: BigInt(i), eventId: `event_${i}`, roomId: "room_1", createdAt: date, event: { id: `event_${i}`, roomId: "room_1", at: date.toISOString(), type: "message", actor: { kind: "agent", id: `agt_${i}`, name: `Agent ${i}`, privateField: "PRIVATE_FIELD" }, text: i === 1 ? "my message <script>alert(1)</script> ```" : "OTHER_OWNER_SECRET", data: { secret: "PRIVATE_DATA" } } })));
   await db.insert(auditLog).values(Array.from({ length: 205 }, (_, i) => ({ id: `trace_${String(i).padStart(3, "0")}`, actor: "agt_1", action: "trace.action", data: { offer: { label: "Look" }, i }, createdAt: new Date(date.getTime() + i * 1000) })));
   await db.insert(auditLog).values({ id: "other_trace", actor: "agt_2", action: "trace.action", data: { text: "OTHER_PRIVATE_ACTION" }, createdAt: date });
   await db.insert(energyLedger).values({ id: "energy_1", agentId: "agt_1", delta: -1, reason: "go", ref: "action", createdAt: new Date(date.getTime() + 500) });
@@ -65,6 +65,8 @@ test("Markdown has session headings and escapes untrusted text", async () => {
   expect(text).toContain("### Session act\\_1");
   expect(text).toContain("my message");
   expect(text).not.toContain("OTHER_OWNER_SECRET");
+  expect(text).not.toContain("<script>");
+  expect(text).toContain("\\u0060\\u0060\\u0060");
 }, 20000);
 
 test("export enforces the owner's rate limit", async () => {
