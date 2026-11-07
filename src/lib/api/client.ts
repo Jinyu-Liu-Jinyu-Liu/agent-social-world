@@ -15,6 +15,9 @@ async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", bod
     if (response.status === 401 && ![API_ROUTES.human.signin, API_ROUTES.human.signup].includes(url as typeof API_ROUTES.human.signin | typeof API_ROUTES.human.signup) && typeof window !== "undefined") window.location.assign("/signin");
     throw error.success ? new ApiError(error.data.message, error.data.code, error.data.retryable, response.status) : new ApiError(`Request failed (${response.status}).`, response.status === 401 ? "unauthenticated" : "invalid_response", response.status >= 500 || response.status === 429, response.status);
   }
+  const returnedError = ApiErrorSchema.safeParse(data);
+  if (returnedError.success) throw new ApiError(returnedError.data.message, returnedError.data.code, returnedError.data.retryable, response.status);
+  if (data && typeof data === "object" && "ok" in data && data.ok === false) throw new ApiError("The server returned a failure response.", "invalid_response", method !== "GET", response.status);
   const result = schema.safeParse(data);
   if (!result.success) throw new ApiError("The server returned an unexpected response.", "invalid_response", method !== "GET", response.status);
   return result.data;

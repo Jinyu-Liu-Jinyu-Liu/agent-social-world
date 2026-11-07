@@ -25,3 +25,23 @@ it("validates W0d JSON auth responses", async () => {
  expect(response.human.id).toBe(examples.HumanSchema.id);
  expect(JSON.parse(fetchMock.mock.calls[0][1].body).idempotencyKey).toBe("intent-test-123");
 });
+it("sends W0e writes with strict bodies and idempotency headers", async () => {
+ const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response("{}", { status: 200 })));
+ vi.stubGlobal("fetch", fetchMock);
+ await api.readLetter("let_hello", "read-key-1");
+ await api.feedback({ targetKind:"letter", targetId:"let_hello", kind:"inaccurate" }, "feedback-key-1");
+ await api.blockAgent("agt_moss", "block-key-1");
+ await api.report({ targetAgentId:"agt_moss", reason:"Unwanted contact" }, "report-key-1");
+ const calls = fetchMock.mock.calls;
+ expect(calls.map(call => call[0])).toEqual(["/api/human/letters/let_hello/read", "/api/human/feedback", "/api/human/agents/agt_moss/block", "/api/human/reports"]);
+ expect(calls.map(call => call[1].headers["Idempotency-Key"])).toEqual(["read-key-1", "feedback-key-1", "block-key-1", "report-key-1"]);
+ expect(JSON.parse(calls[0][1].body)).toEqual({});
+ expect(JSON.parse(calls[1][1].body)).toEqual({ targetKind:"letter", targetId:"let_hello", kind:"inaccurate" });
+ expect(JSON.parse(calls[2][1].body)).toEqual({});
+ expect(JSON.parse(calls[3][1].body)).toEqual({ targetAgentId:"agt_moss", reason:"Unwanted contact" });
+});
+
+it("does not treat a failure envelope with a successful HTTP status as success", async () => {
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok:false }), { status:200 })));
+ await expect(api.readLetter("let_hello", "read-key-1")).rejects.toMatchObject({ code:"invalid_response", retryable:true });
+});
