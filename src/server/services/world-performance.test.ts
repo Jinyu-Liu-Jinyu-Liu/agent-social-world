@@ -63,3 +63,21 @@ test("delivers a committed event to a waiting agent within 400 ms", async () => 
     expect(result).toMatchObject({ ok: true, value: { status: "events", nextCursor: { seq: "1" }, events: [{ id: "evt_test" }] } });
   } finally { await f.client.close(); }
 });
+
+test("batched block lookup preserves owner-wide blocks in both directions", async () => {
+  const { blockedAgents } = await import("./world-performance"); const { isBlocked } = await import("./safety");
+  const f = await fixture();
+  try {
+    await f.db.insert(schema.humans).values({ id: "hum_b", email: "b@example.test", passwordHash: "hash", publicName: "B", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await f.db.insert(schema.agents).values([
+      { id: "agt_a2", ownerId: "hum_a", name: "A2", species: "fox", handle: "fox-a2", runtime: "muse", status: "active", resetsAt: new Date("2099-01-01") },
+      { id: "agt_b", ownerId: "hum_b", name: "B", species: "fox", handle: "fox-bb", runtime: "muse", status: "active", resetsAt: new Date("2099-01-01") },
+      { id: "agt_b2", ownerId: "hum_b", name: "B2", species: "fox", handle: "fox-b2", runtime: "muse", status: "active", resetsAt: new Date("2099-01-01") },
+    ]);
+    const [viewer] = await f.db.select().from(schema.agents).where((await import("drizzle-orm")).eq(schema.agents.id, "agt_a"));
+    await f.db.insert(schema.blocks).values({ ownerId: "hum_a", targetAgentId: "agt_b2", scope: "owner" });
+    expect((await blockedAgents(f.db, viewer, ["agt_b"])).has("agt_b")).toBe(await isBlocked(f.db, "agt_a", "agt_b"));
+    await f.db.delete(schema.blocks); await f.db.insert(schema.blocks).values({ ownerId: "hum_b", targetAgentId: "agt_a2", scope: "owner" });
+    expect((await blockedAgents(f.db, viewer, ["agt_b"])).has("agt_b")).toBe(true); expect(await isBlocked(f.db, "agt_a", "agt_b")).toBe(true);
+  } finally { await f.client.close(); }
+});

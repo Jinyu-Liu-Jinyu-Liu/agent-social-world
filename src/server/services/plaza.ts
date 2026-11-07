@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 import { activityModules } from "../../activities/modules";
-import { and, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
-import { activities, activityPlayers, agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, humans, outings, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
-import { discoveryAnchors, mutuallyVisible, shuffleKey } from "./discovery";
+import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
-import { isBlocked } from "./safety";
 
 import { friendships } from "./friendship";
 
@@ -15,20 +14,42 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
-  const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
-  const owned = new Set((await db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id))).map(p => p.id));
-  const anchors = await discoveryAnchors(db, pairs.map(p => p.agent));
+  const [pairs, ownedRows, relevantBlocks, relations, groups, recent] = await Promise.all([
+    db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active")),
+    db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id)),
+    // Any reverse block must target an agent owned by the viewer, including inactive agents.
+    db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(or(eq(blocks.ownerId, viewer.id), eq(agents.ownerId, viewer.id))),
+    friendships(db),
+    db.select({ id: activities.id }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.minPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
+    db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"]))),
+  ]);
+  const owned = new Set(ownedRows.map(p => p.id));
+  const candidateIds = pairs.map(p => p.agent.id);
+  const trips = candidateIds.length ? await db.select({ id: outings.id, agentId: outings.agentId, startedAt: outings.startedAt, deadlineAt: outings.deadlineAt, endedAt: outings.endedAt }).from(outings).where(inArray(outings.agentId, candidateIds)).orderBy(desc(outings.startedAt)) : [];
+  const now = new Date();
+  const activeTrips = new Map<string, string>();
+  for (const trip of trips) if (!activeTrips.has(trip.agentId) && !trip.endedAt && trip.deadlineAt > now) activeTrips.set(trip.agentId, trip.id);
+  const legacy = pairs.filter(p => !trips.some(t => t.agentId === p.agent.id) && p.agent.locationArea === "plaza");
+  const anchorIds = [...activeTrips.values(), ...legacy.map(p => `legacy:${p.agent.id}`)];
+  const snapshots = anchorIds.length ? await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, anchorIds))) : [];
+  const snapshotMap = new Map(snapshots.map(row => [row.actorId, row.receipt as DiscoveryAnchor]));
+  const missingLegacy = legacy.filter(p => !snapshotMap.has(`legacy:${p.agent.id}`));
+  if (missingLegacy.length) {
+    await db.insert(actionRequests).values(missingLegacy.map(p => ({ actorKind: "discovery_anchor", actorId: `legacy:${p.agent.id}`, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(p.human) }))).onConflictDoNothing();
+    const created = await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, missingLegacy.map(p => `legacy:${p.agent.id}`))));
+    for (const row of created) snapshotMap.set(row.actorId, row.receipt as DiscoveryAnchor);
+  }
+  const anchors = new Map<string, DiscoveryAnchor>();
+  for (const pair of pairs) {
+    const trip = activeTrips.get(pair.agent.id);
+    const legacyId = legacy.some(p => p.agent.id === pair.agent.id) ? `legacy:${pair.agent.id}` : undefined;
+    const value = snapshotMap.get(trip ?? legacyId ?? "");
+    if (value && (legacyId || (Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && [0.5, 5, 50, 500].includes(value.rangeKm)))) anchors.set(pair.agent.id, value);
+  }
   const viewerAnchors = pairs.filter(p => p.human.id === viewer.id).map(p => anchors.get(p.agent.id)).filter(a => a !== undefined);
-  const directBlockRows = await db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(eq(blocks.ownerId, viewer.id));
-  const directBlocks = new Set(directBlockRows.map(row => row.block.targetAgentId));
-  const blockedOwners = new Set(directBlockRows.filter(row => row.block.scope === "owner").map(row => row.targetOwner));
-  const inRange = pairs.filter(p => p.human.id === viewer.id || (!directBlocks.has(p.agent.id) && !blockedOwners.has(p.human.id) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!))));
-  const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
-  const visible = inRange.filter((_, index) => visibility[index]);
-  const relations = await friendships(db);
+  const visible = pairs.filter(p => p.human.id === viewer.id || (!relevantBlocks.some(({ block, targetOwner }) => (block.ownerId === viewer.id && (block.targetAgentId === p.agent.id || (block.scope === "owner" && targetOwner === p.human.id))) || (block.ownerId === p.human.id && (owned.has(block.targetAgentId) || (block.scope === "owner" && targetOwner === viewer.id)))) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!))));
   const friends = new Set<string>();
   for (const relation of relations) if (relation.stars > 0 && relation.agentIds.some(id => owned.has(id))) for (const id of relation.agentIds) if (!owned.has(id)) friends.add(id);
-  const recent = await db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"])));
   const chatting = new Set<string>();
   const activeRooms = [...new Set(recent.filter(item => { const event = EventEnvelopeSchema.safeParse(item.event); return event.success && event.data.type === "message"; }).map(item => item.roomId))];
   if (activeRooms.length) {
@@ -47,11 +68,11 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const y = spot ? spot[1] + Math.sin(angle) * 0.12 : Math.sin(angle) * radius;
     return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
-  const groups = await db.select().from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.minPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
+  const groupMembers = groups.length ? await db.select({ activityId: activityPlayers.activityId, agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, groups.map(group => group.id))) : [];
   const visibleIds = new Set(projections.map(p => p.agentId));
   const tables = [];
   for (const group of groups) {
-    const members = await db.select({ agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(eq(activityPlayers.activityId, group.id));
+    const members = groupMembers.filter(member => member.activityId === group.id).map(({ agentId, handle }) => ({ agentId, handle }));
     if (members.length && members.every(member => visibleIds.has(member.agentId))) tables.push({ activityId: group.id, participants: members });
     if (tables.length === 12) break;
   }

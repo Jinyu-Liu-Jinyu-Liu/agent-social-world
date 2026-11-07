@@ -7,12 +7,12 @@ import { safeDisplayName } from "./display-name";
 import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories, activityCards } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
-import { getEnergy } from "./energy";
+import { energyView, lockEnergyOwners } from "./energy";
 import { appendEvent } from "./inbox";
 import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./disclosure";
 import { canVisit, expireHomeVisits } from "./visits";
@@ -21,49 +21,87 @@ import { canIntroduce } from "./intros";
 import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
+// Recheck potentially due work before suppressing a sweep: deadlines and outings can
+// be created by another request immediately after the last sweep.
+const homeSweeps = new WeakMap<Db, number>();
+const pendingHomeSweeps = new WeakMap<Db, Promise<void>>();
+const HOME_SWEEP_INTERVAL_MS = 3_000;
+async function performHomeSweep(db: Db) {
+  const last = homeSweeps.get(db) ?? 0;
+  if (Date.now() - last < HOME_SWEEP_INTERVAL_MS) {
+    const now = new Date();
+    const check = await db.execute<{ due: boolean }>(sql`select (
+      exists (select 1 from activities where deadline_at <= ${now} and phase in ('waiting_partner', 'ready_check', 'exchanging', 'writing'))
+      or exists (select 1 from invitations where status = 'pending' and expires_at <= ${now})
+      or exists (select 1 from outings where ended_at is null and deadline_at <= ${now})
+      or exists (select 1 from outings o join activity_players p on p.agent_id = o.agent_id join activities a on a.id = p.activity_id where o.return_reason in ('deadline', 'action_limit') and a.phase in ('waiting_partner', 'ready_check', 'exchanging', 'writing'))) as due`);
+    if (!check.rows[0]?.due) return;
+  }
+  await sweepDeadlines(db);
+  homeSweeps.set(db, Date.now());
+}
+
+async function sweepForHome(db: Db) {
+  const previous = pendingHomeSweeps.get(db);
+  const current = (async () => {
+    if (previous) await previous;
+    await performHomeSweep(db);
+  })();
+  pendingHomeSweeps.set(db, current);
+  try { await current; } finally { if (pendingHomeSweeps.get(db) === current) pendingHomeSweeps.delete(db); }
+}
+
 /** Human-only: private Home projection scoped to the authenticated owner. */
 export async function getHumanHome(principal: Principal, db: Db): Promise<ServiceResult<HumanHome>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const human = await getHuman(principal, db);
   if (!human.ok) return human;
-  await sweepDeadlines(db);
+  await sweepForHome(db);
   await expireHomeVisits(db);
-  const rows = await db.select().from(agents).where(eq(agents.ownerId, principal.humanId));
+  const [rows, pending, roomRows, feedbackRows] = await Promise.all([
+    db.select().from(agents).where(eq(agents.ownerId, principal.humanId)),
+    db.select().from(approvals).where(and(eq(approvals.humanId, principal.humanId), eq(approvals.status, "pending"))),
+    db.select({ room: rooms }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), isNull(roomMembers.leftAt))),
+    db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
+  ]);
   const ids = rows.map(row => row.id);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
-  const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows] = ids.length ? await Promise.all([
+  const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, journal, soloCards] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
     db.select().from(memories).where(inArray(memories.agentId, ids)),
     db.select().from(dreams).where(inArray(dreams.agentId, ids)).orderBy(desc(dreams.createdAt)),
     db.select({ item: collectibles }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, ids)),
     db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt)),
-  ]) : [[], [], [], [], []];
-  const [pending, roomRows, feedbackRows] = await Promise.all([
-    db.select().from(approvals).where(and(eq(approvals.humanId, principal.humanId), eq(approvals.status, "pending"))),
-    db.select({ room: rooms }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), isNull(roomMembers.leftAt))),
-    db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
-  ]);
+    db.select().from(activityCards).where(inArray(activityCards.agentId, ids)).orderBy(desc(activityCards.createdAt)),
+    soloCollection(db, ids),
+  ]) : [[], [], [], [], [], [], []];
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
   if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
-  const shared = await projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted")));
-  const friends = (await friendships(db)).filter(e => e.agentIds.some(id => ids.includes(id))).map(e => ({ ...e, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && e.agentIds.every(id => m.participantIds.includes(id))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) }));
-  const activeRooms = [];
-  for (const { room } of roomRows) {
-    if (room.closedAt || !["home_visit", "group4"].includes(room.kind) || (room.kind === "home_visit" && room.createdAt.getTime() + 30 * 60_000 <= Date.now())) continue;
-    const members = await db.select().from(roomMembers).where(eq(roomMembers.roomId, room.id));
-    const mapped = [];
-    for (const member of members.filter(m => !m.leftAt)) {
-      const names = member.kind === "human" ? await db.select({ name: humans.publicName }).from(humans).where(eq(humans.id, member.memberId)) : await db.select({ name: agents.name }).from(agents).where(eq(agents.id, member.memberId));
-      if (names[0]) mapped.push({ kind: member.kind, id: member.memberId, name: detectOutgoing(names[0].name).tier === "allow" ? names[0].name : "Name withheld", role: member.role });
-    }
-    activeRooms.push({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: mapped, openedAt: room.createdAt.toISOString() });
-  }
+  const [shared, relationships] = await Promise.all([projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"))), friendships(db)]);
+  const friends = relationships.filter(e => e.agentIds.some(id => ids.includes(id))).map(e => ({ ...e, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && e.agentIds.every(id => m.participantIds.includes(id))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) }));
+  const eligibleRooms = roomRows.filter(({ room }) => !room.closedAt && ["home_visit", "group4"].includes(room.kind) && !(room.kind === "home_visit" && room.createdAt.getTime() + 30 * 60_000 <= Date.now()));
+  const roomIds = eligibleRooms.map(({ room }) => room.id);
+  const members = roomIds.length ? await db.select({ member: roomMembers, humanName: humans.publicName, agentName: agents.name }).from(roomMembers)
+    .leftJoin(humans, and(eq(roomMembers.kind, "human"), eq(humans.id, roomMembers.memberId)))
+    .leftJoin(agents, and(ne(roomMembers.kind, "human"), eq(agents.id, roomMembers.memberId)))
+    .where(and(inArray(roomMembers.roomId, roomIds), isNull(roomMembers.leftAt))) : [];
+  const activeRooms = eligibleRooms.map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
+    const name = member.kind === "human" ? humanName : agentName;
+    return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
+  }), openedAt: room.createdAt.toISOString() }));
   const cardRows = ids.length ? await db.select().from(publicCards).where(inArray(publicCards.agentId, ids)) : [];
+  // Reset sibling energy under the same canonical owner/agent locks as getEnergy.
+  const energyRows = ids.length ? await db.transaction(async tx => {
+    const owned = await tx.select({ id: agents.id }).from(agents).where(and(inArray(agents.id, ids), eq(agents.ownerId, principal.humanId)));
+    if (owned.length !== ids.length) return [];
+    await lockEnergyOwners(tx, ids);
+    return tx.select().from(agents).where(inArray(agents.id, ids));
+  }) : [];
   const projections = [];
   for (const row of rows) {
-    const energy = await getEnergy(principal, db, { agentId: row.id });
-    if (!energy.ok) return energy;
-    const e = energy.value;
+    const energyRow = energyRows.find(item => item.id === row.id && item.ownerId === principal.humanId);
+    if (!energyRow) return { ok: false, error: apiError("forbidden") };
+    const e = energyView(energyRow);
     const quota = quotaRows.find(q => q.agentId === row.id);
     const room = ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom : "living_room";
     const location = row.locationArea === "plaza" ? { area: "plaza", spot: row.locationSpot } : row.locationArea === "activity" ? { area: "activity", spot: "lobby" } : { area: "home", spot: room, homeOf: row.ownerId };
@@ -76,20 +114,24 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));
   const cardApprovals = [];
   for (const approval of pending.filter(a => a.kind === "approve_card")) {
-    const [row] = await db.select({ card: publicCards }).from(publicCards).innerJoin(agents, eq(publicCards.agentId, agents.id)).where(and(eq(publicCards.agentId, approval.ref), eq(agents.ownerId, principal.humanId)));
-    const card = PublicCardSchema.safeParse(row?.card.fields);
-    if (!row || !card.success || card.data.status !== "draft" || card.data.version !== row.card.version) return { ok: false, error: apiError("temporarily_unavailable") };
-    cardApprovals.push({ kind: "approve_card", id: approval.id, agentId: row.card.agentId, card: card.data });
+    const row = cardRows.find(card => card.agentId === approval.ref);
+    const card = PublicCardSchema.safeParse(row?.fields);
+    if (!row || !card.success || card.data.status !== "draft" || card.data.version !== row.version) return { ok: false, error: apiError("temporarily_unavailable") };
+    cardApprovals.push({ kind: "approve_card", id: approval.id, agentId: row.agentId, card: card.data });
   }
+  const visitRefs = pending.filter(a => a.kind === "home_visit").map(a => a.ref);
+  const invitationRows = visitRefs.length ? await db.select().from(invitations).where(and(inArray(invitations.id, visitRefs), eq(invitations.status, "accepted"))) : [];
   const visitApprovals = [];
   for (const approval of pending.filter(a => a.kind === "home_visit")) {
-    const [invitation] = await db.select().from(invitations).where(and(eq(invitations.id, approval.ref), eq(invitations.status, "accepted")));
+    const invitation = invitationRows.find(item => item.id === approval.ref);
     if (!invitation || invitation.expiresAt <= new Date()) continue;
     visitApprovals.push({ kind: "home_visit", id: approval.id, request: { id: approval.id, hostHumanId: principal.humanId, hostAgentId: invitation.fromAgent, guestAgentId: invitation.toAgent, status: "pending", createdAt: invitation.createdAt.toISOString(), expiresAt: invitation.expiresAt.toISOString() } });
   }
+  const introRefs = pending.filter(a => a.kind === "introduction").map(a => a.ref);
+  const introRows = introRefs.length ? await db.select().from(introductionProposals).where(inArray(introductionProposals.id, introRefs)) : [];
   const introApprovals = [];
   for (const approval of pending.filter(a => a.kind === "introduction")) {
-    const [row] = await db.select().from(introductionProposals).where(eq(introductionProposals.id, approval.ref));
+    const row = introRows.find(item => item.id === approval.ref);
     const proposal = IntroProposalSchema.safeParse(row?.data);
     if (!proposal.success || proposal.data.snapshotHash !== approval.snapshotHash || await snapshotHash(proposal.data.snapshot) !== approval.snapshotHash) return { ok: false, error: apiError("temporarily_unavailable") };
     if (new Date(proposal.data.expiresAt) <= new Date() || proposal.data.decisions.some(d => d.decision === "declined") || !proposal.data.decisions.some(d => d.humanId === principal.humanId && d.decision === "pending")) continue;
@@ -97,11 +139,10 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
   const visibleIds = [...new Set([...ids, ...friends.flatMap(f => f.agentIds), ...visitApprovals.flatMap(a => [a.request.hostAgentId, a.request.guestAgentId])])];
-  const visibleRows = visibleIds.length ? await db.select().from(agents).where(inArray(agents.id, visibleIds)) : [];
+  const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, visibleIds)) : [];
   const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species }));
   const friendsWithPeople = friends.map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
-  const journal = ids.length ? await db.select().from(activityCards).where(inArray(activityCards.agentId, ids)).orderBy(desc(activityCards.createdAt)) : [];
-  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })), soloCards: await soloCollection(db, ids), people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 

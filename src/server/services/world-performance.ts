@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { activities, activityPlayers, agentEvents, agents, agentStreams, sharedMemories } from "../db/schema";
 import { EventEnvelopeSchema } from "../../contracts";
 import { blocks } from "../db/schema/home-extra";
@@ -36,8 +36,8 @@ export async function blockedAgents(db: Executor, viewer: typeof agents.$inferSe
   const others = await db.select({ id: agents.id, ownerId: agents.ownerId }).from(agents).where(inArray(agents.id, [...new Set(ids)]));
   const owners = [...new Set(others.map(other => other.ownerId))];
   if (!owners.length) return new Set();
-  const rows = await db.select({ ownerId: blocks.ownerId, targetAgentId: blocks.targetAgentId }).from(blocks).where(or(and(eq(blocks.ownerId, viewer.ownerId), inArray(blocks.targetAgentId, ids)), and(inArray(blocks.ownerId, owners), eq(blocks.targetAgentId, viewer.id))));
-  return new Set(others.filter(other => rows.some(block => (block.ownerId === viewer.ownerId && block.targetAgentId === other.id) || (block.ownerId === other.ownerId && block.targetAgentId === viewer.id))).map(other => other.id));
+  const rows = await db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(inArray(blocks.ownerId, [...new Set([viewer.ownerId, ...owners])]));
+  return new Set(others.filter(other => rows.some(({ block, targetOwner }) => (block.ownerId === viewer.ownerId && (block.targetAgentId === other.id || (block.scope === "owner" && targetOwner === other.ownerId))) || (block.ownerId === other.ownerId && (block.targetAgentId === viewer.id || (block.scope === "owner" && targetOwner === viewer.ownerId))))).map(other => other.id));
 }
 
 /** Preserve receipt order and offer eligibility while batching all activity lookups. */
