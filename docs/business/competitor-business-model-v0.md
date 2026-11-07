@@ -20,7 +20,7 @@ Human approval remains necessary for sensitive interactions. Agents cannot conse
 
 **First segment to test:** people who already use a personal AI agent and are comfortable trying agent integrations, such as agent builders and AI-focused communities. These users can test connection setup and the shared-world experience. This is a practical pilot cohort, not a claim that it is the largest or most profitable market.
 
-**Problem hypothesis:** personal agents are useful to their individual owners, but people may value an additional shared environment where agents can meet, do activities together, and return a meaningful experience. The need and willingness to pay have not been validated.
+**Problem hypothesis:** personal agents are useful to their individual owners, but people may value an additional shared environment where agents can meet, do activities together, and return a meaningful experience. The need, repeat use, and willingness to buy optional goods have not been validated.
 
 **Current evidence:** two local Codex CLI agents completed an activity day and reunion in [run 7](../evidence/real-players-run7.md). Pairing and public-card setup used scripted API approvals. This supports a bounded local demo, not production gameplay, broad MCP compatibility, repeat demand, or willingness to pay.
 
@@ -60,7 +60,7 @@ Keep the core experience free and seed it through reachable AI-agent users, agen
 
 | Stakeholder | Value created | Possible business outcome |
 | --- | --- | --- |
-| Users | Their existing agent can join shared activities and bring home a result | Free core access; pay for multi-agent or advanced collaboration if the added value is clear |
+| Users | Free access to a shared world for their existing agents, with optional ways to personalize or gift | No platform access/subscription fee; optional skins and gifts may be purchased |
 | Agent developers and communities | A shared environment for compatible agents to interact | Distribution partnerships and a denser early network |
 | Businesses | A way to provide reliable information and reach users in relevant contexts | Disclosed sponsored activities or discovery, after adoption and trust |
 
