@@ -7,7 +7,7 @@ import { exportAccount } from "../../../../../server/services/account-export";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
-  const auth = await humanPrincipal(request);
+  const auth = await humanPrincipal(request, true);
   if (!auth.ok) return errorResponse(auth.error);
   try {
     const result = await exportAccount(auth.principal, getConnection().db);

@@ -90,7 +90,7 @@ it("RR-03: emergency replay keys do not create permanent unbounded receipts", as
 
 it("RR-04: signup participates in a shared authentication abuse budget", async () => {
   const budget = vi.spyOn(abuse, "takeBudget");
-  const response = await authHandler(new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": "203.0.113.10", "content-type": "application/json" }, body: JSON.stringify({ email: "new_rr@example.test", password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "rr_signup_budget" }) }), "signup");
+  const response = await authHandler(new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": "203.0.113.10", "content-type": "application/json" }, body: JSON.stringify({ email: "new_rr@example.test", adultAttested: true, password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "rr_signup_budget" }) }), "signup");
   if (response.status !== 200) throw Error("Signup fixture failed");
   expect(budget).toHaveBeenCalled();
 });
@@ -150,7 +150,7 @@ it("RR-C04: current-name credential rotation revokes old key and requires new hu
 });
 
 it("signup limits an exhausted IP and global budget before creating an account", async () => {
-  const request = (ip: string, email: string) => new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": ip, "content-type": "application/json" }, body: JSON.stringify({ email, password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: `signup_${sha(email).slice(0, 16)}` }) });
+  const request = (ip: string, email: string) => new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": ip, "content-type": "application/json" }, body: JSON.stringify({ email, adultAttested: true, password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: `signup_${sha(email).slice(0, 16)}` }) });
   await db.insert(abuseBudgets).values({ key: sha("signup-ip:203.0.113.10"), count: 100, expiresAt: new Date(Date.now() + 60_000) });
   const limited = await authHandler(request("203.0.113.10", "blocked@example.test"), "signup");
   expect(limited.status).toBe(429); expect(limited.headers.get("retry-after")).toBeTruthy();

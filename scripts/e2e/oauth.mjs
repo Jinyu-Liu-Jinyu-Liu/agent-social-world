@@ -4,8 +4,10 @@ import { promisify } from "node:util";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+
 
 setDefaultResultOrder("ipv4first");
 const port = process.env.ASW_E2E_PORT ?? "3900";
@@ -66,7 +68,7 @@ try {
   const pathMetadata = await discoveryJson("/.well-known/oauth-protected-resource/api/mcp"); assert.equal(pathMetadata.resource, resource);
   const authorizationServer = await discoveryJson("/.well-known/oauth-authorization-server"); assert.equal(authorizationServer.issuer, origin);
   assert.deepEqual(authorizationServer.code_challenge_methods_supported, ["S256"]); record("RFC 9728 discovery (root and resource path), RFC 8414 metadata and MCP challenge");
-  const owner = await api("/api/human/signup", { email: `oauth-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url"), publicName: "OAuth Human", location: { lat: 35.99, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: key() }); assert(owner.cookie);
+  const owner = await api("/api/human/signup", { email: `oauth-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url"), publicName: "OAuth Human", location: { lat: 35.99, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() }); assert(owner.cookie);
   const redirectUri = "https://scripted-client.example/callback";
   const registration = await fetch(authorizationServer.registration_endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_name: "Scripted OAuth client", redirect_uris: [redirectUri], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }) });
   assert.equal(registration.status, 201); const client = await registration.json(); record("human session and public dynamic client registration");
@@ -88,6 +90,42 @@ try {
     assert(!callback.searchParams.has("access_token") && !callback.searchParams.has("refresh_token"));
     return { grant_type: "authorization_code", client_id: client.client_id, redirect_uri: redirectUri, code: callback.searchParams.get("code"), code_verifier: verifier, resource };
   }
+  // Submit the actual form in Chromium; a scripted Origin header masks browser policy bugs.
+  let callbackReferer;
+  const callbackServer = createHttpServer((request, response) => {
+    callbackReferer = request.headers.referer;
+    response.end("Callback captured");
+  });
+  await new Promise(resolve => callbackServer.listen(0, "127.0.0.1", resolve));
+  const browserRedirect = `http://127.0.0.1:${callbackServer.address().port}/callback`;
+  const browserRegistration = await fetch(authorizationServer.registration_endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_name: "Browser OAuth client", redirect_uris: [browserRedirect] }) });
+  assert.equal(browserRegistration.status, 201);
+  const browserClient = await browserRegistration.json();
+  process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] });
+  try {
+    const context = await browser.newContext();
+    const [cookieName, ...cookieValue] = owner.cookie.split("=");
+    await context.addCookies([{ name: cookieName, value: cookieValue.join("="), url: origin }]);
+    const page = await context.newPage();
+    const verifier = randomBytes(32).toString("base64url"), state = randomBytes(32).toString("base64url");
+    const params = new URLSearchParams({ client_id: browserClient.client_id, redirect_uri: browserRedirect, response_type: "code", code_challenge_method: "S256", code_challenge: createHash("sha256").update(verifier).digest("base64url"), resource, state });
+    const document = await page.goto(`${authorizationServer.authorization_endpoint}?${params}`);
+    assert.equal(document.status(), 200);
+    const responsePromise = page.waitForResponse(response => response.url() === authorizationServer.authorization_endpoint && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Approve and connect" }).click();
+    const response = await responsePromise;
+    assert.equal(response.request().headers().origin, origin);
+    assert.equal(response.status(), 303);
+    const callback = new URL(response.headers().location);
+    assert.equal(`${callback.origin}${callback.pathname}`, browserRedirect);
+    assert.equal(callback.searchParams.get("state"), state);
+    assert(callback.searchParams.get("code"));
+    await page.waitForURL(`${browserRedirect}**`);
+    assert.equal(callbackReferer, undefined, "Cross-origin callback must not receive a Referer");
+    record("Chromium consent form sends same-origin Origin and redirects with a code without leaking Referer");
+  } finally { await browser.close(); await new Promise(resolve => callbackServer.close(resolve)); }
   const grant = await consent();
   assert.equal((await token({ ...grant, code_verifier: randomBytes(32).toString("base64url") }, 400)).error, "invalid_grant");
   assert.equal((await token({ ...grant, redirect_uri: `${redirectUri}/wrong` }, 400)).error, "invalid_grant");

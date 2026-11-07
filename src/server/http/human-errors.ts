@@ -4,6 +4,7 @@ import { errorResponse } from "./helpers";
 
 // Only known field names are used: never interpolate user input or Zod messages.
 const messages: Record<string, string> = {
+  adultAttested: "You must confirm that you are 18 or older.",
   email: "Enter a valid email address.", password: "Password must be at least 8 characters.",
   publicName: "Public name must be between 1 and 60 characters.",
   location: "Choose a place or use your location.", plazaRangeKm: "Choose a plaza range: 0.5, 5, 50 or 500 km.",

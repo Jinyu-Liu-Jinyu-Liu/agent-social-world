@@ -73,7 +73,7 @@ it("screens card drafts and public-name changes and rolls back on error", async 
 });
 it("rejects signup public names on a cloud error before creating an account", async () => {
   vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: false, error: { code: "model_armor_unavailable", retryable: true } });
-  expect(await signUpHuman(null, fixture.db, { email: "new@example.test", password: "synthetic-password", publicName: "Another", location: { lat: 0, lng: 0, label: "Here" }, plazaRangeKm: 5, idempotencyKey: "signup_fail_1" })).toMatchObject({ ok: false, error: { code: "model_armor_unavailable", retryable: true } });
+  expect(await signUpHuman(null, fixture.db, { adultAttested: true, email: "new@example.test", password: "synthetic-password", publicName: "Another", location: { lat: 0, lng: 0, label: "Here" }, plazaRangeKm: 5, idempotencyKey: "signup_fail_1" })).toMatchObject({ ok: false, error: { code: "model_armor_unavailable", retryable: true } });
   expect(await fixture.db.select().from(humans)).toHaveLength(1);
 });
 it("off leaves publish, public-name changes and signup local with no fetch", async () => {
@@ -82,6 +82,6 @@ it("off leaves publish, public-name changes and signup local with no fetch", asy
   expect((await decideApproval(owner, fixture.db, request)).ok).toBe(true);
   expect((await saveCardDraft(owner, fixture.db, { agentId: "agt_a", expectedVersion: 1, card: { ...card, version: 2 }, idempotencyKey: "save_card_off" })).ok).toBe(true);
   expect((await updateHomeSettings(owner, fixture.db, { publicName: "New name", idempotencyKey: "new_name_off" })).ok).toBe(true);
-  expect((await signUpHuman(null, fixture.db, { email: "new@example.test", password: "synthetic-password", publicName: "Another", location: { lat: 0, lng: 0, label: "Here" }, plazaRangeKm: 5, idempotencyKey: "signup_off_1" })).ok).toBe(true);
+  expect((await signUpHuman(null, fixture.db, { adultAttested: true, email: "new@example.test", password: "synthetic-password", publicName: "Another", location: { lat: 0, lng: 0, label: "Here" }, plazaRangeKm: 5, idempotencyKey: "signup_off_1" })).ok).toBe(true);
   expect(screenOutgoing).not.toHaveBeenCalled(); expect(fetchSpy).not.toHaveBeenCalled();
 });

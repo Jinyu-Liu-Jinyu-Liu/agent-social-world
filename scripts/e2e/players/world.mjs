@@ -28,7 +28,7 @@ try {
   if (!ready) throw Error('health did not become ready');
   const humans = [];
   for (const [index, name] of ['JL', 'Penny'].entries()) {
-    const login = await call('/api/human/signup', { email: `${name.toLowerCase()}@example.test`, password: crypto.randomUUID(), publicName: name, location: { lat: 36, lng: -78.9, label: 'Durham' }, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = await call('/api/human/signup', { email: `${name.toLowerCase()}@example.test`, password: crypto.randomUUID(), publicName: name, location: { lat: 36, lng: -78.9, label: 'Durham' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const invite = await call('/api/human/agent-invites', { idempotencyKey: key() }, login.cookie);
     humans.push({ name, cookie: login.cookie, inviteUrl: origin + new URL(invite.data.inviteUrl).pathname, species: index ? 'fox' : 'frog' });
   }

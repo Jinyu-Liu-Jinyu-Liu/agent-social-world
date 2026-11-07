@@ -14,7 +14,7 @@ beforeEach(async () => {
   fixture.signup.mockReset().mockResolvedValue({ ok: false, error: { code: "conflict", retryable: false, message: "Account exists" } });
 });
 afterEach(async () => { await connection.client.close(); });
-const request = (email: string) => new Request("http://localhost/api/human/signup", { method: "POST", headers: { "Content-Type": "application/json", "x-real-ip": "192.0.2.27" }, body: JSON.stringify({ email, password: "test-password", publicName: "Test", location: { lat: 0, lng: 0, label: "Venue" }, plazaRangeKm: 5, idempotencyKey: "signup_retry" }) });
+const request = (email: string) => new Request("http://localhost/api/human/signup", { method: "POST", headers: { "Content-Type": "application/json", "x-real-ip": "192.0.2.27" }, body: JSON.stringify({ adultAttested: true, email, password: "test-password", publicName: "Test", location: { lat: 0, lng: 0, label: "Venue" }, plazaRangeKm: 5, idempotencyKey: "signup_retry" }) });
 
 test("four venue accounts can each make three attempts behind one public IP", async () => {
   for (let person = 0; person < 4; person++) for (let attempt = 0; attempt < 3; attempt++) {

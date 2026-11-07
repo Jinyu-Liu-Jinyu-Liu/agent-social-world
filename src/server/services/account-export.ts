@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
-import { approvals, blocks, reports, sharedMemories } from "../db/schema";
+import { approvals, blocks, humans, reports, sharedMemories } from "../db/schema";
 import { getHumanHome } from "./home";
 import { projectSharedMemories } from "./shared-memory-projection";
 import type { Db } from "./types";
@@ -19,8 +19,9 @@ export async function exportAccount(principal: Principal, db: Db) {
     db.select({ targetAgentId: blocks.targetAgentId, createdAt: blocks.createdAt }).from(blocks).where(eq(blocks.ownerId, principal.humanId)),
     db.select({ id: reports.id, targetAgentId: reports.targetAgentId, reason: reports.reason, createdAt: reports.createdAt }).from(reports).where(eq(reports.ownerId, principal.humanId)),
   ]);
+  const [human] = await db.select({ adultAttestedAt: humans.adultAttestedAt }).from(humans).where(eq(humans.id, principal.humanId));
   return { ok: true as const, value: {
-    account: home.value.human,
+    account: { ...home.value.human, adultAttestedAt: human?.adultAttestedAt?.toISOString() ?? null },
     agents: home.value.agents.map(({ agent, card }) => ({ agent, card: card ?? null })),
     letters: home.value.letters, memories: home.value.memories, sharedMemories: shared,
     collectibles: home.value.collectibles, dreams: home.value.dreams, soloCards: home.value.soloCards ?? [], journal: home.value.journal ?? [],

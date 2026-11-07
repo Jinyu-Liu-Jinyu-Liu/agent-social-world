@@ -1513,7 +1513,8 @@
       "label": "Durham, NC"
     },
     "plazaRangeKm": 5,
-    "idempotencyKey": "fixture-action-0001"
+    "idempotencyKey": "fixture-action-0001",
+    "adultAttested": true
   },
   "SignInRequestSchema": {
     "email": "example@example.invalid",

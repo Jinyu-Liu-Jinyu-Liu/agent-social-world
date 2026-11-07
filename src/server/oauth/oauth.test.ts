@@ -24,7 +24,7 @@ let sequence = 0;
 beforeAll(async () => {
   state.db = db;
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
-  await db.insert(humans).values([{ id: owner.humanId, email: "oauth@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_other", email: "other@example.test", passwordHash: "unused", publicName: "Other", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }]);
+  await db.insert(humans).values([{ id: owner.humanId, email: "oauth@example.test", passwordHash: "unused", adultAttestedAt: new Date(), publicName: "Owner", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_other", email: "other@example.test", passwordHash: "unused", adultAttestedAt: new Date(), publicName: "Other", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }]);
   await db.insert(humanSessions).values({ tokenHash: hash(session), humanId: owner.humanId, expiresAt: new Date(Date.now() + 3600_000) });
 });
 afterAll(async () => { await connection.client.close(); vi.restoreAllMocks(); });
@@ -243,6 +243,7 @@ test("HTTP consent requires human session, exact origin and CSRF; renders untrus
   expect(login.status).toBe(303); expect(login.headers.get("location")).toMatch(/^\/signin\?next=/);
   const headers = { Cookie: `asw_human=${session}` };
   const response = await authorizeGet(new Request(`${origin}/oauth/authorize?${params}`, { headers }));
+  expect(response.headers.get("referrer-policy")).toBe("same-origin");
   const html = await response.text();
   expect(html).not.toContain('<script>alert("app")</script>'); expect(html).toContain("&lt;script&gt;");
   expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");

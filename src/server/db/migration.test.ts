@@ -185,3 +185,18 @@ test("home activities upgrade 0013 without replay or data loss", async () => {
   expect((await db.execute(sql`select column_name from information_schema.columns where table_name = 'solo_sessions' and column_name = 'selection'`)).rows).toHaveLength(1);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
+
+test("adult attestation migration upgrades 0014 without replay or changing existing accounts", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises"); const { resolve } = await import("node:path"); const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true }); const folder = await mkdtemp(resolve(".data/adult-upgrade-")); const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`); const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8")); const baseline = journal.entries.slice(0, 15); expect(baseline.at(-1).tag).toBe("0014_breezy_guardian"); expect(journal.entries.at(-1).tag).toBe("0015_adult_attestation");
+  for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`); await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline })); await migrate(db, { migrationsFolder: folder });
+  await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km) values ('hum_adult_upgrade', 'adult-upgrade@example.test', 'unused', 'Existing', 0, 0, 'Here', 5)`);
+  const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(after.slice(0, 15)).toEqual(before); expect(after).toHaveLength(16);
+  expect((await db.execute(sql`select public_name, adult_attested_at from humans where id = 'hum_adult_upgrade'`)).rows).toEqual([{ public_name: "Existing", adult_attested_at: null }]);
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
+});

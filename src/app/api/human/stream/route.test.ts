@@ -14,7 +14,7 @@ beforeAll(async () => {
  state.connection = connection;
  const { db } = connection;
  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
- await db.insert(humans).values(["a", "b"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "hash", publicName: id, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
+ await db.insert(humans).values(["a", "b"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, adultAttestedAt: new Date(), passwordHash: "hash", publicName: id, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
  await db.insert(agents).values(["a", "b"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: id, species: "fox", handle: `fox-${id}${id}`, runtime: "test", status: "active", resetsAt: new Date(Date.now()+60000) })));
  await db.insert(humanSessions).values({ tokenHash: hash("human-token"), humanId: "hum_a", expiresAt: new Date(Date.now()+60000) });
  await db.insert(agentBindings).values({ id: "bnd_a", agentId: "agt_a", pairingCode: "ABCD-22", status: "active" });

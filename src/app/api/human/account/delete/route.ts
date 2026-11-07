@@ -9,7 +9,7 @@ import { deleteAccount } from "../../../../../server/services/account-delete";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
-  const auth = await humanPrincipal(request);
+  const auth = await humanPrincipal(request, true);
   if (!auth.ok) return errorResponse(auth.error);
   try {
     z.object({ confirmation: z.literal("DELETE") }).strict().parse(await request.json());

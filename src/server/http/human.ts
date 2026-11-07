@@ -1,8 +1,10 @@
+import { eq } from "drizzle-orm";
+import { humans } from "../db/schema";
 import { apiError, type Principal } from "../../contracts";
 import { getConnection } from "../db/client";
 import { authenticateAgent, authenticateHuman } from "../services/identity";
 import { cookieName, getCookie, sameOrigin } from "./helpers";
-export async function humanPrincipal(request: Request): Promise<{ ok: true; principal: Extract<Principal, { kind: "human" }> } | { ok: false; error: ReturnType<typeof apiError> }> {
+export async function humanPrincipal(request: Request, allowUnattested = false): Promise<{ ok: true; principal: Extract<Principal, { kind: "human" }> } | { ok: false; error: ReturnType<typeof apiError> }> {
   const token = getCookie(request, cookieName("human"));
   if (!token) {
     const auth = request.headers.get("authorization");
@@ -20,6 +22,11 @@ export async function humanPrincipal(request: Request): Promise<{ ok: true; prin
   if (request.method !== "GET" && request.method !== "HEAD" && !sameOrigin(request)) return { ok: false, error: apiError("forbidden") };
   try {
     const result = await authenticateHuman(null, getConnection().db, { sessionToken: token });
-    return result.ok ? { ok: true, principal: result.value } : result;
+    if (!result.ok) return result;
+    if (!allowUnattested) {
+      const [human] = await getConnection().db.select({ adultAttestedAt: humans.adultAttestedAt }).from(humans).where(eq(humans.id, result.value.humanId)).limit(1);
+      if (!human?.adultAttestedAt) return { ok: false, error: { ...apiError("forbidden"), message: "Confirm you are 18 or older to continue." } };
+    }
+    return { ok: true, principal: result.value };
   } catch { return { ok: false, error: apiError("temporarily_unavailable") }; }
 }
