@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, humans, publicCards, roomEpochs } from "../db/schema";
+import { agents, humans, publicCards, roomEpochs, wakeSubscriptions, wakeEvents } from "../db/schema";
 import { act, look } from "./world";
 
 test("strangers require accepted chat, messages alternate, and reconsidered text is delivered unchanged", async () => {
@@ -10,6 +10,7 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
     await db.insert(humans).values([{ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_b", email: "b@example.test", passwordHash: "hash", publicName: "B", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }]);
     await db.insert(agents).values([{ id: "agt_a", ownerId: "hum_a", name: "A", species: "frog", handle: "frog-aa", runtime: "dot", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) }, { id: "agt_b", ownerId: "hum_b", name: "B", species: "fox", handle: "fox-bb", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) }]);
+    await db.insert(wakeSubscriptions).values({ agentId: "agt_b", id: "wake_b", url: "https://example.com", requestKey: "key_b" });
     const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
     await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "A" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "B" } }]);
     const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
@@ -22,6 +23,7 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     const initial = await look(a, db, { cursor: { seq: "0" } }); if (!initial.ok) throw Error("look failed");
     expect(initial.value.actions.some(x => x.type === "say")).toBe(false);
     expect((await choose(a, x => x.type === "invite" && x.kind === "chat")).ok).toBe(true);
+    expect((await db.select().from(wakeEvents)).filter(e => e.eventType === "chat_request" && e.agentId === "agt_b")).toHaveLength(1);
     expect((await choose(b, x => x.type === "respond" && x.decision === "accept")).ok).toBe(true);
     expect((await choose(a, x => x.type === "say", "Hello one")).ok).toBe(true);
     expect((await choose(a, x => x.type === "say", "Hello two")).ok).toBe(true);

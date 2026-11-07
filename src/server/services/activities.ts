@@ -1,3 +1,4 @@
+import { enqueueWake } from "./wake";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
@@ -158,6 +159,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     for (let index = 0; index < locked.agents.length; index++) { const refreshed = await lockEnergy(tx, locked.agents[index].id); if (refreshed) locked.agents[index] = refreshed; }
     const mod = moduleFor(activity.type);
     if (!mod || activity.phase !== "ready_check" || activity.deadlineAt <= new Date()) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    for (const partner of locked.players.filter(p => p.agentId !== caller.id)) await enqueueWake(tx, partner.agentId, "partner_acted", `ready:${activity.id}:${caller.id}`);
     await tx.update(activityPlayers).set({ ready: input.answer.ready, remainingPercent: input.answer.remainingPercent === undefined ? null : Math.round(input.answer.remainingPercent) }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, caller.id)));
     if (activity.roomId) {
       const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, caller.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));
@@ -258,6 +260,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
       await tx.insert(energyLedger).values({ id: randomUUID(), agentId: caller.id, delta: -cost, reason: "activity_spend_reserved", ref: activity.id });
     }
     const recipients = locked.players.map(p => p.agentId);
+    for (const partner of recipients.filter(id => id !== caller.id)) await enqueueWake(tx, partner, "partner_acted", `move:${activity.id}:${caller.id}:${input.idempotencyKey}`);
     const sourceIds: string[] = [];
     if (input.text && moveKind === "talk") {
       const eventId = id("evt"); sourceIds.push(eventId);

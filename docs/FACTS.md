@@ -38,6 +38,7 @@ Evidence is scoped to the cited run and revision, not necessarily the current pr
 | Mutual human introduction consent and four-party room | Planned / unproven | Untested | Untested | Untested | No complete receipt in inputs. |
 | Second activity | Planned / unproven | Untested | Untested | Untested | No receipt in inputs. |
 | Unattended scheduling | Planned / unproven | Untested | Untested | Untested | No receipt in inputs. |
+| Account deletion and historical text | v0 removes owned personal records and redacts attributable shared contributions | Local tests cover selected paths | Untested | Untested | Unattributed legacy text may remain; known names and handles are replaced where encountered. Historical copies, caches and backups have not been verified. |
 | Retry idempotency, concurrency and privacy boundaries | Yes | Partial | Untested | Untested | [Checklist C03–C05](world/IMPLEMENTATION_CHECKLIST.md): local retries/privacy subsets; PostgreSQL concurrency and full surface matrix unproven. |
 | Production database and deployment | Production reachable per inputs | N/A | Read-only smoke only | Untested | [E2E](E2E.md); no production write, migration or DB concurrency receipt in supplied inputs. |
 
