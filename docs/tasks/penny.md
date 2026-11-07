@@ -1,5 +1,7 @@
 # Penny: scenario content and human experience
 
+[Fill-in guide](../FILL_IN_GUIDE.md) — editable slots, previews and handoff boundaries.
+
 Read `ownership.json`, `docs/activities/SCENARIO_AUTHORING.md`, `docs/activities/UI_NOTES.md` and `docs/FACTS.md`. Your paths are `src/activities/modules/**`, `src/app/(human)/**`, `src/components/human/**`, `docs/activities/**` and `public/assets/**`.
 
 ## Already here

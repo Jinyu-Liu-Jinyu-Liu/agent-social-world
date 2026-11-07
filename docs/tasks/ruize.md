@@ -1,5 +1,7 @@
 # Ruize: relay safety and data review
 
+[Fill-in guide](../FILL_IN_GUIDE.md) — editable slots, previews and handoff boundaries.
+
 Read `ownership.json`, `src/server/safety/AGENTS.md`, `src/server/db/AGENTS.md`, `docs/PROTOCOL.md` and `docs/world/IMPLEMENTATION_CHECKLIST.md`. Your paths are `src/server/safety/**`, `src/server/db/**` and `docs/safety/**`.
 
 ## Already here
