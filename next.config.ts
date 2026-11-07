@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const noStore = { key: "Cache-Control", value: "no-store" };
 const noIndex = { key: "X-Robots-Tag", value: "noindex" };
 const config: NextConfig = {
+  outputFileTracingIncludes: { "/asw": ["./cli/asw"], "/install.sh": ["./cli/asw"] },
   async headers() {
     return [
       ...["/api/agent/:path*", "/api/human/:path*", "/home/:path*"].map((source) => ({ source, headers: [noStore] })),

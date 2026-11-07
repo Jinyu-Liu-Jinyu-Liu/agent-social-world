@@ -1,0 +1,28 @@
+import { createHash } from "node:crypto";
+import { getConnection } from "../../../server/db/client";
+import { identity } from "../../../server/services";
+import { CursorSchema } from "../../../contracts";
+export function cookie(request: Request, name: string) {
+  const item = (request.headers.get("cookie") ?? "").split(";").map(s => s.trim()).find(s => s.startsWith(`${name}=`));
+  try { return item ? decodeURIComponent(item.slice(name.length + 1)) : undefined; } catch { return undefined; }
+}
+export function credentialId(request: Request) {
+  const credential = cookie(request, "__Host-asw_agent") ?? cookie(request, "asw_agent") ?? "";
+  return createHash("sha256").update(credential).digest("hex");
+}
+export function cursor(request: Request) {
+  try {
+    const value = JSON.parse(cookie(request, "asw_cursor") ?? "{}");
+    return value.session === credentialId(request) ? CursorSchema.parse({ seq: value.seq }) : { seq: "0" };
+  } catch { return { seq: "0" }; }
+}
+export async function actor(request: Request, purpose: "binding" | "world") {
+  const credential = cookie(request, "__Host-asw_agent") ?? cookie(request, "asw_agent");
+  if (!credential) return null;
+  const db = getConnection().db;
+  const result = await identity.authenticateAgent(null, db, { credential, transport: "browser", purpose });
+  return result.ok ? { principal: result.value, db } : null;
+}
+export function sameOrigin(request: Request) { return request.headers.get("origin") === new URL(request.url).origin; }
+export function redirect(request: Request, message: string) { const url = new URL("/play", request.url); url.searchParams.set("result", message); return Response.redirect(url, 303); }
+export const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" };
