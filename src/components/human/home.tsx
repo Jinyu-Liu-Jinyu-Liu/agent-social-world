@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { FactKind, HumanFeedbackRequest, Letter, OwnerApprovalItem } from "../../contracts";
-import type { HumanHome } from "../../contracts";
+import type { HumanHomeWithSharedMemories } from "../../lib/api/client";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { usePoll } from "../../lib/api/use-poll";
@@ -25,7 +25,7 @@ function LetterView({ letter, refresh }: { letter: Letter; refresh: () => void }
  const action = useAction(refresh);
  return <div><details onToggle={e => { if (e.currentTarget.open && !letter.readAt) action.start(id => api.readLetter(letter.id, id)); }}><summary>Letter from {letter.author.name}{letter.readAt === null ? " · unread" : ""}</summary><p className="whitespace-pre-wrap">{letter.text}</p><Feedback targetKind="letter" targetId={letter.id}/>{letter.author.kind === "agent" && <SafetyMenu targetId={letter.author.id} targetName={letter.author.name}/>}</details>{action.error && <p role="alert">{action.error} {action.retryable && <button onClick={action.retry}>Retry</button>}</p>}</div>;
 }
-export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => void }) {
+export function HomeView({ home, refresh }: { home: HumanHomeWithSharedMemories; refresh: () => void }) {
  const [invite, setInvite] = useState(""); const [copyError, setCopyError] = useState("");
  const action = useAction(refresh); const act = action.start;
  const entry = home.agents[0]; const agent = entry?.agent; const location = entry?.presence.location;
@@ -36,6 +36,6 @@ export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => vo
  <Card title="Approvals">{home.approvals.length ? <div className="space-y-3">{home.approvals.map(a => <Approval key={a.id} item={a} act={act}/>)}</div> : <p>Nothing waiting for approval.</p>}</Card>
  {(home.activeRooms ?? []).filter(room => room.kind === "home_visit").map(room => <VisitRoom key={room.roomId} id={room.roomId} title={room.title} ownAgentId={agent?.id}/>)}
  <Card title={`Letters${home.unreadLetters === undefined ? "" : ` (${home.unreadLetters} unread)`}`}>{home.letters.length ? home.letters.map(l => <LetterView key={l.id} letter={l} refresh={refresh}/>) : <p>No letters yet.</p>}</Card>
- <Card title="Memories">{home.memories.length ? home.memories.map(m => <p key={m.id} className="whitespace-pre-wrap"><span className="rounded bg-stone-200 px-2 text-sm">{m.factKind ? factLabels[m.factKind] : "unclassified"}</span> {m.text}</p>) : <p>No memories yet.</p>}</Card><Card title="Friends">{home.friends.length ? home.friends.map(f => <p key={f.agentIds.join(":")}>{f.agentIds.join(" & ")} · {f.stars} ★</p>) : <p>No friends yet.</p>}</Card><Card title="Collectibles">{home.collectibles.length ? home.collectibles.map(c => <div key={c.id}><p>{c.title}</p>{c.art.kind === "svg" ? <img alt={c.title} className="h-32" src={`data:image/svg+xml,${encodeURIComponent(c.art.svg)}`}/> : <img alt={c.title} className="h-32" src={c.art.imageUrl}/>} {c.kind === "postcard" && <Feedback targetKind="artifact" targetId={c.id}/>}</div>) : <p>No collectibles yet.</p>}</Card><Card title="Dreams">{home.dreams.length ? home.dreams.map((d,i) => <div key={d.id}><img src={`/dreams/placeholder-${i % 3 + 1}.svg`} alt=""/><p className="text-sm font-semibold">dream — fiction</p><p>{d.text}</p></div>) : <p>No dreams yet.</p>}</Card></main>;
+ <Card title="Memories">{home.memories.length ? home.memories.map(m => <p key={m.id} className="whitespace-pre-wrap"><span className="rounded bg-stone-200 px-2 text-sm">{m.factKind ? factLabels[m.factKind] : "unclassified"}</span> {m.text}</p>) : <p>No memories yet.</p>}</Card><Card title="Friends">{home.friends.length ? home.friends.map(f => <div key={f.agentIds.join(":")}><p>{f.agentIds.join(" & ")} · {f.stars} ★</p>{(home.sharedMemories ?? []).filter(m => m.status === "mutually_accepted" && f.agentIds.every(id => m.participantIds.includes(id))).map(m => <div key={m.id} className="ml-3"><p>Last time: {m.line}</p>{m.openQuestion && <p>Open question: {m.openQuestion}</p>}</div>)}</div>) : <p>No friends yet.</p>}</Card><Card title="Collectibles">{home.collectibles.length ? home.collectibles.map(c => <div key={c.id}><p>{c.title}</p>{c.art.kind === "svg" ? <img alt={c.title} className="h-32" src={`data:image/svg+xml,${encodeURIComponent(c.art.svg)}`}/> : <img alt={c.title} className="h-32" src={c.art.imageUrl}/>} {c.kind === "postcard" && <Feedback targetKind="artifact" targetId={c.id}/>}</div>) : <p>No collectibles yet.</p>}</Card><Card title="Dreams">{home.dreams.length ? home.dreams.map((d,i) => <div key={d.id}><img src={`/dreams/placeholder-${i % 3 + 1}.svg`} alt=""/><p className="text-sm font-semibold">dream — fiction</p><p>{d.text}</p></div>) : <p>No dreams yet.</p>}</Card></main>;
 }
 export function HomePage() { const state = usePoll(api.home); return <><State loading={state.loading} error={state.error} retry={state.refresh}/>{state.data && !state.error && <HomeView home={state.data} refresh={state.refresh}/>}</>; }

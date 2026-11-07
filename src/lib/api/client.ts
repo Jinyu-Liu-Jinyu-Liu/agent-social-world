@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
+import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, HumanHomeSchema, SharedMemorySchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
 
 export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
@@ -19,6 +19,9 @@ async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", bod
   if (!result.success) throw new ApiError("The server returned an unexpected response.", "invalid_response", method !== "GET", response.status);
   return result.data;
 }
+// Compatibility projection until sharedMemories is added to HumanHomeSchema.
+export const HumanHomeWithSharedMemoriesSchema = HumanHomeSchema.extend({ sharedMemories: z.array(SharedMemorySchema).optional() });
+export type HumanHomeWithSharedMemories = z.infer<typeof HumanHomeWithSharedMemoriesSchema>;
 const path = (template: string, id: string) => routePath(template, { id });
 const write = <T>(url: string, schema: z.ZodType<T>, body: object, idempotencyKey: string, method = "POST") => request(url, schema, method, { ...body, idempotencyKey });
 export const api = {
@@ -26,7 +29,7 @@ export const api = {
   signin: (input: SignInRequest) => request(API_ROUTES.human.signin, AuthResponseSchema, "POST", SignInRequestSchema.parse(input)),
   signout: (idempotencyKey: string) => request(API_ROUTES.human.signout, SignOutResponseSchema, "POST", { idempotencyKey }),
   me: () => request(API_ROUTES.human.me, HumanSchema),
-  home: () => request(API_ROUTES.human.home, HumanHomeSchema),
+  home: () => request(API_ROUTES.human.home, HumanHomeWithSharedMemoriesSchema),
   plaza: () => request(API_ROUTES.human.plaza, PlazaViewSchema),
   invite: (idempotencyKey: string) => write(API_ROUTES.human.agentInvites, AgentInviteSchema, {}, idempotencyKey),
   approveBinding: (id: string, idempotencyKey: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema, {}, idempotencyKey),
