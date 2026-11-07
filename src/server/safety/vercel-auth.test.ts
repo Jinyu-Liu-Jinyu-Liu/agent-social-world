@@ -34,7 +34,7 @@ it("rejects malformed or expired impersonated credentials and redacts SDK failur
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(JSON.stringify({ access_token: "federated", token_type: "Bearer" }))).mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: "old", expireTime: "2000-01-01T00:00:00Z" })));
   await expect(createVercelTokenProvider({ env, fetch: fetcher, getVercelOidcToken: async () => "oidc" })(new AbortController().signal)).rejects.toMatchObject({ code: "model_armor_authentication" });
   const provider = createVercelTokenProvider({ env, getVercelOidcToken: () => { throw Error("PRIVATE_CANARY"); } });
-  await expect(provider(new AbortController().signal)).rejects.toThrow("model_armor_authentication");
+  await expect(provider(new AbortController().signal)).rejects.toMatchObject({ code: "model_armor_unavailable", retryable: true });
 });
 
 it("reuses a warm token and refreshes shortly before expiry", async () => {

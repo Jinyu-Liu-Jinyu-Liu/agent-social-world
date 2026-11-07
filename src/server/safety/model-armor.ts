@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { timedArmorStage } from "./armor-timing";
+import { armorCall } from "./armor-timeout";
 import { detectOutgoing, POLICY_VERSION, type Detection } from "./detector";
 
 /** Internal errors: JL must map these into the shared API contract before rollout. */
@@ -8,7 +9,7 @@ export type ArmorResult = { ok: true; detection: Detection } | { ok: false; erro
 export type AccessTokenProvider = (signal: AbortSignal) => Promise<string>;
 /** Authentication providers expose only this allowlisted metadata, never causes. */
 export class ArmorAccessTokenError extends Error {
-  constructor(readonly code: "model_armor_configuration" | "model_armor_authentication" | "model_armor_unavailable", readonly retryable: boolean) { super(code); this.name = "ArmorAccessTokenError"; }
+  constructor(readonly code: "model_armor_configuration" | "model_armor_authentication" | "model_armor_unavailable" | "model_armor_timeout", readonly retryable: boolean) { super(code); this.name = "ArmorAccessTokenError"; }
 }
 type Env = Readonly<Record<string, string | undefined>>;
 const failure = (code: ArmorErrorCode, retryable: boolean): ArmorResult => ({ ok: false, error: { code, retryable } });
@@ -81,7 +82,7 @@ function configuration(env: Env) {
   const timeout = env.MODEL_ARMOR_TIMEOUT_MS === undefined ? 5000 : Number(env.MODEL_ARMOR_TIMEOUT_MS);
   if (!project || !/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(project) || !region || !/^[a-z][a-z0-9-]{0,62}$/.test(region) || region === "global" || !template || !/^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/.test(template) || !revision || !/^[A-Za-z0-9_.-]{1,80}$/.test(revision) || !Number.isInteger(timeout) || timeout < 1 || timeout > 30000) return undefined;
   const policyVersion = `ma1_${createHash("sha256").update(JSON.stringify([POLICY_VERSION, "armor-normalization-1", project, region, template, revision])).digest("hex")}`;
-  return { timeout, policyVersion, endpoint: `https://modelarmor.${region}.rep.googleapis.com/v1/projects/${project}/locations/${region}/templates/${template}:sanitizeUserPrompt` };
+  return { timeout: Math.min(timeout, 6000), policyVersion, endpoint: `https://modelarmor.${region}.rep.googleapis.com/v1/projects/${project}/locations/${region}/templates/${template}:sanitizeUserPrompt` };
 }
 
 /** Server-only boundary. Supply short-lived OAuth through WIF/ADC; never agent credentials.
@@ -109,17 +110,21 @@ export function createModelArmor(options: { env?: Env; getAccessToken: AccessTok
         if (typeof token !== "string" || !token || /\s/.test(token)) return failure("model_armor_authentication", false);
         // A late token resolution after timeout must not start a new network request.
         if (controller.signal.aborted) return failure("model_armor_timeout", true);
-        let response: Response;
+        let screened: { response: Response; body: unknown };
         try {
-          response = await timedArmorStage("armor_sanitize", () => fetcher(config.endpoint, { method: "POST", redirect: "error", signal: controller.signal, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ userPromptData: { text } }) }));
-        } catch { return failure("model_armor_unavailable", true); }
+          screened = await timedArmorStage("armor_sanitize", () => armorCall(controller.signal, async signal => {
+            const response = await fetcher(config.endpoint, { method: "POST", redirect: "error", signal, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ userPromptData: { text } }) });
+            if (!response.ok) return { response, body: undefined };
+            try { return { response, body: await response.json() as unknown }; }
+            catch { return { response, body: undefined }; }
+          }));
+        } catch (error) { return error instanceof ArmorAccessTokenError ? failure(error.code, error.retryable) : failure("model_armor_unavailable", true); }
+        const { response, body } = screened;
         if (!response.ok) {
           if (response.status === 401 || response.status === 403) return failure("model_armor_authentication", false);
           if (response.status === 429 || response.status >= 500) return failure("model_armor_unavailable", true);
           return failure("model_armor_configuration", false);
         }
-        let body: unknown;
-        try { body = await response.json(); } catch { return invalid(); }
         const cloud = normalizeModelArmor(body);
         if (!cloud.ok) return cloud;
         const categories = [...new Set([...local.categories, ...cloud.detection.categories])];
