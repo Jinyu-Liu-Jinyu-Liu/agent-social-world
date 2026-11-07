@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, gt, inArray, isNull, isNotNull } from "drizzle-orm";
 import catalog from "../../content/profile/questionnaire.json";
 import { apiError, DisclosureConfirmSchema, DisclosureFieldsSchema, DisclosureProposalSchema, PublicCardSchema, type DisclosureFields, type DisclosureProjection, type DisclosureView, type Principal, type PublicCard } from "../../contracts";
-import { actionRequests, agents, humans, ownerDisclosures, publicCards, roomMembers, rooms } from "../db/schema";
+import { actionRequests, agents, humans, ownerDisclosures, pendingMessages, publicCards, roomMembers, rooms } from "../db/schema";
 import { canVisit } from "./visits";
 import { cardTextAllowed, publicCardText } from "./cards";
 import { screenPublicAtBarrier, withMessageScreening } from "./message-screening";
@@ -107,6 +107,7 @@ async function confirmDisclosureAttempt(principal: Principal, db: Db, agentId: s
       const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, key)));
       return prior?.requestHash === hash && prior.status === "completed" ? prior.receipt as ServiceResult<{ ok: true }> : { ok: false, error: apiError("conflict") };
     }
+    await tx.update(pendingMessages).set({ status: "cancelled" }).where(and(eq(pendingMessages.sender, agentId), eq(pendingMessages.status, "pending")));
     if (nextCard) await tx.update(publicCards).set({ version: nextCard.version, fields: nextCard }).where(eq(publicCards.agentId, agentId));
     const now = new Date();
     await tx.insert(ownerDisclosures).values({ agentId, version: 1, fields: parsed.data.fields, confirmedAt: now }).onConflictDoUpdate({ target: ownerDisclosures.agentId, set: { version: (row?.version ?? 0) + 1, fields: parsed.data.fields, proposal: null, confirmedAt: now } });

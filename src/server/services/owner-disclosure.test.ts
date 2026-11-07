@@ -66,6 +66,11 @@ test("proposal, confirmation, projections and relay respect owner consent and cu
     expect(await visitProjection(db, "agt_2")).toBeUndefined();
     const guestContext: RelayContext = { ...context, sender: "agt_2", recipients: ["agt_1"] };
     expect(await checkOutgoing(guest, db, { context: guestContext, message: { roomId: "room_public", text: "Serious relationship", idempotencyKey: "relay_guest_after_visit" } })).toMatchObject({ ok: true, value: { tier: "reconsider", reasonCode: "owner_disclosure" } });
+    const pendingBeforeEdit = await checkOutgoing(host, db, { context, message: { roomId: "room_public", text: "Night owl", idempotencyKey: "relay_before_off" } });
+    if (!pendingBeforeEdit.ok || pendingBeforeEdit.value.tier !== "reconsider") throw Error("expected pending disclosure");
+    const edited = await confirmDisclosure({ kind: "human", humanId: "hum_1" }, db, "agt_1", { expectedVersion: 1, fields: { ...entries, chronotype: { value: [], level: "off", preferNotToSay: true } } }, "confirm_off");
+    expect(edited.ok).toBe(true);
+    expect((await confirmMessage(host, db, { pendingMessageId: pendingBeforeEdit.value.pendingMessageId, idempotencyKey: "confirm_after_off" })).ok).toBe(false);
     await db.update(ownerDisclosures).set({ lastProposedAt: new Date(Date.now() - 8 * 86400000) }).where(eq(ownerDisclosures.agentId, "agt_1"));
     const later = await look(host, db, { cursor: { seq: "0" } }); expect(later.ok && later.value.actions.some(a => a.type === "propose_disclosure")).toBe(true);
   } finally { await client.close(); }
