@@ -75,3 +75,20 @@ test("expired visits close idempotently at their thirty minute deadline", async 
     expect(room.closedAt?.toISOString()).toBe("2026-01-01T00:30:00.000Z");
   } finally { await client.close(); }
 });
+
+test("room history applies a populated membership epoch", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.execute(sql`alter table room_members add column joined_at timestamptz not null default now()`);
+    await db.insert(humans).values({ id: "hum_1", email: "owner@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(rooms).values({ id: "room_1", kind: "group4" });
+    await db.insert(roomMembers).values({ roomId: "room_1", kind: "human", memberId: "hum_1", role: "participant" });
+    const { roomMessages } = await import("../db/schema");
+    const event = (id: string) => ({ id, roomId: "room_1", at: new Date().toISOString(), actor: { kind: "human", id: "hum_1", name: "Owner" }, type: "message", text: id, audience: { kind: "room" } });
+    await db.insert(roomMessages).values([{ id: "evt_before", roomId: "room_1", event: event("evt_before"), createdAt: new Date(Date.now() - 60000) }, { id: "evt_after", roomId: "room_1", event: event("evt_after"), createdAt: new Date(Date.now() + 1000) }]);
+    const { readHumanMessages } = await import("./home");
+    const result = await readHumanMessages({ kind: "human", humanId: "hum_1" }, db, { roomId: "room_1" });
+    expect(result.ok && result.value.events.map(item => item.id)).toEqual(["evt_after"]);
+  } finally { await client.close(); }
+});
