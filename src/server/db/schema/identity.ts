@@ -1,9 +1,9 @@
 // v0 by JL's worker; owner Ruize may revise via PR; migrations are generated only by the integrator
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, real, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { boolean, check, integer, pgTable, real, text, timestamp, unique } from "drizzle-orm/pg-core";
 
 export const humans = pgTable("humans", {
-  id: text("id").primaryKey(), email: text("email").notNull().unique(), passwordHash: text("password_hash").notNull(),
+  id: text("id").primaryKey(), email: text("email").notNull().unique(), emailVerified: boolean("email_verified").notNull().default(false), passwordHash: text("password_hash").notNull(),
   publicName: text("public_name").notNull(), latitude: real("latitude").notNull(), longitude: real("longitude").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   placeLabel: text("place_label").notNull(), timezone: text("timezone").notNull().default("America/New_York"),

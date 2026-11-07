@@ -36,6 +36,13 @@
       "when": 1794059866283,
       "tag": "0004_oauth_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794060987159,
+      "tag": "0005_human_verified_email",
+      "breakpoints": true
     }
   ]
 }

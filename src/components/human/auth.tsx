@@ -7,6 +7,13 @@ import { useRouter } from "next/navigation";
 export const places = [ { label: "Durham, NC", lat: 36, lng: -78.9 }, { label: "Chapel Hill, NC", lat: 35.91, lng: -79.06 }, { label: "Raleigh, NC", lat: 35.78, lng: -78.64 }, { label: "New York, NY", lat: 40.71, lng: -74.01 }, { label: "San Francisco, CA", lat: 37.77, lng: -122.42 } ];
 export function Auth({ signup, next = "/home", providers = [], authError = "" }: { signup: boolean; next?: string; providers?: string[]; authError?: string }) {
   const providerErrors: Record<string, string> = { cancelled: "Sign-in was cancelled.", state: "Your sign-in expired or could not be verified. Please try again.", unverified: "Your provider did not supply a verified email address.", failed: "Sign-in could not be completed. Please try again.", unavailable: "This sign-in provider is unavailable." };
+  const existingMatch = /^(existing_password|existing_provider)_(google|github|microsoft)$/.exec(authError);
+  if (existingMatch) {
+    const provider = { google: "Google", github: "GitHub", microsoft: "Microsoft" }[existingMatch[2]];
+    providerErrors[authError] = existingMatch[1] === "existing_password"
+      ? `An account with this email already exists. Sign in with your password, then connect ${provider} in Settings.`
+      : `An account with this email already exists. Sign in with an existing method, then connect ${provider} in Settings.`;
+  }
   const [place, setPlace] = useState(places[0]); const [error, setError] = useState(""); const [id, setId] = useState(""); const [timezone, setTimezone] = useState("America/New_York");
   const router = useRouter(); const action = useAction(() => router.push(next));
   useEffect(() => { const timer = setTimeout(() => { setId(key()); setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York"); }, 0); return () => clearTimeout(timer); }, []);

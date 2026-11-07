@@ -38,3 +38,7 @@ it("only renders the configured provider buttons", () => {
  expect(screen.getByText("Continue with GitHub")).toBeTruthy();
  expect(screen.queryByText("Continue with Microsoft")).toBeNull();
 });
+it.each([["google", "Google"], ["github", "GitHub"], ["microsoft", "Microsoft"]])("explains the password account collision for %s", (provider, name) => {
+ render(createElement(Auth, { signup:false, authError:`existing_password_${provider}` }));
+ expect(screen.getByRole("alert").textContent).toBe(`An account with this email already exists. Sign in with your password, then connect ${name} in Settings.`);
+});
