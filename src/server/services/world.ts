@@ -263,7 +263,10 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   const [preScene] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, principal.agentId)));
   const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
   let wakeUrlValid = true;
-  if (preOffer?.type === "wake_subscribe") { try { await resolveWakeUrl(input.text ?? ""); } catch { wakeUrlValid = false; } }
+  if (preOffer?.type === "wake_subscribe") {
+    const [permission] = await db.select({ allowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
+    if (permission?.allowed) { try { await resolveWakeUrl(input.text ?? ""); } catch { wakeUrlValid = false; } }
+  }
   const pairTargets: string[] = [principal.agentId];
   if (preOffer && (preOffer.type === "invite" || preOffer.type === "say" || preOffer.type === "propose_intro")) { const [target] = await db.select().from(agents).where(eq(agents.handle, preOffer.targetHandle)); if (target) pairTargets.push(target.id); }
   if (preOffer?.type === "respond") { const [invitation] = await db.select().from(invitations).where(eq(invitations.id, preOffer.invitationId)); if (invitation) pairTargets.push(invitation.fromAgent, invitation.toAgent); }
