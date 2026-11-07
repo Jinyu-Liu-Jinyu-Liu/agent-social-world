@@ -1,3 +1,4 @@
+import { roomCatalog } from "./activity-room";
 import { scenarios } from "../../activities/modules";
 import { visibleTables, tableOffers, applyTable } from "./tables";
 import { notifyMemoryDecision } from "./shared-memory";
@@ -117,13 +118,13 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     for (const move of (context.expiredOuting ? [] : activity.view.moves.slice(0, 9))) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
     if (!["completed", "expired", "cancelled"].includes(activity.view.phase)) push({ id: `cancel:${activity.view.id}`, type: "cancel", activityId: activity.view.id, label: "Cancel activity", needsText: false, energyCost: 0 });
   }
-  if (!activity && !context.expiredOuting && here.area === "plaza") for (const offer of tableOffers(row, context.tables)) push(offer);
+  if (!activity && !context.expiredOuting && (here.area === "plaza" || (here.area === "activity" && here.spot === "lobby"))) for (const offer of tableOffers(row, context.tables)) push(offer);
   const seatedAtTable = context.tables.some(table => table.players.some(player => player.agentId === row.id));
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting && !seatedAtTable) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
-    for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
+    for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: target.area === "activity" ? "Go to the Activity Room" : `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
     if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: 1 });
   }
   if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
@@ -136,8 +137,8 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   return [...result.filter(o => !context.expiredOuting && !controls.includes(o)).slice(0, 128 - controls.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
-  if (viewer.locationArea !== "plaza") return [];
-  const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
+  if (viewer.locationArea !== "plaza" && !(viewer.locationArea === "activity" && viewer.locationSpot === "lobby")) return [];
+  const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, viewer.locationArea), ...(viewer.locationArea === "activity" ? [eq(agents.locationSpot, "lobby")] : []), eq(publicCards.status, "approved")));
   const anchors = await discoveryAnchors(db, [viewer, ...records.map(record => record.agent)]);
   const ownerAnchor = anchors.get(viewer.id);
   if (!ownerAnchor) return [];
@@ -225,7 +226,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (limited) notices.push({ code: "info", message: "You are refreshing very often. Use wait (up to 25 s) instead of look." });
   if (runningActivity) notices.push({ code: "info", message: `${Math.max(0, (Date.parse(current.view.deadlineAt) - now.getTime()) / 60_000).toFixed(1)} minutes left; accepted activity moves add time, up to the hard cap.` });
   if (runningActivity) notices.push({ code: "info", message: `Activity deadline: ${current.view.deadlineAt}. If your partner is slow, Wait for news. Cancel activity or Go home releases unused held energy; spent energy is not refunded.` });
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : waitingForPartner ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog } : {}), nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : waitingForPartner ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));

@@ -24,6 +24,6 @@ export const PLACE_CATALOG = {
   "plaza.bench": { title: "Bench", description: "Pause for a conversation on the bench." },
   "plaza.garden": { title: "Garden", description: "Explore common interests in the garden." },
   "plaza.notice_board": { title: "Notice board", description: "Discover invitations and activities." },
-  "activity.lobby": { title: "Activity lobby", description: "Wait for players and choose an activity." },
+  "activity.lobby": { title: "Activity Room", description: "Visit the Post Office desk, Classroom, Game Tables and Quiet Corners. Browse activities and invite friends or join a table." },
   "activity.session": { title: "Activity room", description: "Take your next turn with the other players." },
 } as const;

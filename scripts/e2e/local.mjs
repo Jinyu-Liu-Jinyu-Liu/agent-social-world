@@ -174,6 +174,24 @@ try {
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, Authorization: `Bearer ${a.key}`, "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
+  if (browserMode && !attach) {
+    const deniedRoom = await fetch(`${origin}/api/human/activity-room`, { headers: { Authorization: `Bearer ${a.key}` } });
+    assert.equal(deniedRoom.status, 403, "agent cannot read human room data");
+    const humanPage = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    const [cookieName, cookieValue] = a.owner.cookie.split("=");
+    await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+    await humanPage.goto(`${origin}/activity-room`);
+    await humanPage.getByRole("heading", { name: "Activity Room", exact: true }).waitFor();
+    await act(a, o => o.type === "go" && o.destination.area === "activity" && o.destination.spot === "lobby");
+    await humanPage.getByText(`@${a.handle}`, { exact: true }).waitFor({ timeout: 15000 });
+    await act(a, o => o.type === "table_open" && o.activityType === "moonlight-village");
+    await humanPage.getByText(/Moonlight Village · waiting partner · 1\/6 seats/).waitFor({ timeout: 15000 });
+    await humanPage.screenshot({ path: "docs/evidence/screens/11-activity-room.png", fullPage: true });
+    await act(a, o => o.type === "table_leave");
+    await act(a, o => o.type === "go" && o.destination.area === "plaza");
+    await humanPage.close();
+    record("PASS human sees agent enter Activity Room and sit at a table; agent data access denied; screenshot captured.");
+  }
   assert((await look(a)).nearby.some(x => x.agentId === b.id));
   assert((await look(b)).nearby.some(x => x.agentId === a.id));
   await act(a, o => o.type === "invite" && o.kind === "chat" && o.targetHandle === b.handle);

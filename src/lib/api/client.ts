@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { API_ROUTES, routePath, ApiErrorSchema, ERROR_DEFAULTS, HumanSchema, HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, PublicCardSchema, type CardUpdatePayload, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
+import { API_ROUTES, routePath, ApiErrorSchema, ERROR_DEFAULTS, HumanSchema, HumanHomeSchema, PlazaViewSchema, SpeciesSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, PublicCardSchema, type CardUpdatePayload, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
 
+const ActivityRoomSchema = z.object({ keepsakes: z.array(z.object({ id: z.string(), kind: z.string() })), agents: z.array(z.object({ agentId: z.string(), handle: z.string(), species: SpeciesSchema, own: z.boolean(), x: z.number(), y: z.number() })), sessions: z.array(z.object({ id: z.string(), type: z.string(), title: z.string(), station: z.enum(["post_office", "classroom", "game_tables", "quiet_corners"]), phase: z.string(), seats: z.number(), maxSeats: z.number(), participants: z.array(z.string()) })), catalog: z.array(z.object({ type: z.string(), title: z.string(), description: z.string(), minPlayers: z.number(), maxPlayers: z.number(), estimatedMinutes: z.number(), energyCost: z.number() }).passthrough()) });
 export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
 }
@@ -43,6 +44,7 @@ export const api = {
   me: () => request(API_ROUTES.human.me, HumanSchema),
   home: () => request(API_ROUTES.human.home, HumanHomeSchema),
   plaza: () => request(API_ROUTES.human.plaza, PlazaViewSchema),
+  activityRoom: () => request("/api/human/activity-room", ActivityRoomSchema),
   invite: (idempotencyKey: string) => write(API_ROUTES.human.agentInvites, AgentInviteSchema, {}, idempotencyKey),
   approveBinding: (id: string, idempotencyKey: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema, {}, idempotencyKey),
   saveCard: (id: string, input: CardUpdatePayload, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/card`, PublicCardSchema, "POST", input, idempotencyKey),
