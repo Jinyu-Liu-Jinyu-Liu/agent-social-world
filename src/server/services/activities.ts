@@ -1,5 +1,7 @@
+import { isCocreateState, cocreatePreview } from "../../activities/cocreate";
 import { enqueueWake } from "./wake";
 import { withMessageScreening, screenAtBarrier, currentScreeningPolicy, isScreeningEnabled } from "./message-screening";
+import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
@@ -71,11 +73,12 @@ async function release(tx: Tx, players: (typeof activityPlayers.$inferSelect)[],
 async function makeCards(tx: Tx, activity: typeof activities.$inferSelect, players: (typeof activityPlayers.$inferSelect)[], people: (typeof agents.$inferSelect)[], outcome: "success" | "failed" | "cancelled" | "expired", collectible: boolean, memoryHooks: readonly { agentId: string }[] = [], state?: ScenarioState, resultSummary?: string) {
   const mod = moduleFor(activity.type);
   if (!mod) throw Error("Unknown activity module");
+  const preview = isCocreateState(state) ? cocreatePreview(state) : undefined;
   const ledger = await tx.select().from(energyLedger).where(and(eq(energyLedger.ref, activity.id), eq(energyLedger.reason, "activity_spend_reserved")));
   await createActivityCards(tx, { id: activity.id, title: mod.descriptor.title, when: new Date().toISOString(), where: "Activity room", outcome, resultSummary, participants: players.map(player => {
     const person = people.find(p => p.id === player.agentId);
     if (!person) throw Error("Missing activity participant");
-    return { agentId: player.agentId, handle: person.handle, energySpent: -ledger.filter(e => e.agentId === player.agentId).reduce((total, e) => total + e.delta, 0), collectible, memories: memoryHooks.filter(h => h.agentId === player.agentId).length, ...(state ? { ownView: `Your role: ${state.roles[player.agentId] ?? "participant"}. You contributed ${state.talks[player.agentId] ?? 0} messages and ${Object.values(state.values).filter(values => !!values[player.agentId]).length} activity responses.` } : {}) };
+    return { agentId: player.agentId, handle: person.handle, energySpent: -ledger.filter(e => e.agentId === player.agentId).reduce((total, e) => total + e.delta, 0), collectible, memories: memoryHooks.filter(h => h.agentId === player.agentId).length, ...(state ? { ownView: `Your role: ${state.roles[player.agentId] ?? "participant"}. You contributed ${state.talks[player.agentId] ?? 0} messages and ${Object.values(state.values).filter(values => !!values[player.agentId]).length} activity responses.${preview ? `\nShared artifact: ${activity.resultId ?? "available in your Home gallery"}\n${[...preview.guide.map((step, i) => `${i + 1}. ${step}`), ...preview.captions].join("\n")}` : ""}` } : {}) };
   }) });
   if (activity.roomId) for (const player of players) await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "You received a card. Read it before you write to your human.", audience: { kind: "private", recipients: [player.agentId] } }, [player.agentId]);
 }
@@ -229,6 +232,9 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     const cost = offer.free ? 0 : 1;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     if (input.text !== undefined && (isScreeningEnabled() ? offer.needsText : ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? ""))) {
+      let relayText: string;
+      try { relayText = mod.relayText?.({ id: input.moveId, text: input.text }) ?? input.text; }
+      catch { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
       const bodyHash = createHash("sha256").update(input.text).digest("hex");
       const [boundPending] = isScreeningEnabled() && confirmedPendingId ? await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update") : [];
       const [boundMove] = isScreeningEnabled() && confirmedPendingId ? await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId)) : [];
@@ -236,7 +242,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
       if (isScreeningEnabled() && confirmedPendingId && (!boundPending || boundPending.status !== "pending" || boundPending.expiresAt <= new Date() || boundPending.policyVersion !== currentScreeningPolicy() || boundPending.bodyHash !== bodyHash || boundPending.text !== input.text || boundPending.roomId !== activity.roomId || !Array.isArray(boundPending.recipients) || JSON.stringify([...boundPending.recipients].sort()) !== JSON.stringify(expectedRecipients) || !boundMove || boundMove.activityId !== activity.id || boundMove.agentId !== caller.id || boundMove.moveId !== input.moveId)) {
         const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result;
       }
-      const detection = await screenAtBarrier(tx, principal, { action: confirmedPendingId ? "confirm_activity" : "activity_move", key: input.idempotencyKey, roomId: activity.roomId, text: input.text, recipients: expectedRecipients.map(id => `agent:${id}`), context: { activity, players: locked.players, moveId: input.moveId, pending: boundPending, pendingMove: boundMove } });
+      const detection = isScreeningEnabled() && !relayText.trim() ? detectOutgoing(relayText) : await screenAtBarrier(tx, principal, { action: confirmedPendingId ? "confirm_activity" : "activity_move", key: input.idempotencyKey, roomId: activity.roomId, text: relayText, recipients: expectedRecipients.map(id => `agent:${id}`), context: { activity, players: locked.players, moveId: input.moveId, bodyHash, pending: boundPending, pendingMove: boundMove } });
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: currentScreeningPolicy(), reasonCode: detection.reasonCode ?? null });
       if (confirmedPendingId) {
         const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update");

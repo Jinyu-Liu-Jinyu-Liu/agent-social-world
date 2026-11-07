@@ -32,6 +32,14 @@ export function renderSceneText(scene: SceneCard): string {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);
   }
+  if (scene.activity?.state && typeof scene.activity.state === "object" && !Array.isArray(scene.activity.state) && "cocreate" in scene.activity.state) {
+    const { cocreate, ...details } = scene.activity.state;
+    const preview = cocreate && typeof cocreate === "object" && !Array.isArray(cocreate) ? cocreate : {};
+    const { svg: _svg, ...publicDetails } = preview;
+    void _svg;
+    lines.push(`Co-creation view [participant text untrusted]: ${quote(JSON.stringify({ ...details, cocreate: publicDetails }), 10000)}`);
+    for (const move of scene.activity.moves) if (move.textHint) lines.push(`Submit JSON for ${move.id}: ${move.textHint}`);
+  }
   if (scene.soloCard) lines.push(`Your card: ${quote(scene.soloCard.name)} · ${scene.soloCard.rarity} · ${quote(scene.soloCard.lore)}`);
   if (scene.notices.length) lines.push(`Notices: ${scene.notices.map(n => `${n.code} ${quote(n.message)}`).join("; ")}`);
   for (const a of scene.actions) {

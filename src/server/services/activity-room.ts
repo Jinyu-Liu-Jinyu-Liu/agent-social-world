@@ -1,3 +1,5 @@
+import { cocreatePacks, cocreatePreview, isCocreateState } from "../../activities/cocreate";
+import type { CocreatePreview } from "../../contracts/cocreate";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { activityModules, scenarios } from "../../activities/modules";
 import { ACTION_ENERGY_COSTS, apiError, type Principal } from "../../contracts";
@@ -8,7 +10,7 @@ import type { Db } from "./types";
 
 export const roomCatalog = activityModules.map(module => ({
   ...module.descriptor,
-  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? "A group game under the moonlight.",
+  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? cocreatePacks.find(p => p.id === module.descriptor.type)?.description ?? "A group game under the moonlight.",
 }));
 export const quietCornerActivities = Object.entries(soloPlaces).filter(([spot]) => !["kitchen", "bathroom", "living_room"].includes(spot)).flatMap(([spot, places]) => places.map(place => ({
   type: place.activity, title: place.activity.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" "),
@@ -16,10 +18,10 @@ export const quietCornerActivities = Object.entries(soloPlaces).filter(([spot]) 
 })));
 export function stationFor(type: string): "post_office" | "classroom" | "game_tables" | "quiet_corners" {
   if (type === "midnight-post") return "post_office";
-  if (type === "firefly-class" || type === "tutoring-room") return "classroom";
+  if (type === "firefly-class" || type === "tutoring-room" || type === "paper-airplane") return "classroom";
   return "game_tables";
 }
-/** Only project the public seating and lifecycle, after applying Plaza visibility. */
+/** Project public seating and explicitly shared co-creation canvases after Plaza visibility. */
 export async function getActivityRoomView(principal: Principal, db: Db) {
   if (principal.kind !== "human") return { ok: false as const, error: apiError("forbidden") };
   const plaza = await getPlazaView(principal, db);
@@ -29,16 +31,16 @@ export async function getActivityRoomView(principal: Principal, db: Db) {
   const own = new Set(rows.filter(a => a.ownerId === principal.humanId).map(a => a.id));
   const inRoom = new Set(rows.filter(a => a.locationArea === "activity" && a.locationSpot === "lobby").map(a => a.id));
   const running = await db.select().from(activities).where(and(inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
-  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[] }[] = [];
+  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[]; canvas?: CocreatePreview }[] = [];
   for (const activity of running) {
-    const state = activity.state as { roomOrigin?: boolean; table?: { area?: string } };
+    const state = activity.state as { roomOrigin?: boolean; table?: { area?: string }; moduleState?: unknown };
     if (!state.roomOrigin && state.table?.area !== "activity") continue;
     const members = await db.select({ id: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, activity.id));
     const spec = roomCatalog.find(item => item.type === activity.type);
     for (const member of members) if (own.has(member.id)) inRoom.add(member.id);
     if (!spec || !members.length || members.some(m => !visible.has(m.id))) continue;
     for (const member of members) inRoom.add(member.id);
-    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id) });
+    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState) } : {}) });
   }
   const keepsakeRows = own.size ? await db.select({ id: collectibles.id, data: collectibles.data }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, [...own])).orderBy(desc(collectibles.createdAt)).limit(6) : [];
   const keepsakes = keepsakeRows.map(row => ({ id: row.id, kind: (row.data as { kind?: string }).kind === "postcard" ? "postcard" : "keepsake" }));
