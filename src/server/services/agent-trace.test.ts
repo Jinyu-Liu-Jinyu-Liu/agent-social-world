@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { createHash } from "node:crypto";
 import { migrate } from "drizzle-orm/pglite/migrator";
 const mocks = vi.hoisted(() => ({ authenticateAgent: vi.fn(), authenticateHuman: vi.fn(), db: null as unknown }));
 vi.mock("../db/client", async original => ({ ...await original<typeof import("../db/client")>(), getConnection: () => ({ db: mocks.db }) }));
 vi.mock("./identity", () => mocks);
 import { createTestDb } from "../db/client";
-import { activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, humans, rooms } from "../db/schema";
+import { abuseBudgets, activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, humans, rooms } from "../db/schema";
 import { traceOwner, traceStream } from "./agent-trace";
 import { GET } from "../../app/api/human/agents/trace/route";
 
@@ -64,3 +65,14 @@ test("Markdown has session headings and escapes untrusted text", async () => {
   expect(text).toContain("my message");
   expect(text).not.toContain("OTHER_OWNER_SECRET");
 }, 20000);
+
+test("export enforces the owner's rate limit", async () => {
+  const key = createHash("sha256").update("human-trace-export:hum_1").digest("hex");
+  const expiresAt = new Date(Date.now() + 60_000);
+  await db.insert(abuseBudgets).values({ key, count: 20, expiresAt }).onConflictDoUpdate({ target: abuseBudgets.key, set: { count: 20, expiresAt } });
+  mocks.authenticateHuman.mockResolvedValue({ ok: true, value: { kind: "human", humanId: "hum_1" } });
+  const response = await GET(new Request("http://localhost:9400/api/human/agents/trace", { headers: { cookie: "asw_human=token" } }));
+  expect(response.status).toBe(429);
+  expect(await response.json()).toMatchObject({ error: { code: "rate_limited", retryable: true } });
+  expect(response.headers.get("retry-after")).toBeTruthy();
+});

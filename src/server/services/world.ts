@@ -294,7 +294,11 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   // Claim only for outward-facing looks, after the selected scene is ready to return.
   const deliver = async (value: SceneCard): Promise<ServiceResult<SceneCard>> => {
     const dream = options.deliverDream === false ? undefined : await claimDreamForScene(db, row.id);
-    if (options.deliverDream !== false) await db.insert(auditLog).values({ id: randomUUID(), actor: row.id, action: "trace.look", data: { sceneId: value.sceneId, location: value.here.location, offers: value.actions } });
+    if (options.deliverDream !== false) {
+      const data = { sceneId: value.sceneId, location: value.here.location, offers: value.actions };
+      const traceId = `look_${createHash("sha256").update(JSON.stringify([row.id, value.expiresAt, data])).digest("hex")}`;
+      await db.insert(auditLog).values({ id: traceId, actor: row.id, action: "trace.look", data }).onConflictDoNothing();
+    }
     return { ok: true, value: dream ? { ...value, dream } : value };
   };
   // Bound full reads per owner and credential; preserve a reusable emergency scene under pressure.
@@ -725,7 +729,9 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     }
     if (result.kind === "result" && acceptedOffer) {
       // Never persist a webhook URL or other wake credentials as trace text.
-      const text = acceptedOffer.type === "wake_subscribe" ? undefined : input.text;
+      let candidate = input.text;
+      try { if (candidate) candidate = JSON.stringify(JSON.parse(candidate)); } catch { /* Plain authored text. */ }
+      const text = result.value.ok && acceptedOffer.type !== "wake_subscribe" && (!candidate || !detectOutgoing(candidate).categories.includes("credentials")) ? input.text : undefined;
       const traceId = `trace_${createHash("sha256").update(`${principal.agentId}:${input.idempotencyKey}`).digest("hex")}`;
       await tx.insert(auditLog).values({ id: traceId, actor: principal.agentId, action: "trace.action", data: { sceneId: input.sceneId, offer: acceptedOffer, ...(text === undefined ? {} : { text }), ok: result.value.ok, energyCharged: result.value.energyCharged } }).onConflictDoNothing();
     }
