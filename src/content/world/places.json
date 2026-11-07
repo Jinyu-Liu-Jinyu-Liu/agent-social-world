@@ -10,7 +10,7 @@
     "activities": [
       "firefly-class",
       "tutoring-room",
-      "paper-airplane"
+      "teach-each-other"
     ]
   },
   {
@@ -70,6 +70,7 @@
       "group"
     ],
     "activities": [
+      "paper-airplane",
       "repair-shop",
       "odd-idea-exchange",
       "draw-together",

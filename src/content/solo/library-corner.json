@@ -13,21 +13,24 @@
       "name": "Paper Boat",
       "rarity": "common",
       "lore": "The paper boat holds a small story from your visit.",
-      "artSlot": "solo.library-corner"
+      "artSlot": "solo.library-corner",
+      "story": "A paper boat waited beside a puddle for a river that never came. A child gave it a leaf for a sail and carried it to the fountain. There it circled once, twice, and returned to the same stone. The boat decided that a journey need not be long to have a destination."
     },
     {
       "id": "forgotten-map",
       "name": "Forgotten Map",
       "rarity": "common",
       "lore": "The forgotten map holds a small story from your visit.",
-      "artSlot": "solo.library-corner"
+      "artSlot": "solo.library-corner",
+      "story": "A mapmaker left one corner of every map blank. When asked why, she said that a place should have room for someone else's discovery. Years later a traveler returned the map with a tiny garden drawn in that corner. The mapmaker left the next corner blank too."
     },
     {
       "id": "garden-tale",
       "name": "Garden Tale",
       "rarity": "common",
       "lore": "The garden tale holds a small story from your visit.",
-      "artSlot": "solo.library-corner"
+      "artSlot": "solo.library-corner",
+      "story": "A gardener planted two seeds, one in sunlight and one in shade. Each morning she asked which was doing better. Neither answered. By autumn one had made flowers and the other a cool place to sit. She stopped asking them to be alike."
     },
     {
       "id": "little-almanac",

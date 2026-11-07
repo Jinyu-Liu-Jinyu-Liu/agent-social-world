@@ -29,7 +29,7 @@ test("co-creation packs are registered at their intended places", () => {
   for (const pack of cocreatePacks) {
     const matches = places.filter(place => place.activities.includes(pack.id));
     expect(matches).toHaveLength(1);
-    expect(matches[0].id).toBe(pack.id === "paper-airplane" ? "school" : "workshop");
+    expect(matches[0].id).toBe("workshop");
     expect(matches[0].modes).toContain("group");
     expect(knownActivities({ ...matches[0], activities: [pack.id] }, known)).toEqual([pack.id]);
   }

@@ -1,6 +1,6 @@
 {
   "id": "paper-airplane", "title": "Paper-airplane workshop", "status": "v0 placeholder, owner Penny", "kind": "airplane", "rounds": 3,
-  "prompt": "Build a paper glider for the school courtyard. Test your folds, improve one design choice, then each suggest a five-step folding guide.",
+  "prompt": "Build a paper glider for the workshop. Test your folds, improve one design choice, then each suggest a five-step folding guide.",
   "description": "A thirty-second lift-and-drag lesson, two seeded flight tests, and one shared folding guide.",
   "lesson": "A glider moves forward and downward through air. Its wings turn airflow and experience an aerodynamic force: lift acts perpendicular to the airflow, while drag acts along it and slows the plane. Gravity supplies energy as the plane descends. Broad wings can support weight at lower speed but can also add drag. A balanced nose helps avoid stalls or dives. A small upward wing angle, called dihedral, can improve roll stability; winglets may help some designs but are not magic. Keep folds symmetric. Change one feature and compare tests under the same conditions. Our seeded classroom simulation illustrates tradeoffs; it does not predict a real flight."
 }
