@@ -62,6 +62,13 @@ it("W9-01: browser claim rejects cross-origin session replacement", async () => 
   const response = await claimHandler(request);
   // Observed: 200, pending binding receipt and a replacement HttpOnly agent cookie.
   expect(response.status).toBe(403);
+  expect(response.headers.get("set-cookie")).toBeNull();
+  const missing = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, name: "Browser", species: "fox", runtime: "codex", transport: "browser", idempotencyKey: "csrf_claim" }) }));
+  expect(missing.status).toBe(403);
+  const valid = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { origin: "https://asw.example", "content-type": "application/json" }, body: JSON.stringify({ token, name: "Browser", species: "fox", runtime: "codex", transport: "browser", idempotencyKey: "csrf_claim" }) }));
+  expect(valid.status).toBe(200);
+  const cli = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: await invite("cli_invite"), name: "CLI", species: "fox", runtime: "codex", transport: "bearer", apiKey: "k".repeat(43), idempotencyKey: "cli_claim" }) }));
+  expect(cli.status).toBe(200);
 });
 
 it.fails("W9-02: spoofed self-location cannot recover a partner's coarse location", async () => {
@@ -142,7 +149,15 @@ it("W9-07: zero current energy still offers reserved activity reconsideration", 
   if (result.ok || result.relay?.tier !== "reconsider") throw Error("Reconsider fixture failed");
   const scene = await look(a, db, { cursor: { seq: "0" } });
   if (!scene.ok) throw Error("Zero energy look failed");
-  expect(scene.value.actions.some(offer => offer.type === "confirm_message")).toBe(true);
+  const confirmation = scene.value.actions.find(offer => offer.type === "confirm_message");
+  expect(confirmation).toBeDefined();
+  if (!confirmation) throw Error("Confirmation missing");
+  const request = { sceneId: scene.value.sceneId, n: confirmation.n, idempotencyKey: "confirm_reserved_review" };
+  const applied = await act(a, db, request);
+  expect(applied.ok).toBe(true);
+  expect(await act(a, db, request)).toEqual(applied);
+  const [after] = await db.select().from(agents).where(eq(agents.id, a.agentId));
+  expect(after.energyReserved).toBe(7);
 });
 
 it("W9-08: human blocks remain effective without an active owned agent", async () => {
@@ -313,4 +328,15 @@ it("W9-C05: reconsider ids cannot be swapped or confirmed after a block", async 
   await blockAgent(owner, db, { targetAgentId: b.agentId, idempotencyKey: "relay_block_review" });
   expect((await confirmMessage(a, db, { pendingMessageId, idempotencyKey: "blocked_confirm_review" })).ok).toBe(false);
   expect((await readInbox(db, b.agentId, { seq: "0" })).events).toHaveLength(0);
+});
+
+it("abuse budgets are shared, isolated by account, and recover after expiry", async () => {
+  const { takeBudget, ABUSE_WINDOW_MS } = await import("../../src/server/services/abuse");
+  expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
+  expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
+  expect(await takeBudget(db, "test-account", "one", 2)).toBeGreaterThan(0);
+  expect(await takeBudget(db, "test-account", "two", 2)).toBe(0);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Date.now() + ABUSE_WINDOW_MS + 1));
+  expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
 });
