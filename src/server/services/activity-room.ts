@@ -3,7 +3,7 @@ import type { CocreatePreview } from "../../contracts/cocreate";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { activityModules, scenarios } from "../../activities/modules";
 import { ACTION_ENERGY_COSTS, apiError, type Principal } from "../../contracts";
-import { activities, activityPlayers, agents, collectibles, collectibleHolders } from "../db/schema";
+import { activities, activityPlayers, agents, humans, collectibles, collectibleHolders } from "../db/schema";
 import { getPlazaView } from "./plaza";
 import { soloPlaces } from "./solo";
 import type { Db } from "./types";
@@ -28,19 +28,24 @@ export async function getActivityRoomView(principal: Principal, db: Db) {
   if (!plaza.ok) return plaza;
   const visible = new Map(plaza.value.agents.map(a => [a.agentId, a]));
   const rows = await db.select().from(agents).where(eq(agents.status, "active"));
+  const owners = await db.select({ id: humans.id, spectatorLinesAllowed: humans.spectatorLinesAllowed }).from(humans);
+  const ownerConsent = new Map(owners.map(owner => [owner.id, owner.spectatorLinesAllowed]));
+  const agentOwners = new Map(rows.map(agent => [agent.id, agent.ownerId]));
   const own = new Set(rows.filter(a => a.ownerId === principal.humanId).map(a => a.id));
   const inRoom = new Set(rows.filter(a => a.locationArea === "activity" && a.locationSpot === "lobby").map(a => a.id));
   const running = await db.select().from(activities).where(and(inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
-  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[]; canvas?: CocreatePreview }[] = [];
+  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[]; linesAllowed: boolean; lines: string[]; canvas?: CocreatePreview }[] = [];
   for (const activity of running) {
-    const state = activity.state as { roomOrigin?: boolean; table?: { area?: string }; moduleState?: unknown };
-    if (!state.roomOrigin && state.table?.area !== "activity") continue;
+    const state = activity.state as { moduleState?: unknown };
     const members = await db.select({ id: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, activity.id));
     const spec = roomCatalog.find(item => item.type === activity.type);
     for (const member of members) if (own.has(member.id)) inRoom.add(member.id);
     if (!spec || !members.length || members.some(m => !visible.has(m.id))) continue;
     for (const member of members) inRoom.add(member.id);
-    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState) } : {}) });
+    const linesAllowed = members.every(member => ownerConsent.get(agentOwners.get(member.id) ?? "") === true);
+    const moduleState = state.moduleState && typeof state.moduleState === "object" ? state.moduleState as { transcript?: unknown } : {};
+    const lines = linesAllowed && Array.isArray(moduleState.transcript) ? moduleState.transcript.filter((line): line is string => typeof line === "string" && line.length <= 1000).slice(-100) : [];
+    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), linesAllowed, lines, ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState, linesAllowed) } : {}) });
   }
   const keepsakeRows = own.size ? await db.select({ id: collectibles.id, data: collectibles.data }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, [...own])).orderBy(desc(collectibles.createdAt)).limit(6) : [];
   const keepsakes = keepsakeRows.map(row => ({ id: row.id, kind: (row.data as { kind?: string }).kind === "postcard" ? "postcard" : "keepsake" }));
