@@ -8,6 +8,7 @@ import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { bootstrapLegacyOutings, discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
 import { friendships } from "./friendship";
+import { participantSnapshot, recordMetric } from "./metrics";
 import { recordProvenance } from "./provenance";
 import { closeOuting, countOutingAction, latestOuting, outingExhausted } from "./outings";
 import { energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
@@ -351,6 +352,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
         await recordProvenance(tx, { objectId: id, objectKind: "letter", subjectAgentId: row.id, sourceKind: "agent_self_report", sourceRefs: refs });
         await tx.insert(returnPackEntries).values({ agentId: row.id, kind: "letter", itemId: id });
+        await recordMetric(tx, { key: `letter.delivered:${id}`, name: "letter.delivered", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { objectId: id, targetKind: "letter", source: "agent_authored" } });
         const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 1 }).where(eq(agents.id, row.id)).returning();
         await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -1, reason: "write_letter", ref: input.idempotencyKey });
         value = { ok: true, result: { type: "applied", summary: "Letter saved for your human." }, energy: energyView(updated), energyCharged: 1, suggestedNext: "act", createdEventIds: [] };
@@ -376,6 +378,9 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
           const invitationId = `inv_${randomUUID()}`;
           await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: "midnight-post" } : {}), status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
           await invitationEvent(tx, row, target.id, invitationId, "invite", { kind: selected.kind });
+          const snapshot = await participantSnapshot(tx, [row.id, target.id]);
+          const prior = (await friendships(tx as unknown as Db)).some(pair => pair.agentIds.includes(row.id) && pair.agentIds.includes(target.id));
+          await recordMetric(tx, { key: `invitation.created:${invitationId}`, name: "invitation.created", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, origin: prior ? "agent_reinvite" : "agent_invite", data: { invitationId, initiatorAgentId: row.id, ...snapshot } });
         }
       } else if (selected.type === "respond") {
         const [invite] = await tx.select().from(invitations).where(and(eq(invitations.id, selected.invitationId), eq(invitations.toAgent, row.id), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date()))).for("update");
@@ -450,6 +455,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       } else error = apiError("invalid_action");
       if (relay) { const value: ActionResult = { ok: false, relay, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
       if (error) { const value = { ok: false as const, error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+      if (selected.type === "respond" && selected.decision === "accept") await recordMetric(tx, { key: `invitation.accepted:${selected.invitationId}`, name: "invitation.accepted", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { invitationId: selected.invitationId } });
       await ensureOuting(tx, row.id);
       const [after] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}` }).where(eq(agents.id, row.id)).returning();
       if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });

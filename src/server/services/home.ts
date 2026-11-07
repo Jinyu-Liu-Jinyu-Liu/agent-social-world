@@ -1,3 +1,5 @@
+import { recordMetric } from "./metrics";
+import { latestOuting } from "./outings";
 import { recordProvenance } from "./provenance";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { safeDisplayName } from "./display-name";
@@ -175,6 +177,11 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
           }
         }
       }
+    }
+    if (result.ok && (result.value.kind === "home_visit" || result.value.kind === "introduction")) {
+      const agentId = result.value.kind === "home_visit" ? result.value.request.hostAgentId : (await tx.select().from(agents).where(and(inArray(agents.id, result.value.proposal.agentIds), eq(agents.ownerId, principal.humanId))))[0]?.id;
+      const trip = agentId ? await latestOuting(tx, agentId) : undefined;
+      await recordMetric(tx, { key: `owner.intervention_recorded:${approval.id}`, name: "owner.intervention_recorded", actorKind: "human", ownerRef: principal.humanId, outingId: trip && !trip.endedAt ? trip.id : undefined, data: { kind: "approval", decision: input.decision.decision, source: "authenticated_consent", coverage: "unknown" } });
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;

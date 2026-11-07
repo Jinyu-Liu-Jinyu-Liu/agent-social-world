@@ -3,6 +3,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
 import { actionRequests, agents, collectibleHolders, letters, roomMembers } from "../db/schema";
 import { blocks, ownerFeedback, reports } from "../db/schema/home-extra";
+import { objectOuting, recordMetric } from "./metrics";
 import { disclosureFactPack } from "./disclosure";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
@@ -43,6 +44,7 @@ export async function submitFeedback(principal: Principal, db: Db, input: HumanF
     const owned = input.targetKind === "letter" ? await tx.select({ id: letters.id }).from(letters).innerJoin(agents, eq(letters.agentId, agents.id)).where(and(eq(letters.id, input.targetId), eq(agents.ownerId, ownerId))).limit(1) : await tx.select({ id: collectibleHolders.collectibleId }).from(collectibleHolders).innerJoin(agents, eq(collectibleHolders.agentId, agents.id)).where(and(eq(collectibleHolders.collectibleId, input.targetId), eq(agents.ownerId, ownerId))).limit(1);
     if (!owned.length) return { ok: false, error: apiError("forbidden") };
     await tx.insert(ownerFeedback).values({ ownerId, targetKind: input.targetKind, targetId: input.targetId, kind: input.kind }).onConflictDoUpdate({ target: [ownerFeedback.ownerId, ownerFeedback.targetKind, ownerFeedback.targetId], set: { kind: input.kind, updatedAt: new Date() } });
+    await recordMetric(tx, { key: `owner.feedback_recorded:${ownerId}:${input.targetKind}:${input.targetId}:${input.kind}`, name: "owner.feedback_recorded", actorKind: "human", ownerRef: ownerId, outingId: await objectOuting(tx, input.targetId, ownerId), data: { objectId: input.targetId, targetKind: input.targetKind, kind: input.kind } });
     return { ok: true, value: { ok: true } };
   });
 }

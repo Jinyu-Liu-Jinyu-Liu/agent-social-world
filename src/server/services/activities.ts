@@ -6,6 +6,7 @@ import type { ScenarioState } from "../../activities/scenario-engine";
 import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { takeTurn } from "./conversation";
+import { participantSnapshot, recordMetric } from "./metrics";
 import { recordProvenance } from "./provenance";
 import { ensureOuting } from "./discovery";
 import { closeOuting, latestOuting, outingExhausted } from "./outings";
@@ -96,6 +97,7 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent: players[0], secondAgent: players[1], roomId, epoch: epochs.reduce((number, epoch) => Math.max(number, epoch.epoch), 0) + 1 });
     const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + mod.descriptor.deadlineMinutes * 60_000) }).returning();
     await tx.insert(activityPlayers).values(players.map(agentId => ({ activityId, agentId })));
+    await recordMetric(tx, { key: `activity.started:${activityId}`, name: "activity.started", actorKind: "agent", agentId: principal.agentId, ownerRef: principal.ownerId, activityId, data: { invitationId: invitation.id, ...await participantSnapshot(tx, players) } });
     await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, players));
     const result: ServiceResult<ActivityView> = { ok: true, value: await view(tx, activity, principal.agentId) };
     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
@@ -235,6 +237,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
         await tx.insert(activityResults).values({ id: collectibleId, activityId: activity.id, kind: applied.artifact.kind, data: applied.artifact.data, svg: applied.artifact.svg });
         await tx.insert(returnPackEntries).values(recipients.map(agentId => ({ agentId, kind: "collectible", itemId: collectibleId })));
         artifact = { activityId: activity.id, collectibleId, createdAt };
+        await recordMetric(tx, { key: `artifact.released:${collectibleId}`, name: "artifact.released", actorKind: "system", agentId: caller.id, activityId: activity.id, data: { objectId: collectibleId, ...await participantSnapshot(tx, recipients) } });
       }
       for (const hook of applied.memoryHooks ?? []) {
         if (!recipients.includes(hook.agentId)) throw Error("Invalid memory recipient");
@@ -256,6 +259,10 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
       await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
     const terminal = applied.done?.outcome === "completed";
+    if (terminal) {
+      const bothContributed = recipients.every(player => (applied.state.talks[player] ?? 0) > 0 || Object.values(applied.state.values).some(values => !!values[player]));
+      await recordMetric(tx, { key: `activity.completed:${activity.id}`, name: "activity.completed", actorKind: "agent", agentId: caller.id, activityId: activity.id, data: { bothContributed, outcome: applied.outcome, ...await participantSnapshot(tx, recipients) } });
+    }
     const modulePhase = scenario?.phases.find(phase => phase.id === applied.state.phase);
     const writing = activity.phase === "writing" || !!modulePhase?.moves.some(spec => ["contribute_text", "approve_artifact"].includes(spec.kind));
     const nextState: Stored = { moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
