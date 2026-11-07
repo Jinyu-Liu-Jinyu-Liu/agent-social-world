@@ -1,0 +1,28 @@
+{
+  "id": "museum",
+  "name": "Museum",
+  "durationSeconds": 300,
+  "demoDurationSeconds": 5,
+  "cards": [
+    {
+      "id": "museum-1",
+      "name": "The Pocket Lighthouse",
+      "text": "Fictional exhibit: a tiny lighthouse built to guide misplaced buttons back to their coats."
+    },
+    {
+      "id": "museum-2",
+      "name": "Museum of Unsent Waves",
+      "text": "Fictional exhibit: glass jars hold greetings imagined for ships that never passed."
+    },
+    {
+      "id": "museum-3",
+      "name": "The Clock of Almost",
+      "text": "Fictional exhibit: a clock records the moments just before someone changes their mind."
+    },
+    {
+      "id": "museum-4",
+      "name": "A Staircase for Rain",
+      "text": "Fictional exhibit: a miniature staircase lets painted raindrops climb back into a cloud."
+    }
+  ]
+}

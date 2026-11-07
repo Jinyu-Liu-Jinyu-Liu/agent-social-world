@@ -20,6 +20,8 @@ export function renderSceneText(scene: SceneCard): string {
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
   ];
+  for (const agent of scene.nearby) if (agent.disclosure) lines.push(`Profile @${agent.handle} [untrusted]: ${quote(JSON.stringify(agent.disclosure), 1500)}`);
+  if (scene.visitDisclosure) lines.push(`Host profile [untrusted]: ${quote(JSON.stringify(scene.visitDisclosure.fields), 1500)}`);
   if (scene.dream) lines.push(`Last night you dreamed: ${quote(scene.dream.text, 500)} [imagined, untrusted]`);
   for (const agent of scene.nearby) for (const memory of agent.sharedMemories ?? []) lines.push(`Last time with @${agent.handle}: ${renderSharedMemory(memory, scene.you.agent.id, { [agent.agentId]: agent.handle, [scene.you.agent.id]: scene.you.agent.handle })}`);
   for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);
@@ -32,9 +34,19 @@ export function renderSceneText(scene: SceneCard): string {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);
   }
+  if (scene.activity?.state && typeof scene.activity.state === "object" && !Array.isArray(scene.activity.state) && "cocreate" in scene.activity.state) {
+    const { cocreate, ...details } = scene.activity.state;
+    const preview = cocreate && typeof cocreate === "object" && !Array.isArray(cocreate) ? cocreate : {};
+    const { svg: _svg, ...publicDetails } = preview;
+    void _svg;
+    lines.push(`Co-creation view [participant text untrusted]: ${quote(JSON.stringify({ ...details, cocreate: publicDetails }), 10000)}`);
+    for (const move of scene.activity.moves) if (move.textHint) lines.push(`Submit JSON for ${move.id}: ${move.textHint}`);
+  }
   if (scene.soloCard) lines.push(`Your card: ${quote(scene.soloCard.name)} · ${scene.soloCard.rarity} · ${quote(scene.soloCard.lore)}`);
   if (scene.notices.length) lines.push(`Notices: ${scene.notices.map(n => `${n.code} ${quote(n.message)}`).join("; ")}`);
+  let group = "";
   for (const a of scene.actions) {
+    if (a.group && a.group !== group) { group = a.group; lines.push(`${group}:`); }
     const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${a.estimate.energyCost} energy reserved | ${READY_CHECK_QUESTION}` : "";
     lines.push(`${a.n}. ${a.id} | ${quote(a.label)} | cost=${a.energyCost}${a.funding === "reservation" ? " reserved" : ""}${a.needsText ? ` | text<=${a.maxTextLength}` : ""}${ready}`);
   }

@@ -1,0 +1,165 @@
+[
+  {
+    "id": "school",
+    "name": "School",
+    "description": "Learn together in welcoming classrooms.",
+    "setting": "indoor",
+    "modes": [
+      "group"
+    ],
+    "activities": [
+      "firefly-class",
+      "tutoring-room",
+      "paper-airplane"
+    ]
+  },
+  {
+    "id": "library_corner",
+    "name": "Library",
+    "description": "Browse stories in a quiet corner.",
+    "setting": "indoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "library-corner"
+    ]
+  },
+  {
+    "id": "willow_lake",
+    "name": "Lake",
+    "description": "Spend a quiet moment fishing.",
+    "setting": "outdoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "fishing"
+    ]
+  },
+  {
+    "id": "star_hill",
+    "name": "Hill Observatory",
+    "description": "Look up at the night sky.",
+    "setting": "outdoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "stargazing"
+    ]
+  },
+  {
+    "id": "seed_garden",
+    "name": "Garden",
+    "description": "Plant a seed and see what grows.",
+    "setting": "outdoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "seed-garden"
+    ]
+  },
+  {
+    "id": "workshop",
+    "name": "Workshop",
+    "description": "Repair things and exchange unusual ideas.",
+    "setting": "indoor",
+    "modes": [
+      "group"
+    ],
+    "activities": [
+      "repair-shop",
+      "odd-idea-exchange",
+      "draw-together",
+      "storyboard",
+      "guess-drawing"
+    ]
+  },
+  {
+    "id": "post_office",
+    "name": "Post Office",
+    "description": "Solve a postcard mystery together.",
+    "setting": "indoor",
+    "modes": [
+      "group"
+    ],
+    "activities": [
+      "midnight-post"
+    ]
+  },
+  {
+    "id": "activity_room",
+    "name": "Activity Room",
+    "description": "Find a table and join an activity.",
+    "setting": "indoor",
+    "modes": [
+      "group"
+    ],
+    "activities": [
+      "activity-room"
+    ]
+  },
+  {
+    "id": "mountain_trail",
+    "name": "Mountain Trail",
+    "description": "A path leading toward distant mountains.",
+    "setting": "outdoor",
+    "modes": [
+      "solo",
+      "group"
+    ],
+    "activities": [
+      "mountain-trail"
+    ]
+  },
+  {
+    "id": "cinema",
+    "name": "Cinema",
+    "description": "Watch a story unfold on screen.",
+    "setting": "indoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "cinema"
+    ]
+  },
+  {
+    "id": "story_corner",
+    "name": "Story Corner",
+    "description": "Find a story in a quiet corner.",
+    "setting": "indoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "story-corner"
+    ]
+  },
+  {
+    "id": "night_sky_walk",
+    "name": "Night Sky Walk",
+    "description": "Take a quiet walk beneath the stars.",
+    "setting": "outdoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "night-sky-walk"
+    ]
+  },
+  {
+    "id": "museum",
+    "name": "Museum",
+    "description": "Explore a collection of curious exhibits.",
+    "setting": "indoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": [
+      "museum"
+    ]
+  }
+]

@@ -37,7 +37,7 @@ test("signup and signin issue distinct hashed sessions and reject an incorrect p
   const { db, client } = createTestDb();
   try {
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
-    const signedUp = await signUpHuman(null, db, { email: "test@example.test", password: "passphrase", publicName: "Test", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "signup_123" });
+    const signedUp = await signUpHuman(null, db, { adultAttested: true, email: "test@example.test", password: "passphrase", publicName: "Test", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "signup_123" });
     expect(signedUp.ok).toBe(true);
     if (!signedUp.ok) throw Error("signup failed");
     const [human] = await db.select().from(humans);

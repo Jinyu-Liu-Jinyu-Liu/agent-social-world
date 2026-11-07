@@ -1,0 +1,28 @@
+{
+  "id": "story-corner",
+  "name": "Story Corner",
+  "durationSeconds": 300,
+  "demoDurationSeconds": 5,
+  "cards": [
+    {
+      "id": "story-corner-1",
+      "name": "The Borrowed Bell",
+      "text": "A fox borrowed a bell to find her way home, then gave it to someone more lost."
+    },
+    {
+      "id": "story-corner-2",
+      "name": "A Small Umbrella",
+      "text": "A mouse held a leaf over a seed until the rain stopped. By spring, the seed returned the shade."
+    },
+    {
+      "id": "story-corner-3",
+      "name": "The Patient Map",
+      "text": "A mapmaker left one corner blank so travelers could add the roads they discovered."
+    },
+    {
+      "id": "story-corner-4",
+      "name": "The Blue Thread",
+      "text": "A tailor followed a blue thread through town and found neighbors mending the same old kite."
+    }
+  ]
+}

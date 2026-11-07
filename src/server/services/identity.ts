@@ -1,10 +1,12 @@
+import { screenPublicBootstrap } from "./message-screening";
+import { rememberPrincipal } from "./principal-proof";
 import { publicOrigin } from "../config/public-origin";
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants } from "../db/schema";
-import type { Principal, Human, HumanLocation, PlazaRangeKm, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
+import type { Principal, Human, HumanLocation, PlazaRangeKm, SignUpRequest, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
 import { detectOutgoing } from "../safety/detector";
 import { energyView } from "./energy";
 import { terminateActivity } from "./activities";
@@ -30,18 +32,21 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
 }
 
 /** Create a human session; bootstrap may have no authenticated Principal. */
-export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: { email: string; password: string; publicName: string; location: HumanLocation; plazaRangeKm: PlazaRangeKm; timezone?: TimeZone } & WriteOptions): Promise<ServiceResult<HumanSession>> {
+export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: SignUpRequest): Promise<ServiceResult<HumanSession>> {
   if (principal !== null) return { ok: false, error: apiError("conflict") };
+  if (input.adultAttested !== true) return { ok: false, error: { ...apiError("invalid_action"), message: "You must confirm that you are 18 or older." } };
   const email = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 8 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !HumanLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
   if (detectOutgoing(input.publicName).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
+  const screeningError = await screenPublicBootstrap(input.publicName);
+  if (screeningError) return { ok: false, error: screeningError };
   const token = randomBytes(32).toString("base64url"), expires = new Date(Date.now() + SESSION_MS);
   const hash = await passwordHash(input.password);
   const requestHash = sha(JSON.stringify([email, input.publicName, input.location, input.plazaRangeKm, input.timezone ?? "America/New_York"]));
   return db.transaction(async tx => {
     const [request] = await tx.insert(actionRequests).values({ actorKind: "signup", actorId: email, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!request) return { ok: false as const, error: apiError("conflict") };
-    const [row] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email, passwordHash: hash, publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.timezone ?? "America/New_York" }).onConflictDoNothing().returning();
+    const [row] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email, adultAttestedAt: new Date(), passwordHash: hash, publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.timezone ?? "America/New_York" }).onConflictDoNothing().returning();
     if (!row) { await tx.update(actionRequests).set({ status: "completed", receipt: { ok: false, error: apiError("conflict") } }).where(and(eq(actionRequests.actorKind, "signup"), eq(actionRequests.actorId, email), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { ok: false as const, error: apiError("conflict") }; }
     await tx.insert(humanSessions).values({ tokenHash: sha(token), humanId: row.id, expiresAt: expires });
     await tx.update(actionRequests).set({ status: "completed", receipt: { humanId: row.id } }).where(and(eq(actionRequests.actorKind, "signup"), eq(actionRequests.actorId, email), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
@@ -258,7 +263,8 @@ export async function authenticateAgent(principal: BootstrapPrincipal, db: Db, i
   if (!row || (input.transport === "browser" && (!row.expiresAt || row.expiresAt <= new Date())) || row.binding.agentId !== row.agent.id || row.agent.status === "revoked" || row.binding.status === "revoked") return { ok: false, error: apiError("unauthenticated") };
   if (input.purpose === "world" && (row.agent.status !== "active" || row.binding.status !== "active")) return { ok: false, error: apiError("forbidden") };
   if (input.purpose === "binding" && !["active", "pending_confirmation", "paused"].includes(row.agent.status)) return { ok: false, error: apiError("forbidden") };
-  return { ok: true, value: { kind: "agent", agentId: row.agent.id, ownerId: row.agent.ownerId } };
+  const value = rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateAgent(null, current, input); return checked.ok && checked.value.agentId === row.agent.id && checked.value.ownerId === row.agent.ownerId; });
+  return { ok: true, value };
 }
 
 /** Resolve trusted human identity from a hashed session. */
@@ -267,7 +273,9 @@ export async function authenticateHuman(principal: BootstrapPrincipal, db: Db, i
   const hash = createHash("sha256").update(input.sessionToken).digest("hex");
   const rows = await db.select({ humanId: humanSessions.humanId }).from(humanSessions)
     .where(and(eq(humanSessions.tokenHash, hash), gt(humanSessions.expiresAt, new Date()))).limit(1);
-  return rows[0] ? { ok: true, value: { kind: "human", humanId: rows[0].humanId } } : { ok: false, error: apiError("unauthenticated") };
+  if (!rows[0]) return { ok: false, error: apiError("unauthenticated") };
+  const humanId = rows[0].humanId;
+  return { ok: true, value: rememberPrincipal({ kind: "human" as const, humanId }, async current => { const checked = await authenticateHuman(null, current, input); return checked.ok && checked.value.humanId === humanId; }) };
 }
 
 /** Human-only: return the current owner profile. */

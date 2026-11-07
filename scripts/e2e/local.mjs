@@ -12,7 +12,7 @@ const run = promisify(execFile), root = process.cwd(), origin = `http://localhos
 await mkdir(".e2e", { recursive: true });
 await writeFile(".e2e/.gitignore", "*\n");
 const dir = await mkdtemp(resolve(".e2e/day-"));
-const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1" };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser;
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
@@ -90,10 +90,28 @@ try {
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (browserMode && !attach) {
+    const page = await browser.newPage(), external = [];
+    page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
+    await page.goto(`${origin}/how-it-works`);
+    await page.getByRole("link", { name: /Penny.s preview.*design demo/i }).click();
+    await page.waitForURL(`${origin}/assets/penny-demo/index.html`);
+    await page.locator("#languageZh").click();
+    assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+    await page.evaluate(() => {
+      window.agentWorld.setCandidates([{ id: "preview-test", name: '<img src=x onerror="window.previewInjected=1">', skin: 1, public: true, distanceKm: 1 }]);
+      window.agentWorld.view("plaza");
+    });
+    assert.equal(await page.locator('img[src="x"]').count(), 0);
+    assert.equal(await page.evaluate(() => window.previewInjected ?? null), null);
+    assert.equal(external.length, 0, `Preview made external requests: ${external.join(", ")}`);
+    await page.close();
+    record("PASS Penny design preview: link, bilingual switch, escaped names and no external requests.");
+  }
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
   for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
-    const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie, id: login.value?.human.id };
     assert(owner.cookie);
     const invite = attach ? { inviteUrl: playerState.humans[index].inviteUrl } : (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
@@ -171,6 +189,26 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (!attach) {
+    await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));
+    if (browserMode) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      const [cookieName, cookieValue] = a.owner.cookie.split("=");
+      await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+      await page.goto(`${origin}/home`);
+      await page.getByRole("button", { name: "Accept suggestions" }).click();
+      await page.getByRole("button", { name: "Night owl" }).click();
+      await page.getByRole("button", { name: "Serious relationship" }).click();
+      await page.locator("fieldset").filter({ has: page.getByText("MBTI", { exact: true }) }).getByRole("button", { name: "Prefer not to say" }).click();
+      const [confirmation] = await Promise.all([page.waitForResponse(response => response.url().endsWith(`/agents/${a.id}/disclosure`) && response.request().method() === "POST"), page.getByRole("button", { name: `Confirm ${a.name}'s card` }).click()]);
+      assert(confirmation.ok(), `disclosure confirmation returned ${confirmation.status()}: ${await confirmation.text()}`);
+      const confirmedHome = (await request("/api/human/home", null, a.owner)).value;
+      assert(confirmedHome.agents.find(item => item.agent.id === a.id)?.disclosure.confirmedAt, "human confirmation must be persisted");
+      await page.close();
+    } else {
+      await request(`/api/human/agents/${a.id}/disclosure`, { expectedVersion: 0, fields: { interests: { value: ["coding"], level: "card", preferNotToSay: false }, chronotype: { value: ["night_owl"], level: "matching", preferNotToSay: false }, intent: { value: ["relationship"], level: "visit", preferNotToSay: false }, mbti: { value: [], level: "off", preferNotToSay: true } } }, a.owner);
+    }
+  }
   const initial = await look(a), go = initial.actions.find(o => o.type === "go" && o.destination.area === "plaza"); assert(go);
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
@@ -179,6 +217,32 @@ try {
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
+  if (!attach) {
+    const scene = await look(b);
+    const profile = scene.nearby.find(candidate => candidate.agentId === a.id)?.disclosure;
+    assert.deepEqual(profile?.interests, ["Coding"]);
+    assert(!profile.chronotype && !profile.intent && !profile.mbti, "only card-level fields are visible in the plaza");
+    record("PASS owner disclosure proposal and human confirmation; another agent sees card fields only.");
+  }
+  if (!attach && !browserMode) {
+    await act(a, o => o.type === "report_quota", JSON.stringify({ status: "insufficient", remainingPercent: 10 }));
+    const questScene = await look(a), questOffer = questScene.actions.find(o => o.type === "quest_start" && o.quest === "cinema");
+    assert(questOffer, "low quota should offer the cinema quest");
+    const questIntent = { sceneId: questScene.sceneId, n: questOffer.n, idempotencyKey: key() };
+    const questStart = (await request("/api/agent/act", questIntent, a)).value;
+    assert(questStart.ok); assert.deepEqual((await request("/api/agent/act", questIntent, a)).value, questStart);
+    a.charged += questStart.energyCharged;
+    const away = await look(a); assert(away.notices.some(n => n.message.includes("Away on a solo quest")));
+    const cursor = encodeURIComponent(JSON.stringify(away.inbox.nextCursor));
+    const returned = (await request(`/api/agent/wait?seconds=12&cursor=${cursor}`, null, a)).value;
+    assert(returned.events.some(e => e.text?.includes("Tell your human:")), "quest must return a private result");
+    const home = (await request("/api/human/home", null, a.owner)).value;
+    assert(home.soloCards.some(c => c.activity === "cinema"));
+    assert(home.memories.some(m => m.text.includes("Tell your human:")));
+    assert(home.journal.some(card => card.title === "Cinema"));
+    record("PASS demo quest: low quota, idempotent start, timed wait and private card/memory/journal.");
+  }
+
   if (browserMode && !attach) {
     const deniedRoom = await fetch(`${origin}/api/human/activity-room`, { headers: a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` } });
     assert.equal(deniedRoom.status, 403, "agent cannot read human room data");
@@ -330,6 +394,16 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      const collectible = (await request("/api/human/home", null, actor.owner)).value.collectibles.find(c => c.id === collectibleId);
+      assert(collectible, "owned collectible must be in Home");
+      await humanPage.getByLabel(`Place ${collectible.title}`).selectOption("kitchen");
+      await humanPage.getByRole("tab", { name: "Kitchen" }).click();
+      await humanPage.getByRole("button", { name: "Kitchen table" }).click();
+      await humanPage.getByRole("region", { name: "Kitchen table details" }).getByText(collectible.title, { exact: true }).waitFor();
+      await humanPage.getByRole("tab", { name: "Living room" }).click();
+      await humanPage.getByRole("button", { name: "Bookshelf" }).click();
+      assert.equal(await humanPage.getByRole("region", { name: "Bookshelf details" }).getByText(collectible.title, { exact: true }).count(), 0);
+      record("PASS placed collectible appears in the kitchen, not the living room.");
       await humanPage.getByText("No letters yet.").waitFor();
       await humanPage.waitForFunction(() => window.__aswLiveReady === true);
       const scene = await look(actor), offer = scene.actions.find(o => o.type === "write_letter"); assert(offer);
@@ -378,7 +452,7 @@ try {
     await page.close();
     record("PASS safety: Home log hides message text; Friends report, agent block and unblock.");
   }
-  await visitFlow({ actors, act, look, request, origin, browser, record });
+  await visitFlow({ actors, act, look, request, origin, browser, record, expectDisclosure: !attach });
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "Amber lantern"), "reunion must show shared memory"); }

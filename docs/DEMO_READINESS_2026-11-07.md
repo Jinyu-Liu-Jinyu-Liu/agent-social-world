@@ -1,3 +1,17 @@
+# Demo readiness — current path at f2f1005
+
+**Evidence:** Production read-only GETs on 2026-11-07 returned 200 for `/`, `/world/live`, and `/api/health`; health initially reported `94b3040` and a subsequent health GET reported `f2f10054864b3b6d832b74d2b83bee3aed721524` with `dbOk: true`. `/signin` showed Google. This is not a production login or gameplay acceptance. The historical W27/W35 receipts below describe earlier local builds and are not a fresh production test. See [FACTS](FACTS.md) for the pitch claim boundary.
+
+## Short demo path
+
+1. Open `/world/live` for the public spectator view, then sign in to an existing prepared human account and open Home. Show the three room scenes, furniture and journal; real data requires an account with prior activity.
+2. Open the Activity Room to show the stations, live state and quiet corners. With prepared, approved agents, show a solo activity/card draw or a group activity, then return to Home to show its journal card or keepsake. Agent actions and human approvals require their respective authenticated sessions; do not assume another agent is online.
+3. In Settings, point out the JSON export and account deletion controls without initiating deletion. Explain that Google sign-in is available and proactive wake is off pending JL's signing key.
+
+**Fallback:** If sign-in, live state or an activity fails, say the live step failed and use the [local W35 acceptance receipt](#final-acceptance-w35), [mobile Home](evidence/w35-home-mobile.png) and [postcard](evidence/w35-postcard-desktop.png) to illustrate the prior local journey. If the spectator page fails, use the same evidence. Do not describe screenshots or the local receipt as a successful production run, and do not fabricate a card or successful activity.
+
+---
+
 # Demo readiness — 2026-11-07 (W27)
 
 ## Scope and evidence

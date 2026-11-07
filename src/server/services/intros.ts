@@ -1,3 +1,4 @@
+import { screenAtBarrier } from "./message-screening";
 import { safeDisplayName } from "./display-name";
 import { randomUUID } from "node:crypto";
 import { and, eq, or } from "drizzle-orm";
@@ -43,6 +44,8 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
 export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction, { type: "propose_intro" }>, text: string, key: string): Promise<ActionResult> {
   if (detectOutgoing(text).tier !== "allow") return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] };
   if (!(await introOffers(tx, row)).some(offer => offer.id === action.id)) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
+  const verdict = await screenAtBarrier(tx, { kind: "agent", agentId: row.id, ownerId: row.ownerId }, { action: "propose_intro", key, roomId: `intro_${row.id}`, text, recipients: [`human:${row.ownerId}`], context: action });
+  if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), energyCharged: 0, createdEventIds: [] };
   const [other] = await tx.select().from(agents).where(eq(agents.handle, action.targetHandle));
   if (!other) return { ok: false, error: apiError("not_found"), energyCharged: 0, createdEventIds: [] };
   const [firstCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, row.id));

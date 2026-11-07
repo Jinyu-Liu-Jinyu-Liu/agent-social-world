@@ -1,0 +1,577 @@
+{
+  "at": "2026-11-07T22:07:22.744Z",
+  "total": 114,
+  "passed": 114,
+  "results": [
+    {
+      "suite": "world",
+      "name": "观察房间不改变 Agent 所在位置",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "九皮肤保持身份和经历",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "路径绕开喷泉，且每步都在可行走区域",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "点击障碍附近自动寻找合法落脚点",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "所有房间的物件均可达",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "远处不可隔空聊天，接近后才可交谈",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "同 ID 重试不重复发言",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "过滤后目标不可继续交谈",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "途中新命令取消旧路线，不卡住",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "新路线接管旧路线并最终停下",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "交谈途中目标消失时结束",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "只有明确获准的结果可生成来信",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "已读后的归来开场接着讲，来源一致",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "没有结果或未知状态不编造收获",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "邀请需要用户批准，暂缓和拒绝不入场",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "存档保留皮肤、信件、邀请，排除精确位置与远端候选",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "无效导入不会破坏当前存档",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "定位半径含边界，隐藏条目不出现",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "示例经纬度距离可计算，地理位置不作为视觉坐标",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "晨午昏夜与午夜，时间变化不改变 presence",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "太阳高度区分当地正午与午夜，包括极地",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "增量事件无重复，来源可区分",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "聊天适配器失败后恢复状态且不生成经历",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "候选刷新不把已批准来宾传送回广场，撤回可见时消失",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "重置清除进度与位置",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "旧卫生间指令和 v1 存档迁移到杂物间",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "拿起和放回不标已读，只有 read_letter 标记",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "花朵只掉一朵，收藏不重复，且不伪造社交事件",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "礼物关联真实输入事件并随存档恢复",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "本地日常可打哈欠、睡觉、观察、走动和跨房间",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "明确命令、聊天或远端适配时，日常不会抢控制",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "外出和未知时不运行在家日常",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "呼唤可以继续睡，也可以醒来走到当前房间",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "忙碌时呼唤不打断，外出时不会被传送回家",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "跨房间移动有离开与进入事件，观察镜头不随动",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "无效时间不会制造无法归档的回忆",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "外部 Agent 接管后本地日常不再擅自移动，存档保留模式",
+      "status": "passed"
+    },
+    {
+      "suite": "world",
+      "name": "外部呼唤等待真实回应，不用本地随机移动冒充决策",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "普通鼠标、键盘和用户来源不能操作广场，Agent 指令仍可用",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "隐藏开发代操必须显式开启",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "本地接受出门后按阶段交换并自主归家，共用来源记录",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "仅浏览简历也能带回公开信息，不产生礼物或朋友关系",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "预算不足提前归家，不启动交换",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "额度耗尽可以无模型调用归家并拦截新的外出",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "交换途中耗尽，迟到结果不能生成成功信件",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "活动中耗尽只回家，不补写结局或奖励",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "归家途中耗尽共用同一个任务，不重复归家记录",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "耗尽后未知 presence 保持未知，连接恢复才继续回家",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "真实预算必须有有效期和 revision，旧更新不会回滚",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "未知预算不启动新社交任务",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "真实出门接受回应不冒充位置移动，未接 exchange 不模拟成功",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "目标忙碌或退出时不能交换成功",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "刷新中断的交换不重放，日预算、记录和作息不重抽",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "交换完成去重跨刷新保留，不重复扣额和生成信件",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "正常与晚归安排在正确区间，刷新保持安排",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "作息到点收尾归家，不启动下一次交换",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "每日演示预算重置保留经历，不自动出门",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "没有活动适配器只返回未选定，不制造结局",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "猫头鹰长距离飞行与短距离小步行走，落地后高度为零",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "归家时没有新结果，不拿旧经历冒充本次收获",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "真实适配器接入后，演示预算不能冒充真实余额",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "真实交换使用获准来源，不自行推算或扣除真实 token",
+      "status": "passed"
+    },
+    {
+      "suite": "excursions",
+      "name": "未完成活动不会创建纪念物或来访邀请",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "本地广场历史状态没有行程时自动恢复，不再永久站着",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "真实/外部控制的广场不被本地恢复抢占",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "没有行程也能从本地广场呼唤回家",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "闲逛时回家邀请不随机拒绝",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "聊完这句的回应会实际排队归家，且不重复交换",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "排队呼唤有等待上限，刷新后仍能继续回家",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "监管接口不改变 Agent 控制模式、不消耗模型额度",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "未接监管时只保存本地，刷新不谎称提交成功",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "连接监管后用户选择仅保存，不会发送",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "只有监管返回接收凭据，才显示已接收",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "连续点击同 ID 只发送一次，刷新后收到的凭据仍去重",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "接口失败保留未确认，可用相同编号显式重试",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "没有监管凭据的假成功回应不能显示已收到",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "提交中刷新改为未确认，不自动重发",
+      "status": "passed"
+    },
+    {
+      "suite": "recall-report",
+      "name": "举报输入校验，同编号换内容被拒绝",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "九皮肤在全部四个座位的接触点统一，不再漂浮",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "椅子、沙发与长椅均经过完整上/下动作",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "坐稳重复操作不会重复上跳",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "同一座位有人时不能叠坐",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "上跳中改目标，先安全落座再下地，不停在半空",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "下家具后才走向出口，召回不会把动物拖穿沙发",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "中途刷新恢复稳定支撑或合法落点",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "旧的无效悬浮坐姿迁移到地面",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "来宾走近后落座，已有占座时选择另一张椅子",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "公开候选更新不冻结正在落座的来宾",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "减少动态也保留正确座位锚点和落点",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "地图、入口和 observe 只有同一份三个地点目录",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "人类查看地点不移动 Agent，普通鼠标不能派遣",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "单人阅读可通过一次命令完成，有正文、来源、虚构标识",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "同访问 ID 重试/刷新不重复奖励、结果或扣额",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "夜间观星开放，白天拒绝但保留钓鱼入口",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "额度较少只选择负担得起的单人活动",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "合作回放明确示例并关联共同成果，不冒充真实引擎",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "没有伙伴就等待，不生成协作结局",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "真实活动未接接口保持等待，不拿预制结果顶替",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "真实活动适配器收到地点并保留真实来源",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "活动途中耗尽额度，回家且没有完成奖励",
+      "status": "passed"
+    },
+    {
+      "suite": "physics-destinations",
+      "name": "刷新不重放正在阅读的活动",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "Every skin changes dining chairs through the front aisle, clear of the pedestal",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "Sofa departures turn toward a separate forward landing before jumping",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "Thoughtful paper seeds once, saves to the drawer and stays saved on refresh",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "Sample answers explain relevance and provenance without social rewards or purchases",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "Real finds without a live answering adapter stay unavailable, never use sample answers",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "Live find answers require a valid budget and retain the provider source",
+      "status": "passed"
+    },
+    {
+      "suite": "v6",
+      "name": "English covers the UI corpus and sample stories without rewriting unknown provider text or IDs",
+      "status": "passed"
+    },
+    {
+      "suite": "v7",
+      "name": "Looking and yawning keep all nine skins facing the same way at rest",
+      "status": "passed"
+    },
+    {
+      "suite": "v7",
+      "name": "Yawn animation stays on the image and never overrides the facing wrapper transform",
+      "status": "passed"
+    },
+    {
+      "suite": "v7",
+      "name": "Every generated demo letter and home opening has a complete English version before truncation",
+      "status": "passed"
+    },
+    {
+      "suite": "v7",
+      "name": "Seeded letter snippets translate the full sentence instead of a Chinese prefix",
+      "status": "passed"
+    },
+    {
+      "suite": "v7",
+      "name": "Both display languages use their own labels, dates and prose while canonical provider text stays intact",
+      "status": "passed"
+    },
+    {
+      "suite": "v7",
+      "name": "Archive preview carries the full raw content and locale-aware dates update without changing saved text",
+      "status": "passed"
+    }
+  ]
+}

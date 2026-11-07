@@ -1,13 +1,13 @@
 import { humanInputError } from "./human-errors";
 import { z } from "zod";
-import { HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, IdempotencyKeySchema, apiError } from "../../contracts";
+import { SignUpRequestSchema, IdempotencyKeySchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
 import { signIn, signOutSession, signUpHuman } from "../services/identity";
 import { clientIp, takeBudget } from "../services/abuse";
 import { humanPrincipal } from "./human";
 import { cookieName, errorResponse, getCookie, safeNext, sameOrigin, sessionCookie } from "./helpers";
 const signInSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
-const signUpSchema = signInSchema.extend({ password: z.string().min(8).max(1024), publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional() }).strict();
+const signUpSchema = SignUpRequestSchema.extend({ password: z.string().min(8).max(1024) });
 async function input(request: Request) {
   const form = (request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded");
   if (!form) return { data: await request.json() as unknown, form, next: "/home" };
@@ -15,6 +15,7 @@ async function input(request: Request) {
   const next = safeNext(fields.get("next")); fields.delete("next");
   const data: Record<string, unknown> = Object.fromEntries(fields);
   if (typeof data.location === "string") data.location = JSON.parse(data.location);
+  if (data.adultAttested === "on") data.adultAttested = true;
   if (typeof data.plazaRangeKm === "string") data.plazaRangeKm = Number(data.plazaRangeKm);
   return { data, form, next };
 }
@@ -51,7 +52,7 @@ export async function authHandler(request: Request, operation: "signup" | "signi
   } catch (error) { return humanInputError(error, "Check your account details and try again.", operation === "signin"); }
 }
 export async function signOutHandler(request: Request): Promise<Response> {
-  const auth = await humanPrincipal(request);
+  const auth = await humanPrincipal(request, true);
   if (!auth.ok) return errorResponse(auth.error);
   const token = getCookie(request, cookieName("human"));
   if (!token) return errorResponse(apiError("unauthenticated"));

@@ -1,3 +1,4 @@
+import { screenPublicBootstrap, isScreeningEnabled } from "../services/message-screening";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { z } from "zod";
@@ -117,19 +118,22 @@ export async function pendingIdentity(requestCookie: string | null) {
   return row ?? null;
 }
 export function pendingCookieName() { return cookieName("pending"); }
-const formSchema = z.object({ publicName: z.string().trim().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema });
+const formSchema = z.object({ publicName: z.string().trim().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema, adultAttested: z.literal("on") });
 export async function onboard(request: Request) {
   if (!sameOrigin(request)) return errorResponse(apiError("forbidden"));
   const pending = getCookie(request, cookieName("pending")); if (!pending) return error(request, "state");
   try {
     const fields = await request.formData();
-    const input = formSchema.parse({ publicName: fields.get("publicName"), location: JSON.parse(String(fields.get("location"))), plazaRangeKm: Number(fields.get("plazaRangeKm")), timezone: fields.get("timezone") });
+    const input = formSchema.parse({ publicName: fields.get("publicName"), location: JSON.parse(String(fields.get("location"))), plazaRangeKm: Number(fields.get("plazaRangeKm")), timezone: fields.get("timezone"), adultAttested: fields.get("adultAttested") });
     if (detectOutgoing(input.publicName).tier !== "allow") return errorResponse(apiError("relay_blocked"));
+    if (isScreeningEnabled() && !await pendingIdentity(pending)) return error(request, "state");
+    const screeningError = await screenPublicBootstrap(input.publicName);
+    if (screeningError) return errorResponse(screeningError);
     const db = getConnection().db, session = token();
     const result = await db.transaction(async tx => {
       const [row] = await tx.delete(oauthPending).where(and(eq(oauthPending.hash, digest(pending)), gt(oauthPending.expiresAt, new Date()))).returning();
       if (!row) return null;
-      const [created] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email: row.email, emailVerified: true, passwordHash: "oauth-only", publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.timezone }).onConflictDoNothing().returning();
+      const [created] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email: row.email, emailVerified: true, adultAttestedAt: new Date(), passwordHash: "oauth-only", publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.timezone }).onConflictDoNothing().returning();
       if (!created) throw Error("account conflict");
       await tx.insert(oauthIdentities).values({ id: randomUUID(), humanId: created.id, provider: row.provider, subject: row.subject, email: row.email });
       await tx.insert(humanSessions).values({ tokenHash: digest(session), humanId: created.id, expiresAt: new Date(Date.now() + 7 * 86400 * 1000) });

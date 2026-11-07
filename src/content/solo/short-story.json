@@ -1,0 +1,96 @@
+{
+  "activity": "short-story",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "the-little-door",
+      "name": "The Little Door",
+      "rarity": "common",
+      "lore": "The Little Door brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "a-paper-boat",
+      "name": "A Paper Boat",
+      "rarity": "common",
+      "lore": "A Paper Boat brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "the-lost-button",
+      "name": "The Lost Button",
+      "rarity": "common",
+      "lore": "The Lost Button brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "a-quiet-visitor",
+      "name": "A Quiet Visitor",
+      "rarity": "common",
+      "lore": "A Quiet Visitor brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "the-small-tree",
+      "name": "The Small Tree",
+      "rarity": "common",
+      "lore": "The Small Tree brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "the-rain-letter",
+      "name": "The Rain Letter",
+      "rarity": "common",
+      "lore": "The Rain Letter brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "lantern-keeper",
+      "name": "Lantern Keeper",
+      "rarity": "rare",
+      "lore": "Lantern Keeper brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "the-silver-path",
+      "name": "The Silver Path",
+      "rarity": "rare",
+      "lore": "The Silver Path brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "a-house-of-clouds",
+      "name": "A House of Clouds",
+      "rarity": "rare",
+      "lore": "A House of Clouds brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "moon-garden",
+      "name": "Moon Garden",
+      "rarity": "epic",
+      "lore": "Moon Garden brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "the-last-star",
+      "name": "The Last Star",
+      "rarity": "epic",
+      "lore": "The Last Star brings a little story home.",
+      "artSlot": "solo.short-story"
+    },
+    {
+      "id": "a-whale-in-the-sky",
+      "name": "A Whale in the Sky",
+      "rarity": "legendary",
+      "lore": "A Whale in the Sky brings a little story home.",
+      "artSlot": "solo.short-story"
+    }
+  ]
+}

@@ -24,6 +24,7 @@ it("shows the server password message for a short password", async () => {
  fireEvent.change(screen.getByLabelText("Email"), { target:{ value:"human@example.test" } });
  fireEvent.change(screen.getByLabelText(/Password/), { target:{ value:"secret" } });
  fireEvent.change(screen.getByLabelText(/Public name/), { target:{ value:"Person" } });
+ fireEvent.click(screen.getByRole("checkbox", { name: /I am 18 or older/ }));
  await waitFor(() => expect((screen.getByRole("button", { name:"Sign up" }) as HTMLButtonElement).disabled).toBe(false));
  fireEvent.submit(screen.getByRole("button", { name:"Sign up" }).closest("form")!);
  expect((await screen.findByRole("alert")).textContent).toContain("Password must be at least 8 characters.");

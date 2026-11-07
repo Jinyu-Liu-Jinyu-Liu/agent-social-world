@@ -73,6 +73,13 @@ export async function visitFlow(ctx, screenshot = false) {
   const page = await humanPage(browser, origin, a.owner);
   await approve(ctx, a, "home_visit", page);
   const visit = await room(ctx, a.owner, "home_visit");
+  if (ctx.expectDisclosure) {
+    const seen = (await ctx.look(b)).visitDisclosure;
+    assert.equal(seen?.hostAgentId, a.id);
+    assert.deepEqual(seen.fields.intent, ["Serious relationship"]);
+    assert(!seen.fields.chronotype && !seen.fields.mbti, "matching and prefer-not-to-say must stay private during a visit");
+    record("PASS approved home visit reveals visit fields to the entitled guest only.");
+  }
   const forbidden = await fetch(`${origin}/api/human/rooms/${visit.roomId}/messages`, { headers: { Cookie: b.owner.cookie } });
   assert.equal(forbidden.status, 403, "guest's human is not a visit participant");
   await act(a, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello from the host agent.");
@@ -116,7 +123,7 @@ export async function introductionFlow(ctx) {
     const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;
     for (const text of expected) assert(events.some(event => event.text === text), `missing ${text}`);
   }
-  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
+  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
   assert.equal((await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { headers: { Cookie: outsider.cookie } })).status, 403);
   await close(ctx, a.owner, first, meeting.roomId); await first?.close(); await second?.close();
   record("PASS level 2 -> introduction -> both humans approve -> four participants talk -> close; outsider gets 403.");

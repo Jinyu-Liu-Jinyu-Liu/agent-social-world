@@ -34,12 +34,12 @@ try {
   for (let i = 0; i < 120; i++) { try { const r = await fetch(`${base}/signin`); if (r.ok) { ready = true; break; } } catch {} await new Promise(ok => setTimeout(ok, 500)); }
   assert(ready, `Next did not start: ${output.slice(-1000)}`);
   const page = await (await fetch(`${base}/signin`)).text(); assert(page.includes("/api/auth/google/start")); assert(!page.includes("/api/auth/github/start"));
-  const signup = await fetch(`${base}/api/human/signup`, { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ email: "existing@example.test", password: "test-password", publicName: "Existing", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "existing_123" }) }); assert.equal(signup.status, 200); const passwordSession = cookie(signup, "asw_human"); assert(passwordSession);
+  const signup = await fetch(`${base}/api/human/signup`, { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ email: "existing@example.test", password: "test-password", publicName: "Existing", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: "existing_123" }) }); assert.equal(signup.status, 200); const passwordSession = cookie(signup, "asw_human"); assert(passwordSession);
   const initial = await start("new"), response = await callback(initial);
   assert(response.headers.get("location").endsWith("/auth/onboarding"));
   assert((await callback(initial)).headers.get("location").includes("auth_error=state"));
   const pending = cookie(response, "asw_oauth_pending"); assert(pending);
-  const form = new URLSearchParams({ publicName: "Example Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", timezone: "America/New_York" });
+  const form = new URLSearchParams({ publicName: "Example Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", adultAttested: "on", timezone: "America/New_York" });
   const create = await fetch(`${base}/api/auth/onboarding`, { method: "POST", headers: { Cookie: pending, Origin: base }, body: form, redirect: "manual" }); const providerSession = cookie(create, "asw_human"); assert(providerSession);
   const providerSettings = await (await fetch(`${base}/settings`, { headers: { Cookie: providerSession } })).text();
   assert(providerSettings.includes("/api/auth/google/connect"));

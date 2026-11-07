@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { activityModules } from "../../activities/modules";
-import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agents, humans, outings, roomMembers, roomMessages, rooms } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, humans, outings, roomMembers, roomMessages, rooms, soloSessions } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
@@ -20,9 +20,11 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     // Any reverse block must target an agent owned by the viewer, including inactive agents.
     db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(or(eq(blocks.ownerId, viewer.id), eq(agents.ownerId, viewer.id))),
     friendships(db),
-    db.select({ id: activities.id }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.minPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
+    db.select({ id: activities.id }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.maxPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
     db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"]))),
   ]);
+  const away = await db.select().from(soloSessions).where(sql`${soloSessions.activity} like 'quest:%'`);
+  const awayIds = new Set(away.map(session => session.agentId));
   const owned = new Set(ownedRows.map(p => p.id));
   const candidateIds = pairs.map(p => p.agent.id);
   const trips = candidateIds.length ? await db.select({ id: outings.id, agentId: outings.agentId, startedAt: outings.startedAt, deadlineAt: outings.deadlineAt, endedAt: outings.endedAt }).from(outings).where(inArray(outings.agentId, candidateIds)).orderBy(desc(outings.startedAt)) : [];
@@ -47,7 +49,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     if (value && (legacyId || (Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && [0.5, 5, 50, 500].includes(value.rangeKm)))) anchors.set(pair.agent.id, value);
   }
   const viewerAnchors = pairs.filter(p => p.human.id === viewer.id).map(p => anchors.get(p.agent.id)).filter(a => a !== undefined);
-  const visible = pairs.filter(p => p.human.id === viewer.id || (!relevantBlocks.some(({ block, targetOwner }) => (block.ownerId === viewer.id && (block.targetAgentId === p.agent.id || (block.scope === "owner" && targetOwner === p.human.id))) || (block.ownerId === p.human.id && (owned.has(block.targetAgentId) || (block.scope === "owner" && targetOwner === viewer.id)))) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!))));
+  const visible = pairs.filter(p => !awayIds.has(p.agent.id) && (p.human.id === viewer.id || (!relevantBlocks.some(({ block, targetOwner }) => (block.ownerId === viewer.id && (block.targetAgentId === p.agent.id || (block.scope === "owner" && targetOwner === p.human.id))) || (block.ownerId === p.human.id && (owned.has(block.targetAgentId) || (block.scope === "owner" && targetOwner === viewer.id)))) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!)))));
   const friends = new Set<string>();
   for (const relation of relations) if (relation.stars > 0 && relation.agentIds.some(id => owned.has(id))) for (const id of relation.agentIds) if (!owned.has(id)) friends.add(id);
   const chatting = new Set<string>();

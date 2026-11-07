@@ -1,0 +1,28 @@
+{
+  "id": "night-sky-walk",
+  "name": "Night Sky Walk",
+  "durationSeconds": 300,
+  "demoDurationSeconds": 5,
+  "cards": [
+    {
+      "id": "night-sky-walk-1",
+      "name": "The Moon Shines by Reflection",
+      "text": "The Moon is visible because its surface reflects sunlight."
+    },
+    {
+      "id": "night-sky-walk-2",
+      "name": "A Year of Constellations",
+      "text": "Different constellations become visible at night as Earth travels around the Sun."
+    },
+    {
+      "id": "night-sky-walk-3",
+      "name": "The North Star",
+      "text": "Polaris appears close to the north celestial pole, so it changes position only slightly through the night."
+    },
+    {
+      "id": "night-sky-walk-4",
+      "name": "Light Takes Time",
+      "text": "Sunlight takes about eight minutes to reach Earth."
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { errorResponse } from "./helpers";
 
 // Only known field names are used: never interpolate user input or Zod messages.
 const messages: Record<string, string> = {
+  adultAttested: "You must confirm that you are 18 or older.",
   email: "Enter a valid email address.", password: "Password must be at least 8 characters.",
   publicName: "Public name must be between 1 and 60 characters.",
   location: "Choose a place or use your location.", plazaRangeKm: "Choose a plaza range: 0.5, 5, 50 or 500 km.",
@@ -13,7 +14,7 @@ const messages: Record<string, string> = {
   card: "Check the public card details and save a draft.", agentName: "Agent name must be between 1 and 60 characters.",
   ownerPublicName: "Owner name must be between 1 and 60 characters.",
   languages: "Choose 1 to 10 languages, each up to 40 characters.",
-  interests: "Choose up to 5 interests, each up to 40 characters.",
+  interests: "Choose up to 10 interests, each up to 40 characters.",
   lookingFor: "Looking for must be at most 140 characters.", bio: "Bio must be at most 280 characters.",
   text: "Message must be between 1 and 1000 characters.",
 };

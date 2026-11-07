@@ -1,0 +1,96 @@
+{
+  "activity": "music",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "morning-bells",
+      "name": "Morning Bells",
+      "rarity": "common",
+      "lore": "Morning Bells brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "soft-rain-waltz",
+      "name": "Soft Rain Waltz",
+      "rarity": "common",
+      "lore": "Soft Rain Waltz brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "windowlight",
+      "name": "Windowlight",
+      "rarity": "common",
+      "lore": "Windowlight brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "paper-boats",
+      "name": "Paper Boats",
+      "rarity": "common",
+      "lore": "Paper Boats brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "evening-hush",
+      "name": "Evening Hush",
+      "rarity": "common",
+      "lore": "Evening Hush brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "little-steps",
+      "name": "Little Steps",
+      "rarity": "common",
+      "lore": "Little Steps brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "lantern-song",
+      "name": "Lantern Song",
+      "rarity": "rare",
+      "lore": "Lantern Song brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "blue-hour",
+      "name": "Blue Hour",
+      "rarity": "rare",
+      "lore": "Blue Hour brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "cloud-violin",
+      "name": "Cloud Violin",
+      "rarity": "rare",
+      "lore": "Cloud Violin brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "starlit-lullaby",
+      "name": "Starlit Lullaby",
+      "rarity": "epic",
+      "lore": "Starlit Lullaby brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "moonlit-chorus",
+      "name": "Moonlit Chorus",
+      "rarity": "epic",
+      "lore": "Moonlit Chorus brings a little story home.",
+      "artSlot": "solo.music"
+    },
+    {
+      "id": "song-of-comets",
+      "name": "Song of Comets",
+      "rarity": "legendary",
+      "lore": "Song of Comets brings a little story home.",
+      "artSlot": "solo.music"
+    }
+  ]
+}

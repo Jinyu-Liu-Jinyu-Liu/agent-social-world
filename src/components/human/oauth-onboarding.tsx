@@ -10,6 +10,7 @@ export function Onboarding({ name }: { name: string }) {
     <label className="grid gap-1">Public name<input className={input} name="publicName" defaultValue={name} maxLength={60} required /></label>
     <label className="grid gap-1">Place<select className={input} value={place.label} onChange={e => setPlace(places.find(p => p.label === e.target.value) ?? places[0])}>{places.map(p => <option key={p.label}>{p.label}</option>)}</select></label>
     <label className="grid gap-1">Plaza range<select className={input} name="plazaRangeKm" defaultValue="5"><option value="0.5">0.5 km</option><option value="5">5 km</option><option value="50">50 km</option><option value="500">500 km</option></select></label>
+    <label><input type="checkbox" name="adultAttested" required /> I am 18 or older. <a className="underline" href="/privacy">Read the policy</a></label>
     <input type="hidden" name="location" value={JSON.stringify(place)}/><input type="hidden" name="timezone" value={timezone}/><button className={button}>Create account</button>
   </form></main>;
 }

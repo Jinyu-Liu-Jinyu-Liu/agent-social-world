@@ -1,11 +1,21 @@
+import { CocreatePreviewSchema } from "../../contracts/cocreate";
 import { z } from "zod";
 import { API_ROUTES, routePath, ApiErrorSchema, ERROR_DEFAULTS, HumanSchema, HumanHomeSchema, PlazaViewSchema, SpeciesSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, PublicCardSchema, type CardUpdatePayload, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
 
-const ActivityRoomSchema = z.object({ soloActivities: z.array(z.object({ type: z.string(), title: z.string(), place: z.string(), spot: z.string(), description: z.string(), energyCost: z.number() })), keepsakes: z.array(z.object({ id: z.string(), kind: z.string() })), agents: z.array(z.object({ agentId: z.string(), handle: z.string(), species: SpeciesSchema, own: z.boolean(), x: z.number(), y: z.number() })), sessions: z.array(z.object({ id: z.string(), type: z.string(), title: z.string(), station: z.enum(["post_office", "classroom", "game_tables", "quiet_corners"]), phase: z.string(), seats: z.number(), maxSeats: z.number(), participants: z.array(z.string()) })), catalog: z.array(z.object({ type: z.string(), title: z.string(), description: z.string(), minPlayers: z.number(), maxPlayers: z.number(), estimatedMinutes: z.number(), energyCost: z.number() }).passthrough()) });
+import { DisclosureConfirmSchema } from "../../contracts/disclosure";
+
+const ActivityRoomSchema = z.object({ soloActivities: z.array(z.object({ type: z.string(), title: z.string(), place: z.string(), spot: z.string(), description: z.string(), energyCost: z.number() })), keepsakes: z.array(z.object({ id: z.string(), kind: z.string() })), agents: z.array(z.object({ agentId: z.string(), handle: z.string(), species: SpeciesSchema, own: z.boolean(), x: z.number(), y: z.number() })), sessions: z.array(z.object({ id: z.string(), type: z.string(), title: z.string(), station: z.enum(["post_office", "classroom", "game_tables", "quiet_corners"]), phase: z.string(), seats: z.number(), maxSeats: z.number(), participants: z.array(z.string()), canvas: CocreatePreviewSchema.optional() })), catalog: z.array(z.object({ type: z.string(), title: z.string(), description: z.string(), minPlayers: z.number(), maxPlayers: z.number(), estimatedMinutes: z.number(), energyCost: z.number() }).passthrough()) });
 export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
 }
 const humanMessages: Record<keyof typeof ERROR_DEFAULTS, string> = {
+  model_armor_configuration: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_authentication: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_unavailable: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_timeout: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_partial_failure: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_invalid_response: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_input: "Message safety checking did not finish. Nothing was sent.",
   unauthenticated: "Please sign in again.", forbidden: "You cannot do that with this account.",
   not_found: "We couldn't find that. Refresh and try again.", invalid_action: "Check your information and try again.",
   stale_action: "That changed in the meantime. Refresh and try again.", stale_version: "That changed in the meantime. Refresh and try again.",
@@ -48,6 +58,7 @@ export const api = {
   invite: (idempotencyKey: string) => write(API_ROUTES.human.agentInvites, AgentInviteSchema, {}, idempotencyKey),
   approveBinding: (id: string, idempotencyKey: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema, {}, idempotencyKey),
   saveCard: (id: string, input: CardUpdatePayload, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/card`, PublicCardSchema, "POST", input, idempotencyKey),
+  confirmDisclosure: (id: string, input: z.infer<typeof DisclosureConfirmSchema>, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/disclosure`, z.object({ ok: z.literal(true) }), "POST", DisclosureConfirmSchema.parse(input), idempotencyKey),
   decide: (id: string, decision: ApprovalDecision, idempotencyKey: string) => request(path(API_ROUTES.human.approvalDecision, id), OwnerApprovalItemSchema, "POST", { decision }, idempotencyKey),
   lifecycle: (id: string, action: "pause" | "resume" | "revoke", idempotencyKey: string) => write(path(action === "pause" ? API_ROUTES.human.pauseAgent : action === "resume" ? API_ROUTES.human.resumeAgent : API_ROUTES.human.revokeAgent, id), AgentSchema, {}, idempotencyKey),
   settings: (settings: { publicName?: string; location?: HumanLocation; plazaRangeKm?: PlazaRangeKm; timezone?: string; agentEnergy?: { agentId: string; settings: EnergySettings } }, idempotencyKey: string) => request(API_ROUTES.human.settings, HumanSchema, "PATCH", settings, idempotencyKey),

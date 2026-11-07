@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { humans } from "../../server/db/schema";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getConnection } from "../../server/db/client";
@@ -18,5 +20,7 @@ export async function currentHuman() {
 export async function requireHuman(path: "/home" | "/plaza" | "/activity-room" | "/settings") {
  const human = await currentHuman();
  if (!human) redirect(`/signin?next=${encodeURIComponent(path)}`);
+ const [row] = await getConnection().db.select({ adultAttestedAt: humans.adultAttestedAt }).from(humans).where(eq(humans.id, human.humanId)).limit(1);
+ if (!row?.adultAttestedAt) redirect(`/attest-adult?next=${encodeURIComponent(path)}`);
  return human;
 }

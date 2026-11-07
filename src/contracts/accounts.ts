@@ -78,7 +78,7 @@ export const PrincipalSchema = z.discriminatedUnion("kind", [z.object({ kind: z.
 export type Principal = z.infer<typeof PrincipalSchema>;
 
 /** JSON authentication requests use a cookie for the resulting session. */
-export const SignUpRequestSchema = z.object({ email: z.email(), password: z.string().min(1), publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional(), idempotencyKey: IdempotencyKeySchema }).strict();
+export const SignUpRequestSchema = z.object({ email: z.email(), password: z.string().min(1), publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional(), adultAttested: z.literal(true), idempotencyKey: IdempotencyKeySchema }).strict();
 export type SignUpRequest = z.infer<typeof SignUpRequestSchema>;
 export const SignInRequestSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
 export type SignInRequest = z.infer<typeof SignInRequestSchema>;

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, agentBindings, agentCredentials, humanSessions, humans, oauthAccessTokens, oauthCodes, oauthConsents, oauthGrants, oauthRefreshTokens } from "../db/schema";
+import { agents, agentBindings, agentCredentials, humanSessions, humans, oauthAccessTokens, oauthCodes, oauthConsents, oauthGrants, oauthRefreshTokens, oauthClients } from "../db/schema";
 import { authenticateAgent, pauseAgent, resumeAgent, revokeAgent } from "../services/identity";
 import { authenticateOAuth, authorizationInput, beginConsent, decideConsent, exchangeToken } from "./grants";
 import { parseMetadata, registerClient, resolveClient, metadataUrl, publicIPv4 } from "./clients";
@@ -24,7 +24,7 @@ let sequence = 0;
 beforeAll(async () => {
   state.db = db;
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
-  await db.insert(humans).values([{ id: owner.humanId, email: "oauth@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_other", email: "other@example.test", passwordHash: "unused", publicName: "Other", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }]);
+  await db.insert(humans).values([{ id: owner.humanId, email: "oauth@example.test", passwordHash: "unused", adultAttestedAt: new Date(), publicName: "Owner", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_other", email: "other@example.test", passwordHash: "unused", adultAttestedAt: new Date(), publicName: "Other", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }]);
   await db.insert(humanSessions).values({ tokenHash: hash(session), humanId: owner.humanId, expiresAt: new Date(Date.now() + 3600_000) });
 });
 afterAll(async () => { await connection.client.close(); vi.restoreAllMocks(); });
@@ -199,6 +199,38 @@ test("CIMD validates URL identity and metadata, caches briefly, blocks SSRF URL 
   expect(publicIPv4("8.8.8.8")).toBe(true);
 });
 
+test("Claude metadata and dynamic registration retain only supported grant types", async () => {
+  const document = {
+    client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    client_name: "Claude",
+    client_uri: "https://claude.ai",
+    redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+    grant_types: ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+  };
+  const supported = ["authorization_code", "refresh_token"];
+  const client = await resolveClient(db, document.client_id, async () => document);
+  expect(client.grantTypes).toEqual(supported);
+  expect((await db.select().from(oauthClients).where(eq(oauthClients.id, client.id)))[0].grantTypes).toEqual(supported);
+  const response = await registrationHandler(new Request(`${origin}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json", "x-real-ip": "claude-registration" }, body: JSON.stringify(document) }));
+  expect(response.status).toBe(201);
+  const registered = await response.json();
+  expect(registered.grant_types).toEqual(supported);
+  expect((await db.select().from(oauthClients).where(eq(oauthClients.id, registered.client_id)))[0].grantTypes).toEqual(supported);
+  expect((await registerClient(db, { ...document, grant_types: [...document.grant_types].reverse() })).id).toBe(registered.client_id);
+
+  const withoutCode = { ...document, grant_types: ["refresh_token", document.grant_types[2]] };
+  await expect(registerClient(db, withoutCode)).rejects.toMatchObject({ code: "invalid_client_metadata" });
+  await expect(resolveClient(db, "https://missing-grant.example/client.json", async () => ({ ...withoutCode, client_id: "https://missing-grant.example/client.json" }))).rejects.toMatchObject({ code: "invalid_client_metadata" });
+  for (const grant_types of [["authorization_code", ""], ["authorization_code", "x".repeat(2049)], Array(11).fill("authorization_code")]) {
+    expect(() => parseMetadata({ ...document, grant_types })).toThrow();
+  }
+  const token = await tokenHandler(new Request(`${origin}/oauth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "x-real-ip": "claude-token" }, body: new URLSearchParams({ grant_type: document.grant_types[2], client_id: client.id, resource }) }));
+  expect(token.status).toBe(400);
+  expect(await token.json()).toMatchObject({ error: "unsupported_grant_type", retryable: false });
+});
+
 test("CIMD requires its explicit client_name instead of using the DCR default", async () => {
   const id = "https://missing-name.example/client.json";
   await expect(resolveClient(db, id, async () => ({ client_id: id, redirect_uris: [redirectUri] }))).rejects.toMatchObject({ code: "invalid_client_metadata" });
@@ -211,6 +243,7 @@ test("HTTP consent requires human session, exact origin and CSRF; renders untrus
   expect(login.status).toBe(303); expect(login.headers.get("location")).toMatch(/^\/signin\?next=/);
   const headers = { Cookie: `asw_human=${session}` };
   const response = await authorizeGet(new Request(`${origin}/oauth/authorize?${params}`, { headers }));
+  expect(response.headers.get("referrer-policy")).toBe("same-origin");
   const html = await response.text();
   expect(html).not.toContain('<script>alert("app")</script>'); expect(html).toContain("&lt;script&gt;");
   expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");

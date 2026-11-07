@@ -1,3 +1,4 @@
+import { screenPublicAtBarrier, withMessageScreening } from "./message-screening";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { detectOutgoing } from "../safety/detector";
 import { nextLocalMidnight } from "./budget";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 export const SettingsInputSchema = z.object({ publicName: z.string().min(1).max(60).optional(), location: HumanLocationSchema.optional(), plazaRangeKm: PlazaRangeKmSchema.optional(), timezone: TimeZoneSchema.optional(), agentEnergy: z.object({ agentId: AgentIdSchema, settings: EnergySettingsSchema }).strict().optional() }).strict();
-export async function updateHomeSettings(principal: Principal, db: Db, input: z.infer<typeof SettingsInputSchema> & WriteOptions): Promise<ServiceResult<Human>> {
+async function updateHomeSettingsAttempt(principal: Principal, db: Db, input: z.infer<typeof SettingsInputSchema> & WriteOptions): Promise<ServiceResult<Human>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const { idempotencyKey, ...fields } = input;
   const parsed = SettingsInputSchema.safeParse(fields);
@@ -32,6 +33,10 @@ export async function updateHomeSettings(principal: Principal, db: Db, input: z.
     else if (data.agentEnergy && (!agent || agent.ownerId !== human.id)) result = { ok: false, error: apiError("forbidden") };
     else if (data.agentEnergy && agent && data.agentEnergy.settings.max < agent.energyMax - agent.energyCurrent) result = { ok: false, error: apiError("conflict") };
     else {
+      if (data.publicName !== undefined) {
+        const verdict = await screenPublicAtBarrier(tx, principal, { action: "update_public_name", key: idempotencyKey, text: data.publicName, context: { human, data } });
+        if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
+      }
       const now = new Date();
       if (agent && data.agentEnergy) {
         const maximum = data.agentEnergy.settings.max, spent = agent.energyMax - agent.energyCurrent - agent.energyReserved;
@@ -48,4 +53,8 @@ export async function updateHomeSettings(principal: Principal, db: Db, input: z.
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, human.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
     return result;
   });
+}
+
+export async function updateHomeSettings(principal: Principal, db: Db, input: z.infer<typeof SettingsInputSchema> & WriteOptions): Promise<ServiceResult<Human>> {
+  return withMessageScreening(principal, db, () => updateHomeSettingsAttempt(principal, db, input), error => ({ ok: false, error }));
 }

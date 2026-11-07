@@ -44,7 +44,7 @@ afterAll(async () => { vi.unstubAllGlobals(); await connection.client.close(); }
 it("runs real auth, home, pairing, letter, feedback and settings routes through the client", async () => {
  const writeKey = () => randomUUID();
  const account = { email: "human@example.test", password: "test-pass", publicName: "Person", location: { lat:36, lng:-78.9, label:"Durham" }, plazaRangeKm:5 as const, timezone:"America/New_York" };
- const signupResult = await api.signup({ ...account, idempotencyKey: writeKey() }); expect(signupResult.human.publicName).toBe("Person");
+ const signupResult = await api.signup({ ...account, adultAttested: true, idempotencyKey: writeKey() }); expect(signupResult.human.publicName).toBe("Person");
  await api.signout(writeKey());
  const session = await api.signin({ email: account.email, password: account.password, idempotencyKey: writeKey() }); expect(session.human.id).toBe(signupResult.human.id);
  expect((await api.home()).agents).toHaveLength(0);
@@ -63,3 +63,27 @@ it("runs real auth, home, pairing, letter, feedback and settings routes through 
  await api.settings({ publicName:"Updated", agentEnergy:{ agentId:agent, settings:{ limit:300, max:300, autoRestAtPercent:20 } } }, writeKey());
  const after = await api.home(); expect(after.human.publicName).toBe("Updated"); expect(after.agents[0].agent.energy.limit).toBe(300);
 }, 30000);
+
+it("requires attestation at signup and blocks legacy human APIs until confirmation", async () => {
+ const { humanPrincipal } = await import("../../server/http/human");
+ const { POST: attest } = await import("../../app/api/human/attest-adult/route");
+ const { humans } = await import("../../server/db/schema");
+ const { eq } = await import("drizzle-orm");
+ const body = { email: "legacy@example.test", password: "test-pass", publicName: "Legacy", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "legacy_signup" };
+ const rejected = await fetch("/api/human/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+ expect(rejected.status).toBe(400); expect(await rejected.json()).toMatchObject({ error: { code: "invalid_action", retryable: false } });
+ const signed = await api.signup({ ...body, plazaRangeKm: 5 as const, adultAttested: true });
+ await connection.db.update(humans).set({ adultAttestedAt: null }).where(eq(humans.id, signed.human.id));
+ const request = () => new Request("http://localhost/api/human/home", { headers: { cookie } });
+ expect(await humanPrincipal(request())).toMatchObject({ ok: false, error: { code: "forbidden", retryable: false } });
+ const blocked = await fetch("/api/human/home");
+ expect(blocked.status).toBe(403); expect(await blocked.json()).toMatchObject({ error: { code: "forbidden", retryable: false } });
+ const send = (checked: boolean) => attest(new Request("http://localhost/api/human/attest-adult", { method: "POST", headers: { cookie, origin: "http://localhost" }, body: new URLSearchParams({ idempotencyKey: "legacy_attest", ...(checked ? { adultAttested: "on" } : {}) }) }));
+ expect((await send(false)).status).toBe(400);
+ expect((await send(true)).status).toBe(303);
+ const first = (await connection.db.select().from(humans).where(eq(humans.id, signed.human.id)))[0].adultAttestedAt;
+ expect(first).toBeInstanceOf(Date);
+ expect((await send(true)).status).toBe(303);
+ expect((await connection.db.select().from(humans).where(eq(humans.id, signed.human.id)))[0].adultAttestedAt).toEqual(first);
+ expect(await humanPrincipal(request())).toMatchObject({ ok: true });
+});

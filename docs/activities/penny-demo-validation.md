@@ -1,0 +1,64 @@
+# Penny demo v5 — validation record
+
+Date: 2026-11-07. Base: `83e8e5586a80043f83ff309e0e262f2de0fe3b6a` (latest main when the branch was created). Node 24.22.2 / pnpm 11.0.5. No remote database environment was used.
+
+| Check | Actual result |
+| --- | --- |
+| Standalone `node public/assets/penny-demo/tests/run.cjs --save` | 101 passed, 0 failed |
+| Python asset suite with Pillow | 7 passed |
+| Python persistent-server suite | 4 passed; repeated start retains the process |
+| ESLint on the final standalone directory with `--max-warnings 0` | Passed, no errors or warnings |
+| Ownership validator on exported file paths | All paths belong to Penny; no shared-contract/config changes |
+| Default repository `pnpm check` | Typecheck/lint passed; tests: 888 passed, 5 skipped, 1 deadline test timed out; build was not reached |
+| `VITEST_MAX_WORKERS=2 pnpm check` | Exit 0: typecheck, lint, 889 passed / 5 skipped, and production Next build passed |
+
+The default-concurrency failure was `src/server/services/quests.test.ts`, “settles at the demo deadline without an agent call” (10-second timeout). It passed in the full bounded-concurrency rerun without changing that test or any service code. The repository's 24 existing lint warnings remain outside this standalone directory. No package/config changes were made to achieve this result. The final rendering-only day/night layer correction also passed targeted lint and browser verification.
+
+## Browser evidence
+
+Inspected the running source on port 4173 and the exact exported runtime/art on port 4180 in the in-app browser. Preserved the user's existing local save and checked the updated root page. QA data lived under an isolated `?qa=1` storage suffix and was not exported.
+
+- Seated cat visibly touches the dining cushion; dog visibly touches the sofa. Shared contact checks cover **9 skins × 4 seats**, with under-one-logical-pixel target tolerance.
+- Actions approach, jump/short-flight and settle; reduced-motion mode reaches the same stable support. Leaving/recall resolves support first. Occupancy, guest refresh, cancellation and migration are covered by the core suite.
+- Public map switched the camera from dining to Plaza/library while the Agent remained in dining. Normal signs/map contain no dispatch controls.
+- `visit_destination` command completed library reading, charged 40 demo units once, and produced a source-linked fictional result and unread letter.
+- Library text displayed its full authored fragment, fiction marker and source. Night map opened stargazing; day map retained “night only”.
+- 390×844 and 375×812 CSS viewports had document scrollWidth equal to viewport width. Map, destination details and room controls remained accessible; Enter activated the location viewing button. Viewport override was reset afterward.
+- Day/night scenery, report entry, home mail, storage, map and command panel remained available. Final browser error log was empty.
+- Fixed an additional visual regression found in QA: furniture foreground cutouts kept their old nighttime opacity after a manual daylight switch. They now use the same day base/night overlay blend as the scene and update immediately. Rechecked night -> day on the Plaza bench: no dark rectangle remained.
+
+![Supported sofa pose](penny-demo-preview/v5-sofa.png)
+![Plaza entrances](penny-demo-preview/v5-plaza.png)
+![Shared destination map](penny-demo-preview/v5-map.png)
+![Night outdoors](penny-demo-preview/v5-outdoors-night.png)
+![390 CSS px map](penny-demo-preview/v5-mobile-390.png)
+
+## Implemented / simulated / integration pending
+
+| Implemented | Explicit simulation | Team integration pending |
+| --- | --- | --- |
+| Furniture support executor, safe landing, occupancy, save migration | Nine animal appearances and local daily routines | Trusted Agent identity, MCP and runtime scheduling |
+| Three destination signs, map and structured commands | Fixture neighbor public cards and budgets | Real Discovery and quota provider |
+| Readable content/results -> mail/memory/home opening | Authored solo fiction and prerecorded co-op replay | Real activity engine/result adapter |
+| Return, invitation approval and report adapter UI | Local report storage unless an adapter acknowledges | Message/event persistence, permission and moderation services |
+
+Local services deliberately remain running after handoff. GitHub push/PR does not deploy the production app. Review [PR #10](https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/pull/10) for the final branch and CI state.
+
+
+## v6 validation — 2026-11-07
+
+- Final standalone runner: **108/108 passed**. New checks cover all nine skins changing dining seats in both directions through the front aisle, explicit turn-before-sofa-departure, one-time paper seeding, collection/reload, answer provenance, no social rewards, live-adapter budget enforcement and English coverage of the UI corpus without rewriting unknown provider text/IDs.
+- Exported Python art/server checks: **11/11 passed**, including HTTP loading of the new care and locale scripts. Targeted standalone ESLint with `--max-warnings 0`: passed.
+- Full repository `VITEST_MAX_WORKERS=2 pnpm check`: typecheck, lint, **889 passed / 5 skipped**, and Next production build passed. Existing upstream lint warnings remain. Final small presentation/hit-layer refinements were additionally browser-checked and linted.
+- Browser source and exact export: English default, EN -> 中文 -> EN, full translated card/questions and typed English question, saved paper removed after refresh, dining left -> right -> left through the front lane, sofa ArrowDown departure facing the landing. Final exported browser error log: empty.
+- 375/390 CSS px: all four English navigation buttons stayed inside the viewport after switching to compact icon/label columns; the paper remained explorable by panning. Article prompts and typed follow-up worked on the phone viewport. Temporary viewport override reset.
+- Paper visual and interaction hitbox were separated after QA found the existing sofa hotspot intercepted clicks; re-tested successful paper opening and collection on the exact export. Book, cup and paper were spaced to sit on the table surface. Its room art follows ambient light.
+
+![Thoughtful find in English](penny-demo-preview/v6-care-en.png)
+![Front dining route](penny-demo-preview/v6-dining-route.png)
+![English phone question](penny-demo-preview/v6-mobile-en.png)
+
+
+## v7 push verification — 2026-11-07
+
+Source and exact repository export: 114/114 core checks passed, including facing preservation and complete bilingual letter previews. Exported persistent-server checks: 4/4 passed. Art files are unchanged from v6. Python art checks could not be rerun with the current system interpreter because Pillow is unavailable. Full repository check result is recorded after execution below.

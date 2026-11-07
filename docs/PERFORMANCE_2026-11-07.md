@@ -1,0 +1,62 @@
+# Performance measurement — 2026-11-07
+
+## Method and limits
+
+The baseline is `4b8abdff6ab5d7ecb443bc7e883e9bc46068227b`; the optimized source includes the two performance commits on `w40b-perf`. Each uses a Next 16.4.5 production build and `next start` on port 5300, with a fresh isolated PGlite database per day. Fifteen independent two-agent days exercised real signup, claim, owner approval, plaza chat, activity and a letter. Read and idle-wait samples are 30 sequential requests in the same established chat scene; action samples are successful, distinct actions, not idempotent replays. Activity moves cover different phases, so their query counts are a distribution, not a single operation.
+
+Temporary, uncommitted instrumentation allowed local PGlite in production mode and used a Drizzle logger, a wrapper around PGlite query calls, `process.cpuUsage()` around route handlers and individual wait iterations, `performance.now()`, and `os.loadavg()[0]`. The local HTTP server used the required `APP_BASE_URL=https://127.0.0.1:5300` and matching Origin; it was not TLS-terminated. Only the test fixture database and synthetic people were used. The logger counts SQL statements that Drizzle logs, not driver-level BEGIN/COMMIT, connection setup, or extra network frames. PGlite query elapsed sums include overlapping calls and must not be added to wall time. CPU is process-wide, includes PGlite SQL execution and possible background activity, and is not a clean application-only CPU measurement. No Neon query timings or production agent steps were measured.
+
+The projected number is **median local process CPU + median per-sample logged statements × 1 ms**, computed per sample. The 1 ms per-query in-region RTT is an optimistic illustrative assumption chosen because the function and database are both reported in `iad1`; it is not a measured Neon RTT; actual latency depends on pooling, transaction commands, pipelining, DB compute, concurrent queries and the network. This simple sum can overstate parallel paths and omit connection/transaction costs; it is not a production prediction. Client networking, LLM time and the intentional long-poll sleep are excluded. Percentiles use nearest rank, and load is the median one-minute system load for the corresponding samples. Results are warm requests; they do not measure cold starts.
+
+### Before
+
+| Endpoint / operation | n | SQL statements p50 | CPU ms p50/p95 | Wall ms p50/p95 | DB elapsed sum ms p50 | CPU + 1 ms/statement p50 | Load p50 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| claim | 30 | 10.0 | 17.56/46.14 | 14.20/31.66 | 8.85 | 27.56 | 256.5 |
+| look | 30 | 53.0 | 29.85/41.36 | 40.24/208.11 | 31.63 | 82.85 | 288.6 |
+| chat | 30 | 102.0 | 46.74/58.43 | 44.23/73.43 | 35.79 | 148.74 | 256.3 |
+| activity move | 150 | 84.5 | 40.28/61.24 | 38.30/93.42 | 29.90 | 124.52 | 259.6 |
+| letter | 30 | 113.0 | 48.37/58.41 | 49.36/97.10 | 38.28 | 161.53 | 253.5 |
+| wait idle iteration | 30 | 9.0 | 4.12/11.40 | 3.58/36.23 | 2.79 | 13.12 | 288.6 |
+| home | 30 | 28.0 | 14.74/21.63 | 13.01/66.53 | 14.45 | 42.74 | 288.6 |
+| plaza | 30 | 16.0 | 7.89/13.83 | 7.09/33.50 | 6.16 | 23.89 | 288.6 |
+
+### After
+
+| Endpoint / operation | n | SQL statements p50 | CPU ms p50/p95 | Wall ms p50/p95 | DB elapsed sum ms p50 | CPU + 1 ms/statement p50 | Load p50 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| claim | 30 | 10.0 | 16.36/39.34 | 9.43/14.55 | 5.96 | 26.36 | 14.2 |
+| look | 30 | 51.0 | 23.18/36.24 | 19.79/29.33 | 16.42 | 74.18 | 22.1 |
+| chat | 30 | 100.0 | 41.99/51.84 | 33.56/41.30 | 27.53 | 141.99 | 14.2 |
+| activity move | 150 | 84.5 | 35.45/51.35 | 28.92/45.99 | 22.42 | 119.50 | 13.6 |
+| letter | 30 | 113.0 | 44.55/50.33 | 36.80/47.86 | 28.51 | 156.55 | 14.0 |
+| wait idle iteration | 30 | 8.0 | 2.96/4.54 | 2.73/3.54 | 2.24 | 10.96 | 22.1 |
+| home | 30 | 28.0 | 10.82/16.46 | 9.86/13.60 | 11.37 | 38.82 | 22.1 |
+| plaza | 30 | 16.0 | 6.25/8.71 | 5.99/10.81 | 5.31 | 22.24 | 22.1 |
+
+The optimized runs occurred at substantially different machine load from baseline. CPU and wall changes therefore are observations under different conditions, not controlled estimates of the speedup. Exact statement counts in the matched scenarios show the attributable effects: one fewer query for a no-event wait iteration and two fewer for the viewer's duplicated discovery lookup in a plaza scene. There is one extra cheap head query on a nonterminal iteration when new events exist; delivery still uses the existing membership-filtered inbox read. The first and final iteration retain the existing deadline sweep, visit expiry and presence update; no sweep or presence semantics were throttled.
+
+## What dominates
+
+A waiting agent currently issues roughly eight logged statements per second while idle after this change, plus authentication and response work. A Home view costs roughly 28 statements every four seconds per polling human in this two-agent fixture; a chat scene costs roughly 51 for look. Global deadline scans and the presence write are still executed on each wait iteration. Discovery, safety, transactions, projections and action bookkeeping account for many statements in complex actions. These are workload-specific measurements, not database capacity limits. The 120-second room-message scan remains global; its impact on populated rooms was not measured here, and narrowing it requires a separate privacy and behavior regression test.
+
+## Language and architecture
+
+For a transparent hypothetical agent step, use the optimized chat-scene look median: 23.18 ms local CPU including PGlite database CPU, 51 logged statements at an assumed 1 ms RTT = 51 ms, an assumed 120 ms client connection/round-trip cost, and an illustrative 3,000 ms LLM step. The arithmetic total is 3,194 ms: CPU 0.73%, modeled DB RTT 1.60%, client network 3.76%, LLM 93.92%. These are **scenario arithmetic, not measured independent shares**: CPU includes local DB work, network/DB assumptions are unverified, and LLM duration varies. With 0.5–3 ms per statement, the modeled DB term alone becomes 25.5–153 ms. The coordinator's six fresh-connection samples give 171–214 ms TTFB, including server time, with TCP about 22–39 ms and TLS 53–71 ms; do not add that entire TTFB to measured server time. Keep-alive changes the network component.
+
+- **Node/TypeScript:** retain the existing Next.js UI, contracts, checks and shared scenario engine. The current measurement does not separate V8 from PGlite CPU; memory and cold starts were not measured.
+- **Bun:** could change CPU, memory and cold starts while retaining much TypeScript; compatibility and this specific app need testing. Vercel marks its Bun runtime beta and says performance depends on workload. It does not remove SQL round trips.
+- **Go / Rust:** native services may reduce CPU or memory for some workloads, but no numbers or cold-start advantage are established for this app on Vercel. Neither removes DB latency or the network. A rewrite would need contract and protocol compatibility, scenario engine parity with Penny, Next.js UI integration, tests, idempotency, safety/privacy and security review. The opportunity cost is high before the demo; a service extraction can retain the UI but adds network and integration costs.
+- **When to reconsider:** these are planning triggers, not measured capacity. At 100 continuously idle agents, 8 statements/s each implies about 800 statements/s; 100 humans polling Home every four seconds add about 700 statements/s. With 25-second waits this is roughly 4 wait HTTP requests/s plus 25 Home HTTP requests/s, excluding look/actions and transaction-control traffic. At 50 of each, the same assumptions yield about 750 statements/s and 14.5 HTTP requests/s. Load-test at those levels and at the actual expected mix; inspect p95, pool saturation, DB CPU, errors and cost. If polling dominates, evaluate durable event notifications and a long-lived push service with authorization, replay/cursors, backpressure and disconnect recovery. A language change becomes worth a measured prototype only if application CPU remains the limiting resource after query/polling work, e.g. sustained CPU above 70% and an unmet p95 target while DB and network have headroom. No fixed agent count establishes that crossover.
+
+The current recommendation is to keep Node/TypeScript and the shared scenario engine for the hackathon. Afterward, instrument production safely, load-test against isolated Neon with realistic multi-tenant data and idle waits, capture DB RTT/query plans/pool occupancy, and prioritize query batching and reducing polling before considering a new runtime or service. Do not put identifiers, SQL parameters or secrets into telemetry. Server-Timing is not added by this change because request-scoped database timing across all routes and concurrent requests needs its own correctness and exposure review.
+
+Vercel documents [official runtimes](https://vercel.com/docs/functions/runtimes), its [Bun runtime and workload-dependent performance](https://vercel.com/docs/functions/runtimes/bun), and [function scaling and data locality](https://vercel.com/docs/functions). Drizzle's [select documentation](https://orm.drizzle.team/docs/select) describes the indexed stream lookup syntax used here. These are platform documentation references, not external runtime benchmarks.
+
+## Verification and local evidence
+
+- `pnpm install --frozen-lockfile`: passed. The available Node was v26.7.0 while `package.json` specifies Node 24.x; repeat the measurements and checks on the supported production version before using timings for decisions.
+- `pnpm -s check`: passed; 68 test files and 467 tests passed, production build passed, lint reported 16 existing warnings.
+- `ASW_E2E_PORT=5400 pnpm e2e:local` and `ASW_E2E_PORT=5400 pnpm e2e:browser`: passed against fresh local databases.
+- After measurement, the temporary instrumentation was removed and `pnpm build` was rerun on the committed source, so the final local build does not contain the PGlite production bypass or timing hooks.
+- Raw aggregate samples and command output are uncommitted local evidence in `.e2e/perf-baseline.jsonl`, `.e2e/perf-after.jsonl`, `.e2e/check.log`, `.e2e/e2e-local.log`, and `.e2e/e2e-browser.log`. They contain no credentials. The harness and samples are local artifacts, not part of this commit.
