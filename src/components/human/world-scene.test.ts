@@ -21,6 +21,13 @@ describe("live projection to Penny scene", () => {
   entry.presence.location={area:"home",homeOf:"hum_other",spot:"kitchen"};
   expect(homeActors(h).map(a=>a.id)).toEqual(["agt_second"]);
  });
+ it("keeps agents beyond the available chairs on separate walkable floor positions", () => {
+  const h=home(), entry=h.agents[0];entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
+  for(let i=0;i<3;i++)h.agents.push({...structuredClone(entry),agent:{...entry.agent,id:`agt_extra${i}`}});
+  const floor=homeActors(h).filter(actor=>!actor.pose.support);
+  expect(floor).toHaveLength(2);expect(new Set(floor.map(actor=>actor.pose.x)).size).toBe(2);
+  expect(floor.every(actor=>penny.allowed("kitchen",actor.pose.x,actor.pose.y))).toBe(true);
+ });
  it("moves own agent from home gate to a registry place to its real activity table", () => {
   const h=home(), owner=h.agents[0];
   const p: PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"}],tables:[{activityId:"act_test",participants:[{agentId:owner.agent.id,handle:owner.agent.handle}]}]};

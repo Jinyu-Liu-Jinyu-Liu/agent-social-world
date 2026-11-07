@@ -25,13 +25,16 @@ export function spriteSkin(species: Species, id: string) {
 }
 export function homeActors(home: HumanHome): SceneActor[] {
  const occupied = new Set<string>();
+ const standing = new Map<HomeRoom, number>();
  return home.agents.flatMap(({ agent, presence }) => {
   const location = presence.location;
   if (location.area !== "home" || location.homeOf !== home.human.id) return [];
   const candidates = location.spot === "living_room" ? ["sofa"] as const : location.spot === "kitchen" ? ["left", "right"] as const : [];
   const seat = candidates.find(id => !occupied.has(id)); if (seat) occupied.add(seat);
   // Seating is presentation within the reported room, never a simulated action or reward.
-  const pose = seat ? supportedPose(seat) : { x: 18 + occupied.size * 8, y: 85, z: 0 };
+  const index = standing.get(location.spot) ?? 0;
+  if (!seat) standing.set(location.spot,index+1);
+  const pose = seat ? supportedPose(seat) : { ...nearestFloor(location.spot,{ x: 12 + index * 12, y: location.spot === "kitchen" ? 100 : 85 }), z: 0 };
   return [{ id: agent.id, name: agent.name, species: agent.species, scene: location.spot, pose, idle: presence.driverState === "idle" }];
  });
 }
