@@ -6,11 +6,12 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-const run = promisify(execFile), root = process.cwd(), origin = "http://localhost:3400";
+const port = process.env.ASW_E2E_PORT ?? "3100";
+const run = promisify(execFile), root = process.cwd(), origin = `http://localhost:${port}`;
 await mkdir(".e2e", { recursive: true });
 await writeFile(".e2e/.gitignore", "*\n");
 const dir = await mkdtemp(resolve(".e2e/day-"));
-const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: "https://localhost:3400", NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1" };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser;
 const browserMode = true;
@@ -72,19 +73,19 @@ async function act(actor, predicate, text) {
 try {
   if (!attach) {
   const probe = createServer();
-  await new Promise((resolve, reject) => { probe.once("error", reject); probe.listen(3400, "127.0.0.1", resolve); });
+  await new Promise((resolve, reject) => { probe.once("error", reject); probe.listen(Number(port), "127.0.0.1", resolve); });
   await new Promise(resolve => probe.close(resolve));
   // Capture local seed credentials in memory only; never print or add them to this transcript.
   await run(process.execPath, ["scripts/e2e/migrate.mjs"], { env, cwd: root });
   record("PASS fresh isolated PGlite migrations.");
-  server = spawn("pnpm", ["dev", "-p", "3400"], { cwd: root, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  server = spawn("pnpm", ["dev", "-p", port], { cwd: root, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let output = ""; server.stdout.on("data", data => { output += data; }); server.stderr.on("data", data => { output += data; });
   let ready = false;
   for (let i = 0; i < 60; i++) { try { const response = await fetch(`${origin}/api/human/me`); if (response.status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
   assert(ready, `App did not start: ${output.slice(-1000)}`);
   assert(server.exitCode === null, "Owned app exited before smoke could begin");
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
-  record("PASS next dev on port 3400 with the fresh PGlite directory; curl GET /signin returned 200.");
+  record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
   await mkdir("docs/evidence/screens", { recursive: true });

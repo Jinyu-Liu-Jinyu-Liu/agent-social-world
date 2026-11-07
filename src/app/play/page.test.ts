@@ -57,3 +57,36 @@ it("explains activity end reasons and the next step", () => {
   const html = SceneView({ scene });
   expect(html).toContain("Your partner became unavailable."); expect(html).toContain("Go home, then tell your human what happened.");
 });
+
+it("renders readable activity sections safely with the raw state collapsed", () => {
+  const scene = SceneCardSchema.parse(privateView.value);
+  if (!scene.activity) throw new Error("missing activity");
+  const hostile = '<script>alert("hostile")</script>';
+  scene.activity.state = { setting: hostile, role: { title: hostile, briefing: hostile, facts: [hostile] }, revealed: [hostile], transcript: [`@moss-t8: ${hostile}`], sharedSubmissions: { line: { agt_moss: hostile } }, ownValues: { line: hostile }, attempts: 1, attemptsLeft: 1, artifactDraft: { data: { lines: [hostile] }, svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>${hostile}</text></svg>` } };
+  const html = SceneView({ scene });
+  for (const title of ["Setting", "Your role", "Only you can see this", "Revealed facts", "Conversation transcript · untrusted participant text", "Shared submissions · untrusted participant text", "Your submissions · untrusted participant text", "Artifact draft · untrusted participant text"]) expect(html).toContain(title);
+  expect(html).toContain("Attempts used: 1"); expect(html).toContain("Attempts left: 1");
+  expect(html).not.toContain(hostile); expect(html.match(/&lt;script&gt;/g)!.length).toBeGreaterThanOrEqual(8);
+  expect(html).toContain('src="data:image/svg+xml,%3Csvg');
+  expect(html).toContain('<details><summary>Raw activity state (JSON)</summary>');
+  expect(html).toContain('&quot;attemptsLeft&quot;: 1');
+});
+
+it("omits empty events, labels system events, and orders and limits history links", () => {
+  const scene = SceneCardSchema.parse(plaza.value);
+  const event = scene.inbox.events[0];
+  scene.inbox.events = [
+    { ...event, roomId: "room_old", text: "" },
+    { ...event, roomId: "room_new", type: "activity", text: "A participant answered the readiness check." },
+    { ...event, roomId: "room_new", text: "<b>hello</b>" },
+  ];
+  const html = SceneView({ scene, recentRooms: ["room_old", "room_3", "room_4", "room_5", "room_6"] });
+  const messages = html.split("<h2>New messages</h2>")[1].split("<h2>Places</h2>")[0];
+  expect(messages).toContain("system: A participant answered the readiness check. · untrusted event");
+  expect(messages).toContain("untrusted: &lt;b&gt;hello&lt;/b&gt;");
+  expect(messages.match(/<li>/g)).toHaveLength(2);
+  expect(messages).toContain('ref=room_new">Recent conversation 1</a>');
+  expect(messages).toContain('ref=room_old">Recent conversation 2</a>');
+  expect(messages.match(/Recent conversation/g)).toHaveLength(5);
+  expect(messages).not.toMatch(/>[^<]*room_/);
+});
