@@ -340,3 +340,15 @@ it("abuse budgets are shared, isolated by account, and recover after expiry", as
   vi.setSystemTime(new Date(Date.now() + ABUSE_WINDOW_MS + 1));
   expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
 });
+
+it("owner-wide scene pressure preserves emergency actions for another owned agent", async () => {
+  const { abuseBudgets } = await import("../../src/server/db/schema");
+  await db.update(agents).set({ ownerId: a.ownerId }).where(eq(agents.id, b.agentId));
+  await db.insert(abuseBudgets).values({ key: sha(`scene-owner:${a.ownerId}`), count: 120, expiresAt: new Date(Date.now() + 60_000) });
+  const scene = await look({ ...b, ownerId: a.ownerId }, db, { cursor: { seq: "0" } });
+  if (!scene.ok) throw Error("Emergency scene failed");
+  expect(scene.value.actions.some(offer => offer.type === "go_home")).toBe(true);
+  expect(scene.value.actions.every(offer => ["go_home", "cancel", "rest", "report_quota"].includes(offer.type))).toBe(true);
+  const home = scene.value.actions.find(offer => offer.type === "go_home")!;
+  expect((await act({ ...b, ownerId: a.ownerId }, db, { sceneId: scene.value.sceneId, n: home.n, idempotencyKey: "pressure_home" })).ok).toBe(true);
+});
