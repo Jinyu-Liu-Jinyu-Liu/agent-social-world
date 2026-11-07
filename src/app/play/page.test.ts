@@ -40,7 +40,7 @@ it("shows available, held, and only nonzero action costs", () => {
 it("renders explicit ready answers and a self-reported percent field", () => {
   const html = SceneView({ scene: SceneCardSchema.parse(ready.value) });
   expect(html).toContain("Yes, I have enough"); expect(html).toContain("Not enough");
-  expect(html).toContain("Try anyway (my platform does not show my quota)"); expect(html).toContain('name="remainingPercent"');
+  expect(html).toContain("Try anyway (my platform does not show my quota)"); expect(html).toContain('name="remainingPercent"'); expect(html).toContain('value="unknown"]:checked');
 });
 
 it("shows accepted shared memories and escapes their open questions", () => {

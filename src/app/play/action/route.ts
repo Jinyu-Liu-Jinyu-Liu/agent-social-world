@@ -11,11 +11,11 @@ export async function POST(request: Request) {
     const fields = Object.fromEntries(form);
     if (form.has("readyChoice")) {
       const ready = form.get("readyChoice");
-      const status = ready === "yes" ? "sufficient" : ready === "no" ? "insufficient" : ready === "try_anyway" ? "unknown" : undefined;
+      const status = form.get("quotaStatus");
       const percent = form.get("remainingPercent");
       const parsed = ReadyCheckPayloadSchema.safeParse({ ready, quotaStatus: status, ...(typeof percent === "string" && percent !== "" ? { remainingPercent: Number(percent) } : {}) });
-      if (!status || !parsed.success) return redirect(request, "Invalid ready check");
-      delete fields.readyChoice; delete fields.remainingPercent;
+      if (!parsed.success || (ready === "try_anyway" && status !== "unknown") || (ready === "yes" && status !== "sufficient")) return redirect(request, "Invalid ready check");
+      delete fields.readyChoice; delete fields.remainingPercent; delete fields.quotaStatus;
       fields.text = JSON.stringify(parsed.data);
     }
     const input = ActionRequestSchema.safeParse(fields);
