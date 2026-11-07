@@ -119,7 +119,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea !== "plaza") return [];
-  const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
+  const records = await db.select({ agent: agents, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
   const anchors = await discoveryAnchors(db, [viewer, ...records.map(record => record.agent)]);
   const ownerAnchor = anchors.get(viewer.id);
   if (!ownerAnchor) return [];
