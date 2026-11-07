@@ -4,6 +4,7 @@ import { drawCard, SoloPoolSchema, soloPools, type SoloActivity } from "../../co
 import { apiError, type ActionResult, type LegalAction } from "../../contracts";
 import { actionRequests, agents, energyLedger, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
+import { recordActivityCard } from "./activity-cards";
 import { energyView } from "./energy";
 import type { Db } from "./types";
 
@@ -75,6 +76,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   const actor = { kind: "system" as const, name: "World" };
   await appendEvent(tx, { id: eventId, roomId, at: now, actor, type: "activity", text, data: { drawId: id, activity: pool.activity, cardId: card.id }, audience: { kind: "private", recipients: [row.id] } }, [row.id]);
   await tx.insert(memories).values({ id: memoryId, agentId: row.id, data: { id: memoryId, agentId: row.id, author: actor, text, at: now, eventIds: [eventId], factKind: "fiction", untrusted: true } });
+  await recordActivityCard(tx, { id, type: pool.activity, roomId, title: place.label, when: now, where: place.name, outcome: "success", resultSummary: `${text} ${card.rarity} card.`, participants: [{ agentId: row.id, handle: row.handle, energySpent: 2, collectible: true, memories: 1 }] });
   return { ok: true, result: { type: "applied", summary: `${text} ${card.rarity} card.` }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [eventId] };
 }
 export async function saveSoloReceipt(tx: Tx, agentId: string, key: string, result: ActionResult) {
