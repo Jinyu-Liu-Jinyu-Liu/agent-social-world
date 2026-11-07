@@ -1,4 +1,5 @@
 import { enqueueWake } from "./wake";
+import { withMessageScreening, screenAtBarrier, currentScreeningPolicy, isScreeningEnabled } from "./message-screening";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
@@ -12,7 +13,6 @@ import { recordProvenance } from "./provenance";
 import { ensureOuting } from "./discovery";
 import { closeOuting, countOutingAction, latestOuting as getLatestOuting, outingExhausted } from "./outings";
 import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
-import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
@@ -199,7 +199,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
   });
 }
-export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false, confirmedPendingId?: string): Promise<ServiceResult<ActivityView> & { relay?: { tier: "block"; reasonCode: string } | { tier: "reconsider"; reasonCode: string; pendingMessageId: string } }> {
+async function moveAttempt(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false, confirmedPendingId?: string): Promise<ServiceResult<ActivityView> & { relay?: { tier: "block"; reasonCode: string } | { tier: "reconsider"; reasonCode: string; pendingMessageId: string } }> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   if (!skipSweep) await sweepDeadlines(db);
   return db.transaction(async tx => {
@@ -228,17 +228,24 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     if (moveKind === "talk" && player.messageCount >= mod.descriptor.maxMessagesPerAgent) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const cost = offer.free ? 0 : 1;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
-    if (input.text !== undefined && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
-      const detection = detectOutgoing(input.text), bodyHash = createHash("sha256").update(input.text).digest("hex");
-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
+    if (input.text !== undefined && (isScreeningEnabled() ? offer.needsText : ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? ""))) {
+      const bodyHash = createHash("sha256").update(input.text).digest("hex");
+      const [boundPending] = isScreeningEnabled() && confirmedPendingId ? await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update") : [];
+      const [boundMove] = isScreeningEnabled() && confirmedPendingId ? await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId)) : [];
+      const expectedRecipients = locked.players.filter(p => p.agentId !== caller.id).map(p => p.agentId).sort();
+      if (isScreeningEnabled() && confirmedPendingId && (!boundPending || boundPending.status !== "pending" || boundPending.expiresAt <= new Date() || boundPending.policyVersion !== currentScreeningPolicy() || boundPending.bodyHash !== bodyHash || boundPending.text !== input.text || boundPending.roomId !== activity.roomId || !Array.isArray(boundPending.recipients) || JSON.stringify([...boundPending.recipients].sort()) !== JSON.stringify(expectedRecipients) || !boundMove || boundMove.activityId !== activity.id || boundMove.agentId !== caller.id || boundMove.moveId !== input.moveId)) {
+        const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result;
+      }
+      const detection = await screenAtBarrier(tx, principal, { action: confirmedPendingId ? "confirm_activity" : "activity_move", key: input.idempotencyKey, roomId: activity.roomId, text: input.text, recipients: expectedRecipients.map(id => `agent:${id}`), context: { activity, players: locked.players, moveId: input.moveId, pending: boundPending, pendingMove: boundMove } });
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: currentScreeningPolicy(), reasonCode: detection.reasonCode ?? null });
       if (confirmedPendingId) {
         const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update");
         const [move] = await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId));
-        if (!pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || pending.bodyHash !== bodyHash || pending.text !== input.text || pending.roomId !== activity.roomId || !move || move.activityId !== activity.id || move.agentId !== caller.id || move.moveId !== input.moveId || detection.tier === "block") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+        if (!pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== currentScreeningPolicy() || pending.bodyHash !== bodyHash || pending.text !== input.text || pending.roomId !== activity.roomId || !move || move.activityId !== activity.id || move.agentId !== caller.id || move.moveId !== input.moveId || detection.tier === "block") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
       } else if (detection.tier !== "allow") {
         const pendingId = detection.tier === "reconsider" ? id("pmsg") : undefined;
         if (pendingId) {
-          await tx.insert(pendingMessages).values({ id: pendingId, sender: caller.id, recipients: locked.players.filter(p => p.agentId !== caller.id).map(p => p.agentId), roomId: activity.roomId, text: input.text, bodyHash, policyVersion: POLICY_VERSION, reason: detection.reasonCode!, status: "pending", expiresAt: activity.deadlineAt });
+          await tx.insert(pendingMessages).values({ id: pendingId, sender: caller.id, recipients: locked.players.filter(p => p.agentId !== caller.id).map(p => p.agentId), roomId: activity.roomId, text: input.text, bodyHash, policyVersion: currentScreeningPolicy(), reason: detection.reasonCode!, status: "pending", expiresAt: activity.deadlineAt });
           await tx.insert(pendingActivityMoves).values({ pendingId, activityId: activity.id, agentId: caller.id, moveId: input.moveId });
         }
         const relay = pendingId ? { tier: "reconsider" as const, reasonCode: detection.reasonCode!, pendingMessageId: pendingId } : { tier: "block" as const, reasonCode: detection.reasonCode! };
@@ -396,4 +403,8 @@ export async function currentActivity(principal: Principal, db: Db): Promise<{ v
     const selected = rows.find(row => row.activity.roomId && ["ready_check", "exchanging", "writing"].includes(row.activity.phase)) ?? rows.find(row => row.activity.roomId);
     return selected?.activity.roomId ? { view: await view(tx, selected.activity, caller.id), roomId: selected.activity.roomId } : null;
   });
+}
+
+export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false, confirmedPendingId?: string): Promise<ServiceResult<ActivityView> & { relay?: { tier: "block"; reasonCode: string } | { tier: "reconsider"; reasonCode: string; pendingMessageId: string } }> {
+  return withMessageScreening(principal, db, () => moveAttempt(principal, db, input, skipSweep, confirmedPendingId), error => ({ ok: false, error }));
 }

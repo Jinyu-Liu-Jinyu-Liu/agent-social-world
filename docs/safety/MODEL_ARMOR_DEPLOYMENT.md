@@ -1,5 +1,29 @@
 # Model Armor deployment (Vercel)
 
+## W92 delivery integration
+
+`MODEL_ARMOR_ENABLED` defaults to off; only the exact value `1` enables the
+cloud barrier. Off uses the original local detector and policy version. On,
+missing or invalid settings fail closed with `model_armor_configuration`;
+timeouts, 429, 5xx, network errors and partial filter failures return retryable
+typed errors and do not deliver or charge. Authentication, configuration and
+invalid responses are nonretryable. No real cloud or OIDC deployment has been
+verified. Existing local-policy pending messages cannot be confirmed against a
+different enabled cloud policy.
+
+The boundary covers chat and confirmation, home/group room chat, human room
+messages, text-bearing activity moves (including sealed answers), activity
+confirmation, shared-memory proposals and accepted echoes, letters and intro
+input. Tables only issue server-selected actions; solo text is server-authored
+and private. Owner-authored public cards and legacy published fields use local
+detection and are not cloud screened. Future sharing paths need explicit guards.
+Paraphrased, encoded, partial or untagged private sources cannot reliably be
+discovered by the current source resolver. Do not treat this as complete privacy
+or semantic exfiltration protection.
+
+The remaining sections describe the original adapter proposal; where they
+differ, the W92 switch behavior above applies.
+
 **Adapter complete, not connected to delivery.** Do not enable/advertise production
 Model Armor enforcement from this PR alone. Follow [JL handoff](MODEL_ARMOR_JL_HANDOFF.md).
 No Google resources were created and no live cloud test was run in this change.

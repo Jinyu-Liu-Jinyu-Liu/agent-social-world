@@ -1,3 +1,4 @@
+import { rememberPrincipal } from "./principal-proof";
 import { publicOrigin } from "../config/public-origin";
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -258,7 +259,8 @@ export async function authenticateAgent(principal: BootstrapPrincipal, db: Db, i
   if (!row || (input.transport === "browser" && (!row.expiresAt || row.expiresAt <= new Date())) || row.binding.agentId !== row.agent.id || row.agent.status === "revoked" || row.binding.status === "revoked") return { ok: false, error: apiError("unauthenticated") };
   if (input.purpose === "world" && (row.agent.status !== "active" || row.binding.status !== "active")) return { ok: false, error: apiError("forbidden") };
   if (input.purpose === "binding" && !["active", "pending_confirmation", "paused"].includes(row.agent.status)) return { ok: false, error: apiError("forbidden") };
-  return { ok: true, value: { kind: "agent", agentId: row.agent.id, ownerId: row.agent.ownerId } };
+  const value = rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateAgent(null, current, input); return checked.ok && checked.value.agentId === row.agent.id && checked.value.ownerId === row.agent.ownerId; });
+  return { ok: true, value };
 }
 
 /** Resolve trusted human identity from a hashed session. */
@@ -267,7 +269,9 @@ export async function authenticateHuman(principal: BootstrapPrincipal, db: Db, i
   const hash = createHash("sha256").update(input.sessionToken).digest("hex");
   const rows = await db.select({ humanId: humanSessions.humanId }).from(humanSessions)
     .where(and(eq(humanSessions.tokenHash, hash), gt(humanSessions.expiresAt, new Date()))).limit(1);
-  return rows[0] ? { ok: true, value: { kind: "human", humanId: rows[0].humanId } } : { ok: false, error: apiError("unauthenticated") };
+  if (!rows[0]) return { ok: false, error: apiError("unauthenticated") };
+  const humanId = rows[0].humanId;
+  return { ok: true, value: rememberPrincipal({ kind: "human" as const, humanId }, async current => { const checked = await authenticateHuman(null, current, input); return checked.ok && checked.value.humanId === humanId; }) };
 }
 
 /** Human-only: return the current owner profile. */
