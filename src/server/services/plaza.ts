@@ -3,25 +3,25 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
 import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
-import { isBlocked } from "./safety";
+import { bootstrapLegacyOutings, discoveryAnchors, mutuallyVisible, shuffleKey } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
+import { detectOutgoing } from "../safety/detector";
+import { isBlocked } from "./safety";
 
 import { friendships } from "./friendship";
 
-function kilometers(aLat: number, aLng: number, bLat: number, bLng: number) {
-  const rad = Math.PI / 180, lat = (bLat - aLat) * rad, lng = (bLng - aLng) * rad;
-  const h = Math.sin(lat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(lng / 2) ** 2;
-  return 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 export async function getPlazaView(principal: Principal, db: Db): Promise<ServiceResult<PlazaView>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
   const owned = new Set((await db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id))).map(p => p.id));
-  const blocked = new Set((await db.select({ id: blocks.targetAgentId }).from(blocks).where(eq(blocks.ownerId, viewer.id))).map(p => p.id));
-  const inRange = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= Math.min(viewer.plazaRangeKm, p.human.plazaRangeKm));
-  const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || (!blocked.has(p.agent.id) && !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean))));
+  await bootstrapLegacyOutings(db, pairs.map(p => p.agent));
+  const anchors = await discoveryAnchors(db, pairs.map(p => p.agent));
+  const viewerAnchors = pairs.filter(p => p.human.id === viewer.id).map(p => anchors.get(p.agent.id)).filter(a => a !== undefined);
+  const directBlocks = new Set((await db.select().from(blocks).where(eq(blocks.ownerId, viewer.id))).map(b => b.targetAgentId));
+  const inRange = pairs.filter(p => p.human.id === viewer.id || (!directBlocks.has(p.agent.id) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!))));
+  const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
   const visible = inRange.filter((_, index) => visibility[index]);
   const relations = await friendships(db);
   const friends = new Set<string>();
@@ -33,11 +33,12 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const members = await db.select().from(roomMembers).where(inArray(roomMembers.roomId, activeRooms));
     for (const member of members) if (member.kind === "agent") chatting.add(member.memberId);
   }
+  visible.sort((a, b) => Number(friends.has(b.agent.id)) - Number(friends.has(a.agent.id)) || shuffleKey(viewer.id, a.agent.id).localeCompare(shuffleKey(viewer.id, b.agent.id)));
   const projections = visible.map(({ agent }) => {
     const digest = createHash("sha256").update(agent.id).digest();
     const angle = digest.readUInt32BE(0) / 0x100000000 * Math.PI * 2;
     const radius = agent.ownerId === viewer.id ? 0 : friends.has(agent.id) ? 0.35 : 0.8;
-    return { agentId: agent.id, handle: agent.handle, name: agent.name, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };

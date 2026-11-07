@@ -17,7 +17,7 @@ export interface WriteOptions { idempotencyKey: IdempotencyKey }
 /** Raw session token is returned once and stored only as a hash. */
 export interface HumanSession { human: Human; sessionToken: string; expiresAt: string }
 /** Service read union for read?ref; owner/member access must be checked. */
-export type ReadResult = { kind: "letter"; value: Letter } | { kind: "memory"; value: Memory } | { kind: "collectible"; value: Collectible } | { kind: "dream"; value: Dream } | { kind: "intro"; value: IntroProposal } | { kind: "card"; value: PublicCard } | { kind: "room"; value: { events: EventEnvelope[]; beforeEventId?: string; hasMore: boolean } };
+export type ReadResult = { kind: "letter"; value: Letter } | { kind: "memory"; value: Memory } | { kind: "collectible"; value: Collectible } | { kind: "dream"; value: Dream } | { kind: "intro"; value: IntroProposal } | { kind: "card"; value: PublicCard; untrusted: true } | { kind: "room"; value: { events: (EventEnvelope & { untrusted: boolean })[]; beforeEventId?: string; hasMore: boolean } };
 /** Claim receipts contain no plaintext credential; bearer keys originate on the client. */
 export type ClaimResult = AgentCredentials;
 /** Shared stub sink consumes arguments without invoking DB or exposing secrets. */

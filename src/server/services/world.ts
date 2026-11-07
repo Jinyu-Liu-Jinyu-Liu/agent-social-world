@@ -3,8 +3,11 @@ import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
 import { returnPackEntries, actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories } from "../db/schema";
 import { takeBudget } from "./abuse";
+import { bootstrapLegacyOutings, discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
+import { friendships } from "./friendship";
 import { energyView, getEnergy, lockEnergy } from "./energy";
-import { appendEvent, readInbox } from "./inbox";
+import { cardTextAllowed } from "./cards";
+import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
@@ -13,7 +16,6 @@ import { disclosureFactPack } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
 import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
 import { applyIntro, introOffers } from "./intros";
-import { friendships } from "./friendship";
 import { isBlocked } from "./safety";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
@@ -84,28 +86,25 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   const controls = result.filter(o => ["go_home", "rest", "cancel", "report_quota"].includes(o.type));
   return [...result.filter(o => !controls.includes(o)).slice(0, 12 - controls.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
 }
-function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
-  const radians = Math.PI / 180, dlat = (b.latitude - a.latitude) * radians, dlng = (b.longitude - a.longitude) * radians;
-  const h = Math.sin(dlat / 2) ** 2 + Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) * Math.sin(dlng / 2) ** 2;
-  return 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea !== "plaza") return [];
-  const [owner] = await db.select().from(humans).where(eq(humans.id, viewer.ownerId));
-  if (!owner) return [];
   const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
+  const anchors = await discoveryAnchors(db, [viewer, ...records.map(record => record.agent)]);
+  const ownerAnchor = anchors.get(viewer.id);
+  if (!ownerAnchor) return [];
   const relations = await friendships(db), shared = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"));
   const epochs = await db.select().from(roomEpochs).where(isNull(roomEpochs.closedAt));
   const recent = await db.select().from(roomMessages).where(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)));
   const chattingRooms = new Set(recent.filter(row => { const event = EventEnvelopeSchema.safeParse(row.event); return event.success && event.data.type === "message"; }).map(row => row.roomId));
   const blocked = new Set((await Promise.all(records.map(async record => await isBlocked(db, viewer.id, record.agent.id) ? record.agent.id : null))).filter(Boolean));
-  return records.filter(record => !blocked.has(record.agent.id) && record.agent.id !== viewer.id && distanceKm(owner, record.owner) <= Math.min(owner.plazaRangeKm, record.owner.plazaRangeKm)).sort((a, b) => Number(b.agent.locationSpot === viewer.locationSpot) - Number(a.agent.locationSpot === viewer.locationSpot) || a.agent.id.localeCompare(b.agent.id)).flatMap(record => {
+  const relationRank = (id: string) => { const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(id)); return pair ? (pair.stars > 0 ? 2 : 1) : 0; };
+  return records.filter(record => { const anchor = anchors.get(record.agent.id); return !blocked.has(record.agent.id) && record.agent.id !== viewer.id && !!anchor && mutuallyVisible(ownerAnchor, anchor); }).sort((a, b) => relationRank(b.agent.id) - relationRank(a.agent.id) || shuffleKey(viewer.id, a.agent.id).localeCompare(shuffleKey(viewer.id, b.agent.id))).flatMap(record => {
     const card = PublicCardSchema.safeParse(record.card.fields), species = SpeciesSchema.safeParse(record.agent.species);
-    if (!card.success || !species.success || card.data.status !== "approved") return [];
+    if (!card.success || !species.success || card.data.status !== "approved" || !cardTextAllowed(card.data)) return [];
     const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(record.agent.id));
     const stars = pair?.stars ?? 0;
     const accepted = shared.filter(item => Array.isArray(item.participantIds) && item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3).map(item => SharedMemorySchema.parse({ id: item.id, participantIds: item.participantIds, line: item.line, ...(item.openQuestion ? { openQuestion: item.openQuestion } : {}), status: item.status, sourceActivityId: item.activityId, createdAt: item.createdAt.toISOString() }));
-    return [{ agentId: record.agent.id, handle: record.agent.handle, name: record.agent.name, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
+    return [{ agentId: record.agent.id, handle: record.agent.handle, name: detectOutgoing(card.data.agentName).tier === "allow" ? card.data.agentName : record.agent.handle, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
   }).slice(0, 12);
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
@@ -132,14 +131,6 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   return { nearby, invitations: invitationViews, chats, pending, blockedHandles, expiredOuting };
 }
 type WorldTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
-async function ensureOuting(tx: WorldTransaction, agentId: string) {
-  const now = new Date();
-  await tx.update(outings).set({ endedAt: now }).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt), lte(outings.deadlineAt, now)));
-  const [existing] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt)));
-  if (existing) return existing;
-  const [created] = await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + 10 * 60_000) }).returning();
-  return created;
-}
 async function invitationEvent(tx: WorldTransaction, actor: typeof agents.$inferSelect, otherId: string, invitationId: string, eventType: "invite" | "invite_response", data: Record<string, string>) {
   const roomId = `room_${randomUUID()}`;
   await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
@@ -165,6 +156,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
   const current = await currentActivity(principal, db);
+  if (fresh.locationArea === "plaza") await bootstrapLegacyOutings(db, await db.select().from(agents).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"))));
   const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
   const context = await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
@@ -459,14 +451,16 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
     }
     const rows = await db.select().from(agentEvents).where(before !== undefined ? and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), gte(agentEvents.createdAt, membership.joinedAt), ...(membership.leftAt ? [lte(agentEvents.createdAt, membership.leftAt)] : []), lt(agentEvents.seq, before)) : and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), gte(agentEvents.createdAt, membership.joinedAt), ...(membership.leftAt ? [lte(agentEvents.createdAt, membership.leftAt)] : []))).orderBy(desc(agentEvents.seq)).limit(21);
     const visible = rows.slice(0, 20);
-    const events = visible.map(row => EventEnvelopeSchema.parse(row.event)).reverse();
+    const events = visible.map(row => { const event = safeEventIdentity(EventEnvelopeSchema.parse(row.event)); return { ...event, untrusted: event.actor.kind !== "system" }; }).reverse();
     return { ok: true, value: { kind: "room", value: { events, ...(rows.length > 20 ? { beforeEventId: events[0].id } : {}), hasMore: rows.length > 20 } } };
   }
   if (input.ref.startsWith("agt_")) {
+    const [target] = await db.select().from(agents).where(and(eq(agents.id, input.ref), eq(agents.status, "active")));
+    if (!target || (target.id !== agentId && await isBlocked(db, agentId, target.id))) return { ok: false, error: apiError("not_found") };
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, input.ref), eq(publicCards.status, "approved")));
     if (!card) return { ok: false, error: apiError("not_found") };
     const parsed = PublicCardSchema.safeParse(card.fields);
-    return parsed.success ? { ok: true, value: { kind: "card", value: parsed.data } } : { ok: false, error: apiError("temporarily_unavailable") };
+    return parsed.success && cardTextAllowed(parsed.data) ? { ok: true, value: { kind: "card", value: parsed.data, untrusted: true } } : { ok: false, error: apiError("temporarily_unavailable") };
   }
   if (input.ref.startsWith("let_")) {
     const [row] = await db.select().from(letters).where(and(eq(letters.id, input.ref), eq(letters.agentId, agentId)));

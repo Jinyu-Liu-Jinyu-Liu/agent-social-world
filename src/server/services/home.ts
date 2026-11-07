@@ -1,3 +1,4 @@
+import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
@@ -46,7 +47,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const mapped = [];
     for (const member of members.filter(m => !m.leftAt)) {
       const names = member.kind === "human" ? await db.select({ name: humans.publicName }).from(humans).where(eq(humans.id, member.memberId)) : await db.select({ name: agents.name }).from(agents).where(eq(agents.id, member.memberId));
-      if (names[0]) mapped.push({ kind: member.kind, id: member.memberId, name: names[0].name, role: member.role });
+      if (names[0]) mapped.push({ kind: member.kind, id: member.memberId, name: detectOutgoing(names[0].name).tier === "allow" ? names[0].name : "Name withheld", role: member.role });
     }
     activeRooms.push({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: mapped, openedAt: room.createdAt.toISOString() });
   }
@@ -204,7 +205,7 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
         await tx.update(actionRequests).set({ status: "completed", receipt: blocked }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
         return blocked;
       }
-      const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: human.publicName }, type: "message", text: input.text, audience: { kind: "room" } };
+      const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: detectOutgoing(human.publicName).tier === "allow" ? human.publicName : "Human" }, type: "message", text: input.text, audience: { kind: "room" } };
       await appendEvent(tx, event, members.map(m => m.memberId));
       result = { ok: true, value: event };
     }
@@ -291,7 +292,7 @@ export async function readHumanMessages(principal: Principal, db: Db, input: { r
   const before = input.beforeEventId ? visible.findIndex(row => row.id === input.beforeEventId) : visible.length;
   if (before < 0) return { ok: false, error: apiError("not_found") };
   const start = Math.max(0, before - 20), page = visible.slice(start, before);
-  const events = page.map((row, index) => { const event = EventEnvelopeSchema.parse(row.event); return { ...event, seq: String(start + index + 1), untrusted: event.actor.kind !== "system" }; });
+  const events = page.map((row, index) => { const event = safeEventIdentity(EventEnvelopeSchema.parse(row.event)); return { ...event, seq: String(start + index + 1), untrusted: event.actor.kind !== "system" }; });
   return { ok: true, value: RoomMessagesPageSchema.parse({ roomId: input.roomId, events, nextCursor: start ? page[0]?.id ?? null : null, hasMore: start > 0 }) };
 }
 

@@ -98,7 +98,7 @@ test("ten concurrent retries create one invitation, one charge, one receipt and 
     expect(outcomes[0]).toMatchObject({ ok: true, energyCharged: 1 });
     expect(await db.select().from(invitations)).toHaveLength(1);
     expect(await db.select().from(energyLedger)).toHaveLength(1);
-    expect(await db.select().from(actionRequests)).toHaveLength(1);
+    expect((await db.select().from(actionRequests)).filter(request => request.actorKind === "agent")).toHaveLength(1);
     expect(await db.select().from(agentEvents)).toHaveLength(2);
     expect(await act(a, db, { ...input, text: "changed" })).toMatchObject({ ok: false, energyCharged: 0, error: { code: "conflict" } });
     await db.update(agents).set({ status: "revoked" }).where(eq(agents.id, a.agentId));
