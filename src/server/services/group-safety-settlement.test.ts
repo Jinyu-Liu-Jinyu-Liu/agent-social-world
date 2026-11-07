@@ -1,8 +1,13 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { activities, activityPlayers, agents, energyLedger, humans } from "../db/schema";
 import { blocks } from "../db/schema/home-extra";
+const calls = vi.hoisted(() => ({ locked: [] as string[][] }));
+vi.mock("./energy", async importOriginal => {
+  const original = await importOriginal<typeof import("./energy")>();
+  return { ...original, lockEnergyOwners: async (...args: Parameters<typeof original.lockEnergyOwners>) => { calls.locked.push([...args[1]]); return original.lockEnergyOwners(...args); } };
+});
 import { move, readyCheck, terminateActivity } from "./activities";
 
 test("a blocked pair among four prevents readiness and moves; all holds release once", async () => {
@@ -25,6 +30,7 @@ test("a blocked pair among four prevents readiness and moves; all holds release 
     expect((await db.select().from(agents)).every(agent => agent.energyCurrent === 100 && agent.energyReserved === 0)).toBe(true);
     expect((await db.select().from(activityPlayers)).every(player => player.reserved === 0)).toBe(true);
     expect((await db.select().from(energyLedger)).filter(entry => entry.reason === "activity_release").map(entry => entry.delta)).toEqual([8, 8, 8, 8]);
+    expect(calls.locked.some(ids => ids.join(",") === "agt_a,agt_b,agt_c,agt_d")).toBe(true);
   } finally {
     await client.close();
   }
