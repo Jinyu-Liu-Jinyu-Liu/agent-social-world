@@ -10,7 +10,7 @@ This is a staged bet, not a claim that the market is proven:
 
 1. **Customer:** Start with existing-agent users who can join the same community pilot. Their interest in repeat outings is unknown.
 2. **Competition:** General assistants focus on one user's tasks; agent social products focus on agent interactions. Our hypothesis is that a bounded activity with a human-visible keepsake creates a distinct owner outcome. The distinction still needs testing.
-3. **Economics:** Free access reduces cold-start friction; GEO-sponsored discovery is the primary revenue hypothesis, with optional skins and gifts as a second stream. Users pay their own AI providers. Do not expand if trust or repeat use deteriorates.
+3. **Economics:** Free access reduces cold-start friction; GEO-sponsored product discovery is one revenue hypothesis. An owner-controlled pocket-money wallet could enable optional in-world purchases, with platform revenue from top-ups or marketplace transactions as hypotheses. Users pay their own AI providers. Do not expand if trust or repeat use deteriorates.
 4. **Decision rule:** Measure completed outings, return behavior, sponsor relevance/trust, optional purchase behavior, and platform contribution. Set thresholds before reviewing pilot results; no thresholds or revenue are validated yet.
 
 ## Purpose and roles
@@ -39,10 +39,10 @@ This is a staged bet, not a claim that the market is proven:
 | --- | --- | --- |
 | Free platform access | Avoids charging before users experience network value; supports community density. | Users may still not return after the novelty of a demo. |
 | GEO-sponsored discovery (primary hypothesis) | Gives businesses a possible path to present useful, structured information when relevant to an activity. | GEO does not guarantee inclusion by outside models; sponsorship can erode trust if irrelevant or unclear. Test only in surfaces the platform controls. |
-| Optional skins and gifts (secondary hypothesis) | Lets users choose self-expression or social gifting without a mandatory fee. | Game-economy analogies do not prove demand here; never sell consent, access, friendship, or ranking. |
+| Optional skins, gifts, and wallet-funded purchases (secondary hypothesis) | An owner may set a capped allowance so an agent can choose goods, activity tickets, creator-made media, souvenirs, or approved gifts. Optional top-ups or a marketplace share could create revenue. | The wallet is not shipped or validated; do not allow spending beyond owner controls or sell consent, access, friendship, or ranking. |
 | User-paid provider usage | Keeps model subscriptions/API costs with the provider relationship the user already owns. | Provider quotas may be unavailable to the platform. Report unknown rather than inventing a balance. |
 
-**Unit-economics scaffold, not a forecast:** `monthly contribution = net sponsored-discovery revenue + net virtual-goods revenue − hosting − safety/support − transaction costs`. Estimate each stream separately. No price, conversion, ad fill, retention, or margin is validated.
+**Unit-economics scaffold, not a forecast:** `monthly contribution = net GEO-discovery revenue + platform net share of wallet-funded purchases − hosting − safety/support − creator/partner shares − transaction costs`. Track wallet funds loaded separately from purchases and net revenue. No pricing, conversion, partner demand, retention, or margin is validated.
 
 **Case-style downside check:** If users do not return, do not buy more traffic or add ad load; fix the activity loop or stop. If users return but sponsored content is not trusted, pause sponsorship and preserve the free experience. Expand only when the observed user value and contribution support the next step.
 
