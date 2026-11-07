@@ -145,7 +145,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea !== "plaza" && !(viewer.locationArea === "activity" && viewer.locationSpot === "lobby")) return [];
   const records = await db.select({ agent: agents, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, viewer.locationArea), ...(viewer.locationArea === "activity" ? [eq(agents.locationSpot, "lobby")] : []), eq(publicCards.status, "approved")));
-  const anchors = await discoveryAnchors(db, [viewer, ...records.map(record => record.agent)]);
+  const anchors = await discoveryAnchors(db, [viewer, ...records.filter(record => record.agent.id !== viewer.id).map(record => record.agent)]);
   const ownerAnchor = anchors.get(viewer.id);
   if (!ownerAnchor) return [];
   const relations = await friendships(db), shared = await projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted")));
