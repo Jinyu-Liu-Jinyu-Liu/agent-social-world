@@ -72,13 +72,13 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
   const quest = await activeQuest(db, row.id);
-  if (disclosureRow === undefined ? await mayPropose(db, row.id) : canPropose(disclosureRow)) push({ id: "propose_disclosure:self", type: "propose_disclosure", label: "Suggest your owner’s profile card", textHint: "JSON mapping field IDs to {value: [catalog IDs], reason: short explanation}.", needsText: true, maxTextLength: 4000, energyCost: 0 });
   if (quest) { for (const offer of await questOffers(db, row)) push(offer); return result; }
   if (!activity && context.tables.some(table => table.players.some(player => player.agentId === row.id))) {
     for (const offer of tableOffers(row, context.tables)) push(offer);
     push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
     return result;
   }
+  if (disclosureRow === undefined ? await mayPropose(db, row.id) : canPropose(disclosureRow)) push({ id: "propose_disclosure:self", type: "propose_disclosure", label: "Suggest your owner’s profile card", textHint: "JSON mapping field IDs to {value: [catalog IDs], reason: short explanation}.", needsText: true, maxTextLength: 4000, energyCost: 0 });
   // Offer the oldest undecided proposal first so both choices fit the bounded scene.
   const proposals = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "proposed")).orderBy(asc(sharedMemories.createdAt), asc(sharedMemories.id));
   const decisions = await db.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.agentId, row.id));
