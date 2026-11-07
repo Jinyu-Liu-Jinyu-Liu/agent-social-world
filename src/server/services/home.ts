@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, approvals, roomMembers, rooms, publicCards, actionRequests } from "../db/schema";
+import { createHash, randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
 import { ownerFeedback } from "../db/schema/home-extra";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
-import { apiError, HumanHomeSchema, PublicCardSchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type ReturnPack } from "../../contracts";
+import { appendEvent } from "./inbox";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
 import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
@@ -87,7 +88,30 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
 /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
 export async function sendHumanMessage(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
-  return notImplemented("home.sendHumanMessage", principal, db, input);
+  if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
+  const hash = createHash("sha256").update(JSON.stringify(["human_message", input.roomId, input.text])).digest("hex");
+  return db.transaction(async tx => {
+    const [room] = await tx.select().from(rooms).where(eq(rooms.id, input.roomId)).for("update");
+    const [member] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
+    if (!room || !member || member.leftAt || !["home_visit", "group4"].includes(room.kind)) return { ok: false, error: apiError("forbidden") };
+    const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: input.idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
+    if (!claim) {
+      const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return prior && prior.requestHash === hash && prior.status === "completed" ? prior.receipt as ServiceResult<EventEnvelope> : { ok: false, error: apiError("conflict") };
+    }
+    let result: ServiceResult<EventEnvelope>;
+    if (room.closedAt || (room.kind === "home_visit" && Date.now() >= room.createdAt.getTime() + 30 * 60_000)) result = { ok: false, error: apiError("conflict") };
+    else {
+      const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId));
+      if (!human) return { ok: false, error: apiError("forbidden") };
+      const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.kind, "agent")));
+      const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: human.publicName }, type: "message", text: input.text, audience: { kind: "room" } };
+      await appendEvent(tx, event, members.filter(m => !m.leftAt).map(m => m.memberId));
+      result = { ok: true, value: event };
+    }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
+  });
 }
 
 /** Agent-only: return source-grounded stories for its human; never synthesize evidence. */
@@ -96,3 +120,26 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
   return notImplemented("home.returnPack", principal, db);
 }
 
+
+/** Deny history until W1's membership epoch column is available. */
+export async function readHumanMessages(principal: Principal, db: Db, input: { roomId: string; beforeEventId?: string }): Promise<ServiceResult<RoomMessagesPage>> {
+  if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  const [member] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
+  if (!member) return { ok: false, error: apiError("forbidden") };
+  const available = await db.execute(sql`select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'room_members' and column_name = 'joined_at'`);
+  if (!available.rows.length) return { ok: false, error: apiError("temporarily_unavailable") };
+  const [epoch] = await db.select({ joinedAt: sql<string>`joined_at` }).from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
+  const joinedAt = new Date(epoch.joinedAt);
+  if (Number.isNaN(joinedAt.getTime())) return { ok: false, error: apiError("temporarily_unavailable") };
+  const rows = await db.select().from(roomMessages).where(and(eq(roomMessages.roomId, input.roomId), gte(roomMessages.createdAt, joinedAt))).orderBy(asc(roomMessages.createdAt), asc(roomMessages.id));
+  const visible = rows.filter(row => {
+    if (member.leftAt && row.createdAt > member.leftAt) return false;
+    const event = EventEnvelopeSchema.parse(row.event);
+    return event.audience.kind === "room" || event.audience.recipients.includes(principal.humanId);
+  });
+  const before = input.beforeEventId ? visible.findIndex(row => row.id === input.beforeEventId) : visible.length;
+  if (before < 0) return { ok: false, error: apiError("not_found") };
+  const start = Math.max(0, before - 20), page = visible.slice(start, before);
+  const events = page.map((row, index) => { const event = EventEnvelopeSchema.parse(row.event); return { ...event, seq: String(start + index + 1), untrusted: event.actor.kind !== "system" }; });
+  return { ok: true, value: RoomMessagesPageSchema.parse({ roomId: input.roomId, events, nextCursor: start ? page[0]?.id ?? null : null, hasMore: start > 0 }) };
+}

@@ -47,3 +47,27 @@ test("card consent requires its owner and exact version", async () => {
     const [card] = await db.select().from(publicCards); expect(card.status).toBe("approved");
   } finally { await client.close(); }
 });
+
+test("room messages require human membership and replay without duplicate events", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { humans, rooms, roomMembers, roomMessages } = await import("../db/schema");
+  const { sendHumanMessage, readHumanMessages } = await import("./home");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "owner@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(rooms).values({ id: "room_1", kind: "home_visit" });
+    await db.insert(roomMembers).values({ roomId: "room_1", kind: "human", memberId: "hum_1", role: "host" });
+    const owner = { kind: "human" as const, humanId: "hum_1" }, stranger = { kind: "human" as const, humanId: "hum_2" };
+    const input = { roomId: "room_1", text: "Hello", idempotencyKey: "message_123" };
+    expect((await sendHumanMessage(stranger, db, input)).ok).toBe(false);
+    const result = await sendHumanMessage(owner, db, input); expect(result.ok).toBe(true);
+    expect(await sendHumanMessage(owner, db, input)).toEqual(result);
+    expect(await db.select().from(roomMessages)).toHaveLength(1);
+    expect(await readHumanMessages(stranger, db, { roomId: "room_1" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await readHumanMessages(owner, db, { roomId: "room_1" })).toMatchObject({ ok: false, error: { code: "temporarily_unavailable" } });
+  } finally { await client.close(); }
+});
+
+test.todo("late joiner cannot read earlier room messages; enable after W1 adds joined_at");
