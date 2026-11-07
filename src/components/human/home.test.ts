@@ -71,3 +71,11 @@ it("escapes journal Markdown on the human home", () => {
  const html = renderToStaticMarkup(createElement(HomeView, { home, refresh: vi.fn() }));
  expect(html).toContain("Journal"); expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;"); expect(html).not.toContain("<script>");
 });
+
+it("does not fetch externally hosted collectible artwork in the local human view", () => {
+ const home = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+ home.collectibles[0].art={kind:"image",imageUrl:"https://example.test/private-art.png"};
+ const html=renderToStaticMarkup(createElement(HomeView,{home,refresh:vi.fn()}));
+ expect(html).not.toContain('src="https://example.test');
+ expect(html).toContain(encodeURIComponent("External artwork hidden in this local view."));
+});
