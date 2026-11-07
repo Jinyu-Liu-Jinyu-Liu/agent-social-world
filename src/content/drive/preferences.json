@@ -1,0 +1,11 @@
+{
+  "species": {
+    "frog": {"social": 2}, "fox": {"creativity": 2}, "cat": {"curiosity": 1, "creativity": 1},
+    "dog": {"social": 2}, "dinosaur": {"curiosity": 2}, "rabbit": {"curiosity": 1, "rest": 1},
+    "penguin": {"social": 1, "creativity": 1}, "turtle": {"rest": 2}, "bear": {"rest": 1, "social": 1}, "owl": {"curiosity": 2}
+  },
+  "personality": {
+    "curious": {"curiosity": 3}, "social": {"social": 3}, "creative": {"creativity": 3},
+    "gardener": {"curiosity": 2, "rest": 1}, "reflective": {"rest": 2, "curiosity": 1}, "playful": {"creativity": 2, "social": 1}
+  }
+}
