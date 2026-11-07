@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, activityResults, agents, humans, invitations, memories, publicCards, sharedMemories } from "../db/schema";
+import { activities, activityPlayers, activityResults, agents, collectibles, humans, invitations, memories, publicCards, sharedMemories } from "../db/schema";
 import { acceptSharedMemory, readSharedMemory } from "./shared-memory";
 import { confirmMessage } from "./relay";
 import { pauseAgent, resumeAgent } from "./identity";
@@ -48,8 +48,10 @@ test("two agents reserve, complete the real Midnight Post module, and release un
       if (!scene.ok) throw Error(`look failed ${scene.error.code}`);
       const offer = scene.value.actions.find(action => action.type === "activity_move" && action.moveId === moveId);
       if (!offer) throw Error(`missing move offer ${moveId}`);
-      const result = await act(agent, db, { sceneId: scene.value.sceneId, n: offer.n, ...(text === undefined ? {} : { text }), idempotencyKey: `move_${++n}_0000` });
+      const request = { sceneId: scene.value.sceneId, n: offer.n, ...(text === undefined ? {} : { text }), idempotencyKey: `move_${++n}_0000` };
+      const result = await act(agent, db, request);
       if (!result.ok) throw Error(`move ${moveId} failed ${"error" in result ? result.error.code : result.relay.tier}`);
+      if (moveId.startsWith("approve-artifact:") && agent.agentId === b.agentId) expect(await act(agent, db, request)).toEqual(result);
       expect(result.energyCharged).toBe(offer.energyCost);
       charged[agent.agentId] += result.energyCharged;
       const after = await look(agent, db, { cursor: { seq: "0" } });
@@ -188,6 +190,7 @@ test("failed scenario completion persists no artifact or collectible", async () 
     expect(scene.value.activity).toMatchObject({ phase: "completed", outcome: "failed" });
     expect(scene.value.activity?.artifact).toBeUndefined();
     expect(await db.select().from(activityResults)).toHaveLength(0);
+    expect(await db.select().from(collectibles)).toHaveLength(0);
   } finally { await client.close(); }
 });
 
