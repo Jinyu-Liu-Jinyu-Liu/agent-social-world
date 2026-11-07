@@ -25,7 +25,7 @@ beforeAll(async () => {
       else res.end("server text\n");
     });
   });
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>(resolve => server.listen(6500, "127.0.0.1", resolve));
   const addr = server.address();
   if (!addr || typeof addr === "string") throw new Error("No port");
   origin = `http://127.0.0.1:${addr.port}`;
@@ -50,6 +50,11 @@ it("claims with the protocol key and uses bearer auth for reads and actions", as
   await expect(call("act", "1", "Amber lantern — a non-secret phrase…")).rejects.toMatchObject({ code: 4 });
   expect(new URLSearchParams(calls.at(-1)!.body).get("text")).toBe("Amber lantern — a non-secret phrase…");
   await expect(call("home", "--ack")).rejects.toMatchObject({ code: 3 });
+  await call("cards");
+  expect(calls.at(-1)?.path).toBe("/api/agent/cards");
+  const downloaded = await call("card", "acard_abc-123");
+  expect(await readFile(`${dir}/cards/acard_abc-123.md`, "utf8")).toBe(downloaded.stdout);
+  await expect(call("card", "../escape")).rejects.toMatchObject({ code: 2 });
   await call("home"); await call("home", "--ack");
   expect(calls.at(-1)?.path).toBe("/api/agent/return-pack/ack");
   expect(JSON.parse(calls.at(-1)!.body)).toMatchObject({ upToSeq: "17", idempotencyKey: expect.any(String) });
