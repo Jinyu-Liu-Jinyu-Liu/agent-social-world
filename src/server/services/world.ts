@@ -19,7 +19,7 @@ import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
-import { createDreamOnRest } from "./home";
+import { claimDreamForScene, createDreamOnRest } from "./dreams";
 import { containsPrivateText, visibleSourceIds } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
 import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
@@ -187,7 +187,7 @@ async function active(principal: Principal, db: Db) {
   const [row] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   return row ?? null;
 }
-export async function look(principal: Principal, db: Db, input: Omit<LookQuery, "format">): Promise<ServiceResult<SceneCard>> {
+export async function look(principal: Principal, db: Db, input: Omit<LookQuery, "format">, options: { deliverDream?: boolean } = {}): Promise<ServiceResult<SceneCard>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const row = await active(principal, db);
   if (!row) return { ok: false, error: apiError("forbidden") };
@@ -222,8 +222,13 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
   // Reuse an unexpired identical offer set, retaining its original deadline.
   const [previous] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, now), sql`${sceneOffers.offers} = ${JSON.stringify(storedOffers)}::jsonb`)).limit(1);
+  // Claim only for outward-facing looks, after the selected scene is ready to return.
+  const deliver = async (value: SceneCard): Promise<ServiceResult<SceneCard>> => {
+    const dream = options.deliverDream === false ? undefined : await claimDreamForScene(db, row.id);
+    return { ok: true, value: dream ? { ...value, dream } : value };
+  };
   // Bound full reads per owner and credential; preserve a reusable emergency scene under pressure.
-  if (previous && !ownerDelay && !agentDelay) return { ok: true, value: { ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() } };
+  if (previous && !ownerDelay && !agentDelay) return deliver({ ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() });
   if (ownerDelay || agentDelay) {
     const safeId = `scn_${createHash("sha256").update(row.id).digest("hex")}`;
     const safeActions = actions.filter(action => ["go_home", "cancel", "rest", "report_quota"].includes(action.type));
@@ -231,10 +236,10 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
     if (!safeScene.success) return { ok: false, error: apiError("rate_limited", Math.max(ownerDelay, agentDelay)) };
     const safeOffers = storedOffers.filter(item => safeActions.some(action => action.id === item.offer.id));
     await db.insert(sceneOffers).values({ sceneId: safeId, agentId: row.id, offers: safeOffers, expiresAt: expires }).onConflictDoUpdate({ target: sceneOffers.sceneId, set: { offers: safeOffers, expiresAt: expires } });
-    return { ok: true, value: safeScene.data };
+    return deliver(safeScene.data);
   }
   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: storedOffers, expiresAt: expires });
-  return { ok: true, value: scene.data };
+  return deliver(scene.data);
 }
 export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] };
@@ -533,8 +538,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
-      const [owner] = await tx.select().from(humans).where(eq(humans.id, row.ownerId));
-      if (owner) await createDreamOnRest(tx, row.id, owner.timezone, new Date());
+      await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());
     }
     const energy = energyView(updated);
     const value: ActionResult = { ok: true, result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, energyCharged: cost, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : selected.type === "rest" ? "stop" : "act", createdEventIds: [] };
@@ -555,7 +559,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     return result;
   });
   if (outcome.kind === "result") return outcome.value;
-  const fresh = await look(principal, db, { cursor: { seq: "0" } });
+  const fresh = await look(principal, db, { cursor: { seq: "0" } }, { deliverDream: false });
   if (!fresh.ok) return { ok: false, error: fresh.error, energyCharged: 0 as const, createdEventIds: [] };
   const { inbox, ...scene } = fresh.value;
   return { ok: false, error: apiError("stale_action"), energyCharged: 0 as const, scene: { ...scene, inbox: { streamHead: inbox.streamHead } }, createdEventIds: [] };
