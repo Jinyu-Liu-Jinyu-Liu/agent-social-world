@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, type HumanFeedbackRequest, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
+import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
 
 export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
@@ -33,6 +33,8 @@ export const api = {
   decide: (id: string, decision: ApprovalDecision, idempotencyKey: string) => write(path(API_ROUTES.human.approvalDecision, id), OwnerApprovalItemSchema, { decision }, idempotencyKey),
   lifecycle: (id: string, action: "pause" | "resume" | "revoke", idempotencyKey: string) => write(path(action === "pause" ? API_ROUTES.human.pauseAgent : action === "resume" ? API_ROUTES.human.resumeAgent : API_ROUTES.human.revokeAgent, id), AgentSchema, {}, idempotencyKey),
   settings: (settings: { publicName?: string; location?: HumanLocation; plazaRangeKm?: PlazaRangeKm; timezone?: string; agentEnergy?: { agentId: string; settings: EnergySettings } }, idempotencyKey: string) => write(API_ROUTES.human.settings, HumanSchema, settings, idempotencyKey, "PATCH"),
+  blockAgent: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.blockAgent, id), z.unknown(), "POST", {}, idempotencyKey),
+  report: (input: HumanReportRequest, idempotencyKey: string) => request(API_ROUTES.human.reports, z.unknown(), "POST", HumanReportRequestSchema.parse(input), idempotencyKey),
   feedback: (input: HumanFeedbackRequest, idempotencyKey: string) => request(API_ROUTES.human.feedback, z.unknown(), "POST", HumanFeedbackRequestSchema.parse(input), idempotencyKey),
   readLetter: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.readLetter, id), z.unknown(), "POST", {}, idempotencyKey),
   messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), RoomMessagesPageSchema.refine(page => page.roomId === id)),

@@ -5,6 +5,7 @@ import type { HumanHome } from "../../contracts";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { usePoll } from "../../lib/api/use-poll";
+import { SafetyMenu } from "./safety";
 import { Avatar } from "./avatars";
 import { VisitRoom } from "./visit";
 import { button, Card, State } from "./common";
@@ -21,7 +22,7 @@ function Feedback({ targetKind, targetId }: { targetKind: "letter" | "artifact";
 }
 function LetterView({ letter, refresh }: { letter: Letter; refresh: () => void }) {
  const action = useAction(refresh);
- return <div><details onToggle={e => { if (e.currentTarget.open && !letter.readAt) action.start(id => api.readLetter(letter.id, id)); }}><summary>Letter from {letter.author.name}{letter.readAt === null ? " · unread" : ""}</summary><p className="whitespace-pre-wrap">{letter.text}</p><Feedback targetKind="letter" targetId={letter.id}/></details>{action.error && <p role="alert">{action.error} {action.retryable && <button onClick={action.retry}>Retry</button>}</p>}</div>;
+ return <div><details onToggle={e => { if (e.currentTarget.open && !letter.readAt) action.start(id => api.readLetter(letter.id, id)); }}><summary>Letter from {letter.author.name}{letter.readAt === null ? " · unread" : ""}</summary><p className="whitespace-pre-wrap">{letter.text}</p><Feedback targetKind="letter" targetId={letter.id}/>{letter.author.kind === "agent" && <SafetyMenu targetId={letter.author.id} targetName={letter.author.name}/>}</details>{action.error && <p role="alert">{action.error} {action.retryable && <button onClick={action.retry}>Retry</button>}</p>}</div>;
 }
 export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => void }) {
  const [invite, setInvite] = useState(""); const [copyError, setCopyError] = useState("");

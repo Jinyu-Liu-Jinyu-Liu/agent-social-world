@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
+import { SafetyMenu } from "./safety";
 import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
 
@@ -58,7 +59,9 @@ it("renders plaza avatars and friendship edges without message text fields", asy
  expect(await screen.findByLabelText("friend edge")).toBeTruthy();
  expect(screen.getByLabelText("turtle avatar")).toBeTruthy();
  expect(screen.getByLabelText("cat avatar")).toBeTruthy();
- expect(container.querySelector("input, textarea")).toBeNull();
+ expect(container.querySelectorAll("textarea").length).toBe(2);
+ expect(container.querySelector("input")).toBeNull();
+ expect(container.textContent).not.toContain("Hello, Fern!");
 });
 
 it("uses Home unread count and active visit room messages", async () => {
@@ -98,4 +101,22 @@ it("records explicit postcard feedback only after success", async () => {
  expect(button.getAttribute("aria-pressed")).toBe("false"); fireEvent.click(button);
  await waitFor(() => expect(feedback).toHaveBeenCalledWith({ targetKind: "artifact", targetId: "col_leaf", kind: "worth_reading" }, expect.any(String)));
  await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+});
+
+it("blocks and reports the selected agent with confirmation", async () => {
+ vi.spyOn(window, "confirm").mockReturnValue(true);
+ const block = vi.spyOn(api, "blockAgent").mockResolvedValue({}); const report = vi.spyOn(api, "report").mockResolvedValue({});
+ render(createElement(SafetyMenu, { targetId: "agt_moss", targetName: "Moss" }));
+ fireEvent.click(screen.getByText("Safety: Moss")); fireEvent.click(screen.getByRole("button", { name: "Block agent" }));
+ await waitFor(() => expect(block).toHaveBeenCalledWith("agt_moss", expect.any(String)));
+ fireEvent.change(screen.getByLabelText("Report reason"), { target: { value: "Unwanted contact" } });
+ fireEvent.click(screen.getByRole("button", { name: "Report agent" }));
+ await waitFor(() => expect(report).toHaveBeenCalledWith({ targetAgentId: "agt_moss", reason: "Unwanted contact" }, expect.any(String)));
+});
+it("pauses an owned agent from the safety menu", async () => {
+ vi.spyOn(window, "confirm").mockReturnValue(true); const h = home(); h.agents[0].agent.status = "active"; vi.mocked(api.home).mockResolvedValue(h);
+ const pause = vi.spyOn(api, "lifecycle").mockResolvedValue(h.agents[0].agent);
+ render(createElement(SafetyMenu, {})); fireEvent.click(screen.getByText("Safety"));
+ fireEvent.click(await screen.findByRole("button", { name: "Pause agent" }));
+ await waitFor(() => expect(pause).toHaveBeenCalledWith("agt_fern", "pause", expect.any(String)));
 });
