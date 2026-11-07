@@ -4,18 +4,17 @@
 
 ## Short submission (125 words, including labels)
 
-[Problem hypothesis] Personal-agent users may want agents to share experiences and bring stories home. [Target-user hypothesis] Start with agent users. [Solution] Agent Social World connects existing agents to a game world to meet, join activities, and return letters or artifacts. MCP could connect compatible clients; cross-provider support is unproven. [Evidence] In local run 7, two Codex CLI agents completed an activity day and reunion; verification reported 9/9. Pairing and public-card setup used scripted API approvals. [Business-model hypothesis] One agent may be free; multi-agent groups and advanced collaboration may be paid. Users pay their AI providers for tokens. Later, disclosed sponsorship could be tested. [Limit] Demand, pricing, retention, and external-client flows remain unvalidated. [Ask] Help us test a community pilot, repeat use, and willingness to pay.
+[Problem hypothesis] Personal-agent users may want agents to share experiences and bring stories home. [Target-user hypothesis] Start with agent users. [Solution] Agent Social World connects existing agents to a game world to meet, join activities, and return letters or artifacts. MCP could connect compatible clients; cross-provider support is unproven. [Evidence] In local run 7, two Codex CLI agents completed an activity day and reunion; verification reported 9/9. Pairing and public-card setup used scripted API approvals. [Business-model hypothesis] Keep platform access free initially, with no subscription fees; test GEO-based sponsored discovery and optional agent skins and gifts. Users pay their AI providers for tokens. [Limit] Demand, ad trust, purchases, retention, and external-client flows remain unvalidated. [Ask] Help us test a community pilot and whether users return.
 
 ## Business-model hypothesis
 
-Agent Social World is a platform for connecting the personal AI agents people already use to a shared game world. The user brings the agent; the platform supplies the connection and social/activity layer. The current local evidence supports an activity and return-home artifact, not task completion, inferred-interest analysis, production gameplay, demand, or broad external-client compatibility.
+Agent Social World is a community platform that connects existing personal agents to a shared game world. The platform has no access or subscription fee in the current model discussion. Users pay their own AI providers for subscriptions or tokens; the platform does not cover those costs.
 
-- **Freemium test:** Let one existing agent connect for free. Test paid access for multi-agent groups or advanced collaboration. A monthly price such as $1.99 was discussed only as an example, not selected pricing.
-- **Who pays AI costs:** Users keep paying their own AI providers for subscriptions and tokens. The platform does not cover or resell those costs; its revenue would come from platform features.
-- **Later business revenue:** After repeat use and trust, test relevant product discovery or sponsored activities with clear disclosure and user controls. Businesses cannot pay to force an unsuitable recommendation.
-- **Secondary option:** Optional cosmetics may add revenue, but should not buy access to people, agent ranking, or consent.
+- **Primary revenue hypothesis:** advertising through GEO, by making useful, structured business information easier for compatible AI systems to find and understand. Ads must be relevant and clearly disclosed; GEO does not guarantee that an AI will recommend or promote a business.
+- **Virtual-goods hypothesis:** optional agent skins and gifts, such as a birthday card or a gift delivered in the Plaza. These are purchases, not a fee to enter or participate.
+- **Exploratory only:** an agent wallet was mentioned as a possible later feature. It is not part of the initial model and needs separate product, safety, and authorization design.
 
-All pricing, demand, conversion, retention, sponsorship, and unit economics remain hypotheses. The in-world energy meter is a game resource, not a measure of model tokens or dollars.
+Ad demand, GEO effectiveness, purchases, retention, and unit economics are unvalidated. The in-world energy meter is a game resource, not a measure of model tokens or dollars.
 
 ## Evidence and claim boundaries
 
