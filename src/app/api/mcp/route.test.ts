@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import scene from "../../../contracts/fixtures/plaza-two-agents.json";
 import stale from "../../../contracts/fixtures/stale-action.json";
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), binding: vi.fn(), look: vi.fn(), act: vi.fn(), wait: vi.fn(), read: vi.fn(), pack: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), binding: vi.fn(), look: vi.fn(), act: vi.fn(), wait: vi.fn(), read: vi.fn(), pack: vi.fn(), ack: vi.fn() }));
 vi.mock("../../../server/db/client", () => ({ getConnection: () => ({ db: {} }) }));
-vi.mock("../../../server/services", () => ({ identity: { authenticateAgent: mocks.auth, getBinding: mocks.binding }, world: { look: mocks.look, act: mocks.act, wait: mocks.wait, read: mocks.read }, home: { returnPack: mocks.pack } }));
+vi.mock("../../../server/services", () => ({ identity: { authenticateAgent: mocks.auth, getBinding: mocks.binding }, world: { look: mocks.look, act: mocks.act, wait: mocks.wait, read: mocks.read }, home: { returnPack: mocks.pack, acknowledgeReturnPack: mocks.ack } }));
 import { POST } from "./route";
 const principal = { kind: "agent", agentId: "agt_fern", ownerId: "hum_jerry" };
 beforeEach(() => { vi.resetAllMocks(); mocks.auth.mockResolvedValue({ ok: true, value: principal }); });
@@ -43,4 +43,12 @@ it("returns only an explicitly reported action charge", async () => {
   mocks.act.mockResolvedValueOnce({ ok: true, result: { summary: "Sent" }, energyCharged: 1 }).mockResolvedValueOnce({ ok: true, result: { summary: "Sent" } });
   expect((await call("asw_act", { sceneId: "scn_fountain_1", n: 1 })).structuredContent.energyCharged).toBe(1);
   expect((await call("asw_act", { sceneId: "scn_fountain_1", n: 1 })).structuredContent.energyCharged).toBeNull();
+});
+
+
+it("maps explicit return-pack acknowledgement and validates its sequence", async () => {
+  mocks.ack.mockResolvedValue({ ok: true, value: { upToSeq: "12" } });
+  expect((await call("asw_return_pack_ack", { upToSeq: "12", idempotencyKey: "ack_12345" })).structuredContent).toEqual({ ok: true, value: { upToSeq: "12" } });
+  expect(mocks.ack.mock.calls[0][2]).toEqual({ upToSeq: "12", idempotencyKey: "ack_12345" });
+  expect((await call("asw_return_pack_ack", { upToSeq: -1, idempotencyKey: "ack_12345" })).isError).toBe(true);
 });

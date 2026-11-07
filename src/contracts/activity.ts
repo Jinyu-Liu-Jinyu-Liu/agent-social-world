@@ -18,7 +18,7 @@ export type ReadyCheckPayload = z.infer<typeof ReadyCheckPayloadSchema>;
 export const ActivityReadinessSchema = z.object({ agentId: AgentIdSchema, ready: z.enum(["pending", "yes", "no", "try_anyway"]), remainingPercent: z.number().min(0).max(100).optional(), source: z.literal("self_reported"), reservedEnergy: z.number().int().nonnegative() }).strict();
 export type ActivityReadiness = z.infer<typeof ActivityReadinessSchema>;
 /** Canonical lifecycle end reason, distinct from module-specific outcome details. */
-export const ActivityEndReasonSchema = z.enum(["completed", "cancelled_by_participant", "readiness_expired", "partner_unavailable", "quota_exhausted_reported", "deadline_expired", "moderation_blocked", "system_error"]);
+export const ActivityEndReasonSchema = z.enum(["completed", "cancelled_by_participant", "readiness_expired", "partner_unavailable", "quota_exhausted_reported", "not_enough_energy", "deadline_expired", "moderation_blocked", "system_error"]);
 export type ActivityEndReason = z.infer<typeof ActivityEndReasonSchema>;
 export const SharedMemoryProposalSchema = z.object({ agentId: AgentIdSchema, line: z.string().min(1).max(1000), openQuestion: z.string().max(1000).optional(), question: z.string().max(1000).optional() }).strict();
 export type SharedMemoryProposal = z.infer<typeof SharedMemoryProposalSchema>;

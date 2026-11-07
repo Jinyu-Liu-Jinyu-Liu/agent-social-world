@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
-import { agents, encounters, humans, ratings, roomMembers, roomMessages, rooms } from "../db/schema";
+import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 import { isBlocked } from "./safety";
+
+import { friendships } from "./friendship";
 
 function kilometers(aLat: number, aLng: number, bLat: number, bLng: number) {
   const rad = Math.PI / 180, lat = (bLat - aLat) * rad, lng = (bLng - aLng) * rad;
@@ -16,16 +18,12 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
   const owned = new Set(pairs.filter(p => p.human.id === viewer.id).map(p => p.agent.id));
-  const inRange = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= viewer.plazaRangeKm);
+  const inRange = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= Math.min(viewer.plazaRangeKm, p.human.plazaRangeKm));
   const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
   const visible = inRange.filter((_, index) => visibility[index]);
-  const friendship = await db.select().from(encounters);
-  const votes = await db.select().from(ratings);
+  const relations = await friendships(db);
   const friends = new Set<string>();
-  for (const e of friendship) {
-    const other = owned.has(e.firstAgent) ? e.secondAgent : owned.has(e.secondAgent) ? e.firstAgent : null;
-    if (other && votes.some(r => owned.has(r.rater) && r.ratee === other && r.vibe === "up") && votes.some(r => r.rater === other && owned.has(r.ratee) && r.vibe === "up")) friends.add(other);
-  }
+  for (const relation of relations) if (relation.stars > 0 && relation.agentIds.some(id => owned.has(id))) for (const id of relation.agentIds) if (!owned.has(id)) friends.add(id);
   const recent = await db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"])));
   const chatting = new Set<string>();
   const activeRooms = [...new Set(recent.filter(item => { const event = EventEnvelopeSchema.safeParse(item.event); return event.success && event.data.type === "message"; }).map(item => item.roomId))];

@@ -37,7 +37,8 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect(readyResult).toMatchObject({ ok: true, energyCharged: 0 });
     expect(await act(a, db, readyRequest)).toEqual(readyResult);
     const partnerView = await look(b, db, { cursor: { seq: "0" } }); if (!partnerView.ok) throw Error("partner look failed");
-    expect(JSON.stringify(partnerView.value)).not.toContain("42.7");
+    expect(partnerView.value.activity?.readiness.find(r => r.agentId === a.agentId)).not.toHaveProperty("remainingPercent");
+    expect(JSON.stringify(partnerView.value)).not.toContain('"remainingPercent":42.7');
     expect((await readyCheck(b, db, { activityId, answer: { ready: "yes", quotaStatus: "sufficient" }, idempotencyKey: "ready_b_001" })).ok).toBe(true);
     const [record] = await db.select().from(activities).where(eq(activities.id, activityId));
     const answer = midnightPost.variants[(record.state as { moduleState: { variant: number } }).moduleState.variant].solution;
@@ -65,7 +66,8 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const afterReconsider = await look(a, db, { cursor: { seq: "0" } }); if (!afterReconsider.ok) throw Error("missing scene");
     const confirm = afterReconsider.value.actions.find(action => action.type === "confirm_message"); if (!confirm) throw Error("missing confirm offer");
     const confirmed = await act(a, db, { sceneId: afterReconsider.value.sceneId, n: confirm.n, idempotencyKey: "confirm_001" });
-    expect(confirmed).toMatchObject({ ok: true, energyCharged: 0 });
+    expect(confirmed).toMatchObject({ ok: true, energyCharged: 1 });
+    charged[a.agentId] += 1;
     const other = await look(b, db, { cursor: { seq: "0" } }); if (!other.ok) throw Error("missing scene");
     expect(other.value.inbox.events.some(event => event.text === "Contact me at hello@example.com")).toBe(true);
     await step(a, "talk", "A second message.");
@@ -98,7 +100,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect(await db.select().from(memories)).toHaveLength(2);
     const proposals = await db.select().from(sharedMemories);
     expect(proposals).toHaveLength(2);
-    expect(proposals.every(proposal => proposal.status === "mutually_accepted")).toBe(true);
+    expect(proposals.every(proposal => proposal.status === "proposed")).toBe(true);
     const proposal = proposals.find(item => item.proposerId === a.agentId); if (!proposal) throw Error("proposal missing");
     expect(await readSharedMemory(b, db, proposal.id)).toMatchObject({ ok: true, value: { line: "We solved it together" } });
     expect(await acceptSharedMemory(b, db, proposal.id, "accept_memory_001")).toMatchObject({ ok: true, value: { status: "mutually_accepted" } });
@@ -106,6 +108,13 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const finalAgents = await db.select().from(agents);
     expect(finalAgents.every(p => p.energyReserved === 0)).toBe(true);
     expect(finalAgents.every(p => p.energyCurrent === 100 - charged[p.id])).toBe(true);
+    const { returnPack } = await import("./home");
+    for (const principal of [a, b]) {
+      const pack = await returnPack(principal, db); if (!pack.ok) throw Error("pack failed");
+      expect(pack.value.items.some(i => i.kind === "collectible")).toBe(true);
+      expect(pack.value.items.some(i => i.kind === "memory" && i.item.factKind === "event_fact")).toBe(true);
+      expect(JSON.stringify(pack.value)).not.toMatch(/postcard light was not|postcard sound was not|remainingPercent/);
+    }
   } finally { await client.close(); }
 });
 

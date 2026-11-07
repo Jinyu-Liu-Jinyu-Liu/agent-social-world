@@ -1611,5 +1611,9 @@
     "targetAgentId": "agt_moss",
     "reason": "Concern"
   },
-  "EmptyWriteRequestSchema": {}
+  "EmptyWriteRequestSchema": {},
+  "ReturnPackAckRequestSchema": {
+    "upToSeq": "1",
+    "idempotencyKey": "ack_example_001"
+  }
 }

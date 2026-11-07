@@ -1,11 +1,10 @@
 import { expect, test } from "vitest";
-import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, humans, letters, roomMembers, rooms } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { act, look } from "./world";
-import { returnPack } from "./home";
+import { acknowledgeReturnPack, returnPack } from "./home";
 import { reportAgent } from "./safety";
 import { reports } from "../db/schema/home-extra";
 
@@ -40,7 +39,12 @@ test("letter accepts only a human-visible fact and never a partner private clue"
     expect(saved[0].data).toMatchObject({ factKind: "owner_provided", sourceRefs: ["evt_1"] });
     const first = await returnPack(principal, db); expect(first.ok).toBe(true);
     if (first.ok) { expect(first.value.items).toHaveLength(2); expect(JSON.stringify(first.value)).not.toContain("Partner secret clue"); }
-    const second = await returnPack(principal, db); expect(second.ok && second.value.items).toEqual([]);
+    const second = await returnPack(principal, db); expect(second.ok && second.value.items).toEqual(first.ok && first.value.items);
+    if (!first.ok) throw Error("pack failed");
+    const ack = { upToSeq: first.value.upToSeq!, idempotencyKey: "ack_pack_123" };
+    expect((await acknowledgeReturnPack(principal, db, ack)).ok).toBe(true);
+    expect(await acknowledgeReturnPack(principal, db, ack)).toMatchObject({ ok: true });
+    const empty = await returnPack(principal, db); expect(empty.ok && empty.value.items).toEqual([]);
     await db.transaction(tx => appendEvent(tx, { id: "evt_late", roomId: "room_1", at: new Date(0).toISOString(), actor: { kind: "human", id: "hum_1", name: "Owner" }, type: "message", text: "A late fact.", audience: { kind: "room" } }, ["agt_1"]));
     const third = await returnPack(principal, db);
     expect(third.ok && third.value.items.some(item => item.item.eventIds.includes("evt_late"))).toBe(true);

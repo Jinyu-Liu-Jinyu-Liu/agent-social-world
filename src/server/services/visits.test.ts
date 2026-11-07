@@ -1,5 +1,4 @@
 import { expect, test } from "vitest";
-import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, approvals, encounters, humans, ratings, roomMembers, rooms } from "../db/schema";

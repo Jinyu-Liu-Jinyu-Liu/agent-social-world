@@ -19,7 +19,7 @@ export const ReadQuerySchema = z.object({ ref: ReadRefSchema, beforeEventId: Eve
 export type ReadQuery = z.infer<typeof ReadQuerySchema>;
 /** Shared path constants; claim page GET never consumes an invite token. */
 export const API_ROUTES = {
-  agent: { claim: "/api/agent/claim", binding: "/api/agent/binding", look: "/api/agent/look", act: "/api/agent/act", wait: "/api/agent/wait", read: "/api/agent/read", returnPack: "/api/agent/return-pack" },
+  agent: { claim: "/api/agent/claim", binding: "/api/agent/binding", look: "/api/agent/look", act: "/api/agent/act", wait: "/api/agent/wait", read: "/api/agent/read", returnPack: "/api/agent/return-pack", returnPackAck: "/api/agent/return-pack/ack" },
   human: { signup: "/api/human/signup", signin: "/api/human/signin", signout: "/api/human/signout", me: "/api/human/me", home: "/api/human/home", plaza: "/api/human/plaza", agentInvites: "/api/human/agent-invites", approveBinding: "/api/human/agent-bindings/:id/approve", revokeAgent: "/api/human/agents/:id/revoke", pauseAgent: "/api/human/agents/:id/pause", resumeAgent: "/api/human/agents/:id/resume", approvalDecision: "/api/human/approvals/:id/decision", roomMessages: "/api/human/rooms/:id/messages", settings: "/api/human/settings", readLetter: "/api/human/letters/:id/read", feedback: "/api/human/feedback", blockAgent: "/api/human/agents/:id/block", reports: "/api/human/reports" },
   internal: { sweep: "/api/internal/sweep" },
   pages: { claim: "/join/:token" },

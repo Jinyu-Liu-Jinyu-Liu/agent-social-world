@@ -2,6 +2,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
 import { agents, pairCooldowns, roomEpochs } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
+import { isBlocked } from "./safety";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export const pairIds = (a: string, b: string) => [a, b].sort() as [string, string];
 /** Caller holds both agent rows in sorted order before taking this room lock. */
@@ -17,5 +18,5 @@ export async function canInvite(tx: Tx, principal: Extract<Principal, {kind:"age
   const [a, b] = pairIds(principal.agentId, targetId);
   const [cooldown] = await tx.select().from(pairCooldowns).where(and(eq(pairCooldowns.firstAgent, a), eq(pairCooldowns.secondAgent, b), gt(pairCooldowns.expiresAt, new Date())));
   const [target] = await tx.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
-  return !!target && !cooldown;
+  return !!target && !cooldown && !await isBlocked(tx, principal.agentId, targetId);
 }

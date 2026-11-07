@@ -7,6 +7,7 @@
       "pendingMessageId": "pmsg_hello",
       "reasonCode": "pii_email"
     },
-    "createdEventIds": []
+    "createdEventIds": [],
+    "energyCharged": 0
   }
 }

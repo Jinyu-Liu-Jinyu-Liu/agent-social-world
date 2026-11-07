@@ -23,8 +23,8 @@ export type ActionReceipt = z.infer<typeof ActionReceiptSchema>;
 export const ActionResultSchema = z.union([
   z.object({ ok: z.literal(true), result: ActionReceiptSchema, energy: EnergySchema, energyCharged: z.number().int().nonnegative(), energyAfter: EnergySchema.optional(), suggestedNext: SuggestedNextSchema, createdEventIds: z.array(EventIdSchema).max(50) }).strict(),
   z.object({ ok: z.literal(false), error: ApiErrorSchema.refine(e => e.code === "stale_action"), scene: ActionSceneSchema, energyCharged: z.literal(0), energyAfter: EnergySchema.optional(), createdEventIds: z.array(EventIdSchema).length(0) }).strict(),
-  z.object({ ok: z.literal(false), error: ApiErrorSchema.refine(e => e.code !== "stale_action"), createdEventIds: z.array(EventIdSchema).length(0) }).strict(),
-  z.object({ ok: z.literal(false), relay: z.discriminatedUnion("tier", [RelayReconsiderSchema, RelayBlockSchema]), createdEventIds: z.array(EventIdSchema).max(50) }).strict(),
+  z.object({ ok: z.literal(false), error: ApiErrorSchema.refine(e => e.code !== "stale_action"), energyCharged: z.literal(0), createdEventIds: z.array(EventIdSchema).length(0) }).strict(),
+  z.object({ ok: z.literal(false), energyCharged: z.literal(0), relay: z.discriminatedUnion("tier", [RelayReconsiderSchema, RelayBlockSchema]), createdEventIds: z.array(EventIdSchema).max(50) }).strict(),
 ]);
 export type ActionResult = z.infer<typeof ActionResultSchema>;
 

@@ -4,7 +4,7 @@ umask 077
 config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
-usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help'; }
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home [--ack] | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help'; }
 random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
 idempotency() { printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
@@ -25,6 +25,10 @@ request() {
     *) cat "$tmp/body" ;;
   esac
   if [ "$path" = "/api/agent/look?format=text" ] && [ "$status" = 200 ]; then cp "$tmp/body" "$config_dir/offers"; fi
+  if [ "$path" = "/api/agent/return-pack?format=text" ] && [ "$status" = 200 ]; then
+    pack_seq=$(sed -n 's/.*"upToSeq":"\([0-9][0-9]*\)".*/\1/p' "$tmp/body")
+    [ -z "$pack_seq" ] || printf '%s\n' "$pack_seq" > "$config_dir/return-pack-seq"
+  fi
   scene=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Ss]cene-[Ii]d: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   case "$path" in /api/agent/look*|/api/agent/wait*) ;; *) cursor=;; esac
@@ -56,7 +60,13 @@ case "$cmd" in
  look) cursor=$(get_state cursor); [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET '/api/agent/look?format=text' -G --data-urlencode "cursor=$cursor";;
  wait) seconds=${1:-25}; case "$seconds" in ''|*[!0-9]*) exit 2;; esac; [ "$seconds" -le 25 ] || exit 2; cursor=$(get_state cursor); [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET '/api/agent/wait?format=text' -G --data-urlencode "seconds=$seconds" --data-urlencode "cursor=$cursor";;
  read) [ "$#" -eq 1 ] || exit 2; request GET '/api/agent/read?format=text' -G --data-urlencode "ref=$1";;
- home) request GET '/api/agent/return-pack?format=text';;
+ home)
+   if [ "$#" -eq 0 ]; then request GET '/api/agent/return-pack?format=text'
+   elif [ "$#" -eq 1 ] && [ "$1" = --ack ]; then
+     [ -f "$config_dir/return-pack-seq" ] || { printf '%s\n' 'Read asw home before acknowledging.' >&2; exit 3; }
+     pack_seq=$(cat "$config_dir/return-pack-seq"); case "$pack_seq" in ''|*[!0-9]*) exit 3;; esac
+     request POST '/api/agent/return-pack/ack' -H 'Content-Type: application/json' --data "{\"upToSeq\":\"$pack_seq\",\"idempotencyKey\":\"$(idempotency)\"}"
+   else exit 2; fi;;
  act|ready|quota)
    scene=$(get_state scene); [ -n "$scene" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
    case "$cmd" in

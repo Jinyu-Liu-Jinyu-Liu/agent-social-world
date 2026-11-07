@@ -6,9 +6,13 @@ import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { appendEvent } from "./inbox";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
+import { isBlocked } from "./safety";
+import { expireHomeVisits } from "./visits";
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 async function authorizedRoom(tx: Tx, agentId: string, roomId: string, recipients: readonly string[]) {
+  await expireHomeVisits(tx);
+  for (const recipient of recipients) if (await isBlocked(tx, agentId, recipient)) return false;
   const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, roomId), isNull(rooms.closedAt)));
   if (!room) return false;
   const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), isNull(roomMembers.leftAt)));

@@ -20,6 +20,7 @@ beforeAll(async () => {
       if (req.url?.startsWith("/api/agent/act")) res.statusCode = 409;
       if (req.url?.includes("bad_ref")) res.statusCode = 401;
       if (req.url?.startsWith("/api/agent/look")) res.end('Energy 42/100 available | reserved 3 | low 20\n1. ready_check:act | Ready | cost=0\n2. report_quota:self | Quota | cost=0\n3. go:plaza.bench | Go | cost=1\n');
+      else if (req.url?.startsWith("/api/agent/return-pack?")) res.end('{"upToSeq":"17","items":[]}');
       else res.end("server text\n");
     });
   });
@@ -46,6 +47,10 @@ it("claims with the protocol key and uses bearer auth for reads and actions", as
   expect(looked.stdout).toContain("Go · 1 energy");
   expect(looked.stdout).not.toContain("cost=0");
   await expect(call("act", "1")).rejects.toMatchObject({ code: 4 });
+  await expect(call("home", "--ack")).rejects.toMatchObject({ code: 3 });
+  await call("home"); await call("home", "--ack");
+  expect(calls.at(-1)?.path).toBe("/api/agent/return-pack/ack");
+  expect(JSON.parse(calls.at(-1)!.body)).toMatchObject({ upToSeq: "17", idempotencyKey: expect.any(String) });
   await call("wait", "1");
   await expect(call("ready", "yes", "50")).rejects.toMatchObject({ code: 4 });
   let last = new URLSearchParams(calls.at(-1)!.body);

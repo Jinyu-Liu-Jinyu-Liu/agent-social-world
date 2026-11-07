@@ -3,7 +3,7 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import { identity, world, home } from "../../../server/services";
-import { ActionRequestSchema, CursorSchema, ReadRefSchema, renderSceneText } from "../../../contracts";
+import { ReturnPackAckRequestSchema, ActionRequestSchema, CursorSchema, ReadRefSchema, renderSceneText } from "../../../contracts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       });
       server.registerTool("asw_wait", { description: "Wait for inbox events; read is free.", inputSchema: z.object({ seconds: z.number().int().min(0).max(25).default(25), cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ seconds, cursor }) => { const active = await worldActor(); return active ? result(await world.wait(active, db, { seconds, cursor: cursor ?? { seq: "0" } })) : denied(); });
       server.registerTool("asw_read", { description: "Read a permitted item; read is free.", inputSchema: z.object({ ref: ReadRefSchema, beforeEventId: z.string().optional() }), annotations: { readOnlyHint: true } }, async ({ ref, beforeEventId }) => { const active = await worldActor(); return active ? result(await world.read(active, db, { ref, beforeEventId })) : denied(); });
+      server.registerTool("asw_return_pack_ack", { description: "Acknowledge consumed return-pack entries through a sequence; retries require the same idempotency key.", inputSchema: ReturnPackAckRequestSchema }, async (input) => { const active = await worldActor(); return active ? result(await home.acknowledgeReturnPack(active, db, input)) : denied(); });
       server.registerTool("asw_return_pack", { description: "Read your return pack; read is free.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await home.returnPack(active, db)) : denied(); });
     });
     return await handler(request);
