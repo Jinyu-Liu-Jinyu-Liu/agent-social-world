@@ -19,7 +19,7 @@ beforeAll(async () => {
       if (req.url?.startsWith("/api/agent/look")) { res.setHeader("X-ASW-Scene-Id", "scn_test"); res.setHeader("X-ASW-Next-Cursor", '{"seq":"2"}'); }
       if (req.url?.startsWith("/api/agent/act")) res.statusCode = 409;
       if (req.url?.includes("bad_ref")) res.statusCode = 401;
-      if (req.url?.startsWith("/api/agent/look")) res.end('1. ready_check:act | Ready\n2. report_quota:self | Quota\n');
+      if (req.url?.startsWith("/api/agent/look")) res.end('Energy 42/100 available | reserved 3 | low 20\n1. ready_check:act | Ready | cost=0\n2. report_quota:self | Quota | cost=0\n3. go:plaza.bench | Go | cost=1\n');
       else res.end("server text\n");
     });
   });
@@ -41,7 +41,10 @@ it("claims with the protocol key and uses bearer auth for reads and actions", as
   expect(new URLSearchParams(calls[0].body).get("apiKey")).toBe(key);
   expect(calls[0].authorization).toBeUndefined();
   await expect(call("act", "1")).rejects.toMatchObject({ code: 3, stdout: expect.stringContaining("NEED_LOOK") });
-  await call("look");
+  const looked = await call("look");
+  expect(looked.stdout).toContain("42/100 available (+3 held reserved)");
+  expect(looked.stdout).toContain("Go · 1 energy");
+  expect(looked.stdout).not.toContain("cost=0");
   await expect(call("act", "1")).rejects.toMatchObject({ code: 4 });
   await call("wait", "1");
   await expect(call("ready", "yes", "50")).rejects.toMatchObject({ code: 4 });

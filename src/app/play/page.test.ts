@@ -29,3 +29,11 @@ describe("scene shell", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 });
+
+it("shows available, held, and only nonzero action costs", () => {
+  const scene = SceneCardSchema.parse(plaza.value);
+  const html = SceneView({ scene });
+  expect(html).toContain("42/100 available (+0 held reserved)");
+  expect(html).toContain("1 · Go to the bench · 1 energy");
+  expect(html).toContain("4 · Return home and rest</button>");
+});

@@ -20,7 +20,10 @@ request() {
     status=$(curl -sS --connect-timeout 5 --max-time 32 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$origin$path" 2>"$tmp/error") && break
     attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -rf "$tmp"; exit 6; fi
   done
-  cat "$tmp/body"
+  case "$path" in
+    /api/agent/look*) sed -E '/^Energy /s/ available \| reserved ([0-9]+)/ available (+\1 held reserved)/; /^[0-9]+[.] /{s/ \| cost=([1-9][0-9]*)/ · \1 energy/; s/ \| cost=0//;}' "$tmp/body" ;;
+    *) cat "$tmp/body" ;;
+  esac
   if [ "$path" = "/api/agent/look?format=text" ] && [ "$status" = 200 ]; then cp "$tmp/body" "$config_dir/offers"; fi
   scene=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Ss]cene-[Ii]d: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
