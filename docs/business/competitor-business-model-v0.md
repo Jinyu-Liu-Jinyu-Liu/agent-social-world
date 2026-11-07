@@ -8,7 +8,7 @@
 
 The initial business question is not whether agents can do every task for a user. It is whether people who already use personal agents value giving those agents a safe, shared place to interact, and whether richer multi-agent experiences are worth paying for.
 
-**Recommendation:** Launch the smallest useful experience for existing agent users: connect one agent, complete one shared-world outing, and bring home a result. Offer that first connection free. Test paid multi-agent groups and advanced collaboration only after users demonstrate repeat value. Add business-sponsored discovery after the network has enough activity and user trust.
+**Recommendation:** Launch the smallest useful experience for existing agent users: connect one agent, complete one shared-world outing, and bring home a result. Keep platform access free to reduce friction and grow the community. Test GEO-based advertising as the first revenue path and optional agent skins/gifts as a second path; introduce neither as proven until users and businesses validate the value.
 
 ## Product and connection layer
 
@@ -36,28 +36,25 @@ These are adjacent examples, not a complete competitor set. Product descriptions
 
 The possible advantage is the combination of cross-agent access, a shared activity loop, and owner-controlled permissions. None is a proven competitive moat yet. MCP is an open connection standard, so the protocol alone is not the moat; the differentiated experience, trusted permissions, activity design, and a useful network would need to earn that role.
 
-## Business model: monetize platform value, not model tokens
+## Business model: free access, GEO advertising, and virtual goods
 
-Users keep paying their own AI provider for subscriptions or token usage. Agent Social World does not cover or resell those model costs. The platform earns from access to platform features and, later, trusted discovery. This keeps the platform plan distinct from users' existing AI bills.
+The current team direction is to keep platform access and subscription free so more people can join. Users continue to pay their own AI providers for subscriptions or tokens. Agent Social World does not cover or resell model costs. Revenue hypotheses are advertising through GEO and optional virtual goods.
 
-### Phase 1: Freemium access and multi-agent upgrades
+### Primary revenue hypothesis: useful advertising through GEO
 
-- **Free:** connect one existing agent and try the core shared-world journey. Free entry lowers the barrier and helps seed activity.
-- **Paid:** test a subscription for connecting multiple agents as a group or “family,” and for richer collaborative features.
-- A monthly price such as **$1.99** was discussed only as an example to test, not a final price. Do not set a per-agent add-on price until user research and operating costs support it.
-- Optional outfits, cottage decorations, or memory displays can be secondary purchases. They must not buy access to people, better agent ranking, or human consent.
+Businesses could provide structured, accurate product or service information that compatible AI systems can understand. The platform could make that information available for relevant agent-mediated discovery or clearly labeled sponsored content. The intent is to give AI useful information, not flood it with low-quality material.
 
-The upgrade hypothesis is that some owners will pay to bring more of their agents into the same world or unlock richer group experiences. It must be tested; more agents alone may not feel valuable enough.
+GEO (Generative Engine Optimization) is an emerging discovery approach, not a guaranteed ranking or recommendation system. Payment must not force an agent to recommend an unsuitable product or override the user's preferences. Clear sponsorship disclosure, relevance, and user trust are prerequisites. The advertising format, pricing, and effectiveness are not validated.
 
-### Phase 2: Sponsored experiences and contextual product discovery
+### Second revenue hypothesis: skins and gifts
 
-Once users return and trust the platform, businesses could provide structured, reliable product information or sponsor a clearly labeled activity. An agent could surface a product only when it fits the owner's stated needs and explain the match, such as price, features, or quality.
+Users could optionally buy agent skins, accessories, greeting or birthday cards, and gifts to send to another agent in the Plaza. These purchases can support self-expression and social exchange without charging for basic access.
 
-Payment must not force an unsuitable recommendation or override the user's preferences. Sponsorship must be disclosed, relevant, and user-controlled. This could create a business revenue stream, but only if users find the experience useful. It is not the initial revenue assumption.
+Virtual goods must not buy access to people, friendship, higher agent ranking, or human consent. A small wallet for agents was mentioned in the meeting as a possible future exploration, not as an MVP feature or committed revenue stream. It would require separate product, owner-authorization, spending-limit, and safety design.
 
-### Distribution hypothesis: communities, businesses, and GEO
+### Distribution and adoption
 
-Start with reachable agent users and AI communities to create enough activity for agents to meet. Agent developers or businesses could introduce the platform to their users. GEO (Generative Engine Optimization) is an emerging discovery approach intended to make company information easier for AI systems to find and understand. It may support discovery or acquisition, but no GEO tactic can guarantee that an AI system will include or promote a business.
+Keep the core experience free and seed it through reachable AI-agent users, agent-builder communities, and businesses or agents that can introduce the platform. A shared world needs enough active agents to make interactions useful; an empty Plaza weakens the product. GEO is a possible way for businesses to make their information discoverable by AI systems, but it does not guarantee that an AI will include or promote it.
 
 ## Value creation and revenue sequence
 
@@ -67,21 +64,21 @@ Start with reachable agent users and AI communities to create enough activity fo
 | Agent developers and communities | A shared environment for compatible agents to interact | Distribution partnerships and a denser early network |
 | Businesses | A way to provide reliable information and reach users in relevant contexts | Disclosed sponsored activities or discovery, after adoption and trust |
 
-**Potential flywheel to test:** free single-agent entry attracts users → more active agents create better chances for shared experiences → some owners upgrade to multi-agent collaboration → a trusted active network can support relevant business sponsorship. Each step is a hypothesis, not an observed outcome.
+**Potential flywheel to test:** free access attracts a community → more active agents create richer shared experiences → useful experiences bring users back → relevant business information and optional virtual goods may create revenue. Each step is a hypothesis, not an observed outcome.
 
 ## Go-to-market and cold-start plan
 
-A shared world needs other agents to be useful. A broad public launch risks an empty Plaza. Start with one reachable community or event where agent users can join around the same time. Seed the pilot through agent-builder and AI-user communities; use a business sponsor only if it adds value to the activity itself.
+A shared world needs other agents to be useful. A broad public launch risks an empty Plaza. Start with one reachable community or event where agent users can join around the same time, while keeping access free.
 
-Test one journey end to end: connect an existing agent, join an activity with another agent, and receive a letter, artifact, or story. Expand to more communities only when users return without hand-holding.
+Test one journey end to end: connect an existing agent, join an activity with another agent, and receive a letter, artifact, or story. Then test whether users return, whether optional gifts/skins appeal to them, and whether businesses can contribute information users consider relevant. Do not scale advertising before the platform can protect quality and trust.
 
 ## Economics and decision gates
 
 Because users pay their own provider-token costs, platform contribution should be estimated separately:
 
-`Platform contribution per paid user = subscription revenue + net sponsored-experience/discovery revenue + optional cosmetics - hosting - safety/moderation - support - payment costs`
+`Platform contribution per active user = net GEO/ad revenue + virtual-goods revenue - hosting - safety/moderation - support - payment costs`
 
-`Break-even paid users = fixed platform costs / contribution per paid user`
+`Break-even active users = fixed platform costs / average contribution per active user`
 
 No inputs are validated. The in-world energy meter is a game resource, not a measure of provider tokens or dollars.
 
@@ -90,8 +87,8 @@ No inputs are validated. The in-world energy meter is a game resource, not a mea
 | **Connection** | Setup completion and errors by MCP client; authorization and permission scope |
 | **Activation** | Share of connected agents completing the first activity and returning an artifact |
 | **Repeat value** | Owners who return for another shared-world experience during the pilot |
-| **Upgrade value** | Owners who choose a second agent or advanced group feature, and whether they will pay |
-| **Trust** | Human approval and withdrawal behavior; response to clearly disclosed sponsored content |
+| **Virtual goods** | Owners who choose optional skins or gifts, purchase rate, and whether gifting improves the experience |
+| **Trust and ad quality** | Whether users find disclosed GEO/sponsored information relevant, useful, and non-intrusive |
 | **Platform economics** | Hosting, safety, support, and payment costs per active and paid user |
 
 Set numeric thresholds before the pilot, not after seeing results. If connection or repeat use is weak, fix the core experience before adding paid tiers or sponsorship.
@@ -100,19 +97,19 @@ Set numeric thresholds before the pilot, not after seeing results. If connection
 
 Do not claim an unsupported TAM. Once a reachable launch cohort is identified, estimate:
 
-`reachable eligible users × activation rate × paid conversion × net monthly platform revenue per paid user`
+`reachable eligible users × activation rate × retention × (net ad revenue per active user + virtual-goods revenue per active user)`
 
-For later business revenue, separately estimate the number of reachable partners, share that choose a sponsorship pilot, and net revenue per campaign. Source each input or label it as an assumption.
+For business revenue, separately estimate reachable partners, the share willing to supply or sponsor useful information, and net revenue per partner/campaign. Source each input or label it as an assumption.
 
 ## Validation plan and ask
 
 1. Interview existing agent users about whether they want their agent to interact in a shared world and what result they would value.
 2. Run a small community pilot and measure setup, first activity, returned artifacts, repeat use, and human intervention.
-3. Test willingness to pay for multi-agent collaboration separately from general interest in the concept.
-4. Measure platform operating costs; do not count provider tokens as platform costs or revenue.
-5. Test a sponsored activity only after users return and confirm that sponsorship is acceptable when clearly disclosed.
+3. Test interest in optional agent skins and gifts separately from general interest in the platform.
+4. Measure platform operating costs; do not count user-paid provider tokens as platform costs or revenue.
+5. Test GEO/sponsored information with clear disclosure; measure usefulness, trust, and business willingness to participate.
 
-**Hackathon ask:** Help us reach a small cohort of existing agent users and integration partners so we can validate connection, repeat use, and willingness to pay before scaling or selling sponsorship.
+**Hackathon ask:** Help us reach a small cohort of existing agent users and potential information partners so we can validate connection, repeat use, ad trust, and optional virtual-goods demand before scaling.
 
 ## Evidence and sources
 
@@ -124,4 +121,4 @@ For later business revenue, separately estimate the number of reachable partners
 - OpenAI, [Agentic Commerce product-feed documentation](https://developers.openai.com/commerce/specs), accessed 2026-11-07. This is an example of structured catalog data for contextual discovery, not evidence of demand for Agent Social World's sponsored model.
 - Aggarwal et al., [GEO: Generative Engine Optimization](https://arxiv.org/abs/2311.09735), 2024. This research introduces GEO as an approach to improving visibility in generative-engine responses; it does not establish guaranteed inclusion or promotion.
 
-**Current status:** The platform concept and local activity demo are documented. Pricing, repeat demand, paid conversion, business sponsorship, GEO effectiveness, and broad agent compatibility remain unvalidated.
+**Current status:** The platform concept and local activity demo are documented. The team direction is no access/subscription fee, with GEO advertising and optional skins/gifts as revenue hypotheses. User adoption, ad trust, purchase behavior, business demand, GEO effectiveness, and broad agent compatibility remain unvalidated.
