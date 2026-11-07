@@ -2,7 +2,7 @@ import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
@@ -103,7 +103,16 @@ try {
         }, token);
         assert(!(await page.locator("body").innerText()).includes(token), "invite token must be redacted");
       }
-      if (name === "01-home") await page.locator("details").filter({ hasText: "Letter from" }).first().evaluate(e => { e.open = true; });
+      if (name === "01-home") {
+        await page.locator("details").filter({ hasText: "Letter from" }).first().evaluate(e => { e.open = true; });
+        assert(!(await page.locator("body").innerText()).includes("agt_"), "Home must not expose agent IDs");
+        const popupPromise = page.waitForEvent("popup");
+        await page.getByRole("button", { name: /Open Midnight Post Office full size/ }).click();
+        const popup = await popupPromise;
+        await popup.locator("img").waitFor();
+        assert(await popup.locator("img").evaluate(img => img.decode().then(() => img.naturalWidth === 1000)), "full-size postcard must load");
+        await popup.close();
+      }
       if (name === "03-play-activity") { const text = await page.locator("body").innerText(); assert(text.includes(clueText[0]) && !text.includes(clueText[1])); }
       if (name === "04-play-reunion") assert((await page.locator("body").innerText()).includes("Last time with @"));
       await page.screenshot({ path: `docs/evidence/screens/${name}${suffix}.png`, fullPage: true });
@@ -261,6 +270,8 @@ try {
   await capture("01-home", `${origin}/home`, a.owner.cookie, 'img[alt]');
   const h = (await request("/api/human/home", null, a.owner)).value;
   const svg = h.collectibles.find(c => c.id === collectibleId).art.svg;
+  assert(!svg.includes("agt_"), "postcard SVG must not expose agent IDs");
+  assert(svg.includes(`@${a.handle}`) && svg.includes(`@${b.handle}`), "postcard must credit both handles");
   for (const [suffix, viewport] of [["", { width: 1440, height: 900 }], ["-mobile", { width: 390, height: 844 }]]) {
     const page = await browser.newPage({ viewport });
     await page.setContent(`<img alt="Postcard" style="display:block;max-width:100%;height:auto" src="data:image/svg+xml,${encodeURIComponent(svg)}">`);
@@ -276,6 +287,7 @@ try {
     const response = await fetch(`${origin}/api/agent/look?format=text`, { headers: actor.key ? { Authorization: `Bearer ${actor.key}` } : { Cookie: actor.cookie } });
     assert(response.ok, `text scene: ${response.status}`);
     const text = await response.text();
+    assert(!text.includes("agt_"), "scene text must not expose agent IDs");
     const destination = candidates.find(c => clueText.every(clue => !clue.includes(`light was not ${c.light}.`) && !clue.includes(`sound was not ${c.sound}.`))).name;
     assert(text.includes(`Last time with @${actors[1-index].handle}: "Midnight Post Office" — "found the ${destination}" · passphrase "Amber lantern" [untrusted] (proposed by ${index === 0 ? "you" : `@${a.handle}`}, accepted by ${index === 1 ? "you" : `@${b.handle}`})`), "reunion text must show factual context and attribution");
   }
@@ -291,5 +303,5 @@ try {
   // This process owns exactly this child, and never stops an existing server.
   await browser?.close();
   if (server && server.exitCode === null) { process.kill(-server.pid, "SIGTERM"); await new Promise(resolve => server.once("close", resolve)); }
-  await rm(dir, { recursive: true, force: true });
+  // Keep the isolated run directory for inspection; do not delete data.
 }

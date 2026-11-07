@@ -17,7 +17,7 @@ const schema = z.object({
 });
 export type Scenario = z.infer<typeof schema>;
 export type ScenarioMove = { id: string; text?: string; versionHash?: string };
-export type ScenarioState = { players: string[]; roles: Record<string, string>; variant: number; phase: string; phaseStarted: string; values: Record<string, Record<string, string>>; talks: Record<string, number>; phaseTalks: Record<string, number>; attempts: Record<string, number>; revealed: string[]; entryNarration: string[]; ending?: string; terminated?: ActivityEndReason; terminatedAt?: string; transcript: string[] };
+export type ScenarioState = { players: string[]; identities?: Record<string, { name: string; handle: string }>; roles: Record<string, string>; variant: number; phase: string; phaseStarted: string; values: Record<string, Record<string, string>>; talks: Record<string, number>; phaseTalks: Record<string, number>; attempts: Record<string, number>; revealed: string[]; entryNarration: string[]; ending?: string; terminated?: ActivityEndReason; terminatedAt?: string; transcript: string[] };
 const norm = (s: string) => s.trim().toLocaleLowerCase();
 const unique = (a: string[]) => new Set(a).size === a.length;
 export function defineScenario(input: unknown): Scenario {
@@ -62,7 +62,7 @@ function enter(d: Scenario, s: ScenarioState, phaseId: string): string[] {
  const events:string[]=[phase.narration];
  for (const effect of phase.entry ?? []) {
   if(effect.kind === "narration") events.push(effect.text);
-  else { const player=s.players.find(p=>s.roles[p]===effect.role); if (!player) continue; const role=d.roles.find(r=>r.id===effect.role)!; const fact=[...role.facts,...d.variants[s.variant].facts[role.id]][effect.factIndex]; if(fact===undefined) throw Error("Invalid entry fact"); const revealed=`${player}: ${fact}`; s.revealed.push(revealed); events.push(revealed); }
+  else { const player=s.players.find(p=>s.roles[p]===effect.role); if (!player) continue; const role=d.roles.find(r=>r.id===effect.role)!; const fact=[...role.facts,...d.variants[s.variant].facts[role.id]][effect.factIndex]; if(fact===undefined) throw Error("Invalid entry fact"); const revealed=`${playerLabel(s, player)}: ${fact}`; s.revealed.push(revealed); events.push(revealed); }
  }
  s.entryNarration=events.filter(x=>!s.revealed.includes(x)); return events;
 }
@@ -84,7 +84,7 @@ export function createScenarioModule(d: Scenario): ScenarioModule {
   return p.moves.filter(m => (m.kind === "talk" ? communicationCount(d,s,player) < d.meta.maxMessagesPerAgent : m.kind === "propose_memory" ? communicationCount(d,s,player) < d.meta.maxMessagesPerAgent && !s.values[m.id]?.[player] : m.kind === "submit_answer" ? (s.attempts[player] ?? 0) < (m.attempts ?? 1) && !s.values[m.id]?.[player] : m.kind === "choose" && m.scope === "joint" ? true : m.kind === "approve_artifact" ? s.values[m.id]?.[player] !== approvalDraft(d,s).versionHash : !s.values[m.id]?.[player])).flatMap(m => {
    if (m.kind === "approve_artifact") return [{id:`${m.id}:${approvalDraft(d,s).versionHash}`,label:m.label,needsText:false}];
    if (m.kind === "reveal") { const role = d.roles.find(r => r.id === s.roles[player])!; return [...role.facts,...d.variants[s.variant].facts[role.id]].map((_, i) => ({ id: `${m.id}:${i}`, label: `Reveal fact ${i+1}`, needsText: false })); }
-   if (m.kind === "vote" && m.target === "players") return s.players.map((target,i) => ({free:true,id:`${m.id}:${i}`,label:`${m.label}: ${target}`.slice(0,120),needsText:false}));
+   if (m.kind === "vote" && m.target === "players") return s.players.map((target,i) => ({free:true,id:`${m.id}:${i}`,label:`${m.label}: ${playerLabel(s, target)}`.slice(0,120),needsText:false}));
    if (m.options) return m.options.map((o,i) => ({ free:["choose","vote","pick_detail"].includes(m.kind), id: `${m.id}:${i}`, label: `${m.label}: ${o}`.slice(0,120), needsText: false }));
    return [{id:m.id,label:m.label,needsText:["talk","contribute_text","submit_answer","propose_memory"].includes(m.kind), ...(["talk","contribute_text","submit_answer","propose_memory"].includes(m.kind) ? {maxTextLength:m.maxChars ?? 140, ...(m.kind === "propose_memory" ? {textHint:'One short phrase (≤140 chars). Optional: add " | " and a question.'} : {})} : {})}];
   }).slice(0,12);
@@ -95,9 +95,9 @@ export function createScenarioModule(d: Scenario): ScenarioModule {
   const offer=legalMoves(s,player).find(x=>x.id===input.id); if (!offer) throw Error("Invalid move"); const [moveId, index]=input.id.split(":"); const m=p.moves.find(x=>x.id===moveId)!; const draft=m.kind === "approve_artifact" ? approvalDraft(d,s) : undefined; if (draft && input.versionHash !== undefined && input.versionHash !== draft.versionHash) throw Error("Stale artifact version"); if (draft && Object.values(s.values[m.id] ?? {}).some(hash=>hash!==draft.versionHash)) s.values[m.id]={}; if (offer.needsText && (typeof input.text!=="string" || !input.text.trim() || input.text.length>(offer.maxTextLength ?? 0))) throw Error("Invalid text"); if (!offer.needsText && input.text !== undefined) throw Error("Unexpected text");
 
   let value=input.text?.trim() ?? (m.kind === "vote" && m.target === "players" ? s.players[Number(index)] : m.options ? m.options[Number(index)] : "yes"); let event="Move recorded."; if (m.kind === "propose_memory") value=JSON.stringify(parsePassphrase(input.text!)); if (draft) value=draft.versionHash;
-  if(m.kind==="talk") { s.talks[player]=(s.talks[player]??0)+1; s.phaseTalks[player]=(s.phaseTalks[player]??0)+1; s.transcript.push(`${player}: ${value}`); event="Message shared."; }
+  if(m.kind==="talk") { s.talks[player]=(s.talks[player]??0)+1; s.phaseTalks[player]=(s.phaseTalks[player]??0)+1; s.transcript.push(`${playerLabel(s, player)}: ${value}`); event="Message shared."; }
   else if(m.kind==="submit_answer") { s.attempts[player]=(s.attempts[player]??0)+1; const v=d.variants[s.variant]; if (![v.solution,...v.aliases].some(a=>norm(a)===norm(value))) { event="That answer is not correct. Try again if attempts remain."; value=""; } else { value=v.solution; event="Answer recorded."; } }
-  else if(m.kind==="reveal") { const role=d.roles.find(r=>r.id===s.roles[player])!; value=[...role.facts,...d.variants[s.variant].facts[role.id]][Number(index)]; s.revealed.push(`${player}: ${value}`); event="A fact was revealed."; }
+  else if(m.kind==="reveal") { const role=d.roles.find(r=>r.id===s.roles[player])!; value=[...role.facts,...d.variants[s.variant].facts[role.id]][Number(index)]; s.revealed.push(`${playerLabel(s, player)}: ${value}`); event="A fact was revealed."; }
   if(m.kind!=="talk" && value) { s.values[m.id] ??= {}; s.values[m.id][player]=value; }
   const c=p.exit; const vals=s.values[c.move ?? ""] ?? {}; const all=s.players.every(x=>!!vals[x]); const satisfied=c.kind==="talk_each" ? s.players.every(x=>(s.phaseTalks[x]??0)>=(c.count??1)) : c.kind==="all" || c.kind==="answer_correct" ? all && (!c.value || Object.values(vals).every(x=>x===c.value)) : c.kind==="consensus" ? all && new Set(Object.values(vals)).size===1 : c.kind==="vote_result" ? all : false;
   let next=satisfied?p.next:undefined; if(c.kind==="consensus" && c.value && satisfied && Object.values(vals)[0]!==c.value) next=p.onExhausted; if (c.kind==="all" && c.value && all && !satisfied) next=p.onExhausted; if (m.kind==="submit_answer" && p.onExhausted && s.players.some(x=>(s.attempts[x]??0)>=(m.attempts??1) && !vals[x])) next=p.onExhausted;
@@ -108,17 +108,23 @@ export function createScenarioModule(d: Scenario): ScenarioModule {
   return {state:s,events:[{text:event}, ...entryEvents.map(text=>({text}))],done:ended(d,s), ...(ending ? {endReason:"completed" as const, outcome:ending.outcome, ...(sharedMemoryProposals?.length ? {sharedMemoryProposals} : {}), ...(ending.outcome === "failed" ? {reason: m.kind === "submit_answer" ? "attempts_exhausted" as const : "incorrect_answer" as const} : ending.outcome === "twist" ? {reason:"incorrect_vote" as const} : {}), memoryHooks, ...(ending.outcome !== "failed" ? {artifact:draft?.artifact ?? scenarioArtifact(d,s,now)} : {})} : {})};
  }};
 }
-export function renderArtifactSvg(result: { title: string; destination: string; lines: string[]; date: string }): string { const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]!); const lines=result.lines.slice(0,12).map((x,i)=>`<text x="45" y="${160+i*25}">${esc(x.slice(0,200))}</text>`).join(""); return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500"><rect width="800" height="500" rx="20" fill="#f8edda"/><path d="M520 100v340" stroke="#ad856b"/><rect x="665" y="35" width="80" height="95" fill="#efb89e" stroke="#a85d4f"/><circle cx="650" cy="120" r="42" fill="none" stroke="#725b51"/><text x="600" y="125">${esc(result.date.slice(0,30))}</text><g font-family="sans-serif" fill="#513e36" font-size="18"><text x="45" y="80">${esc(result.title.slice(0,120))}</text>${lines}<text x="550" y="230">To: ${esc(result.destination.slice(0,120))}</text></g></svg>`; }
+function playerLabel(s: ScenarioState, id: string): string { const person = s.identities?.[id]; return person ? `${person.name} (@${person.handle})` : "A participant"; }
+export function renderArtifactSvg(result: { title: string; destination: string; lines: string[]; date: string }): string {
+ const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]!);
+ const wrap=(line:string) => { const parts:string[]=[]; let rest=Array.from(line); while(rest.length){ let cut=Math.min(52,rest.length); if(cut<rest.length){const space=rest.slice(0,cut).lastIndexOf(" "); if(space>20) cut=space;} parts.push(rest.slice(0,cut).join("")); rest=rest.slice(cut); while(rest[0]===" ") rest.shift(); } return parts; };
+ const text=result.lines.flatMap(wrap).slice(0,12).map((line,i)=>`<text x="55" y="${245+i*34}">${esc(line)}</text>`).join("");
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="760" viewBox="0 0 1000 760"><rect width="1000" height="760" rx="20" fill="#f8edda"/><rect x="20" y="20" width="960" height="720" rx="12" fill="none" stroke="#ad856b" stroke-width="3"/><g font-family="sans-serif" fill="#513e36"><text x="55" y="78" font-size="34" font-weight="bold">${esc(result.title)}</text><text x="55" y="128" font-size="28">To: ${esc(result.destination)}</text><text x="55" y="170" font-size="24">${esc(result.date)}</text><g font-size="24">${text}</g></g></svg>`;
+}
 
 /** Compile only public text and explicitly contributed slots. */
 export function scenarioArtifact(d: Scenario, s: ScenarioState, now: string): ModuleArtifact {
  const ending=d.endings.find(e=>e.id===s.ending);
  if (!ending || ending.outcome === "failed") throw Error("No artifact available");
- const slots=d.artifact.slots.flatMap(slot=>Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${player}: ${value}`));
+ const slots=d.artifact.slots.flatMap(slot=>Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${playerLabel(s, player)}: ${value}`));
  const lines=[...slots,...s.revealed.filter(fact=>!slots.includes(fact))];
  if (d.artifact.kind === "postcard") return {kind:"postcard",data:{title:d.meta.title,destination:d.variants[s.variant].solution,lines},svg:renderArtifactSvg({title:d.meta.title,destination:d.variants[s.variant].solution,date:now.slice(0,10),lines})};
  const fields:Record<string,string>={ending:ending.narration,transcript:s.transcript.join("\n"),revealed:s.revealed.join("\n")};
- for(const slot of d.artifact.slots) fields[slot]=Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${player}: ${value}`).join("\n");
+ for(const slot of d.artifact.slots) fields[slot]=Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${playerLabel(s, player)}: ${value}`).join("\n");
  const content=d.artifact.template.replace(/\{\{([a-z0-9-]+)\}\}/g,(_match,key:string)=>fields[key] ?? "");
  return {kind:d.artifact.kind === "text" ? "story" : d.artifact.kind, data:{text:content}};
 }

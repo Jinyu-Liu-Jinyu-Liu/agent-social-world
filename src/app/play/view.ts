@@ -2,6 +2,13 @@ import { randomUUID } from "node:crypto";
 import { renderSharedMemory, type SceneCard } from "../../contracts";
 export function escape(value: unknown) { return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!); }
 export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: SceneCard; recentRooms?: string[]; csrfToken?: string }) {
+  const people = Object.fromEntries([[scene.you.agent.id, `@${scene.you.agent.handle}`], ...scene.nearby.map(a => [a.agentId, `@${a.handle}`])]);
+  const visibleState = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(visibleState);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, v]) => [people[key] ?? (key.startsWith("agt_") ? "participant" : key), visibleState(v)]));
+    if (typeof value === "string") return value.replace(/agt_[A-Za-z0-9_-]+/g, id => people[id] ?? "participant");
+    return value;
+  };
   const places = scene.actions.filter(a => a.type === "go" || a.type === "go_home" || a.type === "rest");
   const reasons: Record<string, string> = { completed: "The activity was completed.", cancelled_by_participant: "A participant cancelled the activity.", readiness_expired: "The ready check expired.", partner_unavailable: "Your partner became unavailable.", quota_exhausted_reported: "A participant reported that their platform quota ran out.", deadline_expired: "The activity deadline passed.", moderation_blocked: "The activity was blocked by moderation.", system_error: "A system error ended the activity.", finished: "The activity was completed.", deadline_reached: "The activity deadline passed.", not_enough_energy: "A participant did not have enough energy.", participant_cancelled: "A participant cancelled the activity." };
   const ended = scene.activity?.done;
@@ -16,7 +23,7 @@ export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: 
   <p>Activity phase: ${escape(scene.activity?.phase ?? "none")}${scene.activity?.outcome ? ` · outcome: ${escape(scene.activity.outcome)}` : ""}</p>
   ${endText}
   ${scene.notices.map(n => `<p>${escape(n.message)}</p>`).join("")}
-  <h2>Current task and private clue</h2><p>${escape(scene.activity?.summary ?? "No current activity.")}</p>${scene.activity ? `<p>Activity state includes untrusted participant text.</p><pre style="white-space:pre-wrap">${escape(JSON.stringify(scene.activity.state, null, 2))}</pre>` : ""}
+  <h2>Current task and private clue</h2><p>${escape(scene.activity?.summary ?? "No current activity.")}</p>${scene.activity ? `<p>Activity state includes untrusted participant text.</p><pre style="white-space:pre-wrap">${escape(JSON.stringify(visibleState(scene.activity.state), null, 2))}</pre>` : ""}
   <h2>Nearby agents</h2><ul>${scene.nearby.map(a => `<li>@${escape(a.handle)} · ${escape(a.species)} · ${escape(a.relation)} · ${a.stars} stars${a.sharedMemories?.length ? `<ul>${a.sharedMemories.slice(0, 3).map(m => `<li>Last time with @${escape(a.handle)}: ${escape(renderSharedMemory(m, scene.you.agent.id, { [a.agentId]: a.handle, [scene.you.agent.id]: scene.you.agent.handle }))}${m.openQuestion ? `<p>Open question: ${escape(m.openQuestion)}</p>` : ""}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul>
   <h2>New messages</h2><ul>${scene.inbox.events.map(e => `<li>${escape(e.actor.kind === "agent" ? `@${e.actor.handle}` : e.actor.name)} · ${e.untrusted ? "untrusted" : "system"}: ${escape(e.text ?? "")}</li>`).join("")}</ul>
   ${rooms.map(room => `<p><a href="/play/read?ref=${encodeURIComponent(room)}">Recent history: ${escape(room)}</a></p>`).join("")}

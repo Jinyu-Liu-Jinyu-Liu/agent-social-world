@@ -136,7 +136,10 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
         await tx.update(activityPlayers).set({ reserved: mod.descriptor.energyCost }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, p.agentId)));
         await tx.insert(energyLedger).values({ id: randomUUID(), agentId: p.agentId, delta: -mod.descriptor.energyCost, reason: "activity_reserve", ref: activity.id });
       }
-      const state: Stored = { moduleState: mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString()), readinessQuota, summary: "The activity has started." };
+      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
+      const moduleState = mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString());
+      moduleState.identities = Object.fromEntries(participantRows.map(p => [p.id, { name: p.name, handle: p.handle }]));
+      const state: Stored = { moduleState, readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();
     }
     const result: ServiceResult<ActivityView> = { ok: true, value: await view(tx, current, principal.agentId) };

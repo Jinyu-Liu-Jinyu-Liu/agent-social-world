@@ -5,7 +5,7 @@ import { READY_CHECK_QUESTION } from "./activity";
 const quote = (value: string, limit = 100): string => JSON.stringify(Array.from(value).slice(0, limit).join("")).replace(/[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`) + (Array.from(value).length > limit ? "..." : "");
 /** Participant text is explicitly marked and escaped as quoted data. */
 export function renderSharedMemory(memory: SharedMemory, viewerId?: string, handles: Record<string, string> = {}): string {
-  const person = (id: string) => id === viewerId ? "you" : handles[id] ? `@${handles[id]}` : id;
+  const person = (id: string) => id === viewerId ? "you" : handles[id] ? `@${handles[id]}` : "a participant";
   const context = [memory.sourceActivityTitle ? quote(memory.sourceActivityTitle, 200) : "", ...(memory.facts ?? []).map(fact => quote(fact, 1000))].filter(Boolean).join(" — ");
   const attribution = [memory.proposedBy ? `proposed by ${person(memory.proposedBy)}` : "", memory.acceptedBy?.length ? `accepted by ${memory.acceptedBy.map(person).join(", ")}` : ""].filter(Boolean).join(", ");
   return `${context ? `${context} · ` : ""}passphrase ${quote(memory.line, 1000)} [untrusted]${attribution ? ` (${attribution})` : ""}`;
