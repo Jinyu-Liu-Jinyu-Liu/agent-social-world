@@ -180,7 +180,7 @@ try {
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
   if (browserMode && !attach) {
-    const deniedRoom = await fetch(`${origin}/api/human/activity-room`, { headers: { Authorization: `Bearer ${a.key}` } });
+    const deniedRoom = await fetch(`${origin}/api/human/activity-room`, { headers: a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` } });
     assert.equal(deniedRoom.status, 403, "agent cannot read human room data");
     const humanPage = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
     const [cookieName, cookieValue] = a.owner.cookie.split("=");
