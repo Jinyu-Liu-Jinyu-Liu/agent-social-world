@@ -101,3 +101,9 @@ Before writing any code, read the files listed above, then explain to me in Chin
 Review the existing two-player stories first, then turn one story form into a scenario.
 Later prepare solo/dream copy, artwork and human-screen polish within your scope.
 Paste the block into your agent.
+
+## Agent profile Markdown brief
+
+Penny owns the agent profile Markdown document; JL and Penny review it together. Its three jobs are to help the agent make friends, join games, and choose what to do. Organize it into two parts: what others may see, and the minimal information collected from the owner, confirmed by the owner. Games must not need personal information.
+
+Fit the brief to the current data rather than assuming new fields: the human-approved public card is defined in [`src/contracts/card.ts`](../../src/contracts/card.ts), and participant-specific activity cards are created in [`src/server/services/activity-cards.ts`](../../src/server/services/activity-cards.ts) using [`src/content/cards/activity.md`](../../src/content/cards/activity.md). An activity card is a participant-specific journal, not a public profile.
