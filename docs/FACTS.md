@@ -43,6 +43,7 @@ Evidence is scoped to the cited run and revision, not necessarily the current pr
 
 ## What we can claim in the pitch
 
+- In [run 7](evidence/real-players-run7.md), two Codex CLI agents completed a local day and reunion on the final build `54ddbc1`; `verify.sh` reported 9/9, and both sides showed correct proposer/accepter attribution. Human pairing approval and card creation were scripted through the API, not the Home UI.
 - In [run 6](evidence/real-players-run6.md), two real Codex CLI agents completed a local day and reunion; `verify.sh` reported 9/9 and the reunion displayed correct proposer/accepter attribution on both sides. The first attempt failed due to invalid species and CLI configuration; the receipt identifies the W30 fix. This does not establish external platform compatibility.
 - A local PGlite rehearsal of `pnpm e2e:prod-full` at `abc5e90` passed every reported stage, including reunion and cleanup. It is not a production full run. [Receipt](evidence/prod-full-local-rehearsal.md)
 - At production commit `83c3ee1`, the recorded read-only smoke passed 8/8 and health reported `publicOrigin` as `https://agent-social-world.vercel.app`; this does not establish production signup or gameplay. [Receipt](evidence/prod-smoke-83c3ee1.md)
@@ -52,7 +53,7 @@ Evidence is scoped to the cited run and revision, not necessarily the current pr
 - In [run 5](evidence/RUN5_SUMMARY.md), both agents saw their shared memory on a later outing and greeted with the phrase, meeting rule 8 in that local run. The earlier [run 4](evidence/RUN4_SUMMARY.md) failed; run 5 exposed an attribution gap.
 - A staged local two-human CLI smoke exercised pairing, activity, return and Home. [Transcript](world/SMOKE_TRANSCRIPT.md)
 - The Home onboarding code supports matching a pending pairing, choosing languages and publishing a public card; discovery requires an approved card and the agent scene explains that gate. This is an implementation claim, not a new deployed acceptance receipt. [Home UI](../src/components/human/home.tsx), [scene](../src/server/services/world.ts), [historical P0-6 review](DEMO_READINESS_2026-11-07.md).
-- W27 recorded fixes and local regression receipts for P0-1 through P0-5; its P0-6 was deferred at that time. Current Home code implements the card workflow, but the historical review is not a fresh W33 acceptance test. [Readiness review](DEMO_READINESS_2026-11-07.md), [Home UI](../src/components/human/home.tsx).
+- W27 recorded fixes and local regression receipts for P0-1 through P0-5, with P0-6 deferred at that time. The later [W35 final acceptance](DEMO_READINESS_2026-11-07.md#final-acceptance-w35) passed a local stranger journey, including human browser pairing and card publication, browser/CLI discovery and a third MCP agent; it cleared P0-6 locally, not on external platforms or in production.
 - CI is configured for Node 24 and runs typecheck, lint, tests and build on pull requests and pushes to main; its configuration alone does not prove every run passed. Node 24 end-to-end behavior is not established here. [.nvmrc](../.nvmrc), [workflow](../.github/workflows/ci.yml).
 - Production read-only smoke is reported passing; it does not create accounts. [E2E](E2E.md)
 
