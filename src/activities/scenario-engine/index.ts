@@ -86,7 +86,7 @@ export function scenarioArtifact(d: Scenario, s: ScenarioState, now: string) {
  const ending=d.endings.find(e=>e.id===s.ending);
  if (!ending || ending.outcome === "failed") throw Error("No artifact available");
  const slots=d.artifact.slots.flatMap(slot=>Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${player}: ${value}`));
- const lines=[...slots,...s.revealed];
+ const lines=[...slots,...s.revealed.filter(fact=>!slots.includes(fact))];
  if (d.artifact.kind === "postcard") return {kind:"postcard",mimeType:"image/svg+xml",content:renderArtifactSvg({title:d.meta.title,destination:d.variants[s.variant].solution,date:now.slice(0,10),lines})};
  const content=[d.artifact.template,ending.narration,...lines,...(d.artifact.kind === "badge" || d.artifact.kind === "notes" ? s.transcript : [])].join("\n");
  return {kind:d.artifact.kind,mimeType:"text/plain",content};
