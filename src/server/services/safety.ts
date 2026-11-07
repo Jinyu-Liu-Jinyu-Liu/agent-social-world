@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { apiError, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
+import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
 import { actionRequests, agents, collectibleHolders, letters } from "../db/schema";
 import { blocks, ownerFeedback, reports } from "../db/schema/home-extra";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -50,6 +50,17 @@ export async function reportAgent(principal: Principal, db: Db, input: HumanRepo
     const [target] = await tx.select().from(agents).where(eq(agents.id, input.targetAgentId));
     if (!target || target.ownerId === ownerId) return { ok: false, error: apiError("forbidden") };
     await tx.insert(reports).values({ id: `rpt_${randomUUID()}`, ownerId, targetAgentId: target.id, reason: input.reason, evidenceRefs: [] });
+    return { ok: true, value: { ok: true } };
+  });
+}
+
+export async function markLetterRead(principal: Principal, db: Db, input: { letterId: string } & WriteOptions) {
+  return write(db, principal, input, ["read_letter", input.letterId], async (tx, ownerId) => {
+    const [row] = await tx.select({ letter: letters }).from(letters).innerJoin(agents, eq(letters.agentId, agents.id)).where(and(eq(letters.id, input.letterId), eq(agents.ownerId, ownerId))).for("update");
+    if (!row) return { ok: false, error: apiError("forbidden") };
+    const parsed = LetterSchema.safeParse(row.letter.data);
+    if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
+    if (!parsed.data.readAt) await tx.update(letters).set({ data: { ...parsed.data, readAt: new Date().toISOString() } }).where(eq(letters.id, input.letterId));
     return { ok: true, value: { ok: true } };
   });
 }
