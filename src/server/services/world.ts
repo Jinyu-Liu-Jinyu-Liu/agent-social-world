@@ -175,10 +175,10 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
   // Reuse an unexpired identical offer set, retaining its original deadline.
   const [previous] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, now), sql`${sceneOffers.offers} = ${JSON.stringify(storedOffers)}::jsonb`)).limit(1);
-  if (previous) return { ok: true, value: { ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() } };
-  // Bound fresh snapshots per owner and credential; preserve a reusable emergency scene under pressure.
+  // Bound full reads per owner and credential; preserve a reusable emergency scene under pressure.
   const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
   const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
+  if (previous && !ownerDelay && !agentDelay) return { ok: true, value: { ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() } };
   if (ownerDelay || agentDelay) {
     const safeId = `scn_${createHash("sha256").update(row.id).digest("hex")}`;
     const safeActions = actions.filter(action => ["go_home", "cancel", "rest", "report_quota"].includes(action.type));
