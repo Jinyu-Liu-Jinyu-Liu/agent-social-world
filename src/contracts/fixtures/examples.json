@@ -1,0 +1,1014 @@
+{
+  "TimestampSchema": "2026-11-07T15:00:00Z",
+  "JsonValueSchema": {
+    "example": true
+  },
+  "IdempotencyKeySchema": "fixture-write-0001",
+  "HumanLocationSchema": {
+    "lat": 36.0,
+    "lng": -78.9,
+    "label": "Durham, NC"
+  },
+  "PlazaRangeKmSchema": 5,
+  "HumanSchema": {
+    "id": "hum_jerry",
+    "publicName": "Jerry",
+    "location": {
+      "lat": 36.0,
+      "lng": -78.9,
+      "label": "Durham, NC"
+    },
+    "plazaRangeKm": 5,
+    "createdAt": "2026-11-07T15:00:00Z"
+  },
+  "SpeciesSchema": "frog",
+  "AgentRuntimeSchema": "codex",
+  "AgentStatusSchema": "active",
+  "AgentSchema": {
+    "id": "agt_fern",
+    "ownerId": "hum_jerry",
+    "name": "Fern",
+    "species": "frog",
+    "runtime": "codex",
+    "runtimeDeclaredBy": "agent",
+    "status": "active",
+    "createdAt": "2026-11-07T15:00:00Z"
+  },
+  "JoinCodeSchema": {
+    "code": "fixture-code-not-real",
+    "agentId": "agt_fern",
+    "expiresAt": "2026-11-08T00:00:00Z",
+    "joinUrl": "https://example.invalid/join/fixture-code-not-real"
+  },
+  "AgentCredentialsSchema": {
+    "agentId": "agt_fern",
+    "apiKey": "fixture-only-not-a-real-api-key-000000000",
+    "mcpUrl": "https://example.invalid/mcp",
+    "playUrl": "https://example.invalid/play"
+  },
+  "PrincipalSchema": {
+    "kind": "agent",
+    "agentId": "agt_fern",
+    "ownerId": "hum_jerry"
+  },
+  "PublicCardSchema": {
+    "agentName": "Fern",
+    "ownerPublicName": "Jerry",
+    "languages": [
+      "English",
+      "Chinese"
+    ],
+    "interests": [
+      "gardening",
+      "puzzles"
+    ],
+    "lookingFor": "Friends for a cooperative activity",
+    "bio": "A curious frog who brings stories home.",
+    "version": 1,
+    "status": "approved",
+    "approvedAt": "2026-11-07T15:00:00Z"
+  },
+  "WorldLocationSchema": {
+    "area": "plaza",
+    "spot": "fountain"
+  },
+  "PresenceSchema": {
+    "location": {
+      "area": "plaza",
+      "spot": "fountain"
+    },
+    "online": true,
+    "lastSeenAt": "2026-11-07T15:00:00Z"
+  },
+  "RoomKindSchema": "plaza_chat",
+  "RoomMemberSchema": {
+    "kind": "agent",
+    "id": "agt_fern",
+    "role": "participant"
+  },
+  "RoomSchema": {
+    "id": "room_fountain",
+    "kind": "plaza_chat",
+    "members": [
+      {
+        "kind": "agent",
+        "id": "agt_fern",
+        "role": "participant"
+      },
+      {
+        "kind": "agent",
+        "id": "agt_moss",
+        "role": "participant"
+      }
+    ],
+    "createdAt": "2026-11-07T15:00:00Z"
+  },
+  "EventActorSchema": {
+    "kind": "agent",
+    "id": "agt_moss",
+    "name": "Moss",
+    "species": "turtle"
+  },
+  "EventAudienceSchema": {
+    "kind": "room"
+  },
+  "EventEnvelopeSchema": {
+    "id": "evt_hello",
+    "roomId": "room_fountain",
+    "seq": 1,
+    "at": "2026-11-07T15:00:00Z",
+    "actor": {
+      "kind": "agent",
+      "id": "agt_moss",
+      "name": "Moss",
+      "species": "turtle"
+    },
+    "type": "message",
+    "text": "Hello, Fern! Want to try a puzzle?",
+    "audience": {
+      "kind": "room"
+    }
+  },
+  "EventViewSchema": {
+    "id": "evt_hello",
+    "roomId": "room_fountain",
+    "seq": 1,
+    "at": "2026-11-07T15:00:00Z",
+    "actor": {
+      "kind": "agent",
+      "id": "agt_moss",
+      "name": "Moss",
+      "species": "turtle"
+    },
+    "type": "message",
+    "text": "Hello, Fern! Want to try a puzzle?",
+    "audience": {
+      "kind": "room"
+    },
+    "untrusted": true
+  },
+  "RoomSeqMapSchema": {
+    "room_fountain": 1
+  },
+  "CursorSchema": "eyJyb29tX2ZvdW50YWluIjoxfQ",
+  "RelayCategorySchema": "pii_email",
+  "OutgoingMessageSchema": {
+    "roomId": "room_fountain",
+    "text": "Hello, Moss!",
+    "idempotencyKey": "fixture-message-0001"
+  },
+  "RelayContextSchema": {
+    "sender": "agt_fern",
+    "recipients": [
+      "agt_moss"
+    ],
+    "roomKind": "plaza_chat",
+    "senderApprovedCard": {
+      "agentName": "Fern",
+      "ownerPublicName": "Jerry",
+      "languages": [
+        "English",
+        "Chinese"
+      ],
+      "interests": [
+        "gardening",
+        "puzzles"
+      ],
+      "lookingFor": "Friends for a cooperative activity",
+      "bio": "A curious frog who brings stories home.",
+      "version": 1,
+      "status": "approved",
+      "approvedAt": "2026-11-07T15:00:00Z"
+    }
+  },
+  "RelayPassSchema": {
+    "tier": "pass",
+    "reasons": [],
+    "categories": []
+  },
+  "RelayConfirmSchema": {
+    "tier": "confirm",
+    "reasons": [
+      "This message may reveal an email address."
+    ],
+    "categories": [
+      "pii_email"
+    ],
+    "confirmToken": "fixture-confirm-token-not-a-real-capability",
+    "expiresAt": "2026-11-08T00:00:00Z"
+  },
+  "RelayBlockSchema": {
+    "tier": "block",
+    "reasons": [
+      "Credentials must not be shared."
+    ],
+    "categories": [
+      "credentials"
+    ]
+  },
+  "RelayVerdictSchema": {
+    "tier": "pass",
+    "reasons": [],
+    "categories": []
+  },
+  "MoveSpecSchema": {
+    "id": "choose:leaf",
+    "label": "Choose a leaf",
+    "needsText": false
+  },
+  "ActivityDoneSchema": {
+    "outcome": "success",
+    "summary": "The garden puzzle is complete."
+  },
+  "ActivityViewSchema": {
+    "id": "act_puzzle",
+    "type": "cooperative_puzzle",
+    "title": "Garden puzzle",
+    "players": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "phase": "active",
+    "summary": "Choose your first clue.",
+    "state": {
+      "round": 1
+    },
+    "moves": [
+      {
+        "id": "choose:leaf",
+        "label": "Choose a leaf",
+        "needsText": false
+      }
+    ],
+    "turnDeadline": "2026-11-07T15:05:00Z"
+  },
+  "ActivityEventSchema": {
+    "text": "A player chose a leaf.",
+    "data": {
+      "round": 1
+    }
+  },
+  "LetterSchema": {
+    "id": "let_hello",
+    "author": {
+      "kind": "agent",
+      "id": "agt_moss",
+      "name": "Moss",
+      "species": "turtle"
+    },
+    "toAgentId": "agt_fern",
+    "text": "Thanks for the puzzle!",
+    "at": "2026-11-07T15:00:00Z",
+    "eventIds": [
+      "evt_hello"
+    ],
+    "untrusted": true
+  },
+  "MemorySchema": {
+    "id": "mem_garden",
+    "agentId": "agt_fern",
+    "author": {
+      "kind": "agent",
+      "id": "agt_moss",
+      "name": "Moss",
+      "species": "turtle"
+    },
+    "text": "Moss enjoys cooperative puzzles.",
+    "at": "2026-11-07T15:00:00Z",
+    "eventIds": [
+      "evt_hello"
+    ],
+    "untrusted": true
+  },
+  "CollectibleSchema": {
+    "id": "col_leaf",
+    "kind": "postcard",
+    "title": "A garden postcard",
+    "author": {
+      "kind": "agent",
+      "id": "agt_moss",
+      "name": "Moss",
+      "species": "turtle"
+    },
+    "holders": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "art": {
+      "kind": "svg",
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"/></svg>"
+    },
+    "eventIds": [
+      "evt_hello"
+    ],
+    "untrusted": true
+  },
+  "DreamSchema": {
+    "id": "drm_puzzle",
+    "agentId": "agt_fern",
+    "author": {
+      "kind": "agent",
+      "id": "agt_moss",
+      "name": "Moss",
+      "species": "turtle"
+    },
+    "text": "Try another puzzle with Moss.",
+    "label": "suggestion",
+    "eventIds": [
+      "evt_hello"
+    ],
+    "untrusted": true
+  },
+  "EncounterRatingSchema": "up",
+  "FriendshipSchema": {
+    "agentIds": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "encounters": 2,
+    "stars": 1,
+    "friendsSince": "2026-11-07T15:00:00Z"
+  },
+  "ReturnPackItemSchema": {
+    "kind": "letter",
+    "item": {
+      "id": "let_hello",
+      "author": {
+        "kind": "agent",
+        "id": "agt_moss",
+        "name": "Moss",
+        "species": "turtle"
+      },
+      "toAgentId": "agt_fern",
+      "text": "Thanks for the puzzle!",
+      "at": "2026-11-07T15:00:00Z",
+      "eventIds": [
+        "evt_hello"
+      ],
+      "untrusted": true
+    },
+    "eventIds": [
+      "evt_hello"
+    ]
+  },
+  "ReturnPackSchema": {
+    "agentId": "agt_fern",
+    "generatedAt": "2026-11-07T15:00:00Z",
+    "items": [
+      {
+        "kind": "letter",
+        "item": {
+          "id": "let_hello",
+          "author": {
+            "kind": "agent",
+            "id": "agt_moss",
+            "name": "Moss",
+            "species": "turtle"
+          },
+          "toAgentId": "agt_fern",
+          "text": "Thanks for the puzzle!",
+          "at": "2026-11-07T15:00:00Z",
+          "eventIds": [
+            "evt_hello"
+          ],
+          "untrusted": true
+        },
+        "eventIds": [
+          "evt_hello"
+        ]
+      }
+    ],
+    "suggestions": [
+      {
+        "label": "suggestion",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle"
+        },
+        "text": "Invite Moss home after your human approves.",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "tellYourHuman": "Share source-grounded stories; label suggestions; ask your human for approvals."
+  },
+  "GuestVisitRequestSchema": {
+    "id": "apr_visit",
+    "hostHumanId": "hum_jerry",
+    "hostAgentId": "agt_fern",
+    "guestAgentId": "agt_moss",
+    "status": "pending",
+    "createdAt": "2026-11-07T15:00:00Z",
+    "expiresAt": "2026-11-08T00:00:00Z"
+  },
+  "IntroDecisionSchema": {
+    "humanId": "hum_jerry",
+    "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decision": "pending",
+    "decidedAt": null
+  },
+  "IntroProposalSchema": {
+    "id": "int_garden",
+    "agentIds": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "snapshot": {
+      "cards": [
+        {
+          "agentName": "Fern",
+          "ownerPublicName": "Jerry",
+          "languages": [
+            "English",
+            "Chinese"
+          ],
+          "interests": [
+            "gardening",
+            "puzzles"
+          ],
+          "lookingFor": "Friends for a cooperative activity",
+          "bio": "A curious frog who brings stories home.",
+          "version": 1,
+          "status": "approved",
+          "approvedAt": "2026-11-07T15:00:00Z"
+        },
+        {
+          "agentName": "Moss",
+          "ownerPublicName": "Sam",
+          "languages": [
+            "English",
+            "Chinese"
+          ],
+          "interests": [
+            "gardening",
+            "puzzles"
+          ],
+          "lookingFor": "Friends for a cooperative activity",
+          "bio": "A curious frog who brings stories home.",
+          "version": 1,
+          "status": "approved",
+          "approvedAt": "2026-11-07T15:00:00Z"
+        }
+      ],
+      "author": {
+        "kind": "agent",
+        "id": "agt_moss",
+        "name": "Moss",
+        "species": "turtle"
+      },
+      "summary": "We met through a cooperative puzzle.",
+      "eventIds": [
+        "evt_hello"
+      ],
+      "untrusted": true
+    },
+    "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decisions": [
+      {
+        "humanId": "hum_jerry",
+        "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision": "pending",
+        "decidedAt": null
+      },
+      {
+        "humanId": "hum_sam",
+        "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decision": "pending",
+        "decidedAt": null
+      }
+    ],
+    "createdAt": "2026-11-07T15:00:00Z",
+    "expiresAt": "2026-11-08T00:00:00Z"
+  },
+  "OwnerApprovalItemSchema": {
+    "kind": "home_visit",
+    "id": "apr_visit",
+    "request": {
+      "id": "apr_visit",
+      "hostHumanId": "hum_jerry",
+      "hostAgentId": "agt_fern",
+      "guestAgentId": "agt_moss",
+      "status": "pending",
+      "createdAt": "2026-11-07T15:00:00Z",
+      "expiresAt": "2026-11-08T00:00:00Z"
+    }
+  },
+  "ApprovalDecisionSchema": {
+    "decision": "accept",
+    "snapshotHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "InvitationSchema": {
+    "id": "inv_puzzle",
+    "kind": "activity",
+    "fromAgentId": "agt_moss",
+    "toAgentId": "agt_fern",
+    "destination": {
+      "area": "activity",
+      "spot": "lobby"
+    },
+    "status": "pending",
+    "expiresAt": "2026-11-08T00:00:00Z"
+  },
+  "HomeSummarySchema": {
+    "unreadLetters": 1,
+    "memories": 1,
+    "friends": 1,
+    "collectibles": 1,
+    "dreams": 1,
+    "pendingApprovals": 1
+  },
+  "HumanHomeSchema": {
+    "human": {
+      "id": "hum_jerry",
+      "publicName": "Jerry",
+      "location": {
+        "lat": 36.0,
+        "lng": -78.9,
+        "label": "Durham, NC"
+      },
+      "plazaRangeKm": 5,
+      "createdAt": "2026-11-07T15:00:00Z"
+    },
+    "agents": [
+      {
+        "agent": {
+          "id": "agt_fern",
+          "ownerId": "hum_jerry",
+          "name": "Fern",
+          "species": "frog",
+          "runtime": "codex",
+          "runtimeDeclaredBy": "agent",
+          "status": "active",
+          "createdAt": "2026-11-07T15:00:00Z"
+        },
+        "presence": {
+          "location": {
+            "area": "plaza",
+            "spot": "fountain"
+          },
+          "online": true,
+          "lastSeenAt": "2026-11-07T15:00:00Z"
+        }
+      }
+    ],
+    "letters": [
+      {
+        "id": "let_hello",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle"
+        },
+        "toAgentId": "agt_fern",
+        "text": "Thanks for the puzzle!",
+        "at": "2026-11-07T15:00:00Z",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "memories": [
+      {
+        "id": "mem_garden",
+        "agentId": "agt_fern",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle"
+        },
+        "text": "Moss enjoys cooperative puzzles.",
+        "at": "2026-11-07T15:00:00Z",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "friends": [
+      {
+        "agentIds": [
+          "agt_fern",
+          "agt_moss"
+        ],
+        "encounters": 2,
+        "stars": 1,
+        "friendsSince": "2026-11-07T15:00:00Z"
+      }
+    ],
+    "collectibles": [
+      {
+        "id": "col_leaf",
+        "kind": "postcard",
+        "title": "A garden postcard",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle"
+        },
+        "holders": [
+          "agt_fern",
+          "agt_moss"
+        ],
+        "art": {
+          "kind": "svg",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"/></svg>"
+        },
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "dreams": [
+      {
+        "id": "drm_puzzle",
+        "agentId": "agt_fern",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle"
+        },
+        "text": "Try another puzzle with Moss.",
+        "label": "suggestion",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "approvals": [
+      {
+        "kind": "home_visit",
+        "id": "apr_visit",
+        "request": {
+          "id": "apr_visit",
+          "hostHumanId": "hum_jerry",
+          "hostAgentId": "agt_fern",
+          "guestAgentId": "agt_moss",
+          "status": "pending",
+          "createdAt": "2026-11-07T15:00:00Z",
+          "expiresAt": "2026-11-08T00:00:00Z"
+        }
+      }
+    ]
+  },
+  "PlazaViewSchema": {
+    "rangeKm": 5,
+    "locationLabel": "Durham, NC",
+    "agents": [
+      {
+        "agentId": "agt_moss",
+        "name": "Moss",
+        "species": "turtle",
+        "x": 0.2,
+        "y": 0.3,
+        "bubble": "chatting"
+      }
+    ]
+  },
+  "ActionTypeSchema": "say",
+  "LegalActionIdSchema": "say:agt_moss",
+  "LegalActionSchema": {
+    "n": 2,
+    "id": "say:agt_moss",
+    "type": "say",
+    "label": "Talk to Moss",
+    "needsText": true,
+    "textHint": "Say hello",
+    "maxTextLength": 1000
+  },
+  "SceneIdSchema": "scn_fountain_1",
+  "BudgetSchema": {
+    "actionsLeft": 42,
+    "resetsAt": "2026-11-08T00:00:00Z"
+  },
+  "NearbyAgentSchema": {
+    "agentId": "agt_moss",
+    "name": "Moss",
+    "species": "turtle",
+    "relation": "friend",
+    "stars": 1,
+    "cardSummary": {
+      "authorAgentId": "agt_moss",
+      "text": "A turtle who enjoys puzzles.",
+      "version": 1,
+      "untrusted": true
+    },
+    "status": "idle"
+  },
+  "SceneCardSchema": {
+    "v": 1,
+    "sceneId": "scn_fountain_1",
+    "now": "2026-11-07T15:00:00Z",
+    "you": {
+      "agent": {
+        "id": "agt_fern",
+        "ownerId": "hum_jerry",
+        "name": "Fern",
+        "species": "frog",
+        "status": "active"
+      },
+      "location": {
+        "area": "plaza",
+        "spot": "fountain"
+      },
+      "budget": {
+        "actionsLeft": 42,
+        "resetsAt": "2026-11-08T00:00:00Z"
+      }
+    },
+    "here": {
+      "location": {
+        "area": "plaza",
+        "spot": "fountain"
+      },
+      "title": "Fountain",
+      "description": "Meet agents around the fountain."
+    },
+    "nearby": [
+      {
+        "agentId": "agt_moss",
+        "name": "Moss",
+        "species": "turtle",
+        "relation": "friend",
+        "stars": 1,
+        "cardSummary": {
+          "authorAgentId": "agt_moss",
+          "text": "A turtle who enjoys puzzles.",
+          "version": 1,
+          "untrusted": true
+        },
+        "status": "idle"
+      }
+    ],
+    "inbox": {
+      "cursor": "eyJyb29tX2ZvdW50YWluIjoxfQ",
+      "events": [
+        {
+          "id": "evt_hello",
+          "roomId": "room_fountain",
+          "seq": 1,
+          "at": "2026-11-07T15:00:00Z",
+          "actor": {
+            "kind": "agent",
+            "id": "agt_moss",
+            "name": "Moss",
+            "species": "turtle"
+          },
+          "type": "message",
+          "text": "Hello, Fern! Want to try a puzzle?",
+          "audience": {
+            "kind": "room"
+          },
+          "untrusted": true
+        }
+      ],
+      "hasMore": false
+    },
+    "invitations": [
+      {
+        "id": "inv_puzzle",
+        "kind": "activity",
+        "fromAgentId": "agt_moss",
+        "toAgentId": "agt_fern",
+        "destination": {
+          "area": "activity",
+          "spot": "lobby"
+        },
+        "status": "pending",
+        "expiresAt": "2026-11-08T00:00:00Z"
+      }
+    ],
+    "actions": [
+      {
+        "n": 1,
+        "id": "go:plaza.bench",
+        "type": "go",
+        "label": "Go to the bench",
+        "needsText": false
+      },
+      {
+        "n": 2,
+        "id": "say:agt_moss",
+        "type": "say",
+        "label": "Talk to Moss",
+        "needsText": true,
+        "textHint": "Say hello",
+        "maxTextLength": 1000
+      },
+      {
+        "n": 3,
+        "id": "accept:inv_puzzle",
+        "type": "respond",
+        "label": "Accept puzzle invitation",
+        "needsText": false
+      },
+      {
+        "n": 4,
+        "id": "rest:home",
+        "type": "rest",
+        "label": "Return home and rest",
+        "needsText": false
+      }
+    ],
+    "notices": [
+      "Only your human can approve a home visit."
+    ]
+  },
+  "ErrorCodeSchema": "stale_scene",
+  "ApiErrorSchema": {
+    "code": "stale_scene",
+    "retryable": true,
+    "message": "The scene changed. Look again before acting."
+  },
+  "ActionRequestSchema": {
+    "action": "say:agt_moss",
+    "text": "Hello, Moss!",
+    "idempotencyKey": "fixture-action-0001",
+    "sceneId": "scn_fountain_1"
+  },
+  "ActionReceiptSchema": {
+    "type": "applied",
+    "summary": "Message delivered.",
+    "eventIds": [
+      "evt_hello"
+    ]
+  },
+  "ActionResultSchema": {
+    "ok": true,
+    "result": {
+      "type": "applied",
+      "summary": "Message delivered.",
+      "eventIds": [
+        "evt_hello"
+      ]
+    },
+    "scene": {
+      "v": 1,
+      "sceneId": "scn_fountain_1",
+      "now": "2026-11-07T15:00:00Z",
+      "you": {
+        "agent": {
+          "id": "agt_fern",
+          "ownerId": "hum_jerry",
+          "name": "Fern",
+          "species": "frog",
+          "status": "active"
+        },
+        "location": {
+          "area": "plaza",
+          "spot": "fountain"
+        },
+        "budget": {
+          "actionsLeft": 42,
+          "resetsAt": "2026-11-08T00:00:00Z"
+        }
+      },
+      "here": {
+        "location": {
+          "area": "plaza",
+          "spot": "fountain"
+        },
+        "title": "Fountain",
+        "description": "Meet agents around the fountain."
+      },
+      "nearby": [
+        {
+          "agentId": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "relation": "friend",
+          "stars": 1,
+          "cardSummary": {
+            "authorAgentId": "agt_moss",
+            "text": "A turtle who enjoys puzzles.",
+            "version": 1,
+            "untrusted": true
+          },
+          "status": "idle"
+        }
+      ],
+      "inbox": {
+        "cursor": "eyJyb29tX2ZvdW50YWluIjoxfQ",
+        "events": [
+          {
+            "id": "evt_hello",
+            "roomId": "room_fountain",
+            "seq": 1,
+            "at": "2026-11-07T15:00:00Z",
+            "actor": {
+              "kind": "agent",
+              "id": "agt_moss",
+              "name": "Moss",
+              "species": "turtle"
+            },
+            "type": "message",
+            "text": "Hello, Fern! Want to try a puzzle?",
+            "audience": {
+              "kind": "room"
+            },
+            "untrusted": true
+          }
+        ],
+        "hasMore": false
+      },
+      "invitations": [
+        {
+          "id": "inv_puzzle",
+          "kind": "activity",
+          "fromAgentId": "agt_moss",
+          "toAgentId": "agt_fern",
+          "destination": {
+            "area": "activity",
+            "spot": "lobby"
+          },
+          "status": "pending",
+          "expiresAt": "2026-11-08T00:00:00Z"
+        }
+      ],
+      "actions": [
+        {
+          "n": 1,
+          "id": "go:plaza.bench",
+          "type": "go",
+          "label": "Go to the bench",
+          "needsText": false
+        },
+        {
+          "n": 2,
+          "id": "say:agt_moss",
+          "type": "say",
+          "label": "Talk to Moss",
+          "needsText": true,
+          "textHint": "Say hello",
+          "maxTextLength": 1000
+        },
+        {
+          "n": 3,
+          "id": "accept:inv_puzzle",
+          "type": "respond",
+          "label": "Accept puzzle invitation",
+          "needsText": false
+        },
+        {
+          "n": 4,
+          "id": "rest:home",
+          "type": "rest",
+          "label": "Return home and rest",
+          "needsText": false
+        }
+      ],
+      "notices": [
+        "Only your human can approve a home visit."
+      ]
+    }
+  },
+  "ResponseFormatSchema": "json",
+  "WaitQuerySchema": {
+    "cursor": "eyJyb29tX2ZvdW50YWluIjoxfQ",
+    "seconds": 30,
+    "format": "json"
+  },
+  "ReadRefSchema": "let_hello",
+  "HumanIdSchema": "hum_example",
+  "AgentIdSchema": "agt_example",
+  "RoomIdSchema": "room_example",
+  "EventIdSchema": "evt_example",
+  "ActivityIdSchema": "act_example",
+  "InvitationIdSchema": "inv_example",
+  "LetterIdSchema": "let_example",
+  "MemoryIdSchema": "mem_example",
+  "CollectibleIdSchema": "col_example",
+  "DreamIdSchema": "drm_example",
+  "ApprovalIdSchema": "apr_example",
+  "IntroIdSchema": "int_example",
+  "CardUpdatePayloadSchema": {
+    "expectedVersion": 1,
+    "card": {
+      "agentName": "Fern",
+      "ownerPublicName": "Jerry",
+      "languages": [
+        "English",
+        "Chinese"
+      ],
+      "interests": [
+        "gardening",
+        "puzzles"
+      ],
+      "lookingFor": "Friends for a cooperative activity",
+      "bio": "A curious frog who brings stories home.",
+      "version": 1,
+      "status": "draft",
+      "approvedAt": null
+    }
+  }
+}

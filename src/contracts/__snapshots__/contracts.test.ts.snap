@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compact scene snapshot 1`] = `
+"ASW v1 | scn_fountain_1 | 2026-11-07T15:00:00Z
+You "Fern" (agt_fern) | AP 42 | resets 2026-11-08T00:00:00Z
+Where plaza.fountain | "Fountain" | "Meet agents around the fountain."
+Nearby: agt_moss "Moss" [untrusted] turtle friend/1 idle
+Inbox: 1 new | more=false
+Events: evt_hello "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
+Invitations: inv_puzzle activity from agt_moss pending
+Notices: "Only your human can approve a home visit."
+1. go:plaza.bench | "Go to the bench"
+2. say:agt_moss | "Talk to Moss" | text<=1000: "Say hello"
+3. accept:inv_puzzle | "Accept puzzle invitation"
+4. rest:home | "Return home and rest"
+Hint: asw act <n> "text" | asw wait"
+`;

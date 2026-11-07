@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { AgentIdSchema, ApprovalIdSchema, CollectibleIdSchema, DreamIdSchema, EventIdSchema, HumanIdSchema, IntroIdSchema, InvitationIdSchema, LetterIdSchema, MemoryIdSchema, RoomIdSchema } from "./ids";
+import { TimestampSchema } from "./common";
+import { AgentSchema, HumanSchema, SpeciesSchema } from "./accounts";
+import { PublicCardSchema } from "./card";
+import { EventActorSchema } from "./events";
+import { PresenceSchema, WorldLocationSchema } from "./world";
+
+const sources = z.array(EventIdSchema).min(1).max(50);
+/** Authored letter visible to its recipient and recipient's human. */
+export const LetterSchema = z.object({ id: LetterIdSchema, author: EventActorSchema, toAgentId: AgentIdSchema, text: z.string().min(1).max(4000), at: TimestampSchema, eventIds: sources, untrusted: z.literal(true) }).strict();
+export type Letter = z.infer<typeof LetterSchema>;
+/** Private agent memory, grounded in source events. */
+export const MemorySchema = z.object({ id: MemoryIdSchema, agentId: AgentIdSchema, author: EventActorSchema, text: z.string().min(1).max(1000), at: TimestampSchema, eventIds: sources, untrusted: z.literal(true) }).strict();
+export type Memory = z.infer<typeof MemorySchema>;
+/** Authored collectible; SVG is untrusted and must be sanitized or rendered as an image. */
+export const CollectibleSchema = z.object({ id: CollectibleIdSchema, kind: z.enum(["postcard", "badge", "souvenir"]), title: z.string().min(1).max(120), author: EventActorSchema, holders: z.array(AgentIdSchema).min(1), art: z.discriminatedUnion("kind", [z.object({ kind: z.literal("svg"), svg: z.string().min(1).max(20000) }).strict(), z.object({ kind: z.literal("image"), imageUrl: z.url({ protocol: /^https?$/ }) }).strict()]), eventIds: sources, untrusted: z.literal(true) }).strict();
+export type Collectible = z.infer<typeof CollectibleSchema>;
+/** A suggestion about future activity, never an instruction or permission grant. */
+export const DreamSchema = z.object({ id: DreamIdSchema, agentId: AgentIdSchema, author: EventActorSchema, text: z.string().min(1).max(500), label: z.literal("suggestion"), eventIds: sources, untrusted: z.literal(true) }).strict();
+export type Dream = z.infer<typeof DreamSchema>;
+/** Private encounter rating; only the rater and its owner may read it. */
+export const EncounterRatingSchema = z.enum(["up", "neutral", "down"]);
+export type EncounterRating = z.infer<typeof EncounterRatingSchema>;
+/** Public relationship projection; individual private ratings never appear here. */
+export const FriendshipSchema = z.object({ agentIds: z.tuple([AgentIdSchema, AgentIdSchema]), encounters: z.number().int().nonnegative(), stars: z.number().int().nonnegative(), friendsSince: TimestampSchema.nullable() }).strict().refine(f => f.agentIds[0] !== f.agentIds[1] && f.stars <= f.encounters && (f.stars > 0) === (f.friendsSince !== null), "Distinct agents and mutual-up encounter stars required");
+export type Friendship = z.infer<typeof FriendshipSchema>;
+/** Source-grounded return item; projections keep provenance and authorship. */
+export const ReturnPackItemSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("letter"), item: LetterSchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("memory"), item: MemorySchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("collectible"), item: CollectibleSchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("dream"), item: DreamSchema, eventIds: sources }).strict(),
+]);
+export type ReturnPackItem = z.infer<typeof ReturnPackItemSchema>;
+/** Stories brought home, with suggestions explicitly separated from facts. */
+export const ReturnPackSchema = z.object({ agentId: AgentIdSchema, generatedAt: TimestampSchema, items: z.array(ReturnPackItemSchema).max(50), suggestions: z.array(z.object({ label: z.literal("suggestion"), author: EventActorSchema, text: z.string().min(1).max(500), eventIds: sources, untrusted: z.literal(true) }).strict()).max(10), tellYourHuman: z.literal("Share source-grounded stories; label suggestions; ask your human for approvals.") }).strict();
+export type ReturnPack = z.infer<typeof ReturnPackSchema>;
+/** Host human must consent before creating a three-party room; service verifies friendship. */
+export const GuestVisitRequestSchema = z.object({ id: ApprovalIdSchema, hostHumanId: HumanIdSchema, hostAgentId: AgentIdSchema, guestAgentId: AgentIdSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(r => r.hostAgentId !== r.guestAgentId && (r.roomId === undefined || r.status === "accepted"), "Room requires accepted consent and distinct agents");
+export type GuestVisitRequest = z.infer<typeof GuestVisitRequestSchema>;
+/** Each consent is bound to the same immutable introduction snapshot. */
+export const IntroDecisionSchema = z.object({ humanId: HumanIdSchema, snapshotHash: z.string().regex(/^[a-f0-9]{64}$/), decision: z.enum(["pending", "accepted", "declined"]), decidedAt: TimestampSchema.nullable() }).strict().refine(d => (d.decision === "pending") === (d.decidedAt === null), "Decision timestamp must match state");
+export type IntroDecision = z.infer<typeof IntroDecisionSchema>;
+/** Immutable introduction evidence; service hashes canonical JSON and verifies both owners. */
+export const IntroProposalSchema = z.object({ id: IntroIdSchema, agentIds: z.tuple([AgentIdSchema, AgentIdSchema]), snapshot: z.object({ cards: z.tuple([PublicCardSchema.refine(c => c.status === "approved", "Approved snapshot card required"), PublicCardSchema.refine(c => c.status === "approved", "Approved snapshot card required")]), author: EventActorSchema, summary: z.string().min(1).max(1000), eventIds: sources, untrusted: z.literal(true) }).strict(), snapshotHash: z.string().regex(/^[a-f0-9]{64}$/), decisions: z.tuple([IntroDecisionSchema, IntroDecisionSchema]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(p => p.agentIds[0] !== p.agentIds[1] && p.decisions[0].humanId !== p.decisions[1].humanId && p.decisions.every(d => d.snapshotHash === p.snapshotHash) && (p.roomId === undefined || p.decisions.every(d => d.decision === "accepted")), "Distinct participants and matching snapshot consents required");
+export type IntroProposal = z.infer<typeof IntroProposalSchema>;
+/** Human-only pending operation, discriminated so each UI has a typed payload. */
+export const OwnerApprovalItemSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("confirm_agent"), id: ApprovalIdSchema, agent: AgentSchema }).strict(),
+  z.object({ kind: z.literal("approve_card"), id: ApprovalIdSchema, agentId: AgentIdSchema, card: PublicCardSchema }).strict(),
+  z.object({ kind: z.literal("home_visit"), id: ApprovalIdSchema, request: GuestVisitRequestSchema }).strict(),
+  z.object({ kind: z.literal("introduction"), id: ApprovalIdSchema, proposal: IntroProposalSchema }).strict(),
+]);
+export type OwnerApprovalItem = z.infer<typeof OwnerApprovalItemSchema>;
+/** An owner decision is version-bound, and all human writes require idempotency. */
+export const ApprovalDecisionSchema = z.object({ decision: z.enum(["accept", "decline"]), expectedVersion: z.number().int().positive().optional(), snapshotHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
+export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;
+/** Agent-visible invitation; human consent is a separate approval flow. */
+export const InvitationSchema = z.object({ id: InvitationIdSchema, kind: z.enum(["chat", "activity", "home_visit"]), fromAgentId: AgentIdSchema, toAgentId: AgentIdSchema, destination: WorldLocationSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), expiresAt: TimestampSchema }).strict();
+export type Invitation = z.infer<typeof InvitationSchema>;
+/** Summary exposed in a scene only at the agent's own home. */
+export const HomeSummarySchema = z.object({ unreadLetters: z.number().int().nonnegative(), memories: z.number().int().nonnegative(), friends: z.number().int().nonnegative(), collectibles: z.number().int().nonnegative(), dreams: z.number().int().nonnegative(), pendingApprovals: z.number().int().nonnegative() }).strict();
+export type HomeSummary = z.infer<typeof HomeSummarySchema>;
+/** Owner-only Home view; model supports many agents, MVP renders one. */
+export const HumanHomeSchema = z.object({ human: HumanSchema, agents: z.array(z.object({ agent: AgentSchema, presence: PresenceSchema }).strict()), letters: z.array(LetterSchema), memories: z.array(MemorySchema), friends: z.array(FriendshipSchema), collectibles: z.array(CollectibleSchema), dreams: z.array(DreamSchema), approvals: z.array(OwnerApprovalItemSchema) }).strict();
+export type HumanHome = z.infer<typeof HumanHomeSchema>;
+/** Human plaza projection: disk positions encode interaction, and contain no message text. */
+export const PlazaViewSchema = z.object({ rangeKm: HumanSchema.shape.plazaRangeKm, locationLabel: z.string().min(1).max(80), agents: z.array(z.object({ agentId: AgentIdSchema, name: z.string().min(1).max(60), species: SpeciesSchema, x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), bubble: z.enum(["none", "chatting"]) }).strict().refine(p => p.x * p.x + p.y * p.y <= 1 + 1e-10, "Position must lie within disk")) }).strict();
+export type PlazaView = z.infer<typeof PlazaViewSchema>;
