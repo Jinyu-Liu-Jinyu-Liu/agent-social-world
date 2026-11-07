@@ -53,6 +53,9 @@ export const api = {
   report: (input: HumanReportRequest, idempotencyKey: string) => request(API_ROUTES.human.reports, z.unknown(), "POST", HumanReportRequestSchema.parse(input), idempotencyKey),
   feedback: (input: HumanFeedbackRequest, idempotencyKey: string) => request(API_ROUTES.human.feedback, z.unknown(), "POST", HumanFeedbackRequestSchema.parse(input), idempotencyKey),
   readLetter: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.readLetter, id), z.unknown(), "POST", {}, idempotencyKey),
+  decorations: () => request("/api/human/decorations", z.array(z.object({ id: z.string(), placement: z.enum(["living_room", "kitchen", "bathroom"]) }))),
+  moveDecoration: (id: string, placement: "living_room" | "kitchen" | "bathroom", idempotencyKey: string) => request("/api/human/decorations", z.object({ ok: z.literal(true) }), "POST", { id, placement }, idempotencyKey),
+  closeRoom: (id: string, idempotencyKey: string) => request(`/api/human/rooms/${encodeURIComponent(id)}/close`, z.object({ ok: z.literal(true) }), "POST", {}, idempotencyKey),
   messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), RoomMessagesPageSchema.refine(page => page.roomId === id)),
   sendMessage: (id: string, text: string, idempotencyKey: string) => request(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, "POST", { text }, idempotencyKey),
 };

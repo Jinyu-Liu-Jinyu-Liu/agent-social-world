@@ -1,0 +1,1 @@
+ALTER TABLE "collectible_holders" ADD COLUMN "placement" text DEFAULT 'living_room' NOT NULL;
