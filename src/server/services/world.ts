@@ -1,3 +1,4 @@
+import { notifyMemoryDecision } from "./shared-memory";
 import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -318,7 +319,8 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         return { kind: "stale" as const };
       }
       const decision = selected.type === "accept_shared_memory" ? "accepted" : "declined";
-      await tx.insert(sharedMemoryDecisions).values({ memoryId: memory.id, agentId: row.id, decision }).onConflictDoNothing();
+      const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId: memory.id, agentId: row.id, decision }).onConflictDoNothing().returning();
+      if (insertedDecision) await notifyMemoryDecision(tx, row, memory, decision);
       const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memory.id));
       const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
       const status = decision === "declined" ? "declined" : memory.participantIds.every(id => typeof id === "string" && accepted.has(id)) ? "mutually_accepted" : "proposed";

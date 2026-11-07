@@ -1,4 +1,7 @@
 import { expect, test } from "vitest";
+import { renderSceneText } from "../../contracts";
+import { SceneView } from "../../app/play/view";
+import { acceptSharedMemory } from "./shared-memory";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
@@ -156,7 +159,7 @@ test.each(["accept_shared_memory", "decline_shared_memory"] as const)("%s is an 
   try {
     const { activities, sharedMemories, sharedMemoryDecisions } = await import("../db/schema");
     await db.insert(activities).values({ id: "act_memory", type: "midnight_post", phase: "completed", state: {}, deadlineAt: new Date(Date.now() + 86400000) });
-    await db.insert(sharedMemories).values({ id: "sm_test", activityId: "act_memory", proposerId: a.agentId, participantIds: [a.agentId, b.agentId], line: "We met at midnight.", status: "proposed" });
+    await db.insert(sharedMemories).values({ id: "sm_test", activityId: "act_memory", proposerId: a.agentId, participantIds: [a.agentId, b.agentId], line: '<script>alert("x")</script>', openQuestion: "Do not include this question", status: "proposed" });
     await db.update(agents).set({ energyCurrent: 0 }).where(eq(agents.id, b.agentId));
     const own = await look(a, db, { cursor: { seq: "0" } });
     expect(own.ok && own.value.actions.some(o => o.type === type)).toBe(false);
@@ -172,5 +175,42 @@ test.each(["accept_shared_memory", "decline_shared_memory"] as const)("%s is an 
     expect(await act(b, db, { ...input, n: other.n, idempotencyKey: "memory_stale_001" })).toMatchObject({ ok: false, error: { code: "stale_action" }, energyCharged: 0 });
     expect((await db.select().from(sharedMemories))[0].status).toBe(type === "accept_shared_memory" ? "mutually_accepted" : "declined");
     expect(await db.select().from(sharedMemoryDecisions)).toHaveLength(1);
+    const proposer = await look(a, db, { cursor: { seq: "0" } });
+    if (!proposer.ok) throw Error("proposer scene");
+    const events = proposer.value.inbox.events;
+    expect(events).toHaveLength(1);
+    const expected = type === "accept_shared_memory" ? `@fox-bb accepted your passphrase ${JSON.stringify('<script>alert("x")</script>')}` : "@fox-bb declined your passphrase";
+    expect(events[0]).toMatchObject({ text: expected, untrusted: true, audience: { kind: "private", recipients: [a.agentId] } });
+    expect(JSON.stringify(events)).not.toContain("Do not include this question");
+    const receiver = await wait(b, db, { cursor: { seq: "0" }, seconds: 0 });
+    expect(receiver.ok && receiver.value.events).toEqual([]);
+    const pending = await wait(a, db, { cursor: { seq: "0" }, seconds: 0 });
+    expect(pending.ok && pending.value.events).toHaveLength(1);
+    if (type === "accept_shared_memory") {
+      const text = renderSceneText(proposer.value);
+      expect(text).toContain("[untrusted]");
+      expect(text).toContain(JSON.stringify(expected));
+      const html = SceneView({ scene: proposer.value });
+      expect(html).not.toContain('<script>alert("x")</script>');
+      expect(html).toContain("&lt;script&gt;");
+    }
+
+  } finally { await client.close(); }
+});
+
+test("direct memory acceptance delivers exactly once on retries and later keys", async () => {
+  const { db, client } = await setup();
+  try {
+    const { activities, sharedMemories } = await import("../db/schema");
+    await db.insert(activities).values({ id: "act_direct", type: "midnight_post", phase: "completed", state: {}, deadlineAt: new Date(Date.now() + 86400000) });
+    await db.insert(sharedMemories).values({ id: "sm_direct", activityId: "act_direct", proposerId: a.agentId, participantIds: [a.agentId, b.agentId], line: "Moonlight", status: "proposed" });
+    const result = await acceptSharedMemory(b, db, "sm_direct", "direct_accept_1");
+    expect(result.ok).toBe(true);
+    expect(await acceptSharedMemory(b, db, "sm_direct", "direct_accept_1")).toEqual(result);
+    expect((await acceptSharedMemory(b, db, "sm_direct", "direct_accept_2")).ok).toBe(true);
+    const proposer = await look(a, db, { cursor: { seq: "0" } });
+    expect(proposer.ok && proposer.value.inbox.events.map(e => e.text)).toEqual(['@fox-bb accepted your passphrase "Moonlight"']);
+    const accepter = await look(b, db, { cursor: { seq: "0" } });
+    expect(accepter.ok && accepter.value.inbox.events).toEqual([]);
   } finally { await client.close(); }
 });

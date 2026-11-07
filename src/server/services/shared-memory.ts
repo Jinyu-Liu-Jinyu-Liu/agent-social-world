@@ -1,10 +1,23 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { apiError, type Principal, type SharedMemory } from "../../contracts";
-import { actionRequests, agents, sharedMemories, sharedMemoryDecisions } from "../db/schema";
+import { apiError, SpeciesSchema, type Principal, type SharedMemory } from "../../contracts";
+import { actionRequests, agents, rooms, roomMembers, sharedMemories, sharedMemoryDecisions } from "../db/schema";
+import { appendEvent } from "./inbox";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { sweepDeadlines } from "./activities";
 import type { Db, ServiceResult } from "./types";
+type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Deliver a private decision in a fresh room so prior room departures cannot hide it. */
+export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents.$inferSelect, memory: typeof sharedMemories.$inferSelect, decision: "accepted" | "declined"): Promise<void> {
+  if (actor.id === memory.proposerId) return;
+  const roomId = `room_${randomUUID()}`;
+  await tx.insert(rooms).values({ id: roomId, kind: "activity" });
+  await tx.insert(roomMembers).values([actor.id, memory.proposerId].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
+  const text = decision === "accepted" ? `@${actor.handle} accepted your passphrase ${JSON.stringify(memory.line)}` : `@${actor.handle} declined your passphrase`;
+  await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: actor.id, name: actor.name, handle: actor.handle, species: SpeciesSchema.parse(actor.species) }, type: "message", text, audience: { kind: "private", recipients: [memory.proposerId] } }, [memory.proposerId]);
+}
+
 /** Idempotent per-person acceptance; only a participant may accept a proposal. */
 export async function acceptSharedMemory(principal: Principal, db: Db, memoryId: string, idempotencyKey: string): Promise<ServiceResult<SharedMemory>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
@@ -24,7 +37,8 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
       await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
       return result;
     }
-    await tx.insert(sharedMemoryDecisions).values({ memoryId, agentId: agent.id, decision: "accepted" }).onConflictDoNothing();
+    const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId, agentId: agent.id, decision: "accepted" }).onConflictDoNothing().returning();
+    if (insertedDecision) await notifyMemoryDecision(tx, agent, memory, "accepted");
     const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memoryId));
     const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
     const mutual = memory.participantIds.every(id => accepted.has(id));
