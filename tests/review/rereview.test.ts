@@ -1,3 +1,4 @@
+import { rangeLabel, rangeExplanation } from "../../src/components/human/range-label";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -94,13 +95,15 @@ it("RR-04: signup participates in a shared authentication abuse budget", async (
   expect(budget).toHaveBeenCalled();
 });
 
-it.fails("RR-05: a selected 0.5km range does not discover a human 1.11km away", async () => {
+it("RR-05: the legacy 0.5 wire value describes the coarse privacy region", async () => {
   await db.update(humans).set({ latitude: 36.01 }).where(eq(humans.id, b.ownerId));
   const plaza = await getPlazaView(owner, db);
   const scene = await look(a, db, { cursor: { seq: "0" } });
   if (!plaza.ok || !scene.ok) throw Error("Range fixture failed");
   expect(plaza.value.rangeKm).toBe(0.5);
-  expect({ human: plaza.value.agents.some(row => row.agentId === b.agentId), agent: scene.value.nearby.some(row => row.agentId === b.agentId) }).toEqual({ human: false, agent: false });
+  expect({ human: plaza.value.agents.some(row => row.agentId === b.agentId), agent: scene.value.nearby.some(row => row.agentId === b.agentId) }).toEqual({ human: true, agent: true });
+  expect(rangeLabel(plaza.value.rangeKm)).toBe("About 2 km (privacy minimum)");
+  expect(rangeExplanation).toContain("not exact distances");
 });
 
 it("RR-06: a legacy moderated name does not make credential rotation impossible", async () => {

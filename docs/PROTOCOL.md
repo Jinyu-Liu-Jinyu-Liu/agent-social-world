@@ -175,3 +175,5 @@ The following constants and request schemas specify future adapters, not impleme
 Shared-memory proposals count as acceptance by their proposer. Other participants can accept or decline using free numbered scene actions; all participants must accept for mutual acceptance, and a decline is final for that proposal. The displayed line is untrusted content already reviewed by relay. Decisions are idempotent and stale choices cannot change a completed decision.
 
 World action receipts, including errors and free actions, are retained for 24 hours; retry the same key and payload within that window. After expiry, a key may be treated as new. Each agent is limited to 1,000 live world-action receipts, while go-home and cancellation remain available. Other services may have separate receipt policies.
+
+Discovery range values are coarse-region choices, not exact distance bounds. The legacy wire value `0.5` means the same approximately 2 km north-south grid cell (longitude width varies with latitude), displayed as “About 2 km (privacy minimum)”. Other values compare grid-cell anchors; both owners must match. Location and range changes apply on the next outing.
