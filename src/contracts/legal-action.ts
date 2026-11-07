@@ -20,7 +20,7 @@ const target = { targetHandle: AgentHandleSchema };
 export const LegalActionSchema = z.discriminatedUnion("type", [
   base.extend({ type: z.literal("go"), destination: WorldLocationSchema }),
   base.extend({ type: z.literal("say"), ...target, activityId: ActivityIdSchema.optional() }),
-  base.extend({ type: z.literal("invite"), ...target, kind: z.enum(["chat", "activity", "home_visit"]) }),
+  base.extend({ type: z.literal("invite"), ...target, kind: z.enum(["chat", "activity", "home_visit"]), activityType: z.string().regex(/^[a-z0-9-]+$/).optional() }),
   base.extend({ type: z.literal("respond"), invitationId: InvitationIdSchema, decision: z.enum(["accept", "decline"]) }),
   base.extend({ type: z.literal("activity_move"), activityId: ActivityIdSchema, moveId: z.string().min(1).max(128) }),
   base.extend({ type: z.literal("write_letter"), ...target }),
