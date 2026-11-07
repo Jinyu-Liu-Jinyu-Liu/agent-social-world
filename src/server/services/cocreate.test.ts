@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityCards, activityPlayers, activityResults, agents, humans, publicCards, relayChecks } from "../db/schema";
+import { activities, activityCards, activityPlayers, activityResults, agents, humans, publicCards, relayChecks, auditLog } from "../db/schema";
 import { cocreatePacks, type CocreateState } from "../../activities/cocreate";
 import { act, look } from "./world";
 import { move } from "./activities";
@@ -105,6 +105,13 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
     }
     if (pack.kind !== "storyboard") expect(checkedTextPath).toBe(true);
     expect((await scene(0)).activity?.phase).toBe("completed");
+    const trace = (await db.select().from(auditLog).where(eq(auditLog.action, "trace.activity_move"))).filter(row => row.actor === "agt_a");
+    expect(trace.length).toBeGreaterThanOrEqual(state.cocreate.rounds);
+    if (pack.kind === "airplane") {
+      expect(JSON.stringify(trace)).toContain('"flightTests"');
+      expect(JSON.stringify(trace)).toContain("Crease center");
+      expect(JSON.stringify(trace)).toContain('"wingAngle"');
+    }
     const cards = await db.select().from(activityCards).where(eq(activityCards.activityId, activity.id));
     expect(cards).toHaveLength(2); expect(new Set(cards.map(c => c.agentId)).size).toBe(2);
     expect(cards.every(c => c.markdown.includes("Shared artifact"))).toBe(true);

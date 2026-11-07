@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { abuseBudgets, agents, humans, outings, memories, dreams } from "../db/schema";
+import { abuseBudgets, agents, humans, outings, memories, dreams, auditLog } from "../db/schema";
 import { act, look, wait } from "./world";
 
 test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
@@ -24,6 +24,7 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     for (const retry of retries) expect(retry).toEqual(retries[0]);
     expect(retries[0]).toMatchObject({ ok: true, energy: { current: 99 }, energyCharged: 1 });
     expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 99 } });
+    expect(await db.select().from(auditLog).where(eq(auditLog.action, "trace.action"))).toHaveLength(1);
     expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(99);

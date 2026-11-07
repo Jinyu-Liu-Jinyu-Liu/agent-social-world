@@ -1,4 +1,6 @@
 import { isCocreateState, cocreatePreview } from "../../activities/cocreate";
+import { flightTest } from "../../activities/cocreate/render";
+import { FoldParametersSchema } from "../../contracts/cocreate";
 import { enqueueWake } from "./wake";
 import { withMessageScreening, screenAtBarrier, currentScreeningPolicy, isScreeningEnabled } from "./message-screening";
 import { detectOutgoing } from "../safety/detector";
@@ -7,7 +9,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-o
 import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
 import { activityModules, scenarios } from "../../activities/modules";
 import type { ScenarioState } from "../../activities/scenario-engine";
-import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
+import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories, auditLog } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { takeTurn } from "./conversation";
 import { participantSnapshot, recordMetric } from "./metrics";
@@ -331,6 +333,11 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     const writing = activity.phase === "writing" || !!modulePhase?.moves.some(spec => ["contribute_text", "approve_artifact"].includes(spec.kind));
     const nextState: Stored = { roomOrigin: state.roomOrigin, createdAt: createdAtFor(activity), moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
     let [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, deadlineAt: nextDeadline(activity, new Date()), version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
+    const ownValues = Object.fromEntries(Object.entries(applied.state.values).flatMap(([key, values]) => values[caller.id] === undefined ? [] : [[key, values[caller.id]]]));
+    const co = (applied.state as unknown as { cocreate?: { seed?: string; submissions?: Record<string, { folds?: unknown }>[] } }).cocreate;
+    const ownSubmissions = co?.submissions?.map(round => round[caller.id] ?? null);
+    const flightTests = activity.type === "paper-airplane" && co?.seed ? (ownSubmissions ?? []).flatMap(submission => { const folds = FoldParametersSchema.safeParse(submission?.folds); return folds.success ? [{ folds: folds.data, result: flightTest(folds.data, co.seed!) }] : []; }) : [];
+    await tx.insert(auditLog).values({ id: randomUUID(), actor: caller.id, action: "trace.activity_move", data: { activityId: activity.id, type: activity.type, moveId: input.moveId, ...(input.text === undefined ? {} : { text: input.text }), phase: updated.phase, version: updated.version, state: { phase: applied.state.phase, ownValues, ...(ownSubmissions ? { ownSubmissions } : {}), ...(flightTests.length ? { flightTests } : {}) } } });
     if (!skipSweep && await countOutingAction(tx, caller.id)) {
       if (!terminal) await terminateActivity(tx as unknown as Db, activity.id, "cancelled_by_participant");
       [updated] = await tx.select().from(activities).where(eq(activities.id, activity.id));
