@@ -221,7 +221,18 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const row = await lockEnergy(tx, principal.agentId);
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] } };
     await expireHomeVisits(tx);
-    const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+    // Serialize per-agent receipt admission with the agent row lock above.
+    const [existingReceipt] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    if (existingReceipt) {
+      if (existingReceipt.requestHash !== requestHash || existingReceipt.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), energyCharged: 0 as const, createdEventIds: [] } };
+      return { kind: "result" as const, value: existingReceipt.receipt as ActionResult };
+    }
+    const now = new Date();
+    await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), lt(actionRequests.expiresAt, now)));
+    const [receiptCount] = await tx.select({ count: sql<number>`count(*)::int` }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), gt(actionRequests.expiresAt, now)));
+    // Safety exits remain available; their state transitions make their offers disappear.
+    if (receiptCount.count >= 1000 && !["go_home", "cancel"].includes(preOffer?.type ?? "")) return { kind: "result" as const, value: { ok: false as const, error: apiError("rate_limited", 60_000), energyCharged: 0 as const, createdEventIds: [] } };
+    const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending", expiresAt: new Date(now.getTime() + 24 * 60 * 60_000) }).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), energyCharged: 0 as const, createdEventIds: [] } };
@@ -407,7 +418,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       }
       await tx.delete(quotaReports).where(eq(quotaReports.agentId, row.id));
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report });
-      // Quota reports are retryable for 24 hours; other action receipts are retained.
+      // Action receipts retain a 24-hour retry window.
       await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), lt(actionRequests.expiresAt, new Date())));
       await tx.update(actionRequests).set({ expiresAt: new Date(Date.now() + 24 * 60 * 60_000) }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (report.status === "insufficient" && current && !["completed", "cancelled", "expired"].includes(current.view.phase)) await terminateActivity(tx as unknown as Db, current.view.id, "quota_exhausted_reported");

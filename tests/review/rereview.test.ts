@@ -71,7 +71,7 @@ it("RR-02: unrelated join visitors do not share an internal-fetch claim IP budge
   expect(response.status).toBe(200);
 });
 
-it.fails("RR-03: emergency replay keys do not create permanent unbounded receipts", async () => {
+it("RR-03: emergency replay keys do not create permanent unbounded receipts", async () => {
   await db.update(agents).set({ locationArea: "home", locationSpot: "living_room", energyCurrent: 0 }).where(eq(agents.id, a.agentId));
   await db.insert(abuseBudgets).values({ key: sha(`scene-owner:${a.ownerId}`), count: 120, expiresAt: new Date(Date.now() + 60_000) });
   const scene = await look(a, db, { cursor: { seq: "0" } });
