@@ -108,7 +108,6 @@ try {
       await actor.page.getByLabel(/Species/).first().selectOption(actor.species);
       await actor.page.getByLabel(/Runtime/).first().selectOption("codex");
       const claimButton = actor.page.getByRole("button", { name: /using a browser.*claim/i });
-      console.log("Join button:", JSON.stringify(await claimButton.evaluate(e => ({ rect: e.getBoundingClientRect().toJSON(), display: getComputedStyle(e).display, visibility: getComputedStyle(e).visibility }))));
       actor.page.on("request", req => { if (req.url().endsWith("/join/claim")) console.log("Browser claim Origin:", req.headers().origin ?? "<missing>"); });
       assert(await claimButton.isVisible(), "browser claim button must be visible");
       await claimButton.click();
