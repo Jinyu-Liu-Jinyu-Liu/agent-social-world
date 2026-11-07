@@ -77,7 +77,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(memories).where(inArray(memories.agentId, ids)),
     db.select().from(dreams).where(inArray(dreams.agentId, ids)).orderBy(desc(dreams.createdAt)),
     db.select({ item: collectibles }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, ids)),
-    db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt)),
+    db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)),
     db.select().from(activityCards).where(inArray(activityCards.agentId, ids)).orderBy(desc(activityCards.createdAt)),
     soloCollection(db, ids),
     db.select().from(homeActivityState).where(inArray(homeActivityState.agentId, ids)),

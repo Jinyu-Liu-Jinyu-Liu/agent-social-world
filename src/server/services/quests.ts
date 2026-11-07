@@ -29,7 +29,7 @@ export async function questOffers(db: Executor, row: typeof agents.$inferSelect)
   if (row.locationArea !== "plaza" || row.energyCurrent <= 0) return [];
   const [session] = await db.select().from(soloSessions).where(eq(soloSessions.agentId, row.id));
   if (session) return [];
-  const [quota] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, row.id));
+  const [quota] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, row.id)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)).limit(1);
   const parsed = QuotaReportInputSchema.safeParse(quota?.report);
   const low = parsed.success && (parsed.data.status === "insufficient" || (parsed.data.remainingPercent !== undefined && parsed.data.remainingPercent <= setting("ASW_QUEST_LOW_PERCENT", 20)) || parsed.data.remainingTokens === "0");
   const [lastAction] = await db.select({ at: actionRequests.createdAt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"))).orderBy(desc(actionRequests.createdAt)).limit(1);

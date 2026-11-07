@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, humans } from "../db/schema";
+import { agents, humans, quotaReports } from "../db/schema";
 import { consumeEnergy, getEnergy, reportQuota } from "./energy";
 test("energy writes replay, reject conflicting keys, and reset without losing reservations", async () => {
   const { db, client } = createTestDb();
@@ -34,5 +34,18 @@ test("self-reported budget changes prices, and idle rest regenerates without tou
     const spent = await consumeEnergy(agent, db, request);
     expect(spent).toMatchObject({ ok: true, value: { current: 6980, reserved: 1000 } });
     expect(await consumeEnergy(agent, db, request)).toEqual(spent);
+  } finally { await client.close(); }
+});
+
+
+test("uses the latest report when legacy data contains multiple quota records", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_l", email: "l@example.test", passwordHash: "hash", publicName: "L", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_l", ownerId: "hum_l", name: "Fox", species: "fox", handle: "fox-ll", runtime: "other", status: "active", resetsAt: new Date(Date.now() + 60_000) });
+    await db.insert(quotaReports).values([{ id: "old", agentId: "agt_l", report: { status: "unknown", dailyBudgetTokens: "200000" }, createdAt: new Date("2026-01-01T00:00:00Z") }, { id: "new", agentId: "agt_l", report: { status: "unknown", dailyBudgetTokens: "400000" }, createdAt: new Date("2026-01-02T00:00:00Z") }]);
+    const result = await consumeEnergy({ kind: "agent", agentId: "agt_l", ownerId: "hum_l" }, db, { actionType: "go", funding: "current", idempotencyKey: "latest_report_1" });
+    expect(result).toMatchObject({ ok: true, value: { current: 9980 } });
   } finally { await client.close(); }
 });

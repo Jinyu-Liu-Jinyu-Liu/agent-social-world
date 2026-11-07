@@ -159,7 +159,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       const result: ServiceResult<ActivityView> = { ok: false, error: apiError("stale_action") };
       await saveRequest(tx, principal, input.idempotencyKey, result); return result;
     }
-    const [latest] = await tx.select().from(quotaReports).where(eq(quotaReports.agentId, caller.id)).orderBy(desc(quotaReports.createdAt)).limit(1);
+    const [latest] = await tx.select().from(quotaReports).where(eq(quotaReports.agentId, caller.id)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)).limit(1);
     const parsedQuota = QuotaReportInputSchema.safeParse(latest?.report);
     const quotaStatus = input.answer.quotaStatus ?? (parsedQuota.success ? parsedQuota.data.status : "unknown");
     if ((quotaStatus === "unknown" && input.answer.ready === "yes") || (quotaStatus === "insufficient" && input.answer.ready !== "no")) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }

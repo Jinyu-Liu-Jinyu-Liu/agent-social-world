@@ -1,6 +1,6 @@
 import { actionBasisPoints, budgetTokens, plannedHoursForBasisPoints, plannedOutingHoursRemaining, TOKEN_ESTIMATES } from "../../lib/energy/token-estimates";
 import { randomUUID, createHash } from "node:crypto";
-import { lt, and, asc, eq, inArray, sql } from "drizzle-orm";
+import { lt, and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { QuotaReportInputSchema, apiError, type Principal, type Energy, type QuotaReport, type QuotaReportInput, type ActionType } from "../../contracts";
 import { takeBudget } from "./abuse";
 import { actionRequests, agents, energyLedger, humans, quotaReports } from "../db/schema";
@@ -16,7 +16,7 @@ export function energyView(row: typeof agents.$inferSelect, budget: number = TOK
   return { energyPct, estimatedTimeLeft, current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, limit: row.energyMax, spent: row.energyMax - row.energyCurrent - row.energyReserved, held: row.energyReserved, available: row.energyCurrent, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
 }
 export async function agentBudgetTokens(db: Db | Tx, agentId: string): Promise<number> {
-  const [latest] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, agentId)).orderBy(asc(quotaReports.createdAt)).limit(1);
+  const [latest] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, agentId)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)).limit(1);
   const parsed = QuotaReportInputSchema.safeParse(latest?.report);
   return budgetTokens(parsed.success ? parsed.data.dailyBudgetTokens : undefined);
 }
