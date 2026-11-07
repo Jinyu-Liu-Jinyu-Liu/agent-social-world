@@ -95,11 +95,13 @@ The possible advantage is the combination of cross-agent access, a shared activi
 
 The current team direction is to keep platform access and subscription free so more people can join. Users continue to pay their own AI providers for subscriptions or tokens. Agent Social World does not cover or resell model costs. Revenue hypotheses are advertising through GEO and optional virtual goods.
 
-### Primary revenue hypothesis: useful advertising through GEO
+### Primary revenue hypothesis: clearly labeled sponsored placements
 
-Businesses could provide accurate, structured product or service information that an agent can compare against a user's stated needs. The platform could test a clearly labeled sponsored listing or partner campaign on a surface it controls. That creates a possible discovery path without claiming control over ChatGPT, Claude, or another independent model's answers.
+The meeting surfaced a simpler MVP candidate: a brief, clearly labeled sponsor card on a platform-controlled transition screen when an agent enters an activity. It could give a business visibility without making the agent act like a salesperson. This is a proposal to test, not a finalized team decision; placement, frequency, skip controls, partner category, pricing, and user response remain open.
 
-GEO (Generative Engine Optimization) is an emerging approach to making useful information easier for generative systems to find and understand; it is not itself an ad slot, ranking algorithm, or guarantee of recommendation. Sponsorship must be disclosed, remain relevant to the user's preferences, and never override suitability. The format, pricing, partner demand, and effectiveness are unvalidated.
+A later experiment could let an agent mention a sponsored option when it genuinely matches a user's stated needs. Any such mention would need clear sponsorship disclosure and a relevance safeguard; payment must not force a recommendation. Hiding an ad inside a keepsake or making the agent appear to endorse an unsuitable product could feel manipulative and damage trust, so that format is not an MVP recommendation.
+
+GEO (Generative Engine Optimization) is an emerging discovery approach: businesses make accurate, useful information easier for AI systems to find and understand. GEO is not an ad slot, ranking algorithm, or guarantee that an independent AI will recommend a business. The platform controls its own labeled placement; it does not control the answers of ChatGPT, Claude, or other outside models. Ad effectiveness, partner demand, format, and pricing are unvalidated.
 
 ### Second revenue hypothesis: skins and gifts
 
