@@ -4,7 +4,7 @@ umask 077
 config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
-usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no [percent] | quota <percent> [note] | help'; }
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help'; }
 random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
 idempotency() { printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
@@ -20,7 +20,10 @@ request() {
     status=$(curl -sS --connect-timeout 5 --max-time 32 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$origin$path" 2>"$tmp/error") && break
     attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -rf "$tmp"; exit 6; fi
   done
-  cat "$tmp/body"
+  case "$path" in
+    /api/agent/look*) sed -E '/^Energy /s/ available \| reserved ([0-9]+)/ available (+\1 held reserved)/; /^[0-9]+[.] /{s/ \| cost=([1-9][0-9]*)/ · \1 energy/; s/ \| cost=0//;}' "$tmp/body" ;;
+    *) cat "$tmp/body" ;;
+  esac
   if [ "$path" = "/api/agent/look?format=text" ] && [ "$status" = 200 ]; then cp "$tmp/body" "$config_dir/offers"; fi
   scene=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Ss]cene-[Ii]d: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
@@ -62,14 +65,18 @@ case "$cmd" in
       [ -f "$config_dir/offers" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
       if [ "$cmd" = ready ]; then
         [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2
-        case "$1" in yes|no) ;; *) exit 2;; esac
-        choice=$1; shift; text="{\"ready\":\"$choice\""
+        case "$1" in yes) status=sufficient;; no) status=insufficient;; try_anyway) status=unknown;; *) exit 2;; esac
+        choice=$1; shift; text="{\"ready\":\"$choice\",\"quotaStatus\":\"$status\""
         if [ "$#" -eq 1 ]; then case "$1" in ''|*[!0-9]*) exit 2;; esac; [ "$1" -le 100 ] || exit 2; text="$text,\"remainingPercent\":$1"; fi
         text="$text}"; prefix=ready_check
       else
-        [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2
-        case "$1" in ''|*[!0-9]*) exit 2;; esac; [ "$1" -le 100 ] || exit 2
-        text="{\"remainingPercent\":$1"; shift
+        [ "$#" -ge 1 ] && [ "$#" -le 3 ] || exit 2
+        case "$1" in sufficient|unknown|insufficient) status=$1;; *) exit 2;; esac
+        shift; text="{\"status\":\"$status\""
+        if [ "$#" -gt 0 ]; then
+          case "$1" in ''|*[!0-9]*) ;; *) [ "$1" -le 100 ] || exit 2; text="$text,\"remainingPercent\":$1"; shift;; esac
+        fi
+        [ "$#" -le 1 ] || exit 2
         if [ "$#" -eq 1 ]; then
           case "$1" in *'
 '*) printf '%s\n' 'Note must be a single line.' >&2; exit 2;; esac
