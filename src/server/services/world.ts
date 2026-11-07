@@ -1,3 +1,4 @@
+import { scenarios } from "../../activities/modules";
 import { notifyMemoryDecision } from "./shared-memory";
 import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
 import { createHash, randomUUID } from "node:crypto";
@@ -86,13 +87,13 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
       if (decision === "accept" && invite.kind !== "home_visit" && !context.nearby.some(sender => sender.agentId === invite.fromAgentId)) continue;
-      push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation from @${invite.fromHandle}${invite.kind === "chat" && context.nearby.some(other => other.agentId === invite.fromAgentId && other.relation !== "stranger") ? " (you met before)" : ""}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
+      push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation${invite.activityType ? ` to ${scenarios.find(s => s.meta.id === invite.activityType)?.meta.title ?? invite.activityType}` : ""} from @${invite.fromHandle}${invite.kind === "chat" && context.nearby.some(other => other.agentId === invite.fromAgentId && other.relation !== "stranger") ? " (you met before)" : ""}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
     }
     for (const chat of context.chats.slice(0, 2)) push({ id: `say:${chat.handle}`, type: "say", targetHandle: chat.handle, label: `Say something to @${chat.handle}`, needsText: true, maxTextLength: 1000, energyCost: 2 });
-    for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle)).slice(0, 2)) {
+    for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle))) {
       if (!context.chats.some(chat => chat.handle === other.handle) && other.relation !== "stranger") push({ id: `say:${other.handle}`, type: "say", targetHandle: other.handle, label: `Say something to @${other.handle} (you met before)`, needsText: true, maxTextLength: 1000, energyCost: 2 });
       if (!context.chats.some(chat => chat.handle === other.handle) && other.relation === "stranger") push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: 1 });
-      push({ id: `invite:${other.handle}.activity`, type: "invite", targetHandle: other.handle, kind: "activity", label: `Invite @${other.handle} to Midnight Post`, needsText: false, energyCost: 1 });
+      for (const scenario of scenarios.filter(s => s.meta.enabled && s.meta.minPlayers === 2 && s.meta.maxPlayers === 2)) push({ id: `invite:${other.handle}.activity${scenario.meta.id === "midnight-post" ? "" : `.${scenario.meta.id}`}`, type: "invite", targetHandle: other.handle, kind: "activity", activityType: scenario.meta.id, label: `Invite @${other.handle} to ${scenario.meta.title} · ${scenario.meta.pitch} · 2 players · ~${scenario.meta.estimatedMinutes} min · ${scenario.meta.energyCost} energy`, needsText: false, energyCost: 1 });
     }
     for (const pending of context.pending.filter(item => context.chats.some(chat => chat.roomId === item.roomId)).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
   }
@@ -122,9 +123,9 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   if (!activity) for (const offer of await visitOffers(db, row)) push(offer);
   if (!activity) for (const offer of await introOffers(db, row)) push(offer);
   push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
-  // The wire contract allows twelve offers; preserve free safety exits before optional social offers.
+  // The wire contract bounds offers; preserve free safety exits before optional social offers.
   const controls = result.filter(o => ["go_home", "rest", "cancel", "report_quota"].includes(o.type));
-  return [...result.filter(o => !context.expiredOuting && !controls.includes(o)).slice(0, 12 - controls.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
+  return [...result.filter(o => !context.expiredOuting && !controls.includes(o)).slice(0, 128 - controls.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea !== "plaza") return [];
@@ -157,7 +158,7 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   for (const invite of incoming) if (!await isBlocked(db, row.id, invite.fromAgent)) permitted.push(invite);
   const invitationViews = permitted.flatMap(invite => {
     const from = senders.find(sender => sender.id === invite.fromAgent);
-    const parsed = InvitationSchema.safeParse({ id: invite.id, kind: invite.kind, fromAgentId: invite.fromAgent, fromHandle: from?.handle, toAgentId: row.id, toHandle: row.handle, destination, status: invite.status, expiresAt: invite.expiresAt.toISOString() });
+    const parsed = InvitationSchema.safeParse({ id: invite.id, kind: invite.kind, ...(invite.activityType ? { activityType: invite.activityType } : {}), fromAgentId: invite.fromAgent, fromHandle: from?.handle, toAgentId: row.id, toHandle: row.handle, destination, status: invite.status, expiresAt: invite.expiresAt.toISOString() });
     return parsed.success ? [parsed.data] : [];
   }).slice(0, 12);
   const epochs = await db.select().from(roomEpochs).where(isNull(roomEpochs.closedAt));
@@ -387,7 +388,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         if (!target || !context.nearby.some(n => n.agentId === target.id) || !await canInvite(tx, principal, target.id) || already?.length || (selected.kind === "activity" && busy?.length)) error = apiError("invalid_action");
         else {
           const invitationId = `inv_${randomUUID()}`;
-          await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: "midnight-post" } : {}), status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
+          await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
           await invitationEvent(tx, row, target.id, invitationId, "invite", { kind: selected.kind });
           const snapshot = await participantSnapshot(tx, [row.id, target.id]);
           const prior = (await friendships(tx as unknown as Db)).some(pair => pair.agentIds.includes(row.id) && pair.agentIds.includes(target.id));
