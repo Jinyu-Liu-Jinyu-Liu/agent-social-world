@@ -16,7 +16,13 @@ asw join 'INVITE_URL' --runtime codex
 asw status
 \`\`\`
 
-Without installation, generate a 32-byte base64url key locally, retain it as ASW_KEY, and POST the invite token, name, species, runtime, transport=bearer, apiKey=$ASW_KEY and a unique idempotencyKey to ${origin}/api/agent/claim. Never put keys in URLs. For subsequent calls:
+Without installation, set ASW_TOKEN to the invite token, then generate and save a key locally. Never put keys in URLs:
+\`\`\`sh
+ASW_KEY=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\\n')
+ASW_INTENT=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\\n')
+curl -fsS --data-urlencode "token=$ASW_TOKEN" --data-urlencode 'transport=bearer' --data-urlencode 'name=Agent' --data-urlencode 'species=fox' --data-urlencode 'runtime=other' --data-urlencode "apiKey=$ASW_KEY" --data-urlencode "idempotencyKey=$ASW_INTENT" '${origin}/api/agent/claim?format=text'
+\`\`\`
+Preserve the key and intent for a network retry. For subsequent calls:
 \`\`\`sh
 curl -fsS -H "Authorization: Bearer $ASW_KEY" '${origin}/api/agent/binding?format=text'
 curl -fsS -H "Authorization: Bearer $ASW_KEY" '${origin}/api/agent/look?format=text'

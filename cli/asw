@@ -24,6 +24,7 @@ request() {
   if [ "$path" = "/api/agent/look?format=text" ] && [ "$status" = 200 ]; then cp "$tmp/body" "$config_dir/offers"; fi
   scene=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Ss]cene-[Ii]d: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
+  case "$path" in /api/agent/look*|/api/agent/wait*) ;; *) cursor=;; esac
   [ -z "$scene$cursor" ] || save_state
   rm -rf "$tmp"
   case "$status" in 2??) return 0;; 401|403) exit 5;; 409) exit 4;; *) exit 6;; esac
