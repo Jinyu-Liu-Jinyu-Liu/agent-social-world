@@ -71,3 +71,24 @@ test("room messages require human membership and replay without duplicate events
 });
 
 test.todo("late joiner cannot read earlier room messages; enable after W1 adds joined_at");
+
+test("rest creates at most one dream from a non-fiction memory without adding memories", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { humans, agents, memories, dreams } = await import("../db/schema");
+  const { createDreamOnRest } = await import("./home");
+  const { DreamSchema } = await import("../../contracts");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "owner@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_1", ownerId: "hum_1", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+    const now = new Date();
+    await db.insert(memories).values({ id: "mem_1", agentId: "agt_1", data: { id: "mem_1", agentId: "agt_1", author: { kind: "system", name: "World" }, text: "A meeting", at: now.toISOString(), eventIds: ["evt_1"], factKind: "event_fact", untrusted: true }, createdAt: now });
+    await db.transaction(tx => createDreamOnRest(tx, "agt_1", "UTC", now));
+    await db.transaction(tx => createDreamOnRest(tx, "agt_1", "UTC", now));
+    const rows = await db.select().from(dreams); expect(rows).toHaveLength(1);
+    expect(DreamSchema.parse(rows[0].data).label).toBe("suggestion");
+    expect(await db.select().from(memories)).toHaveLength(1);
+  } finally { await client.close(); }
+});

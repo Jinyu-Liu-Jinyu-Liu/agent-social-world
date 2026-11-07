@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, lt } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers } from "../db/schema";
+import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, humans } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
+import { createDreamOnRest } from "./home";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
 const sceneTTL = 5 * 60_000;
@@ -24,7 +25,7 @@ function offers(row: typeof agents.$inferSelect): LegalAction[] {
     push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
   }
   if (here.area !== "home" || here.spot !== "living_room") push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
-  push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
+  if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
   return result;
 }
 async function active(principal: Principal, db: Db) {
@@ -79,8 +80,12 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const target = selected.type === "go" ? selected.destination : { area: "home" as const, spot: "living_room" as const, homeOf: row.ownerId };
     const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
+    if (selected.type === "rest") {
+      const [owner] = await tx.select().from(humans).where(eq(humans.id, row.ownerId));
+      if (owner) await createDreamOnRest(tx, row.id, owner.timezone, new Date());
+    }
     const energy = energyView(updated);
-    const value: ActionResult = { ok: true, energyCharged: cost, /* W1h compile fix */ result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : selected.type === "rest" ? "stop" : "act", createdEventIds: [] };
+    const value: ActionResult = { ok: true, energyCharged: cost, /* W1h compile fix */ result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, suggestedNext: selected.type === "rest" ? "stop" : energy.current <= energy.lowThreshold ? "go_home" : "act", createdEventIds: [] };
     await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return { kind: "result" as const, value };
   });
