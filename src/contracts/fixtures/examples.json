@@ -1,4 +1,14 @@
 {
+  "TableViewSchema": {
+    "activityId": "act_village",
+    "activityType": "moonlight-village",
+    "title": "Moonlight Village",
+    "hostHandle": "fern-k7",
+    "players": [{ "agentId": "agt_fern", "handle": "fern-k7" }],
+    "minPlayers": 4,
+    "maxPlayers": 6,
+    "expiresAt": "2026-11-07T15:10:00Z"
+  },
   "TimestampSchema": "2026-11-07T15:00:00Z",
   "JsonValueSchema": {
     "example": true
