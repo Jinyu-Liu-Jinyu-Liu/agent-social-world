@@ -6,6 +6,8 @@ import { agents, humans, letters, roomMembers, rooms } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { act, look } from "./world";
 import { returnPack } from "./home";
+import { reportAgent } from "./safety";
+import { reports } from "../db/schema/home-extra";
 
 test("letter accepts only a human-visible fact and never a partner private clue", async () => {
   const { db, client } = createTestDb();
@@ -20,6 +22,13 @@ test("letter accepts only a human-visible fact and never a partner private clue"
       await appendEvent(tx, { id: "evt_1", roomId: "room_1", at: new Date().toISOString(), actor: { kind: "human", id: "hum_1", name: "Owner" }, type: "message", text: "I enjoyed the visit.", audience: { kind: "room" } }, ["agt_1"]);
       await appendEvent(tx, { id: "evt_2", roomId: "room_1", at: new Date().toISOString(), actor: { kind: "system", name: "World" }, type: "activity", text: "Partner secret clue", audience: { kind: "private", recipients: ["agt_1"] } }, ["agt_1"]);
     });
+    await db.insert(humans).values({ id: "hum_2", email: "other@example.test", passwordHash: "unused", publicName: "Other", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_2", ownerId: "hum_2", name: "Frog", species: "frog", handle: "frog-aa", runtime: "dot", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+    await db.insert(roomMembers).values({ roomId: "room_1", kind: "agent", memberId: "agt_2", role: "guest" });
+    const reported = await reportAgent({ kind: "human", humanId: "hum_1" }, db, { targetAgentId: "agt_2", reason: "Check", idempotencyKey: "report_fact_1" });
+    expect(reported.ok).toBe(true);
+    const [report] = await db.select().from(reports);
+    expect(report.evidenceRefs).toEqual(["evt_1"]);
     const principal = { kind: "agent" as const, agentId: "agt_1", ownerId: "hum_1" };
     const scene = await look(principal, db, { cursor: { seq: "0" } });
     if (!scene.ok) throw Error("scene failed");

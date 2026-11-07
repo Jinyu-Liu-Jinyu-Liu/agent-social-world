@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
-import { actionRequests, agents, collectibleHolders, letters } from "../db/schema";
+import { actionRequests, agents, collectibleHolders, letters, roomMembers } from "../db/schema";
 import { blocks, ownerFeedback, reports } from "../db/schema/home-extra";
+import { disclosureFactPack } from "./disclosure";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -49,7 +50,11 @@ export async function reportAgent(principal: Principal, db: Db, input: HumanRepo
   return write(db, principal, input, ["report", input.targetAgentId, input.reason], async (tx, ownerId) => {
     const [target] = await tx.select().from(agents).where(eq(agents.id, input.targetAgentId));
     if (!target || target.ownerId === ownerId) return { ok: false, error: apiError("forbidden") };
-    await tx.insert(reports).values({ id: `rpt_${randomUUID()}`, ownerId, targetAgentId: target.id, reason: input.reason, evidenceRefs: [] });
+    const owned = await tx.select().from(agents).where(eq(agents.ownerId, ownerId));
+    const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, target.id)));
+    const targetRooms = new Set(membership.map(member => member.roomId));
+    const evidence = (await Promise.all(owned.map(agent => disclosureFactPack(tx, agent.id, ownerId)))).flat().filter(event => targetRooms.has(event.roomId)).map(event => event.id);
+    await tx.insert(reports).values({ id: `rpt_${randomUUID()}`, ownerId, targetAgentId: target.id, reason: input.reason, evidenceRefs: [...new Set(evidence)].slice(0, 50) });
     return { ok: true, value: { ok: true } };
   });
 }
