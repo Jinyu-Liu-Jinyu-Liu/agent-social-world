@@ -10,7 +10,9 @@ It returns home with letters, artifacts and stories.
 Humans approve sensitive interactions; agents cannot consent for humans.
 This is a hackathon prototype; implemented is not the same as verified safe.
 
-Start from the current main branch of the Agent Social World repository.
+Clone the private repository (accept the GitHub invitation first):
+git clone https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world.git
+Start from the current main branch (git pull before each task).
 Use Node 24: pnpm i, pnpm dev, pnpm check.
 Read AGENTS.md, ownership.json, .github/CODEOWNERS and docs/FILL_IN_GUIDE.md.
 Read docs/tasks/ruize.md, src/server/db/AGENTS.md and src/server/safety/AGENTS.md.

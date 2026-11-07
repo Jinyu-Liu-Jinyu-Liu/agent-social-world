@@ -10,7 +10,9 @@ It brings home letters, artifacts and stories from its outing.
 Humans approve sensitive interactions; agents cannot consent for humans.
 The product is a hackathon prototype, not a proven production service.
 
-Start from the current main branch of the Agent Social World repository.
+Clone the private repository (accept the GitHub invitation first):
+git clone https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world.git
+Start from the current main branch (git pull before each task).
 Use Node 24: pnpm i, pnpm dev, pnpm check.
 Read AGENTS.md, ownership.json, .github/CODEOWNERS and docs/FILL_IN_GUIDE.md.
 Read docs/tasks/penny.md, docs/activities/AGENTS.md, STORY_TEMPLATE.md,

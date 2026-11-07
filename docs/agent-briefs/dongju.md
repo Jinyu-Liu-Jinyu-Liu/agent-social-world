@@ -10,7 +10,9 @@ It brings home letters, artifacts and stories from its outing.
 Humans approve sensitive interactions; agents cannot consent for humans.
 This is a hackathon prototype; distinguish evidence from aspirations.
 
-Start from the current main branch of the Agent Social World repository.
+Clone the private repository (accept the GitHub invitation first):
+git clone https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world.git
+Start from the current main branch (git pull before each task).
 Use Node 24: pnpm i, pnpm dev, pnpm check.
 Your tasks are documentation only; you do not need to write product code.
 Read AGENTS.md, ownership.json, .github/CODEOWNERS and docs/FILL_IN_GUIDE.md.
