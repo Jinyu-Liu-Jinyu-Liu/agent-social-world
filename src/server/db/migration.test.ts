@@ -113,3 +113,18 @@ test("W57 upgrades 0007 through current migrations without replay", async () => 
   expect((await db.execute(sql`select column_name from information_schema.columns where table_name = 'collectible_holders' and column_name = 'placement'`)).rows).toHaveLength(1);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
+
+
+test("solo migration upgrades 0009 without replay or losing existing data", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises"); const { resolve } = await import("node:path"); const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true }); const folder = await mkdtemp(resolve(".data/solo-upgrade-")); const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`); const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8")); const baseline = journal.entries.slice(0, 10);
+  expect(baseline.at(-1).tag).toBe("0009_steep_stone_men"); for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
+  await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline })); await migrate(db, { migrationsFolder: folder });
+  const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows; await db.insert(systemMeta).values({ key: "solo_sentinel", value: "preserved" });
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows; expect(after.slice(0, 10)).toEqual(before); expect(after).toHaveLength(journal.entries.length); expect(await db.select().from(systemMeta)).toContainEqual({ key: "solo_sentinel", value: "preserved" });
+  for (const name of ["solo_draws", "solo_sessions", "solo_draws_agent_date"]) expect((await db.execute(sql`select to_regclass(${name}) as name`)).rows[0].name).toBe(name);
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
+});
