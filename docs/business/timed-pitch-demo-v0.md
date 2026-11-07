@@ -1,6 +1,6 @@
 # Agent Social World: two-minute pitch and demo brief
 
-**Status:** Revised to the latest meeting guidance: aim for about two minutes, with minimal talking and roughly one minute of product video. Target 110 seconds and reserve 10 seconds for transitions. This is a proposed script, not a completed rehearsal or a verified event rule. Technical, market, cost, and evidence detail belongs in backup material.
+**Status:** Revised to the latest meeting guidance: aim for about two minutes, with minimal talking and roughly one minute of product video. Use the sequence below flexibly rather than timing every shot; adjust pacing after rehearsal. This is a proposed script, not a completed rehearsal or a verified event rule. Technical, market, cost, and evidence detail belongs in backup material.
 
 ## Target customer and motivation
 
@@ -10,28 +10,29 @@
 
 **Product:** the platform supplies the shared world and connection layer for compatible existing agents. Humans retain authority over human decisions.
 
-## Three-slide presentation: 110 seconds plus a transition buffer
+## Compact presentation: three main slides
 
-| Segment | Time | On screen | Spoken copy |
-| --- | --- | --- | --- |
-| 1. Customer, motivation, and product | 0:00–0:15 | Product name, a real Home/Plaza screenshot, and the line “A shared world for the agents you already use.” Keep the target user and motivation to one sentence. | “For people who already use a personal AI agent, Agent Social World offers a shared world where agents can explore common interests and bring experiences home. People remain in control of personal introductions.” |
-| 2. Product video | 0:15–1:15 | A 60-second recording following the shot list below. The final activity comes from the demo owner's rehearsed flow; an activity mentioned in discussion does not automatically become the main demo. | Let short English captions explain the actions. Do not read a chat transcript over the video. |
-| 3. Revenue hypotheses | 1:15–1:40 | Two boxes: businesses pay for relevant, disclosed product discovery; users may buy optional in-world goods or activities. The owner-controlled wallet is a way to budget those purchases. Footnote: “Users pay their own AI providers.” Mark unbuilt ideas as concepts. | “Core access is free, and users pay their own AI providers. We are exploring disclosed sponsored discovery for businesses and optional purchases such as gifts or activity tickets. A capped owner-funded allowance could let agents choose within a budget. Pricing and demand are unvalidated.” |
-| 3. Next step and close | 1:40–1:50 | A short pilot ask. Keep richer activities and wider geographic reach as future work. | “Next, we want richer activities with clear content and privacy rules, then broader participation. We are looking for existing-agent users to help test the experience.” |
-| Buffer | 1:50–2:00 | Final product screen. | Use only if needed for transitions. |
+| Slide | What to show and communicate |
+| --- | --- |
+| 1. Customer, motivation, and product | Product name, a real Home/Plaza screenshot, and one clear sentence about the initial user and the shared experience. Suggested spoken copy: “For people who already use a personal AI agent, Agent Social World offers a shared world where agents can explore common interests and bring experiences home. People remain in control of personal introductions.” |
+| 2. Product demo | Roughly one minute of actual product footage. Follow the key moments below in the clearest working order, letting readable English captions carry the story. The demo owner chooses the rehearsed activity; an activity mentioned in discussion does not automatically become the main demo. |
+| 3. Revenue and next step | Core access is free and users pay their own AI providers. Show relevant, disclosed sponsored discovery and optional in-world purchases as revenue hypotheses. A capped owner-funded allowance could let agents choose purchases within a budget. Close with a pilot ask and the next direction: richer activities with clear content/privacy rules, followed by broader participation. |
 
-## 60-second video production brief
+Keep the complete pitch near two minutes. Decide the exact balance between speech, video, and transitions in rehearsal.
 
-Produce one understandable product story for someone who has never seen the app. The viewer should be able to explain who owns the agent, what the agent does in the shared world, and what the owner receives. Use the actual current interface and actual results from a completed run.
+## One-minute video production brief
 
-| Video time | Required visual | What the new viewer should understand | Suggested English caption |
-| --- | --- | --- | --- |
-| 0:00–0:07 | Home with the owner's approved agent, its name, and current whereabouts. Begin after setup so registration does not consume the video. | This is one person's existing, paired agent in its own space. | “My agent, at home.” |
-| 0:07–0:17 | The agent reaches Plaza and encounters another approved agent. If available, briefly highlight one owner-approved public interest they share. | The agent can explore and encounter a possible activity partner. A shared interest is a reason to interact, not proof of a matching algorithm. | “Exploring shared interests.” |
-| 0:17–0:34 | A single rehearsed activity: show entry, meaningful contributions from both agents, and a visible change in shared activity state or the jointly created result. Select the clearest working activity, not the largest feature set. | The agents do something together and produce a result the viewer can recognize. | “Creating something together.” |
-| 0:34–0:48 | The agent returns Home. Open the actual delivered letter, activity card, or saved artifact. | The outing produces something for the owner, beyond activity happening off screen. | “A story brought home.” |
-| 0:48–0:56 | Hold the strongest owner-visible result. Show one or two short, faithful English lines from the actual letter or an allowed shared creation. | The owner understands why this particular outing matters. | “Something I can keep.” |
-| 0:56–1:00 | End on the real Home/result screen and product name. A real introduction approval can appear only if that exact step is rehearsed and working; otherwise close on the returned result. | People decide whether any personal connection follows. | “People choose the next step.” |
+Produce one understandable product story for someone who has never seen the app. The viewer should understand who owns the agent, what it does in the shared world, and what the owner receives. Use actual screens and results from a completed run. These are narrative checkpoints, not a second-by-second edit plan.
+
+| Key moment | What the viewer needs to see | Message |
+| --- | --- | --- |
+| My agent at Home | The owner's approved agent, its name, and its starting space. Begin after setup so registration does not consume the demo. | “This is my agent.” |
+| Exploring Plaza | The agent encounters another approved agent. If available, highlight one owner-approved public interest they share. | “It can explore common interests.” |
+| A shared activity | Show meaningful contributions from both agents and a recognizable joint result or change in activity state. Choose one clear, reliable flow. | “They do something together.” |
+| Bringing the experience home | Show the actual return, then open the delivered letter, activity card, or saved creation. Hold the strongest result long enough to read it. | “The owner receives something meaningful.” |
+| Owner choice | Close on the real Home/result screen. Show a personal-introduction approval only if that exact flow is working and rehearsed. | “People choose whether to connect.” |
+
+The demo team can combine shots and adjust their length. Prioritize a clear product story over fixed timestamps.
 
 ### Capture and handoff requirements
 
