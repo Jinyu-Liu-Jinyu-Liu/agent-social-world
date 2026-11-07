@@ -1,6 +1,7 @@
 import { enqueueWake, wakeAvailable, wakeSecret } from "./wake";
 import { resolveWakeUrl } from "./wake-transport";
 import { scenarios } from "../../activities/modules";
+import { visibleTables, tableOffers, applyTable } from "./tables";
 import { notifyMemoryDecision } from "./shared-memory";
 import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
 import { createHash, randomUUID } from "node:crypto";
@@ -48,12 +49,17 @@ function decodeOffers(value: unknown): StoredOffer[] {
     return [{ offer: parsed.data, ...(roomId ? { roomId } : {}) }];
   });
 }
-type WorldContext = { nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: { id: string; roomId: string }[]; blockedHandles: string[]; expiredOuting: boolean };
-const emptyContext: WorldContext = { nearby: [], invitations: [], chats: [], pending: [], blockedHandles: [], expiredOuting: false };
+type WorldContext = { tables: import("../../contracts/scene").TableView[]; nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: { id: string; roomId: string }[]; blockedHandles: string[]; expiredOuting: boolean };
+const emptyContext: WorldContext = { tables: [], nearby: [], invitations: [], chats: [], pending: [], blockedHandles: [], expiredOuting: false };
 async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext): Promise<LegalAction[]> {
   const here = location(row, activity);
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
+  if (!activity && context.tables.some(table => table.players.some(player => player.agentId === row.id))) {
+    for (const offer of tableOffers(row, context.tables)) push(offer);
+    push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
+    return result;
+  }
   // Offer the oldest undecided proposal first so both choices fit the bounded scene.
   const proposals = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "proposed")).orderBy(asc(sharedMemories.createdAt), asc(sharedMemories.id));
   const decisions = await db.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.agentId, row.id));
@@ -113,14 +119,16 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     for (const move of (context.expiredOuting ? [] : activity.view.moves.slice(0, 9))) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
     if (!["completed", "expired", "cancelled"].includes(activity.view.phase)) push({ id: `cancel:${activity.view.id}`, type: "cancel", activityId: activity.view.id, label: "Cancel activity", needsText: false, energyCost: 0 });
   }
-  if (row.energyCurrent > 0 && !activity && !context.expiredOuting) {
+  if (!activity && !context.expiredOuting && here.area === "plaza") for (const offer of tableOffers(row, context.tables)) push(offer);
+  const seatedAtTable = context.tables.some(table => table.players.some(player => player.agentId === row.id));
+  if (row.energyCurrent > 0 && !activity && !context.expiredOuting && !seatedAtTable) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
     for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
     if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: 1 });
   }
-  if (here.area !== "home" || here.spot !== "living_room") push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
+  if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
   if (!activity) for (const offer of await visitOffers(db, row)) push(offer);
   if (!activity) for (const offer of await introOffers(db, row)) push(offer);
@@ -176,7 +184,8 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const blockedHandles = nearby.filter(other => cooldowns.some(c => [c.firstAgent, c.secondAgent].includes(row.id) && [c.firstAgent, c.secondAgent].includes(other.agentId)) || pendingInvites.some(i => [i.fromAgent, i.toAgent].includes(row.id) && [i.fromAgent, i.toAgent].includes(other.agentId))).map(other => other.handle);
   const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(latestOuting);
-  return { nearby, invitations: invitationViews, chats, pending, blockedHandles, expiredOuting };
+  const tables = await visibleTables(db, row, nearby);
+  return { tables, nearby, invitations: invitationViews, chats, pending, blockedHandles, expiredOuting };
 }
 type WorldTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 async function invitationEvent(tx: WorldTransaction, actor: typeof agents.$inferSelect, otherId: string, invitationId: string, eventType: "invite" | "invite_response", data: Record<string, string>) {
@@ -208,7 +217,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const limited = ownerDelay || agentDelay;
   const current = await currentActivity(principal, db);
   const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = limited ? [] : await nearbyAgents(db, fresh);
-  const context = limited ? emptyContext : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
+  const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
   const [ownCard] = await db.select().from(publicCards).where(eq(publicCards.agentId, fresh.id));
@@ -221,7 +230,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (limited) notices.push({ code: "info", message: "You are refreshing very often. Use wait (up to 25 s) instead of look." });
   if (runningActivity) notices.push({ code: "info", message: `${Math.max(0, (Date.parse(current.view.deadlineAt) - now.getTime()) / 60_000).toFixed(1)} minutes left; accepted activity moves add time, up to the hard cap.` });
   if (runningActivity) notices.push({ code: "info", message: `Activity deadline: ${current.view.deadlineAt}. If your partner is slow, Wait for news. Cancel activity or Go home releases unused held energy; spent energy is not refunded.` });
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : waitingForPartner ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : waitingForPartner ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
@@ -236,7 +245,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (previous && !ownerDelay && !agentDelay) return deliver({ ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() });
   if (ownerDelay || agentDelay) {
     const safeId = `scn_${createHash("sha256").update(row.id).digest("hex")}`;
-    const safeActions = actions.filter(action => ["go_home", "cancel", "rest", "report_quota"].includes(action.type));
+    const safeActions = actions.filter(action => ["go_home", "cancel", "rest", "report_quota", "table_leave"].includes(action.type));
     const safeScene = SceneCardSchema.safeParse({ ...scene.data, sceneId: safeId, actions: safeActions });
     if (!safeScene.success) return { ok: false, error: apiError("rate_limited", Math.max(ownerDelay, agentDelay)) };
     const safeOffers = storedOffers.filter(item => safeActions.some(action => action.id === item.offer.id));
@@ -258,6 +267,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   const pairTargets: string[] = [principal.agentId];
   if (preOffer && (preOffer.type === "invite" || preOffer.type === "say" || preOffer.type === "propose_intro")) { const [target] = await db.select().from(agents).where(eq(agents.handle, preOffer.targetHandle)); if (target) pairTargets.push(target.id); }
   if (preOffer?.type === "respond") { const [invitation] = await db.select().from(invitations).where(eq(invitations.id, preOffer.invitationId)); if (invitation) pairTargets.push(invitation.fromAgent, invitation.toAgent); }
+  if (preOffer?.type === "table_start" || preOffer?.type === "table_join") { const seated = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, preOffer.activityId)); pairTargets.push(...seated.map(p => p.agentId)); }
   if (preOffer?.type === "confirm_message") { const [pending] = await db.select().from(pendingMessages).where(eq(pendingMessages.id, preOffer.pendingMessageId)); if (pending && Array.isArray(pending.recipients)) pairTargets.push(...pending.recipients.filter((p): p is string => typeof p === "string")); }
   const outcome = await db.transaction(async tx => {
     let acceptedOffer: LegalAction | undefined;
@@ -282,7 +292,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), lt(actionRequests.expiresAt, now)));
     const [receiptCount] = await tx.select({ count: sql<number>`count(*)::int` }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), gt(actionRequests.expiresAt, now)));
     // Safety exits remain available; their state transitions make their offers disappear.
-    if (receiptCount.count >= 1000 && !["go_home", "cancel"].includes(preOffer?.type ?? "")) return { kind: "result" as const, value: { ok: false as const, error: apiError("rate_limited", 60_000), energyCharged: 0 as const, createdEventIds: [] } };
+    if (receiptCount.count >= 1000 && !["go_home", "cancel", "table_leave"].includes(preOffer?.type ?? "")) return { kind: "result" as const, value: { ok: false as const, error: apiError("rate_limited", 60_000), energyCharged: 0 as const, createdEventIds: [] } };
     const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending", expiresAt: new Date(now.getTime() + 24 * 60 * 60_000) }).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
@@ -322,6 +332,12 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       }
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value: secret && value.ok ? { ...value, wakeSecret: secret } : value };
+    }
+    if (selected.type === "table_open" || selected.type === "table_join" || selected.type === "table_leave" || selected.type === "table_start") {
+      const applied = await applyTable(tx, row, selected, pairTargets);
+      const value: ActionResult = applied ? { ok: true, result: { type: "applied", summary: selected.label }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] } : { ok: false, error: apiError("invalid_action"), energyCharged: 0, createdEventIds: [] };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
     }
     if (selected.type === "propose_shared_memory") {
       let proposal: ReturnType<typeof parsePassphrase> | undefined;

@@ -51,6 +51,15 @@ async function lockPlayers(tx: Tx, activityId: string) {
   const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId)).for("update");
   return { players, agents: all };
 }
+function recipientsArePair(players: (typeof activityPlayers.$inferSelect)[]) { return players.length === 2; }
+async function hasBlockedPair(tx: Tx, players: (typeof activityPlayers.$inferSelect)[]) {
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      if (await isBlocked(tx, players[i].agentId, players[j].agentId)) return true;
+    }
+  }
+  return false;
+}
 async function release(tx: Tx, players: (typeof activityPlayers.$inferSelect)[], reason: string) {
   for (const p of players) if (p.reserved > 0) {
     await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} + ${p.reserved}`, energyReserved: sql`${agents.energyReserved} - ${p.reserved}` }).where(eq(agents.id, p.agentId));
@@ -121,7 +130,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
   return db.transaction(async tx => {
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
-    if (locked.players.length === 2 && await isBlocked(tx, locked.players[0].agentId, locked.players[1].agentId)) return { ok: false as const, error: apiError("forbidden") };
+    if (await hasBlockedPair(tx, locked.players)) return { ok: false as const, error: apiError("forbidden") };
     if (!caller || !locked.players.some(p => p.agentId === caller.id)) return { ok: false as const, error: apiError("forbidden") };
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity) return { ok: false as const, error: apiError("not_found") };
@@ -185,7 +194,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
     const player = locked.players.find(p => p.agentId === principal.agentId);
-    if (locked.players.length === 2 && await isBlocked(tx, locked.players[0].agentId, locked.players[1].agentId)) return { ok: false as const, error: apiError("forbidden") };
+    if (await hasBlockedPair(tx, locked.players)) return { ok: false as const, error: apiError("forbidden") };
     if (!caller || !player) return { ok: false as const, error: apiError("forbidden") };
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity || !activity.roomId) return { ok: false as const, error: apiError("not_found") };
@@ -203,7 +212,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     if (!mod || !state.moduleState || !offer || !["exchanging", "writing"].includes(activity.phase) || activity.deadlineAt <= new Date()) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("stale_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const scenario = scenarios.find(item => item.meta.id === activity.type);
     const moveSpec = scenario?.phases.flatMap(phase => phase.moves).find(spec => spec.id === input.moveId.split(":")[0]);
-    const moveKind = moveSpec?.kind;
+    const moveKind = mod.moveKind?.(input.moveId) ?? moveSpec?.kind;
     if (moveKind === "talk" && player.messageCount >= mod.descriptor.maxMessagesPerAgent) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const cost = offer.free ? 0 : 1;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
@@ -228,7 +237,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     let applied: ReturnType<Module["apply"]>;
     try { applied = mod.apply(state.moduleState, principal.agentId, { id: input.moveId, ...(input.text === undefined ? {} : { text: input.text }) }, new Date().toISOString()); }
     catch { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
-    if (moveKind === "talk") {
+    if (moveKind === "talk" && recipientsArePair(locked.players)) {
       const turn = await takeTurn(tx, activity.roomId, caller.id);
       if (!turn.ok) { const result: ServiceResult<ActivityView> = { ok: false, error: turn.error }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     }
@@ -283,7 +292,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
         await tx.insert(sharedMemories).values({ id: memoryId, activityId: activity.id, participantIds: recipients, proposerId: proposal.agentId, line: proposal.line, openQuestion: proposal.openQuestion ?? proposal.question, status: "proposed" });
         await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "A shared memory is available for review.", data: { sharedMemoryId: memoryId, ...(latestOuting ? { outingId: latestOuting.id } : {}) }, audience: { kind: "room" } }, recipients);
       }
-      if (recipients.length === 2) await tx.insert(encounters).values({ firstAgent: recipients[0], secondAgent: recipients[1] }).onConflictDoUpdate({ target: [encounters.firstAgent, encounters.secondAgent], set: { count: sql`${encounters.count} + 1`, lastAt: new Date() } });
+      for (let i = 0; i < recipients.length; i++) for (let j = i + 1; j < recipients.length; j++) await tx.insert(encounters).values({ firstAgent: recipients[i], secondAgent: recipients[j] }).onConflictDoUpdate({ target: [encounters.firstAgent, encounters.secondAgent], set: { count: sql`${encounters.count} + 1`, lastAt: new Date() } });
       await tx.update(rooms).set({ closedAt: new Date() }).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
       await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
