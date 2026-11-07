@@ -11,7 +11,7 @@ import guess from "../../content/cocreate/guess-drawing.json";
 const PackSchema = z.object({ id: z.string(), title: z.string(), status: z.literal("v0 placeholder, owner Penny"), kind: z.enum(["drawing", "airplane", "storyboard", "guess"]), rounds: z.number().int().min(2).max(4), prompt: z.string().max(500), description: z.string().max(300), lesson: z.string().optional(), words: z.array(z.string().min(1).max(32)).min(4).optional() }).strict();
 export const cocreatePacks = [drawing, airplane, storyboard, guess].map(p => PackSchema.parse(p));
 type Pack = z.infer<typeof PackSchema>;
-type Contribution = { operations?: DrawingPrimitive[]; caption?: string; folds?: FoldParameters; steps?: string[]; guess?: string };
+type Contribution = { operations?: DrawingPrimitive[]; caption?: string; frame?: number; folds?: FoldParameters; steps?: string[]; guess?: string };
 export type CocreateState = ScenarioState & { cocreate: { pack: string; seed: string; round: number; rounds: number; stage: "contribute" | "guess"; submissions: Record<string, Contribution>[]; scores: Record<string, number>; completedRounds: { operations: DrawingPrimitive[]; caption: string }[] } };
 export function isCocreateState(state: unknown): state is CocreateState {
   if (!state || typeof state !== "object" || !("cocreate" in state)) return false;
@@ -35,14 +35,14 @@ function parseContribution(pack: Pack, round: number, id: string, text: string):
   if (text.length > 1000) throw Error("Submission exceeds transport budget");
   const input: unknown = JSON.parse(text);
   if (pack.kind === "airplane") return round <= 2 ? { folds: FoldParametersSchema.parse(input) } : FoldingGuideSchema.parse(input);
-  if (pack.kind === "storyboard") { const value = StoryboardSubmissionSchema.parse(input); return { operations: drawingOperations({ operations: value.operations }, true), caption: value.caption }; }
+  if (pack.kind === "storyboard") { const value = StoryboardSubmissionSchema.parse(input); return { operations: drawingOperations({ operations: value.operations }, true), caption: value.caption, frame: value.frame ?? 0 }; }
   if (pack.kind === "guess" && id.startsWith("guess:")) return GuessSubmissionSchema.parse(input);
   return { operations: drawingOperations(input, pack.kind !== "guess") };
 }
 function hint(pack: Pack, round: number, guessing: boolean): string {
   if (pack.kind === "airplane") return round <= 2 ? '{"noseFolds":2,"wingAngle":7,"wingWidth":35,"winglets":true}' : '{"steps":["Center crease","Fold corners in","Fold nose","Fold equal wings","Add small winglets"]}';
   if (guessing) return '{"guess":"one short word"}';
-  return pack.kind === "storyboard" ? '{"caption":"A lantern appears","operations":[{"type":"circle","cx":50,"cy":50,"r":10,"color":"#4285cf"}]}' : '{"operations":[{"type":"circle","cx":50,"cy":50,"r":10,"color":"#4285cf"}]}';
+  return pack.kind === "storyboard" ? '{"caption":"A lantern appears","frame":0,"operations":[{"type":"circle","cx":50,"cy":50,"r":10,"color":"#4285cf"}]}' : '{"operations":[{"type":"circle","cx":50,"cy":50,"r":10,"color":"#4285cf"}]}';
 }
 function guides(s: CocreateState): string[] {
   const suggestions = s.cocreate.submissions[2];
@@ -55,7 +55,10 @@ function artSvg(s: CocreateState): string {
     return flightsSvg(tested ? s.players.flatMap(p => tested[p]?.folds ? [flightTest(tested[p].folds, s.cocreate.seed)] : []) : []);
   }
   if (pack.kind === "storyboard") {
-    const panels = rounds.filter(r => Object.keys(r).length).map(r => ({ operations: s.players.flatMap(p => r[p]?.operations ?? []), caption: s.players.flatMap(p => r[p]?.caption ? [r[p].caption!] : []).join(" · ") }));
+    const panels = rounds.filter(r => Object.keys(r).length).flatMap(r => [0, 1].flatMap(frame => {
+      const contributions = s.players.map(p => r[p]).filter(c => c?.operations && (c.frame ?? 0) === frame);
+      return contributions.length ? [{ operations: contributions.flatMap(c => c.operations ?? []), caption: contributions.flatMap(c => c.caption ? [c.caption] : []).join(" · ") }] : [];
+    }));
     return panels.length ? storyboardSvg(panels) : canvasSvg([]);
   }
   const operations = (pack.kind === "guess" ? [current(s)] : rounds).flatMap(r => s.players.flatMap(p => r[p]?.operations ?? []));

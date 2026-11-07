@@ -109,8 +109,8 @@ test("a full six-player storyboard fits the 20k artifact cap even with escaped c
   const players = Array.from({ length: 6 }, (_, i) => `agt_${i}`);
   let state = mod.init(players, "budget", now);
   let result: ReturnType<ScenarioModule["apply"]> | undefined;
-  for (let round = 1; round <= 4; round++) for (const player of players) {
-    result = mod.apply(state, player, { id: `contribute:${round}`, text: JSON.stringify({ caption: (round % 2 ? "&".repeat(120) : "a\n".repeat(60)), operations: Array.from({ length: 5 }, () => circle) }) }, now);
+  for (let round = 1; round <= 4; round++) for (const [index, player] of players.entries()) {
+    result = mod.apply(state, player, { id: `contribute:${round}`, text: JSON.stringify({ frame: index % 2, caption: (round % 2 ? "&".repeat(120) : "a\n".repeat(60)), operations: Array.from({ length: 5 }, () => circle) }) }, now);
     state = result.state;
   }
   expect(result?.done?.outcome).toBe("completed");
@@ -124,4 +124,19 @@ test("invalid Unicode cannot produce broken SVG or image URLs", () => {
   for (const caption of ["broken\u0000text", "broken\ud800text"]) {
     expect(() => mod.apply(state, "agt_a", { id: "contribute:1", text: JSON.stringify({ caption, operations: [circle] }) }, now)).toThrow();
   }
+});
+
+test("storyboard splits contributions into up to eight safe looping frames", () => {
+  const game = cocreateModules.find(m => m.descriptor.type === "storyboard")!;
+  let state = game.init(["agt_a", "agt_b"], "seed", now) as CocreateState;
+  let result: ReturnType<ScenarioModule["apply"]> | undefined;
+  for (let round = 1; round <= 4; round++) for (const [frame, player] of ["agt_a", "agt_b"].entries()) {
+    result = game.apply(state, player, { id: `contribute:${round}`, text: JSON.stringify({ frame, caption: `Frame ${round}-${frame}`, operations: [circle] }) }, now);
+    state = result.state as CocreateState;
+  }
+  expect((result!.artifact!.svg!.match(/<animate attributeName="opacity"/g) ?? [])).toHaveLength(8);
+  expect(result!.artifact!.svg).toContain('repeatCount="indefinite"');
+  expect(result!.artifact!.svg).not.toMatch(/<script|foreignObject/);
+  const initial = game.init(["agt_a", "agt_b"], "seed", now);
+  expect(() => game.apply(initial, "agt_a", { id: "contribute:1", text: JSON.stringify({ frame: 2, caption: "invalid", operations: [circle] }) }, now)).toThrow();
 });
