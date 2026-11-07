@@ -128,3 +128,18 @@ test("solo migration upgrades 0009 without replay or losing existing data", asyn
   for (const name of ["solo_draws", "solo_sessions", "solo_draws_agent_date"]) expect((await db.execute(sql`select to_regclass(${name}) as name`)).rows[0].name).toBe(name);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
+
+
+test("live migration upgrades 0010 with triggers and preserved data", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises"); const { resolve } = await import("node:path"); const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true }); const folder = await mkdtemp(resolve(".data/live-upgrade-")); const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`); const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8")); const baseline = journal.entries.slice(0, 11); expect(baseline.at(-1).tag).toBe("0010_bizarre_corsair");
+  for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`); await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
+  await migrate(db, { migrationsFolder: folder }); const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows; await db.insert(systemMeta).values({ key: "live_sentinel", value: "preserved" });
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(after.slice(0, 11)).toEqual(before); expect(after).toHaveLength(journal.entries.length); expect(await db.select().from(systemMeta)).toContainEqual({ key: "live_sentinel", value: "preserved" });
+  await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km) values ('hum_live_upgrade', 'live-upgrade@example.test', 'unused', 'Owner', 0, 0, 'Here', 5)`); await db.execute(sql`update humans set public_name = 'Updated' where id = 'hum_live_upgrade'`);
+  expect((await db.execute(sql`select version from live_versions where key = 'home:hum_live_upgrade:agent'`)).rows).toEqual([{ version: "1" }]);
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
+});
