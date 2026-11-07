@@ -24,5 +24,6 @@ export async function actor(request: Request, purpose: "binding" | "world") {
   return result.ok ? { principal: result.value, db } : null;
 }
 export { validFormOrigin } from "../../../server/http/csrf";
-export function redirect(request: Request, message: string) { const url = new URL("/play", request.url); url.searchParams.set("result", message); return Response.redirect(url, 303); }
+// A relative Location preserves the browser's origin when Next uses an internal request host.
+export function redirect(_request: Request, message: string) { return new Response(null, { status: 303, headers: { Location: `/play?${new URLSearchParams({ result: message })}` } }); }
 export const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "same-origin" };

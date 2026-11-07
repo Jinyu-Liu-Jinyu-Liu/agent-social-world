@@ -21,6 +21,8 @@ function createDb() {
   if (kind === "postgres") {
     // Vercel recommends a short idle timeout for shared pools.
     const pool = new Pool({ connectionString: process.env.DATABASE_URL, idleTimeoutMillis: 5000 });
+    // The pool removes failed idle clients; handle the event without logging connection details.
+    pool.on("error", () => console.error("Database pool idle client error; failed client removed."));
     return { kind, db: neonDrizzle(pool, { schema }), close: () => pool.end() };
   }
   if (process.env.NODE_ENV !== "test") mkdirSync("./.data", { recursive: true });
