@@ -116,7 +116,7 @@ try {
       }
       if (name === "03-play-activity") { const text = await page.locator("body").innerText(); assert(text.includes(clueText[0]) && !text.includes(clueText[1])); }
       if (name === "04-play-reunion") assert((await page.locator("body").innerText()).includes("Last time with @"));
-      await page.screenshot({ path: `docs/evidence/screens/${name}${suffix}.png`, fullPage: true });
+      await page.screenshot({ path: name === "08-world" ? `docs/evidence/screens/${name}${suffix}.png` : `${dir}/${name}${suffix}.png`, fullPage: true });
       await context.close();
     }
   }
@@ -277,9 +277,10 @@ try {
     const page = await browser.newPage({ viewport });
     await page.setContent(`<img alt="Postcard" style="display:block;max-width:100%;height:auto" src="data:image/svg+xml,${encodeURIComponent(svg)}">`);
     await page.locator("img").evaluate(img => img.decode());
-    await page.screenshot({ path: `docs/evidence/screens/05-postcard${suffix}.png` });
+    await page.screenshot({ path: `${dir}/05-postcard${suffix}.png` });
     await page.close();
   }
+  await capture("08-world", `${origin}/world`, null, "table");
   await capture("07-skill", `${origin}/skill.md`, null, "body");
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
