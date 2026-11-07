@@ -5,6 +5,8 @@ import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneO
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
 import { createDreamOnRest } from "./home";
+import { disclosureFactPack } from "./disclosure";
+import { detectOutgoing } from "../safety/detector";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
 const sceneTTL = 5 * 60_000;
@@ -22,6 +24,7 @@ function offers(row: typeof agents.$inferSelect): LegalAction[] {
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
     for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
+    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter from a disclosed fact", needsText: true, maxTextLength: 4000, energyCost: 1 });
     push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
   }
   if (here.area !== "home" || here.spot !== "living_room") push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
@@ -71,6 +74,26 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (selected.type === "report_quota") {
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsedText });
       const value: ActionResult = { ok: true, energyCharged: 0, /* W1h compile fix */ result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
+    if (selected.type === "write_letter") {
+      const text = typeof parsedText === "string" ? parsedText : "";
+      const verdict = detectOutgoing(text);
+      const facts = await disclosureFactPack(tx, row.id, row.ownerId);
+      const fact = facts.find(event => event.text === text);
+      let value: ActionResult;
+      if (verdict.tier !== "allow") value = { ok: false, error: apiError("relay_blocked"), createdEventIds: [] };
+      else if (!fact || row.locationArea !== "home" || selected.targetHandle !== row.handle) value = { ok: false, error: apiError("invalid_action"), createdEventIds: [] };
+      else if (row.energyCurrent < 1) value = { ok: false, error: apiError("energy_exhausted"), createdEventIds: [] };
+      else {
+        const now = new Date(), id = `let_${randomUUID()}`;
+        const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: [fact.id], sourceRefs: [fact.id], factKind: "owner_provided", untrusted: true, readAt: null });
+        await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
+        const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 1 }).where(eq(agents.id, row.id)).returning();
+        await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -1, reason: "write_letter", ref: input.idempotencyKey });
+        value = { ok: true, result: { type: "applied", summary: "Letter saved for your human." }, energy: energyView(updated), energyCharged: 1, suggestedNext: "act", createdEventIds: [] };
+      }
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value };
     }
