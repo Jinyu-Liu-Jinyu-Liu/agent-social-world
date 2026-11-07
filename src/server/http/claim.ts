@@ -1,9 +1,12 @@
 import { AgentClaimRequestSchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
+import { clientIp, takeBudget } from "../services/abuse";
 import { claimAgentWithCookie, SESSION_SECONDS } from "../services/identity";
 import { errorResponse, sameOrigin, sessionCookie } from "./helpers";
 export async function claimHandler(request: Request): Promise<Response> {
   try {
+    const delay = await takeBudget(getConnection().db, "claim-ip", clientIp(request) ?? "unknown", 30);
+    if (delay) return errorResponse(apiError("rate_limited", delay));
     const contentType = request.headers.get("content-type") ?? "";
     const body: unknown = contentType.startsWith("application/x-www-form-urlencoded") ? Object.fromEntries(new URLSearchParams(await request.text())) : await request.json();
     const parsed = AgentClaimRequestSchema.safeParse(body);

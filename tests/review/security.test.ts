@@ -109,8 +109,8 @@ it.fails("W9-04: scenario transcript also carries an untrusted boundary", async 
   expect(view.untrusted).toBe(true);
 });
 
-it.fails("W9-05: repeated failed sign-ins eventually return 429", async () => {
-  const signup = await signUpHuman(null, db, { email: "login@example.test", password: "x", publicName: "Login", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "login_signup" });
+it("W9-05: repeated failed sign-ins eventually return 429", async () => {
+  const signup = await signUpHuman(null, db, { email: "login@example.test", password: "secure-password", publicName: "Login", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "login_signup" });
   if (!signup.ok) throw Error("Login fixture failed");
   const statuses: number[] = [];
   for (let i = 0; i < 12; i++) {
