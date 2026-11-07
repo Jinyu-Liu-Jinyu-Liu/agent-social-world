@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, rooms, pairCooldowns, humans, ratings, encounters, sharedMemories } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { appendEvent, readInbox } from "./inbox";
@@ -26,7 +26,7 @@ function decodeOffers(value: unknown): StoredOffer[] {
     return [{ offer: parsed.data, ...(roomId ? { roomId } : {}) }];
   });
 }
-type WorldContext = { nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: string[]; blockedHandles: string[]; expiredOuting: boolean };
+type WorldContext = { nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: { id: string; roomId: string }[]; blockedHandles: string[]; expiredOuting: boolean };
 const emptyContext: WorldContext = { nearby: [], invitations: [], chats: [], pending: [], blockedHandles: [], expiredOuting: false };
 function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext): LegalAction[] {
   const here = location(row, activity);
@@ -39,10 +39,11 @@ function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<t
       if (!context.chats.some(chat => chat.handle === other.handle)) push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: 1 });
       push({ id: `invite:${other.handle}.activity`, type: "invite", targetHandle: other.handle, kind: "activity", label: `Invite @${other.handle} to Midnight Post`, needsText: false, energyCost: 1 });
     }
-    for (const pendingId of context.pending.slice(0, 1)) push({ id: `confirm_message:${pendingId}`, type: "confirm_message", pendingMessageId: pendingId, label: "Confirm your stored message", needsText: false, energyCost: 0 });
+    for (const pending of context.pending.filter(item => context.chats.some(chat => chat.roomId === item.roomId)).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
   }
   if (activity) {
-    if (row.energyCurrent > 0) for (const pendingId of context.pending.slice(0, 1)) push({ id: `confirm_message:${pendingId}`, type: "confirm_message", pendingMessageId: pendingId, label: "Confirm your stored message", needsText: false, energyCost: 0 });
+    if (row.energyCurrent > 0 && !["completed", "cancelled", "expired"].includes(activity.view.phase)) for (const pending of context.pending.filter(item => item.roomId === activity.roomId).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
+    if (row.energyCurrent > 0) push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
     const self = activity.view.readiness.find(r => r.agentId === row.id);
     if (activity.view.phase === "ready_check" && self?.ready === "pending" && row.energyCurrent > 0) push({ id: `ready_check:${activity.view.id}`, type: "ready_check", activityId: activity.view.id, estimate: { energyCost: activity.view.descriptor.energyCost, estimatedActions: activity.view.descriptor.estimatedActions, estimatedMinutes: activity.view.descriptor.estimatedMinutes }, textHint: READY_CHECK_QUESTION, label: "Confirm readiness", needsText: true, maxTextLength: 1000, energyCost: 0 });
     for (const move of activity.view.moves.slice(0, 9)) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
@@ -94,13 +95,13 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const partnerIds = epochs.filter(e => e.firstAgent === row.id || e.secondAgent === row.id).map(e => e.firstAgent === row.id ? e.secondAgent : e.firstAgent);
   const partners = partnerIds.length ? await db.select().from(agents).where(inArray(agents.id, partnerIds)) : [];
   const chats = epochs.flatMap(epoch => { const partner = partners.find(p => (epoch.firstAgent === row.id && epoch.secondAgent === p.id) || (epoch.secondAgent === row.id && epoch.firstAgent === p.id)); return partner && partner.status === "active" && nearby.some(candidate => candidate.agentId === partner.id) ? [{ handle: partner.handle, roomId: epoch.roomId }] : []; });
-  const pending = await db.select({ id: pendingMessages.id }).from(pendingMessages).where(and(eq(pendingMessages.sender, row.id), eq(pendingMessages.status, "pending"), gt(pendingMessages.expiresAt, new Date())));
+  const pending = await db.select({ id: pendingMessages.id, roomId: pendingMessages.roomId }).from(pendingMessages).where(and(eq(pendingMessages.sender, row.id), eq(pendingMessages.status, "pending"), gt(pendingMessages.expiresAt, new Date())));
   const cooldowns = await db.select().from(pairCooldowns).where(gt(pairCooldowns.expiresAt, new Date()));
   const pendingInvites = await db.select().from(invitations).where(and(eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const blockedHandles = nearby.filter(other => cooldowns.some(c => [c.firstAgent, c.secondAgent].includes(row.id) && [c.firstAgent, c.secondAgent].includes(other.agentId)) || pendingInvites.some(i => [i.fromAgent, i.toAgent].includes(row.id) && [i.fromAgent, i.toAgent].includes(other.agentId))).map(other => other.handle);
   const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
   const expiredOuting = row.locationArea !== "home" && !!latestOuting?.endedAt && latestOuting.deadlineAt <= latestOuting.endedAt;
-  return { nearby, invitations: invitationViews, chats, pending: pending.map(p => p.id), blockedHandles, expiredOuting };
+  return { nearby, invitations: invitationViews, chats, pending, blockedHandles, expiredOuting };
 }
 type WorldTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 async function ensureOuting(tx: WorldTransaction, agentId: string) {
@@ -291,8 +292,13 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (selected.type === "report_quota") {
-      await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsedText });
-      const value: ActionResult = { ok: true, result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), energyCharged: 0, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
+      const report = QuotaReportInputSchema.parse(parsedText);
+      const [priorStream] = await tx.select().from(agentStreams).where(eq(agentStreams.agentId, row.id));
+      await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report });
+      if (report.status === "insufficient" && current && !["completed", "cancelled", "expired"].includes(current.view.phase)) await terminateActivity(tx as unknown as Db, current.view.id, "quota_exhausted_reported");
+      const [after] = await tx.select().from(agents).where(eq(agents.id, row.id));
+      const created = await tx.select({ id: agentEvents.eventId }).from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gte(agentEvents.seq, priorStream?.nextSeq ?? 1n))).orderBy(asc(agentEvents.seq)).limit(50);
+      const value: ActionResult = { ok: true, result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(after), energyCharged: 0, suggestedNext: report.status === "insufficient" || after.energyCurrent <= Math.floor(after.energyMax * (after.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: created.map(event => event.id) };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value };
     }
@@ -332,7 +338,13 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
     await sweepDeadlines(db);
     await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(eq(agents.id, row.id));
     const page = await readInbox(db, row.id, input.cursor);
-    if (page.events.length || Date.now() >= deadline) return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : page.hasMore ? "read_more" : page.events.length ? "act" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
+    if (page.events.length || Date.now() >= deadline) {
+      const current = await currentActivity(principal, db);
+      const [lastOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
+      const expiredOuting = row.locationArea !== "home" && !!lastOuting?.endedAt && lastOuting.deadlineAt <= lastOuting.endedAt;
+      const returnHome = row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) || expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase);
+      return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length ? "act" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
+    }
     await new Promise(resolve => setTimeout(resolve, Math.min(1000, deadline - Date.now())));
   } while (true);
 }

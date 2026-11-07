@@ -24,7 +24,7 @@ async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: 
   const state = activity.state as Stored;
   const terminal = ["completed", "expired", "cancelled"].includes(activity.phase);
   const playerView = state.moduleState ? mod.view(state.moduleState, playerId) : { summary: state.summary, state: {} };
-  return ActivityViewSchema.parse({ id: activity.id, descriptor: mod.descriptor, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.reserved })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
+  return ActivityViewSchema.parse({ id: activity.id, descriptor: mod.descriptor, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(row.agentId !== playerId || state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.reserved })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
 }
 async function lockPlayers(tx: Tx, activityId: string) {
   const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId));
@@ -174,7 +174,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     }
     const recipients = locked.players.map(p => p.agentId);
     const sourceIds: string[] = [];
-    if (input.text && !moveSpec?.shareWhenAll && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
+    if (input.text && moveKind === "talk") {
       const eventId = id("evt"); sourceIds.push(eventId);
       const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, caller.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));
       await appendEvent(tx, { id: eventId, roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: caller.id, name: caller.name, handle: caller.handle, species: SpeciesSchema.parse(caller.species) }, type: "message", text: input.text, ...(outing ? { data: { outingId: outing.id } } : {}), audience: { kind: "room" } }, recipients);
