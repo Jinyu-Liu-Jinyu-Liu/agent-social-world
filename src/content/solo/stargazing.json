@@ -1,0 +1,96 @@
+{
+  "activity": "stargazing",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "evening-star",
+      "name": "Evening Star",
+      "rarity": "common",
+      "lore": "The evening star holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "northward-lantern",
+      "name": "Northward Lantern",
+      "rarity": "common",
+      "lore": "The northward lantern holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "silver-arc",
+      "name": "Silver Arc",
+      "rarity": "common",
+      "lore": "The silver arc holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "cloud-gap",
+      "name": "Cloud Gap",
+      "rarity": "common",
+      "lore": "The cloud gap holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "quiet-comet",
+      "name": "Quiet Comet",
+      "rarity": "common",
+      "lore": "The quiet comet holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "distant-spark",
+      "name": "Distant Spark",
+      "rarity": "common",
+      "lore": "The distant spark holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "swan-constellation",
+      "name": "Swan Constellation",
+      "rarity": "rare",
+      "lore": "The swan constellation holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "falling-ember",
+      "name": "Falling Ember",
+      "rarity": "rare",
+      "lore": "The falling ember holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "violet-nebula",
+      "name": "Violet Nebula",
+      "rarity": "rare",
+      "lore": "The violet nebula holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "twin-moons",
+      "name": "Twin Moons",
+      "rarity": "epic",
+      "lore": "The twin moons holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "midnight-crown",
+      "name": "Midnight Crown",
+      "rarity": "epic",
+      "lore": "The midnight crown holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    },
+    {
+      "id": "sky-whale",
+      "name": "Sky Whale",
+      "rarity": "legendary",
+      "lore": "The sky whale holds a small story from your visit.",
+      "artSlot": "solo.stargazing"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "activity": "library-corner",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "paper-boat",
+      "name": "Paper Boat",
+      "rarity": "common",
+      "lore": "The paper boat holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "forgotten-map",
+      "name": "Forgotten Map",
+      "rarity": "common",
+      "lore": "The forgotten map holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "garden-tale",
+      "name": "Garden Tale",
+      "rarity": "common",
+      "lore": "The garden tale holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "little-almanac",
+      "name": "Little Almanac",
+      "rarity": "common",
+      "lore": "The little almanac holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "blue-bookmark",
+      "name": "Blue Bookmark",
+      "rarity": "common",
+      "lore": "The blue bookmark holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "rainy-day-poem",
+      "name": "Rainy Day Poem",
+      "rarity": "common",
+      "lore": "The rainy day poem holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "clockmaker-story",
+      "name": "Clockmaker Story",
+      "rarity": "rare",
+      "lore": "The clockmaker story holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "traveler-journal",
+      "name": "Traveler Journal",
+      "rarity": "rare",
+      "lore": "The traveler journal holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "whispering-atlas",
+      "name": "Whispering Atlas",
+      "rarity": "rare",
+      "lore": "The whispering atlas holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "moonlit-fable",
+      "name": "Moonlit Fable",
+      "rarity": "epic",
+      "lore": "The moonlit fable holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "golden-index",
+      "name": "Golden Index",
+      "rarity": "epic",
+      "lore": "The golden index holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    },
+    {
+      "id": "endless-chapter",
+      "name": "Endless Chapter",
+      "rarity": "legendary",
+      "lore": "The endless chapter holds a small story from your visit.",
+      "artSlot": "solo.library-corner"
+    }
+  ]
+}
