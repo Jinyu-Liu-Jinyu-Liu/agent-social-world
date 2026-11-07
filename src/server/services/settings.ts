@@ -30,7 +30,7 @@ export async function updateHomeSettings(principal: Principal, db: Db, input: z.
     const changes = locationChanged || rangeChanged ? await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_setting_change"), eq(actionRequests.actorId, human.id), gt(actionRequests.createdAt, new Date(Date.now() - 60 * 60_000)))).orderBy(asc(actionRequests.createdAt)) : [];
     if (changes.length >= 3) result = { ok: false, error: { ...apiError("rate_limited", Math.max(0, changes[0].createdAt.getTime() + 60 * 60_000 - Date.now())), message: "Location or discovery range can be changed at most three times per hour." } };
     else if (data.agentEnergy && (!agent || agent.ownerId !== human.id)) result = { ok: false, error: apiError("forbidden") };
-    else if (data.agentEnergy && agent && data.agentEnergy.settings.max < agent.energyReserved) result = { ok: false, error: apiError("conflict") };
+    else if (data.agentEnergy && agent && data.agentEnergy.settings.max < agent.energyMax - agent.energyCurrent) result = { ok: false, error: apiError("conflict") };
     else {
       const now = new Date();
       if (agent && data.agentEnergy) {

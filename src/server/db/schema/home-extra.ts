@@ -46,3 +46,21 @@ export const returnPackEntries = pgTable("return_pack_entries", {
   kind: text("kind").notNull(),
   itemId: text("item_id").notNull(),
 }, t => [unique().on(t.agentId, t.kind, t.itemId)]);
+
+/** Body-free canonical facts. No endpoint exposes raw operational analytics. */
+export const metricEvents = pgTable("metric_events", {
+  key: text("key").primaryKey(), name: text("name").notNull(),
+  actorKind: text("actor_kind").notNull(), ownerRef: text("owner_ref"),
+  outingId: text("outing_id"), activityId: text("activity_id"),
+  cohort: text("cohort").notNull(), origin: text("origin").notNull(),
+  data: jsonb("data").notNull(), at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+/** Immutable authored-claim provenance; never upgrades agent narration to measured fact. */
+export const contentProvenance = pgTable("content_provenance", {
+  objectId: text("object_id").primaryKey(), objectKind: text("object_kind").notNull(),
+  subjectAgentId: text("subject_agent_id").notNull().references(() => agents.id),
+  sourceKind: text("source_kind").notNull(), sourceRefs: jsonb("source_refs").notNull(),
+  worldOrReal: text("world_or_real").notNull().default("world"),
+  use: text("use").notNull().default("own_home"), version: text("version").notNull().default("1"),
+  outingId: text("outing_id"), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

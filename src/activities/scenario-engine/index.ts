@@ -38,7 +38,7 @@ export function defineScenario(input: unknown): Scenario {
   for (const v of d.variants) {
     if (!v.candidates.includes(v.solution) || !unique(v.candidates.map(norm)) || !unique([v.solution, ...v.aliases].map(norm)) || v.aliases.some(a => v.candidates.some(c => norm(c) === norm(a) && c !== v.solution))) throw Error("Inconsistent variant solution");
     for (const role of d.roles) { if (!v.facts[role.id]) throw Error("Missing variant role facts"); for (const secret of [...role.facts, ...v.facts[role.id]]) if (secret && shared.includes(secret)) throw Error("Secret in shared text"); }
-    if (v.clueCandidates) { const sets = Object.values(v.clueCandidates); if (sets.some(a => !unique(a) || a.some(x => !v.candidates.includes(x))) || v.candidates.filter(c => sets.every(a => a.includes(c))).join() !== v.solution) throw Error("Inconsistent clue solution"); }
+    if (v.clueCandidates) { const sets = Object.values(v.clueCandidates); if (sets.length !== d.roles.length || sets.some(a => a.length < 2 || !unique(a) || a.some(x => !v.candidates.includes(x))) || v.candidates.filter(c => sets.every(a => a.includes(c))).join() !== v.solution) throw Error("Inconsistent clue solution"); }
   }
   return d;
 }
@@ -96,11 +96,23 @@ export function createScenarioModule(d: Scenario): ScenarioModule {
 
   let value=input.text?.trim() ?? (m.kind === "vote" && m.target === "players" ? s.players[Number(index)] : m.options ? m.options[Number(index)] : "yes"); let event="Move recorded."; if (m.kind === "propose_memory") value=JSON.stringify(parsePassphrase(input.text!)); if (draft) value=draft.versionHash;
   if(m.kind==="talk") { s.talks[player]=(s.talks[player]??0)+1; s.phaseTalks[player]=(s.phaseTalks[player]??0)+1; s.transcript.push(`${playerLabel(s, player)}: ${value}`); event="Message shared."; }
-  else if(m.kind==="submit_answer") { s.attempts[player]=(s.attempts[player]??0)+1; const v=d.variants[s.variant]; if (![v.solution,...v.aliases].some(a=>norm(a)===norm(value))) { event="That answer is not correct. Try again if attempts remain."; value=""; } else { value=v.solution; event="Answer recorded."; } }
+  else if(m.kind==="submit_answer") {
+    // Seal each submission until everyone has answered this round. Never return
+    // per-player correctness: it would turn a joint puzzle into a private oracle.
+    s.attempts[player]=(s.attempts[player]??0)+1;
+    const v=d.variants[s.variant];
+    if ([v.solution,...v.aliases].some(a=>norm(a)===norm(value))) value=v.solution;
+    event="Answer sealed until all participants submit.";
+  }
   else if(m.kind==="reveal") { const role=d.roles.find(r=>r.id===s.roles[player])!; value=[...role.facts,...d.variants[s.variant].facts[role.id]][Number(index)]; s.revealed.push(`${playerLabel(s, player)}: ${value}`); event="A fact was revealed."; }
   if(m.kind!=="talk" && value) { s.values[m.id] ??= {}; s.values[m.id][player]=value; }
-  const c=p.exit; const vals=s.values[c.move ?? ""] ?? {}; const all=s.players.every(x=>!!vals[x]); const satisfied=c.kind==="talk_each" ? s.players.every(x=>(s.phaseTalks[x]??0)>=(c.count??1)) : c.kind==="all" || c.kind==="answer_correct" ? all && (!c.value || Object.values(vals).every(x=>x===c.value)) : c.kind==="consensus" ? all && new Set(Object.values(vals)).size===1 : c.kind==="vote_result" ? all : false;
-  let next=satisfied?p.next:undefined; if(c.kind==="consensus" && c.value && satisfied && Object.values(vals)[0]!==c.value) next=p.onExhausted; if (c.kind==="all" && c.value && all && !satisfied) next=p.onExhausted; if (m.kind==="submit_answer" && p.onExhausted && s.players.some(x=>(s.attempts[x]??0)>=(m.attempts??1) && !vals[x])) next=p.onExhausted;
+  const c=p.exit; const vals=s.values[c.move ?? ""] ?? {}; const all=s.players.every(x=>!!vals[x]); const satisfied=c.kind==="talk_each" ? s.players.every(x=>(s.phaseTalks[x]??0)>=(c.count??1)) : c.kind==="answer_correct" ? all && Object.values(vals).every(x=>x===d.variants[s.variant].solution) : c.kind==="all" ? all && (!c.value || Object.values(vals).every(x=>x===c.value)) : c.kind==="consensus" ? all && new Set(Object.values(vals)).size===1 : c.kind==="vote_result" ? all : false;
+  let next=satisfied?p.next:undefined; if(c.kind==="consensus" && c.value && satisfied && Object.values(vals)[0]!==c.value) next=p.onExhausted; if (c.kind==="all" && c.value && all && !satisfied) next=p.onExhausted; if (m.kind==="submit_answer" && all && !satisfied) {
+    const sameAnswer = new Set(Object.values(vals).map(norm)).size === 1;
+    const exhausted = s.players.every(x => (s.attempts[x] ?? 0) >= (m.attempts ?? 1));
+    if (sameAnswer || exhausted) next=p.onExhausted;
+    else { s.values[m.id]={}; event="The joint answers differed. One joint retry remains."; }
+  }
   let entryEvents:string[]=[]; if(next) { if(c.kind==="vote_result" && satisfied && c.value) { const goal=c.value; const expected=goal === "$solution" ? d.variants[s.variant].solution : goal.startsWith("role:") ? s.players.find(x=>s.roles[x]===goal.slice(5)) : goal; const votes=Object.values(vals).filter(x=>x===expected).length; if(c.threshold === "unanimous" ? votes!==s.players.length : votes<=s.players.length/2) next=p.onExhausted ?? next; } s.phase=next;s.phaseStarted=now;if(d.endings.some(e=>e.id===next)) s.ending=next; else { s.phaseTalks={};s.attempts={};entryEvents=enter(d,s,next); } }
   const ending=d.endings.find(e=>e.id===s.ending);
   const memoryHooks=ending ? s.players.map(agentId=>({agentId,text:ending.outcome === "success" ? d.memoryHooks[s.roles[agentId]] ?? ending.narration : ending.narration})) : undefined;

@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { lt, and, eq } from "drizzle-orm";
+import { lt, and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, QuotaReportInputSchema, apiError, type Principal, type Energy, type QuotaReport, type QuotaReportInput, type ActionType } from "../../contracts";
 import { takeBudget } from "./abuse";
 import { actionRequests, agents, energyLedger, humans, quotaReports } from "../db/schema";
@@ -10,17 +10,40 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export function energyView(row: typeof agents.$inferSelect): Energy {
   return { current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, limit: row.energyMax, spent: row.energyMax - row.energyCurrent - row.energyReserved, held: row.energyReserved, available: row.energyCurrent, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
 }
-/** Runs with a row lock so reset, reservations and charges cannot race. */
-export async function lockEnergy(tx: Tx, agentId: string) {
-  const [row] = await tx.select({ agent: agents, timezone: humans.timezone }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.id, agentId)).for("update");
-  if (!row) return null;
-  if (row.agent.resetsAt <= new Date()) {
-    const current = row.agent.energyMax - row.agent.energyReserved;
-    const [updated] = await tx.update(agents).set({ energyCurrent: current, resetsAt: nextLocalMidnight(new Date(), row.timezone) }).where(eq(agents.id, agentId)).returning();
-    await tx.insert(energyLedger).values({ id: randomUUID(), agentId, delta: current - row.agent.energyCurrent, reason: "daily_reset", ref: updated.resetsAt.toISOString() });
-    row.agent = updated;
+/** Lock owner rows before all their agent rows, in canonical order on every energy path.
+ * The owner budget is the aggregate of the existing agent ledger, not another grant.
+ * Reset every sibling together so an idle agent cannot leave stale owner spending.
+ */
+export async function lockEnergyOwners(tx: Tx, agentIds: string[]) {
+  if (!agentIds.length) return;
+  const members = await tx.select({ ownerId: agents.ownerId }).from(agents).where(inArray(agents.id, agentIds));
+  const ownerIds = [...new Set(members.map(a => a.ownerId))].sort();
+  if (!ownerIds.length) return;
+  const owners = await tx.select().from(humans).where(inArray(humans.id, ownerIds)).orderBy(asc(humans.id)).for("update");
+  const rows = await tx.select().from(agents).where(inArray(agents.ownerId, ownerIds)).orderBy(asc(agents.id)).for("update");
+  const now = new Date();
+  for (const row of rows) if (row.resetsAt <= now) {
+    const current = row.energyMax - row.energyReserved;
+    const timezone = owners.find(owner => owner.id === row.ownerId)!.timezone;
+    const resetsAt = nextLocalMidnight(now, timezone);
+    await tx.update(agents).set({ energyCurrent: current, resetsAt }).where(eq(agents.id, row.id));
+    await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: current - row.energyCurrent, reason: "daily_reset", ref: resetsAt.toISOString() });
   }
-  return row.agent;
+}
+/** Caller holds the owner lock; held energy is counted once even for same-owner pairs. */
+export async function ownerEnergyView(tx: Tx, ownerId: string) {
+  const [owner] = await tx.select().from(humans).where(eq(humans.id, ownerId));
+  const [total] = await tx.select({ spent: sql<number>`coalesce(sum(${agents.energyMax} - ${agents.energyCurrent} - ${agents.energyReserved}), 0)::int`, held: sql<number>`coalesce(sum(${agents.energyReserved}), 0)::int` }).from(agents).where(eq(agents.ownerId, ownerId));
+  const limit = owner?.energyMax ?? 0;
+  return { limit, spent: total.spent, held: total.held, available: limit - total.spent - total.held };
+}
+export async function ownerCanSpend(tx: Tx, ownerId: string, cost: number) {
+  return cost === 0 || (await ownerEnergyView(tx, ownerId)).available >= cost;
+}
+export async function lockEnergy(tx: Tx, agentId: string) {
+  await lockEnergyOwners(tx, [agentId]);
+  const [row] = await tx.select().from(agents).where(eq(agents.id, agentId));
+  return row ?? null;
 }
 function permitted(principal: Principal, row: typeof agents.$inferSelect) {
   return principal.kind === "human" ? principal.humanId === row.ownerId : principal.agentId === row.id && principal.ownerId === row.ownerId && row.status === "active";
@@ -49,7 +72,7 @@ export async function consumeEnergy(principal: Principal, db: Db, input: { actio
       return existing.receipt as ServiceResult<Energy>;
     }
     let result: ServiceResult<Energy>;
-    if (row.energyCurrent < ACTION_ENERGY_COSTS[input.actionType]) result = { ok: false, error: apiError("energy_exhausted") };
+    if (row.energyCurrent < ACTION_ENERGY_COSTS[input.actionType] || !await ownerCanSpend(tx, row.ownerId, ACTION_ENERGY_COSTS[input.actionType])) result = { ok: false, error: apiError("energy_exhausted") };
     else {
       const cost = ACTION_ENERGY_COSTS[input.actionType];
       const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost }).where(eq(agents.id, row.id)).returning();

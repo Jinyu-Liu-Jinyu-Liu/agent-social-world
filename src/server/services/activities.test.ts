@@ -1,3 +1,5 @@
+import { contentProvenance, metricEvents } from "../db/schema";
+import { metricSnapshot } from "./metrics";
 import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -98,6 +100,16 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const [activityRoom] = await db.select().from(rooms).where(eq(rooms.id, record.roomId!));
     expect(activityRoom.closedAt).not.toBeNull();
     expect(await db.select().from(activityResults)).toHaveLength(1);
+    const provenance = await db.select().from(contentProvenance);
+    expect(provenance.filter(p => p.objectKind === "memory")).toHaveLength(2);
+    expect(provenance.every(p => p.worldOrReal === "world" && p.sourceRefs instanceof Array && p.sourceRefs.includes(activityId))).toBe(true);
+    const metricFacts = await db.select().from(metricEvents);
+    expect(metricFacts.filter(e => e.name === "activity.completed")).toHaveLength(1);
+    expect(metricFacts.find(e => e.name === "activity.completed")?.data).toMatchObject({ bothContributed: true, ownerPair: ["hum_a", "hum_b"], outcome: "success" });
+    expect(metricFacts.filter(e => e.name === "artifact.released")).toHaveLength(1);
+    const metrics = await metricSnapshot(db);
+    expect(metrics.M1).toMatchObject({ status: "not_mature", rate: null, autonomous: null });
+    expect(metrics.M3).toMatchObject({ status: "not_mature", voluntaryRate: null });
     expect(await db.select().from(memories)).toHaveLength(2);
     const proposals = await db.select().from(sharedMemories);
     expect(proposals).toHaveLength(2);
@@ -253,7 +265,7 @@ test("failed scenario completion persists no artifact or collectible", async () 
     expect((await choose(a, "talk", "first clue", "talk_a_fail")).ok).toBe(true);
     expect((await choose(b, "talk", "second clue", "talk_b_fail")).ok).toBe(true);
     expect((await choose(a, "answer", "not a destination", "answer_001")).ok).toBe(true);
-    expect((await choose(a, "answer", "still not a destination", "answer_002")).ok).toBe(true);
+    expect((await choose(b, "answer", "not a destination", "answer_002")).ok).toBe(true);
     const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
     expect(scene.value.activity).toMatchObject({ phase: "completed", outcome: "failed" });
     expect(scene.value.activity?.artifact).toBeUndefined();
