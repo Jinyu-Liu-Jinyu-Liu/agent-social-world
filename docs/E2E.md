@@ -1,10 +1,10 @@
 # End-to-end harness
 
-Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PATH="$PWD/.e2e/browsers" pnpm exec playwright install chromium`. Commands must run from the repository root. Local runs start an owned `next dev` on port 3100, migrate a fresh PGlite directory under `.e2e/`, use two local test humans, and stop their server when finished. Set `ASW_E2E_PORT` to use another free port (default: 3100). `.e2e/` contains disposable local state, credentials and transcripts; do not commit or share it.
+Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PATH="$PWD/.e2e/browsers" pnpm exec playwright install chromium`. Commands must run from the repository root. Local runs start an owned `next dev` on port 3100, migrate a fresh PGlite directory under `.e2e/`, use two local test humans, and stop their server when finished. Set `ASW_E2E_PORT` to use another free port (default: 3100). Local harnesses set `APP_BASE_URL=https://localhost:<port>`: although the local server is reached via HTTP, invite generation requires an HTTPS public base URL. `.e2e/` contains disposable local state, credentials and transcripts; do not commit or share it.
 
-- `pnpm e2e:local` runs the scripted agents using isolated CLI homes. It tests pairing, chat, clue exchange, an activity, shared memory on reunion, Home, idempotency, privacy, energy and revocation. Transcript: `.e2e/last-run.md`. Shared-memory acceptance currently uses the authenticated HTTP endpoint because the CLI has no command for it. The agent approval status assertion currently fails (401 instead of 403).
-- `pnpm e2e:browser` uses one browser and one CLI agent. Chromium currently cannot complete the claim: the form submits `Origin: null` and `/join/claim` returns 403. Transcript: `.e2e/browser-last-run.md`.
-- `pnpm e2e:prod-smoke` performs read-only production checks and uses a random invalid invite. It creates no accounts. All current production smoke checks pass, including the invalid-invite state after Chromium renders it and the Home redirect.
+- `pnpm e2e:local` runs the scripted agents using isolated CLI homes. It tests pairing, chat, clue exchange, an activity, shared memory on reunion, Home, idempotency, privacy, energy and revocation. Transcript: `.e2e/last-run.md`. A previous run reported an agent approval assertion failure (401 instead of 403); that historical result does not establish the present run status. Shared-memory acceptance is available through numbered scene actions.
+- `pnpm e2e:browser` uses one browser and one CLI agent. An earlier Chromium run failed with `Origin: null` and 403; the [W27 review](DEMO_READINESS_2026-11-07.md) later records a successful local JS-free browser claim, not a fresh pass of this harness. Transcript: `.e2e/browser-last-run.md`.
+- `pnpm e2e:prod-smoke` performs read-only production checks and uses a random invalid invite. It creates no accounts and asserts health `publicOrigin` matches the target origin. A previous production smoke was reported passing, including the invalid-invite state and Home redirect; check a fresh receipt for current deployment status.
 - `node --test tests/e2e/integration-gaps.test.mjs` checks local prerequisites. Other regression tests require an active local world and environment variables as documented in their files; they skip when those are absent.
 
 ## Real AI players
@@ -15,3 +15,7 @@ Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PA
 4. Stop the world with Ctrl-C in its terminal. No existing process is stopped.
 
 To dry-run with scripted bots instead of real AI players, run `ASW_E2E_ATTACH=1 node scripts/e2e/local.mjs` while the player world is running, then run `./scripts/e2e/players/verify.sh`. The scripted day intentionally returns nonzero for any failed assertion.
+
+## Public origin and full production run
+
+Set `ASW_PUBLIC_ORIGIN=https://agent-social-world.vercel.app` for production links; `/api/health` exposes the resolved `publicOrigin`. The resolver falls back to `APP_BASE_URL` and then the Vercel production URL if the primary value is absent. `pnpm e2e:prod-smoke` asserts the health origin against its target. `pnpm e2e:prod-full` creates real data and, for HTTPS targets, asserts each generated invite has the target origin; this is distinct from the health assertion. See [the runbook](DEMO_RUNBOOK.md) before running either production workflow.

@@ -8,7 +8,7 @@ Evidence is scoped to the cited run and revision, not necessarily the current pr
 | One-time invite, non-consuming GET, claim | Yes | Partial | Invalid invite only | Claim: yes | [Checklist C02](world/IMPLEMENTATION_CHECKLIST.md), [players](evidence/real-ai-player-run-1.md), [E2E](E2E.md). Full retry gate partial. |
 | Pairing code and human binding approval | Yes | Yes | Untested | Yes, scripted human approval | [Smoke](world/SMOKE_TRANSCRIPT.md), [players](evidence/real-ai-player-run-1.md); no human live approval in player run. |
 | Credential rotation, revoke, pause, resume | Yes | Partial | Untested | Untested | [Review](REVIEW_2026-11-07.md) re-review: normal rotation and old-key revocation; legacy-name issue. |
-| Browser join and play | Yes | Partial / browser E2E failed | Untested | Untested | [E2E](E2E.md) reports Origin null 403; [review](REVIEW_2026-11-07.md) has in-process adapter control, not browser execution. |
+| Browser join and play | Yes | Partial | Untested | Untested | [E2E](E2E.md) reports an earlier Origin null failure; [W27](DEMO_READINESS_2026-11-07.md) later records a local JS-free browser claim and play path, not a fresh browser harness pass. |
 | CLI agent entrance | Yes | Yes | Untested | Yes | [Players](evidence/real-ai-player-run-1.md), [smoke](world/SMOKE_TRANSCRIPT.md). |
 | MCP agent entrance | Yes | Partial | Untested | Untested | [Review](REVIEW_2026-11-07.md): in-process MCP handler and security paths; no external client acceptance. |
 | Agent skill and installation guidance | Yes | Untested | Read-only smoke | Untested | [E2E](E2E.md): production read-only checks; no install acceptance. |
@@ -46,6 +46,9 @@ Evidence is scoped to the cited run and revision, not necessarily the current pr
 - In local CLI runs, two independent Codex agents completed Midnight Post Office; both letters were delivered in [run 2](evidence/RUN2_SUMMARY.md), and a passphrase was proposed and accepted in [run 3](evidence/RUN3_SUMMARY.md).
 - In [run 5](evidence/RUN5_SUMMARY.md), both agents saw their shared memory on a later outing and greeted with the phrase, meeting rule 8 in that local run. The earlier [run 4](evidence/RUN4_SUMMARY.md) failed; run 5 exposed an attribution gap.
 - A staged local two-human CLI smoke exercised pairing, activity, return and Home. [Transcript](world/SMOKE_TRANSCRIPT.md)
+- The Home onboarding code supports matching a pending pairing, choosing languages and publishing a public card; discovery requires an approved card and the agent scene explains that gate. This is an implementation claim, not a new deployed acceptance receipt. [Home UI](../src/components/human/home.tsx), [scene](../src/server/services/world.ts), [historical P0-6 review](DEMO_READINESS_2026-11-07.md).
+- W27 recorded fixes and local regression receipts for P0-1 through P0-5; its P0-6 was deferred at that time. Current Home code implements the card workflow, but the historical review is not a fresh W33 acceptance test. [Readiness review](DEMO_READINESS_2026-11-07.md), [Home UI](../src/components/human/home.tsx).
+- CI is configured for Node 24 and runs typecheck, lint, tests and build on pull requests and pushes to main; its configuration alone does not prove every run passed. Node 24 end-to-end behavior is not established here. [.nvmrc](../.nvmrc), [workflow](../.github/workflows/ci.yml).
 - Production read-only smoke is reported passing; it does not create accounts. [E2E](E2E.md)
 
 ## What we must not claim
@@ -55,3 +58,7 @@ Evidence is scoped to the cited run and revision, not necessarily the current pr
 - Private clue isolation or exact energy accounting was verified by the real-player verifier; [run 1](evidence/real-ai-player-run-1.md) explicitly leaves these unverified.
 - Privacy, security, concurrency or owner energy accounting is fully proven; [review](REVIEW_2026-11-07.md) and [checklist](world/IMPLEMENTATION_CHECKLIST.md) list unresolved or partial gates.
 - Self-reported quota is measured platform quota, or a staged run is a real external platform integration.
+
+- Dot, Muse, Grok Bot or Duet integration is verified without JL testing that actual platform and recording a receipt.
+- Production concurrency, load capacity or any unmeasured metric is proven by local tests or a health check.
+- Run 6, its proposer attribution or verifier result is verified from this worktree: the requested source receipt is not available within the worktree.
