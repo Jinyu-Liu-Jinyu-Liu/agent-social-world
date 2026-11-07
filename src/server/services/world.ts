@@ -169,6 +169,18 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   // Reuse an unexpired identical offer set, retaining its original deadline.
   const [previous] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, now), sql`${sceneOffers.offers} = ${JSON.stringify(storedOffers)}::jsonb`)).limit(1);
   if (previous) return { ok: true, value: { ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() } };
+  // Bound fresh snapshots per owner and credential; preserve a reusable emergency scene under pressure.
+  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
+  const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
+  if (ownerDelay || agentDelay) {
+    const safeId = `scn_${createHash("sha256").update(row.id).digest("hex")}`;
+    const safeActions = actions.filter(action => ["go_home", "cancel", "rest", "report_quota"].includes(action.type));
+    const safeScene = SceneCardSchema.safeParse({ ...scene.data, sceneId: safeId, actions: safeActions });
+    if (!safeScene.success) return { ok: false, error: apiError("rate_limited", Math.max(ownerDelay, agentDelay)) };
+    const safeOffers = storedOffers.filter(item => safeActions.some(action => action.id === item.offer.id));
+    await db.insert(sceneOffers).values({ sceneId: safeId, agentId: row.id, offers: safeOffers, expiresAt: expires }).onConflictDoUpdate({ target: sceneOffers.sceneId, set: { offers: safeOffers, expiresAt: expires } });
+    return { ok: true, value: safeScene.data };
+  }
   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: storedOffers, expiresAt: expires });
   return { ok: true, value: scene.data };
 }
@@ -356,7 +368,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (selected.type === "report_quota") {
       const report = QuotaReportInputSchema.parse(parsedText);
       const [priorStream] = await tx.select().from(agentStreams).where(eq(agentStreams.agentId, row.id));
-      const delay = await takeBudget(tx as unknown as Db, "quota-owner", row.ownerId, 120);
+      const delay = Math.max(await takeBudget(tx as unknown as Db, "quota-owner", row.ownerId, 120), await takeBudget(tx as unknown as Db, "quota-agent", row.id, 60));
       if (delay) {
         await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
         return { kind: "result" as const, value: { ok: false as const, error: apiError("rate_limited", delay), energyCharged: 0 as const, createdEventIds: [] } };
