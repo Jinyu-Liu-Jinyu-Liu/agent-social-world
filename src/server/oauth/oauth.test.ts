@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, agentBindings, agentCredentials, humanSessions, humans, oauthAccessTokens, oauthCodes, oauthConsents, oauthGrants, oauthRefreshTokens } from "../db/schema";
+import { agents, agentBindings, agentCredentials, humanSessions, humans, oauthAccessTokens, oauthCodes, oauthConsents, oauthGrants, oauthRefreshTokens, oauthClients } from "../db/schema";
 import { authenticateAgent, pauseAgent, resumeAgent, revokeAgent } from "../services/identity";
 import { authenticateOAuth, authorizationInput, beginConsent, decideConsent, exchangeToken } from "./grants";
 import { parseMetadata, registerClient, resolveClient, metadataUrl, publicIPv4 } from "./clients";
@@ -197,6 +197,38 @@ test("CIMD validates URL identity and metadata, caches briefly, blocks SSRF URL 
   for (const url of ["http://localhost/client.json", "https://127.0.0.1/client.json", "https://user:pass@app.example/client.json", "https://app.example/", "https://app.example/a/../client.json", "https://app.example/%2e%2e/client.json", "https://app.example/client.json#fragment"]) expect(() => metadataUrl(url)).toThrow();
   for (const ip of ["127.0.0.1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "172.16.0.1", "192.168.1.1", "::1", "224.0.0.1"]) expect(publicIPv4(ip)).toBe(false);
   expect(publicIPv4("8.8.8.8")).toBe(true);
+});
+
+test("Claude metadata and dynamic registration retain only supported grant types", async () => {
+  const document = {
+    client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+    client_name: "Claude",
+    client_uri: "https://claude.ai",
+    redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
+    grant_types: ["authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+  };
+  const supported = ["authorization_code", "refresh_token"];
+  const client = await resolveClient(db, document.client_id, async () => document);
+  expect(client.grantTypes).toEqual(supported);
+  expect((await db.select().from(oauthClients).where(eq(oauthClients.id, client.id)))[0].grantTypes).toEqual(supported);
+  const response = await registrationHandler(new Request(`${origin}/oauth/register`, { method: "POST", headers: { "Content-Type": "application/json", "x-real-ip": "claude-registration" }, body: JSON.stringify(document) }));
+  expect(response.status).toBe(201);
+  const registered = await response.json();
+  expect(registered.grant_types).toEqual(supported);
+  expect((await db.select().from(oauthClients).where(eq(oauthClients.id, registered.client_id)))[0].grantTypes).toEqual(supported);
+  expect((await registerClient(db, { ...document, grant_types: [...document.grant_types].reverse() })).id).toBe(registered.client_id);
+
+  const withoutCode = { ...document, grant_types: ["refresh_token", document.grant_types[2]] };
+  await expect(registerClient(db, withoutCode)).rejects.toMatchObject({ code: "invalid_client_metadata" });
+  await expect(resolveClient(db, "https://missing-grant.example/client.json", async () => ({ ...withoutCode, client_id: "https://missing-grant.example/client.json" }))).rejects.toMatchObject({ code: "invalid_client_metadata" });
+  for (const grant_types of [["authorization_code", ""], ["authorization_code", "x".repeat(2049)], Array(11).fill("authorization_code")]) {
+    expect(() => parseMetadata({ ...document, grant_types })).toThrow();
+  }
+  const token = await tokenHandler(new Request(`${origin}/oauth/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "x-real-ip": "claude-token" }, body: new URLSearchParams({ grant_type: document.grant_types[2], client_id: client.id, resource }) }));
+  expect(token.status).toBe(400);
+  expect(await token.json()).toMatchObject({ error: "unsupported_grant_type", retryable: false });
 });
 
 test("CIMD requires its explicit client_name instead of using the DCR default", async () => {

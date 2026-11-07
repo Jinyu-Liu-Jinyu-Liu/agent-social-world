@@ -11,7 +11,8 @@ const metadataSchema = z.object({
   client_name: z.string().min(1).max(120).default("MCP application"),
   redirect_uris: z.array(z.string().refine(validRedirect)).min(1).max(10),
   token_endpoint_auth_method: z.literal("none").default("none"),
-  grant_types: z.array(z.enum(["authorization_code", "refresh_token"])).min(1).max(2).default(["authorization_code"]),
+  // Match redirect count and metadata URL size limits while allowing extension grant URIs.
+  grant_types: z.array(z.string().min(1).max(2048)).min(1).max(10).default(["authorization_code"]),
   response_types: z.array(z.literal("code")).length(1).default(["code"]),
   client_id: z.string().optional(),
   client_secret: z.never().optional(), client_secret_expires_at: z.never().optional(),
@@ -20,7 +21,9 @@ export type Client = typeof oauthClients.$inferSelect;
 export function parseMetadata(input: unknown) {
   const parsed = metadataSchema.safeParse(input);
   if (!parsed.success || !parsed.data.grant_types.includes("authorization_code")) throw new OAuthError("invalid_client_metadata");
-  return parsed.data;
+  // Canonicalize the supported set before persistence and registration hashing.
+  const grant_types = ["authorization_code", "refresh_token"].filter(type => parsed.data.grant_types.includes(type));
+  return { ...parsed.data, grant_types };
 }
 export async function registerClient(db: Db, input: unknown): Promise<Client> {
   const metadata = parseMetadata(input);
