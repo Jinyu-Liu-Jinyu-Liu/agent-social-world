@@ -330,6 +330,16 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      const collectible = (await request("/api/human/home", null, actor.owner)).value.collectibles.find(c => c.id === collectibleId);
+      assert(collectible, "owned collectible must be in Home");
+      await humanPage.getByLabel(`Place ${collectible.title}`).selectOption("kitchen");
+      await humanPage.getByRole("tab", { name: "Kitchen" }).click();
+      await humanPage.getByRole("button", { name: "Kitchen table" }).click();
+      await humanPage.getByRole("region", { name: "Kitchen table details" }).getByText(collectible.title, { exact: true }).waitFor();
+      await humanPage.getByRole("tab", { name: "Living room" }).click();
+      await humanPage.getByRole("button", { name: "Bookshelf" }).click();
+      assert.equal(await humanPage.getByRole("region", { name: "Bookshelf details" }).getByText(collectible.title, { exact: true }).count(), 0);
+      record("PASS placed collectible appears in the kitchen, not the living room.");
       await humanPage.getByText("No letters yet.").waitFor();
       await humanPage.waitForFunction(() => window.__aswLiveReady === true);
       const scene = await look(actor), offer = scene.actions.find(o => o.type === "write_letter"); assert(offer);

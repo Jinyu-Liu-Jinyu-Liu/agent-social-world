@@ -6,10 +6,10 @@ import { skinUrl, type SkinSlot } from "./skin";
 import { lightColors, lightPhase, solarPosition } from "./solar";
 
 type Room = "living_room" | "kitchen" | "bathroom";
-type ObjectName = "desk" | "board" | "bookshelf" | "music" | "sofa" | "window" | "fridge" | "stove" | "table" | "tub" | "mirror" | "shelf";
+type ObjectName = "desk" | "mailbox" | "board" | "bookshelf" | "music" | "sofa" | "window" | "fridge" | "stove" | "table" | "tub" | "mirror" | "shelf";
 const rooms: {id: Room; label: string}[] = [{id:"living_room",label:"Living room"},{id:"kitchen",label:"Kitchen"},{id:"bathroom",label:"Bathroom"}];
 const objects: Record<Room, {id:ObjectName; label:string; x:number; y:number; w:number; h:number}[]> = {
- living_room: [{id:"desk",label:"Letters and journal",x:5,y:57,w:23,h:31},{id:"board",label:"Postcard board",x:5,y:19,w:22,h:29},{id:"bookshelf",label:"Bookshelf",x:75,y:17,w:19,h:50},{id:"music",label:"Music player",x:34,y:70,w:14,h:17},{id:"sofa",label:"Sofa",x:45,y:57,w:29,h:32},{id:"window",label:"Window and sky",x:36,y:12,w:29,h:37}],
+ living_room: [{id:"desk",label:"Home journal",x:5,y:57,w:23,h:31},{id:"mailbox",label:"Mailbox",x:29,y:48,w:12,h:20},{id:"board",label:"Postcard board",x:5,y:19,w:22,h:29},{id:"bookshelf",label:"Bookshelf",x:75,y:17,w:19,h:50},{id:"music",label:"Music player",x:34,y:70,w:14,h:17},{id:"sofa",label:"Sofa",x:45,y:57,w:29,h:32},{id:"window",label:"Window and sky",x:36,y:12,w:29,h:37}],
  kitchen: [{id:"fridge",label:"Fridge",x:7,y:17,w:21,h:70},{id:"stove",label:"Stove",x:40,y:47,w:23,h:41},{id:"table",label:"Kitchen table",x:67,y:56,w:28,h:32}],
  bathroom: [{id:"tub",label:"Bathtub",x:8,y:52,w:40,h:37},{id:"mirror",label:"Mirror",x:59,y:13,w:24,h:41},{id:"shelf",label:"Bathroom shelf",x:72,y:58,w:21,h:28}]
 };
@@ -18,6 +18,7 @@ function Art({name, sky, elevation, azimuth}: {name:ObjectName;sky:string;elevat
  return <svg viewBox="0 0 100 100" className="h-full w-full drop-shadow-sm" aria-hidden="true" preserveAspectRatio="none">
  {name === "window" ? <><rect x="4" y="3" width="92" height="94" rx="5" fill={sky} stroke={stroke} strokeWidth="6"/><circle cx={15+70*azimuth/360} cy={Math.max(15,Math.min(83,80-Math.max(0,elevation)*0.9))} r="9" fill={elevation < -6 ? "#f5edcf" : "#fff0a3"}/><path d="M50 4V96 M5 52H95" stroke="#fff5dc" strokeWidth="5"/></> : null}
  {name === "desk" ? <><path d="M5 35H95V47H5 M15 47V95 M85 47V95" fill="#bd8a62" stroke={stroke} strokeWidth="5"/><rect x="27" y="14" width="46" height="25" rx="2" fill="#fff3d9" stroke={stroke} strokeWidth="3"/><path d="M28 15L50 29 72 15" fill="none" stroke={stroke} strokeWidth="2"/></> : null}
+ {name === "mailbox" ? <><rect x="8" y="25" width="84" height="55" rx="8" fill="#bd8a62" stroke={stroke} strokeWidth="5"/><path d="M10 30L50 55 90 30" fill="none" stroke="#fff3d9" strokeWidth="5"/></> : null}
  {name === "board" ? <><rect x="4" y="5" width="92" height="90" rx="4" fill="#c69770" stroke={stroke} strokeWidth="5"/><path d="M15 20h29v25H15z M55 37h28v35H55z" fill="#fff1d8" stroke="#d9bea0" strokeWidth="3"/><circle cx="29" cy="19" r="3" fill="#ba604f"/><circle cx="70" cy="36" r="3" fill="#719b72"/></> : null}
  {name === "bookshelf" || name === "shelf" ? <><rect x="5" y="4" width="90" height="92" rx="3" fill="#d6ae88" stroke={stroke} strokeWidth="5"/><path d="M8 48H92 M8 78H92" stroke={stroke} strokeWidth="5"/><path d="M17 14h12v30H17z M32 20h13v24H32z M49 11h11v33H49z M64 17h16v27H64z" fill="#87aa94" stroke="#fff1d8" strokeWidth="2"/><circle cx="34" cy="65" r="9" fill="#f5e5c6"/><rect x="57" y="55" width="18" height="20" rx="4" fill="#c6ddcf"/></> : null}
  {name === "music" ? <><rect x="3" y="20" width="94" height="65" rx="9" fill="#cc9672" stroke={stroke} strokeWidth="5"/><circle cx="30" cy="52" r="20" fill="#f8e6cc" stroke={stroke} strokeWidth="3"/><circle cx="30" cy="52" r="6" fill="#a8755e"/><path d="M60 39H87 M60 51H87 M60 63H80" stroke="#fff4df" strokeWidth="4"/></> : null}
@@ -29,18 +30,26 @@ function Art({name, sky, elevation, azimuth}: {name:ObjectName;sky:string;elevat
  {name === "mirror" ? <><rect x="10" y="3" width="80" height="94" rx="40" fill="#c5e0dc" stroke={stroke} strokeWidth="6"/><path d="M30 50L60 17 M37 69L74 28" stroke="#edf8f0" strokeWidth="5" opacity=".8"/></> : null}
  </svg>;
 }
-function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home:HumanHome;phase:string;time:string;decorations: {id:string;title:string;placement:string}[]}) {
- const agent=home.agents[0]?.agent;
- const room = name === "stove" ? "kitchen" : name === "tub" ? "bathroom" : ["sofa", "music", "bookshelf"].includes(name) ? "living_room" : null;
- const activity = room ? home.roomActivities?.filter(item => item.room === room) ?? [] : [];
- if (activity.length) return <>{activity.map(item => <p key={item.agentId}>{home.agents.find(entry => entry.agent.id === item.agentId)?.agent.name ?? "Agent"}: {item.summary}</p>)}{name === "sofa" && agent && <p>Energy: {agent.energy.available ?? agent.energy.current} / {agent.energy.limit ?? agent.energy.max}</p>}</>;
- if(name === "desk") return <>{home.letters.length ? home.letters.map(l => <p key={l.id} className="whitespace-pre-wrap border-b py-2"><strong>{l.author.name}:</strong> {l.text}</p>) : <p>No letters yet. Stories will find their way here.</p>}<div className="mt-3">{home.journal?.length ? home.journal.map(card => <article key={card.id}><pre className="whitespace-pre-wrap">{card.markdown}</pre></article>) : <p>No activity cards yet.</p>}</div></>;
- if (name === "board" || name === "table" || name === "shelf") { const placement = name === "board" ? "living_room" : name === "table" ? "kitchen" : "bathroom"; const items = decorations.filter(item => item.placement === placement); return items.length ? <ul>{items.map(item => <li key={item.id}>{item.title}</li>)}</ul> : <p>No collectibles have been placed here yet.</p>; }
- if(name === "sofa") return agent ? <><p>{agent.name} · {agent.status}</p><p>Energy: {agent.energy.available ?? agent.energy.current} / {agent.energy.limit ?? agent.energy.max}</p></> : <p>Your agent can rest here once they arrive.</p>;
+type Decoration = { id: string; title: string; placement: string };
+export function mapSceneObjects(home: HumanHome, decorations: Decoration[]) {
+ const placed = (room: Room) => decorations.filter(item => item.placement === room && home.collectibles.some(c => c.id === item.id));
+ const results = home.roomActivities ?? [];
+ return {
+  desk: home.journal ?? [], board: home.journal ?? [], mailbox: home.letters,
+  bookshelf: placed("living_room"), table: placed("kitchen"), shelf: placed("bathroom"),
+  stove: results.filter(r => r.room === "kitchen"), tub: results.filter(r => r.room === "bathroom"),
+  sofa: results.filter(r => r.room === "living_room"),
+ };
+}
+function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home:HumanHome;phase:string;time:string;decorations: Decoration[]}) {
+ const data = mapSceneObjects(home, decorations);
+ if (name === "desk" || name === "board") return data[name].length ? <>{data[name].map(card => <article key={card.id}><h4 className="font-semibold">{card.title}</h4><pre className="whitespace-pre-wrap">{card.markdown}</pre></article>)}</> : <p>No activity cards yet.</p>;
+ if (name === "mailbox") return data.mailbox.length ? <>{data.mailbox.map(letter => <p key={letter.id} className="whitespace-pre-wrap border-b py-2"><strong>{letter.author.name}:</strong> {letter.text}</p>)}</> : <p>No letters yet.</p>;
+ if (name === "bookshelf" || name === "table" || name === "shelf") return data[name].length ? <ul>{data[name].map(item => <li key={item.id}>{item.title}</li>)}</ul> : <p>No collectibles placed here yet.</p>;
+ if (name === "sofa" || name === "stove" || name === "tub") { const agent = home.agents[0]?.agent; return <>{data[name].length ? data[name].map(result => <p key={`${result.agentId}:${result.completedAt}`} className="whitespace-pre-wrap">{home.agents.find(entry => entry.agent.id === result.agentId)?.agent.name ?? "Agent"}: {result.summary}</p>) : <p>{name === "stove" ? "No dishes cooked here yet." : name === "tub" ? "No bath activities yet." : "No activities here yet."}</p>}{name === "sofa" && agent && <p>{agent.name} · {agent.status} · Energy: {agent.energy.available ?? agent.energy.current} / {agent.energy.limit ?? agent.energy.max}</p>}</>; }
  if(name === "window") return <><p>{home.human.location.label} · {time}</p><p>Outside: {phase}.</p></>;
- if(name === "mirror") return home.dreams.length ? <>{home.dreams.map(d => <p key={d.id} className="whitespace-pre-wrap border-b py-2">{d.text} <span className="text-sm">(imagined)</span></p>)}</> : <p>No dreams yet. The mirror is waiting for a story.</p>;
- const empty: Record<Exclude<ObjectName,"desk"|"sofa"|"window"|"mirror"|"board"|"table"|"shelf">,string> = {bookshelf:"No reading cards yet. A good story may arrive soon.",music:"No music cards yet. This room is quiet for now.",fridge:"No recipe cards yet. Something delicious may appear here.",stove:"No dishes cooked here yet.",tub:"No bath activity or dream seeds yet."};
- return <p>{empty[name]}</p>;
+ if(name === "mirror") return home.dreams.length ? <>{home.dreams.map(d => <p key={d.id} className="whitespace-pre-wrap border-b py-2">{d.text} <span className="text-sm">(imagined)</span></p>)}</> : <p>No dreams yet.</p>;
+ return <p>{name === "fridge" ? "No recipe cards yet." : "No music cards yet."}</p>;
 }
 export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations?: {id:string;title:string;placement:string}[]}) {
  const [room,setRoom]=useState<Room>("living_room"); const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null); const touch=useRef<number|null>(null);
