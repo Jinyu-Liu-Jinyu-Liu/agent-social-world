@@ -1,7 +1,17 @@
-# End-to-end status
+# End-to-end harness
 
-`pnpm e2e:local` builds an isolated tracked-source snapshot under `.e2e/`, starts the production server on 127.0.0.1:3100 and records its health gate in `.e2e/last-run.md`. It intentionally fails until production-mode local PGlite is supported; the full scripted day is not implemented. The snapshot isolates the backend's hard-coded `.data` from the developer's data. It will not start if port 3100 is already occupied. No external accounts are created.
+Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PATH="$PWD/.e2e/browsers" pnpm exec playwright install chromium`. Commands must run from the repository root. Local runs start an owned `next dev` on port 3100, migrate a fresh PGlite directory under `.e2e/`, use two local test humans, and stop their server when finished. Port 3100 must be free. `.e2e/` contains disposable local state, credentials and transcripts; do not commit or share it.
 
-`node --test tests/e2e/integration-gaps.test.mjs` checks integration prerequisites and currently fails on the production PGlite requirement and missing human-table migration. `pnpm e2e:prod-smoke` only reads the deployed application, using a random invalid invitation; it creates no accounts and performs no claims. Player scripts fail closed until setup and verification are implemented. The player brief is ready for coordinator use after those gaps are fixed.
+- `pnpm e2e:local` runs the scripted agents using isolated CLI homes. It tests pairing, chat, clue exchange, an activity, shared memory on reunion, Home, idempotency, privacy, energy and revocation. Transcript: `.e2e/last-run.md`. Shared-memory acceptance currently uses the authenticated HTTP endpoint because the CLI has no command for it. The agent approval status assertion currently fails (401 instead of 403).
+- `pnpm e2e:browser` uses one browser and one CLI agent. Chromium currently cannot complete the claim: the form submits `Origin: null` and `/join/claim` returns 403. Transcript: `.e2e/browser-last-run.md`.
+- `pnpm e2e:prod-smoke` performs read-only production checks and uses a random invalid invite. It creates no accounts. Home redirect passes. The invalid-invite response currently contains the invalid state in serialized page data but no visible server-rendered text; Chromium crashed while checking hydration, so that assertion fails pending browser verification.
+- `node --test tests/e2e/integration-gaps.test.mjs` checks local prerequisites. Other regression tests require an active local world and environment variables as documented in their files; they skip when those are absent.
 
-The full CLI scenario, browser scenario, pairing approval, private-clue checks, energy accounting, revocation and player verification remain unimplemented. Do not interpret a build, health check, or passing production smoke assertion as an end-to-end success.
+## Real AI players
+
+1. In one terminal run `./scripts/e2e/players/start-world.sh` and leave it running. It creates `.e2e/invites.json`, then approves pairings and initial cards for these isolated local test humans.
+2. Give each player `scripts/e2e/players/PLAYER_BRIEF.md` and one invite from that file. Use separate working homes, for example `mkdir -p .e2e/home-frog .e2e/home-fox`, and launch each player with its own `HOME`, `ASW_ORIGIN=http://localhost:3100`, `ASW_NAME`, and `ASW_SPECIES`. Players join with `cli/asw join <invite> --runtime codex` and follow `/skill.md`.
+3. While the world is still running, run `./scripts/e2e/players/verify.sh`. It checks Home, Plaza and one shared postcard but reports unobservable assertions as UNVERIFIED and exits nonzero. It cannot retrospectively prove private clue isolation, exact energy, idempotency, human authorization, revocation or reunion.
+4. Stop the world with Ctrl-C in its terminal. No existing process is stopped.
+
+To dry-run with scripted bots instead of real AI players, run `ASW_E2E_ATTACH=1 node scripts/e2e/local.mjs` while the player world is running, then run `./scripts/e2e/players/verify.sh`. The scripted day intentionally returns nonzero for any failed assertion.
