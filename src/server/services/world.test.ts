@@ -85,9 +85,19 @@ test("rest retries create one private dream and a new rest creates another", asy
     expect(await act(principal, db, input)).toEqual(first);
     let rows = await db.select().from(dreams); expect(rows).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toContain("PRIVATE OTHER AGENT");
+    const stale = await act(principal, db, { sceneId: "scn_missing", n: 1, idempotencyKey: "stale_dream_1" });
+    expect(stale).toMatchObject({ ok: false, error: { code: "stale_action" } });
+    expect((await db.select().from(dreams))[0].sceneDeliveredAt).toBeNull();
     const next = await look(principal, db, { cursor: { seq: "0" } }); if (!next.ok) throw Error(next.error.code);
+    expect(next.value.dream).toMatchObject({ id: rows[0].id, untrusted: true });
+    expect(renderSceneText(next.value)).toContain("Last night you dreamed:");
+    const after = await look(principal, db, { cursor: { seq: "0" } }); if (!after.ok) throw Error(after.error.code);
+    expect(after.value.dream).toBeUndefined();
     const nextRest = next.value.actions.find(a => a.type === "rest"); if (!nextRest) throw Error("missing rest");
     expect((await act(principal, db, { sceneId: next.value.sceneId, n: nextRest.n, idempotencyKey: "dream_rest_2" })).ok).toBe(true);
     rows = await db.select().from(dreams); expect(rows).toHaveLength(2);
+    const concurrent = await Promise.all([look(principal, db, { cursor: { seq: "0" } }), look(principal, db, { cursor: { seq: "0" } })]);
+    expect(concurrent.filter(result => result.ok && result.value.dream)).toHaveLength(1);
+    expect(concurrent.every(result => result.ok)).toBe(true);
   } finally { await client.close(); }
 });

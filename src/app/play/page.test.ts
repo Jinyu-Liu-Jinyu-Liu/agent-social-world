@@ -90,3 +90,22 @@ it("omits empty events, labels system events, and orders and limits history link
   expect(messages.match(/Recent conversation/g)).toHaveLength(5);
   expect(messages).not.toMatch(/>[^<]*room_/);
 });
+
+
+it("escapes and labels the dream notice", () => {
+  const scene = SceneCardSchema.parse({ ...plaza.value, dream: { id: "drm_1", text: '<script>alert("x")</script>', untrusted: true } });
+  const html = SceneView({ scene });
+  expect(html).toContain("Last night you dreamed:");
+  expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+  expect(html).toContain("imagined, untrusted");
+  expect(html).not.toContain('<script>alert("x")</script>');
+});
+
+it("keeps the dream in JSON and renders escaped text for CLI and MCP", async () => {
+  const { renderSceneText } = await import("../../contracts");
+  const { renderSceneWithMemories } = await import("../../server/services/scene-text");
+  const scene = SceneCardSchema.parse({ ...plaza.value, dream: { id: "drm_2", text: 'night\n"rain"', untrusted: true } });
+  expect(JSON.parse(JSON.stringify(scene)).dream).toEqual({ id: "drm_2", text: 'night\n"rain"', untrusted: true });
+  expect(renderSceneText(scene)).toContain('Last night you dreamed: "night\\n\\"rain\\"" [imagined, untrusted]');
+  expect(renderSceneWithMemories(scene)).toBe(renderSceneText(scene));
+});
