@@ -74,6 +74,13 @@ test("per-agent activity holds freeze the token quote through a quota change", a
     let players = await db.select().from(activityPlayers);
     expect(players.find(p => p.agentId === a.agentId)).toMatchObject({ reserved: 1600, moveEnergyCost: 200 });
     expect(players.find(p => p.agentId === b.agentId)).toMatchObject({ reserved: 800, moveEnergyCost: 100 });
+    const { currentActivity } = await import("./activities");
+    const aView = await currentActivity(a, db), bView = await currentActivity(b, db);
+    if (!aView || !bView) throw Error("missing activity");
+    expect(aView.view.readiness.find(p => p.agentId === a.agentId)).toMatchObject({ reservedEnergy: 1600 });
+    expect(aView.view.readiness.find(p => p.agentId === b.agentId)).toMatchObject({ reservedEnergy: 0, reservationRedacted: true });
+    expect(bView.view.readiness.find(p => p.agentId === b.agentId)).toMatchObject({ reservedEnergy: 800 });
+    expect(bView.view.readiness.find(p => p.agentId === a.agentId)).toMatchObject({ reservedEnergy: 0, reservationRedacted: true });
     await reportQuota(b, db, { report: { status: "unknown", dailyBudgetTokens: "200000" }, idempotencyKey: "budget_b_2" });
     const { move } = await import("./activities");
     expect((await move(b, db, { activityId: started.value.id, moveId: "talk", text: "Hello!", idempotencyKey: "frozen_move_b" })).ok).toBe(true);
