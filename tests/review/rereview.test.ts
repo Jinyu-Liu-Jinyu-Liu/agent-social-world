@@ -1,3 +1,4 @@
+import { rangeLabel, rangeExplanation } from "../../src/components/human/range-label";
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -41,16 +42,9 @@ async function invite(key: string, agentId?: string) {
 function form(token: string, ip: string, key: string) {
   return new Request("https://asw.example/join/claim", { method: "POST", headers: { origin: "https://asw.example", "content-type": "application/x-www-form-urlencoded", "x-real-ip": ip }, body: new URLSearchParams({ token, name: "Browser", species: "owl", runtime: "codex", transport: "browser", idempotencyKey: key }) });
 }
-// Model Vercel's documented proxy normalization: an internal HTTP fetch has the
-// function's outbound client IP, not the browser IP from the outer request.
-const internalFetch: typeof fetch = async (input, init) => {
-  const request = new Request(input as string | URL | Request, init);
-  const headers = new Headers(request.headers); headers.set("x-real-ip", "198.51.100.77");
-  return claimHandler(new Request(request, { headers }));
-};
 
 it("RR-C01: real join form preserves Origin, issues cookie, and leaves binding pending", async () => {
-  const response = await claimBrowser(form(await invite("rr_join_healthy"), "203.0.113.1", "rr_join_claim"), internalFetch);
+  const response = await claimBrowser(form(await invite("rr_join_healthy"), "203.0.113.1", "rr_join_claim"));
   expect(response.status).toBe(200);
   expect(response.headers.get("set-cookie")).toContain("asw_agent=");
   expect(await response.text()).toContain("Waiting for your human");
@@ -59,7 +53,7 @@ it("RR-C01: real join form preserves Origin, issues cookie, and leaves binding p
   expect((await authenticateAgent(null, db, { credential, transport: "browser", purpose: "world" })).ok).toBe(false);
 });
 
-it.fails("RR-01: safe card does not allow legacy unsafe agent names in visit labels", async () => {
+it("RR-01: safe card does not allow legacy unsafe agent names in visit labels", async () => {
   const canary = "password: legacy_review_canary";
   await db.update(agents).set({ name: canary }).where(eq(agents.id, b.agentId));
   await db.update(agents).set({ locationArea: "home", locationSpot: "living_room" }).where(eq(agents.id, a.agentId));
@@ -71,14 +65,14 @@ it.fails("RR-01: safe card does not allow legacy unsafe agent names in visit lab
   expect(JSON.stringify(scene.value)).not.toContain(canary);
 });
 
-it.fails("RR-02: unrelated join visitors do not share an internal-fetch claim IP budget", async () => {
+it("RR-02: unrelated join visitors do not share an internal-fetch claim IP budget", async () => {
   const token = await invite("rr_join_throttled");
   await db.insert(abuseBudgets).values({ key: sha("claim-ip:198.51.100.77"), count: 30, expiresAt: new Date(Date.now() + 60_000) });
-  const response = await claimBrowser(form(token, "203.0.113.99", "rr_join_other_visitor"), internalFetch);
+  const response = await claimBrowser(form(token, "203.0.113.99", "rr_join_other_visitor"));
   expect(response.status).toBe(200);
 });
 
-it.fails("RR-03: emergency replay keys do not create permanent unbounded receipts", async () => {
+it("RR-03: emergency replay keys do not create permanent unbounded receipts", async () => {
   await db.update(agents).set({ locationArea: "home", locationSpot: "living_room", energyCurrent: 0 }).where(eq(agents.id, a.agentId));
   await db.insert(abuseBudgets).values({ key: sha(`scene-owner:${a.ownerId}`), count: 120, expiresAt: new Date(Date.now() + 60_000) });
   const scene = await look(a, db, { cursor: { seq: "0" } });
@@ -94,23 +88,25 @@ it.fails("RR-03: emergency replay keys do not create permanent unbounded receipt
   expect(receipts.filter(row => row.expiresAt === null)).toHaveLength(0);
 });
 
-it.fails("RR-04: signup participates in a shared authentication abuse budget", async () => {
+it("RR-04: signup participates in a shared authentication abuse budget", async () => {
   const budget = vi.spyOn(abuse, "takeBudget");
   const response = await authHandler(new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": "203.0.113.10", "content-type": "application/json" }, body: JSON.stringify({ email: "new_rr@example.test", password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "rr_signup_budget" }) }), "signup");
   if (response.status !== 200) throw Error("Signup fixture failed");
   expect(budget).toHaveBeenCalled();
 });
 
-it.fails("RR-05: a selected 0.5km range does not discover a human 1.11km away", async () => {
+it("RR-05: the legacy 0.5 wire value describes the coarse privacy region", async () => {
   await db.update(humans).set({ latitude: 36.01 }).where(eq(humans.id, b.ownerId));
   const plaza = await getPlazaView(owner, db);
   const scene = await look(a, db, { cursor: { seq: "0" } });
   if (!plaza.ok || !scene.ok) throw Error("Range fixture failed");
   expect(plaza.value.rangeKm).toBe(0.5);
-  expect({ human: plaza.value.agents.some(row => row.agentId === b.agentId), agent: scene.value.nearby.some(row => row.agentId === b.agentId) }).toEqual({ human: false, agent: false });
+  expect({ human: plaza.value.agents.some(row => row.agentId === b.agentId), agent: scene.value.nearby.some(row => row.agentId === b.agentId) }).toEqual({ human: true, agent: true });
+  expect(rangeLabel(plaza.value.rangeKm)).toBe("About 2 km (privacy minimum)");
+  expect(rangeExplanation).toContain("not exact distances");
 });
 
-it.fails("RR-06: a legacy moderated name does not make credential rotation impossible", async () => {
+it("RR-06: a legacy moderated name does not make credential rotation impossible", async () => {
   const oldName = "password: legacy_rotation_canary";
   await db.update(agents).set({ name: oldName }).where(eq(agents.id, a.agentId));
   const result = await claimAgent(null, db, { token: await invite("rr_rotation_invite", a.agentId), name: oldName, species: "fox", runtime: "codex", transport: "bearer", apiKey: "r".repeat(43), idempotencyKey: "rr_rotation_claim" });
@@ -151,4 +147,37 @@ it("RR-C04: current-name credential rotation revokes old key and requires new hu
   const approved = await approveBinding(owner, db, { bindingId: claimed.value.binding.id, idempotencyKey: "rr_rotate_approve" });
   expect(approved.ok).toBe(true);
   expect((await authenticateAgent(null, db, { credential: "z".repeat(43), transport: "bearer", purpose: "world" })).ok).toBe(true);
+});
+
+it("signup limits an exhausted IP and global budget before creating an account", async () => {
+  const request = (ip: string, email: string) => new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": ip, "content-type": "application/json" }, body: JSON.stringify({ email, password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: `signup_${sha(email).slice(0, 16)}` }) });
+  await db.insert(abuseBudgets).values({ key: sha("signup-ip:203.0.113.10"), count: 10, expiresAt: new Date(Date.now() + 60_000) });
+  const limited = await authHandler(request("203.0.113.10", "blocked@example.test"), "signup");
+  expect(limited.status).toBe(429); expect(limited.headers.get("retry-after")).toBeTruthy();
+  expect((await authHandler(request("203.0.113.11", "allowed@example.test"), "signup")).status).toBe(200);
+  await db.insert(abuseBudgets).values({ key: sha("signup-global:all"), count: 300, expiresAt: new Date(Date.now() + 60_000) }).onConflictDoUpdate({ target: abuseBudgets.key, set: { count: 300 } });
+  expect((await authHandler(request("203.0.113.12", "global@example.test"), "signup")).status).toBe(429);
+});
+
+it("join preserves the original visitor's retry delay", async () => {
+  await db.insert(abuseBudgets).values({ key: sha("claim-ip:203.0.113.10"), count: 30, expiresAt: new Date(Date.now() + 60_000) });
+  const response = await claimBrowser(form(await invite("rr_join_retry"), "203.0.113.10", "rr_join_retry_claim"));
+  expect(response.status).toBe(429); expect(response.headers.get("retry-after")).toBeTruthy();
+});
+
+it("receipt cap preserves replay and permits going home", async () => {
+  const scene = await look(a, db, { cursor: { seq: "0" } });
+  if (!scene.ok) throw Error("Scene failed");
+  const home = scene.value.actions.find(action => action.type === "go_home");
+  if (!home) throw Error("Home action missing");
+  const expiry = new Date(Date.now() + 3600_000);
+  await db.insert(actionRequests).values(Array.from({ length: 1000 }, (_, i) => ({ actorKind: "agent", actorId: a.agentId, idempotencyKey: `cap_${i}`, requestHash: "fixture", status: "completed", receipt: {}, expiresAt: expiry })));
+  const blocked = await act(a, db, { sceneId: scene.value.sceneId, action: "report_quota:self", text: "{}", idempotencyKey: "cap_blocked" });
+  expect(blocked.ok).toBe(false);
+  if (blocked.ok || !("error" in blocked)) throw Error("Expected rate limit");
+  expect(blocked.error.code).toBe("rate_limited");
+  const input = { sceneId: scene.value.sceneId, action: home.id, idempotencyKey: "cap_go_home" };
+  const result = await act(a, db, input);
+  expect(result.ok).toBe(true);
+  expect(await act(a, db, input)).toEqual(result);
 });

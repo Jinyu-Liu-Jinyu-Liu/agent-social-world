@@ -1,3 +1,4 @@
+import { safeDisplayName } from "./display-name";
 import { randomUUID } from "node:crypto";
 import { and, eq, or } from "drizzle-orm";
 import { IntroProposalSchema, PublicCardSchema, SpeciesSchema, snapshotHash, apiError, type LegalAction, type ActionResult } from "../../contracts";
@@ -34,7 +35,7 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
     if ((relation?.stars ?? 0) < 2 || !await canVisit(db, row.id, targetId)) continue;
     const [target] = await db.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, targetId), eq(publicCards.status, "approved")));
-    if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${target.name}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
+    if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${safeDisplayName(target.name, target.handle)}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
   }
   return result;
 }

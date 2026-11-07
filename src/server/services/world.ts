@@ -172,10 +172,13 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
+  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
+  const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
+  const limited = ownerDelay || agentDelay;
   const current = await currentActivity(principal, db);
-  if (fresh.locationArea === "plaza") await bootstrapLegacyOutings(db, await db.select().from(agents).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"))));
-  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
-  const context = await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
+  if (!limited && fresh.locationArea === "plaza") await bootstrapLegacyOutings(db, await db.select().from(agents).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"))));
+  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = limited ? [] : await nearbyAgents(db, fresh);
+  const context = limited ? emptyContext : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
   const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
@@ -185,8 +188,6 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   // Reuse an unexpired identical offer set, retaining its original deadline.
   const [previous] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, now), sql`${sceneOffers.offers} = ${JSON.stringify(storedOffers)}::jsonb`)).limit(1);
   // Bound full reads per owner and credential; preserve a reusable emergency scene under pressure.
-  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
-  const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
   if (previous && !ownerDelay && !agentDelay) return { ok: true, value: { ...scene.data, sceneId: previous.sceneId, expiresAt: previous.expiresAt.toISOString() } };
   if (ownerDelay || agentDelay) {
     const safeId = `scn_${createHash("sha256").update(row.id).digest("hex")}`;
@@ -221,7 +222,18 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const row = await lockEnergy(tx, principal.agentId);
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] } };
     await expireHomeVisits(tx);
-    const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+    // Serialize per-agent receipt admission with the agent row lock above.
+    const [existingReceipt] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    if (existingReceipt) {
+      if (existingReceipt.requestHash !== requestHash || existingReceipt.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), energyCharged: 0 as const, createdEventIds: [] } };
+      return { kind: "result" as const, value: existingReceipt.receipt as ActionResult };
+    }
+    const now = new Date();
+    await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), lt(actionRequests.expiresAt, now)));
+    const [receiptCount] = await tx.select({ count: sql<number>`count(*)::int` }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), gt(actionRequests.expiresAt, now)));
+    // Safety exits remain available; their state transitions make their offers disappear.
+    if (receiptCount.count >= 1000 && !["go_home", "cancel"].includes(preOffer?.type ?? "")) return { kind: "result" as const, value: { ok: false as const, error: apiError("rate_limited", 60_000), energyCharged: 0 as const, createdEventIds: [] } };
+    const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending", expiresAt: new Date(now.getTime() + 24 * 60 * 60_000) }).onConflictDoNothing().returning();
     if (!inserted) {
       const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), energyCharged: 0 as const, createdEventIds: [] } };
@@ -407,7 +419,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       }
       await tx.delete(quotaReports).where(eq(quotaReports.agentId, row.id));
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report });
-      // Quota reports are retryable for 24 hours; other action receipts are retained.
+      // Action receipts retain a 24-hour retry window.
       await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), lt(actionRequests.expiresAt, new Date())));
       await tx.update(actionRequests).set({ expiresAt: new Date(Date.now() + 24 * 60 * 60_000) }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       if (report.status === "insufficient" && current && !["completed", "cancelled", "expired"].includes(current.view.phase)) await terminateActivity(tx as unknown as Db, current.view.id, "quota_exhausted_reported");

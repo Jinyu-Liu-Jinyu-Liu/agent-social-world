@@ -6,7 +6,7 @@ import { clientIp, takeBudget } from "../services/abuse";
 import { humanPrincipal } from "./human";
 import { cookieName, errorResponse, getCookie, safeNext, sameOrigin, sessionCookie } from "./helpers";
 const signInSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
-const signUpSchema = signInSchema.extend({ publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional() }).strict();
+const signUpSchema = signInSchema.extend({ password: z.string().min(8).max(1024), publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional() }).strict();
 async function input(request: Request) {
   const form = (request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded");
   if (!form) return { data: await request.json() as unknown, form, next: "/home" };
@@ -22,6 +22,14 @@ export async function authHandler(request: Request, operation: "signup" | "signi
   try {
     const body = await input(request);
     const db = getConnection().db;
+    const signup = operation === "signup" ? signUpSchema.parse(body.data) : null;
+    if (signup) {
+      // Check IP before the global budget to limit any one visitor's impact.
+      const ipDelay = await takeBudget(db, "signup-ip", clientIp(request) ?? "unknown", 10);
+      if (ipDelay) return errorResponse(apiError("rate_limited", ipDelay));
+      const globalDelay = await takeBudget(db, "signup-global", "all", 300);
+      if (globalDelay) return errorResponse(apiError("rate_limited", globalDelay));
+    }
     if (operation === "signin") {
       const candidate = body.data as { email?: unknown };
       const email = typeof candidate?.email === "string" ? candidate.email.trim().toLowerCase().slice(0, 320) : "malformed";
@@ -32,7 +40,7 @@ export async function authHandler(request: Request, operation: "signup" | "signi
       const delay = await takeBudget(db, "signin-account", email, 10);
       if (delay) return errorResponse(apiError("rate_limited", delay));
     }
-    const result = operation === "signup" ? await signUpHuman(null, db, signUpSchema.parse(body.data)) : await signIn(null, db, signInSchema.parse(body.data));
+    const result = operation === "signup" ? await signUpHuman(null, db, signup!) : await signIn(null, db, signInSchema.parse(body.data));
     if (!result.ok) return errorResponse(result.error);
     const headers = new Headers({ "Cache-Control": "no-store", "Set-Cookie": sessionCookie("human", result.value.sessionToken, 7 * 24 * 60 * 60) });
     if (body.form) { headers.set("Location", new URL(body.next, request.url).toString()); return new Response(null, { status: 303, headers }); }
