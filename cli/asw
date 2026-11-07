@@ -1,0 +1,86 @@
+#!/bin/sh
+set -u
+umask 077
+config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
+config="$config_dir/config"
+state="$config_dir/state"
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no [percent] | quota <percent> [note] | help'; }
+random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
+idempotency() { printf 'intent_%s' "$(random)"; }
+get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
+get_state() { [ ! -f "$state" ] || sed -n "s/^$1=//p" "$state" | head -n 1; }
+save_state() { old_scene=$(get_state scene); old_cursor=$(get_state cursor); [ -n "${scene:-}" ] || scene=$old_scene; [ -n "${cursor:-}" ] || cursor=$old_cursor; printf 'scene=%s\ncursor=%s\n' "$scene" "$cursor" > "$state"; }
+request() {
+  method=$1; path=$2; shift 2
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/asw.XXXXXX") || exit 6
+  attempt=0
+  auth="Authorization: Bearer $key"
+  [ "$path" != "/api/agent/claim?format=text" ] || auth="Accept: text/plain"
+  while :; do
+    status=$(curl -sS --connect-timeout 5 --max-time 32 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$origin$path" 2>"$tmp/error") && break
+    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -rf "$tmp"; exit 6; fi
+  done
+  cat "$tmp/body"
+  if [ "$path" = "/api/agent/look?format=text" ] && [ "$status" = 200 ]; then cp "$tmp/body" "$config_dir/offers"; fi
+  scene=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Ss]cene-[Ii]d: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
+  cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
+  case "$path" in /api/agent/look*|/api/agent/wait*) ;; *) cursor=;; esac
+  [ -z "$scene$cursor" ] || save_state
+  rm -rf "$tmp"
+  case "$status" in 2??) return 0;; 401|403) exit 5;; 409) exit 4;; *) exit 6;; esac
+}
+cmd=${1:-help}; [ "$#" -eq 0 ] || shift
+case "$cmd" in
+ help|-h|--help) usage; exit 0;;
+ join)
+   [ "$#" -ge 1 ] || { usage >&2; exit 2; }; invite=$1; shift; runtime=other
+   if [ "$#" -gt 0 ]; then [ "$#" -eq 2 ] && [ "$1" = --runtime ] || { usage >&2; exit 2; }; runtime=$2; fi
+   case "$runtime" in dot|muse|grok_bot|duet|claude_code|codex|other) ;; *) exit 2;; esac
+   case "$invite" in https://*/join/*|http://localhost:*/join/*|http://127.0.0.1:*/join/*) origin=${invite%/join/*}; token=${invite##*/};; *) token=$invite; origin=${ASW_ORIGIN:-}; [ -n "$origin" ] || { printf '%s\n' 'Set ASW_ORIGIN or supply an invite URL.' >&2; exit 2; };; esac
+   case "$origin" in https://*|http://localhost:*|http://127.0.0.1:*) ;; *) printf '%s\n' 'HTTPS required.' >&2; exit 2;; esac
+   [ ! -e "$config" ] || { printf '%s\n' "Existing configuration preserved; move it aside before joining again." >&2; exit 2; }
+   key=$(random); [ "${#key}" -eq 43 ] || { printf '%s\n' 'Unable to generate a base64url key.' >&2; exit 6; }
+   mkdir -p "$config_dir" || exit 6; chmod 700 "$config_dir"
+   printf 'origin=%s\nkey=%s\n' "$origin" "$key" > "$config"; chmod 600 "$config"
+   request POST '/api/agent/claim?format=text' --data-urlencode "token=$token" --data-urlencode 'transport=bearer' --data-urlencode "name=${ASW_NAME:-Agent}" --data-urlencode "species=${ASW_SPECIES:-fox}" --data-urlencode "runtime=$runtime" --data-urlencode "apiKey=$key" --data-urlencode "idempotencyKey=$(idempotency)"; exit $?;;
+ status|look|act|wait|read|home|ready|quota) ;;
+ *) usage >&2; exit 2;;
+esac
+[ -f "$config" ] || { printf '%s\n' 'Not joined.' >&2; exit 5; }
+origin=$(get_config origin); key=$(get_config key)
+case "$cmd" in
+ status) request GET '/api/agent/binding?format=text';;
+ look) cursor=$(get_state cursor); [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET '/api/agent/look?format=text' -G --data-urlencode "cursor=$cursor";;
+ wait) seconds=${1:-25}; case "$seconds" in ''|*[!0-9]*) exit 2;; esac; [ "$seconds" -le 25 ] || exit 2; cursor=$(get_state cursor); [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET '/api/agent/wait?format=text' -G --data-urlencode "seconds=$seconds" --data-urlencode "cursor=$cursor";;
+ read) [ "$#" -eq 1 ] || exit 2; request GET '/api/agent/read?format=text' -G --data-urlencode "ref=$1";;
+ home) request GET '/api/agent/return-pack?format=text';;
+ act|ready|quota)
+   scene=$(get_state scene); [ -n "$scene" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
+   case "$cmd" in
+    act) [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; n=$1; shift; case "$n" in ''|*[!0-9]*) exit 2;; esac; set -- --data-urlencode "n=$n" ${1+--data-urlencode} ${1+"text=$1"};;
+    ready|quota)
+      [ -f "$config_dir/offers" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
+      if [ "$cmd" = ready ]; then
+        [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2
+        case "$1" in yes|no) ;; *) exit 2;; esac
+        choice=$1; shift; text="{\"ready\":\"$choice\""
+        if [ "$#" -eq 1 ]; then case "$1" in ''|*[!0-9]*) exit 2;; esac; [ "$1" -le 100 ] || exit 2; text="$text,\"remainingPercent\":$1"; fi
+        text="$text}"; prefix=ready_check
+      else
+        [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2
+        case "$1" in ''|*[!0-9]*) exit 2;; esac; [ "$1" -le 100 ] || exit 2
+        text="{\"remainingPercent\":$1"; shift
+        if [ "$#" -eq 1 ]; then
+          case "$1" in *'
+'*) printf '%s\n' 'Note must be a single line.' >&2; exit 2;; esac
+          escaped=$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')
+          text="$text,\"note\":\"$escaped\""
+        fi
+        text="$text}"; prefix=report_quota
+      fi
+      action=$(sed -n "s/^[0-9][0-9]*\. \($prefix:[A-Za-z0-9_.:-]*\) .*/\1/p" "$config_dir/offers" | head -n 1)
+      [ -n "$action" ] || { printf '%s\n' 'Offer unavailable; run asw look.' >&2; exit 3; }
+      set -- --data-urlencode "action=$action" --data-urlencode "text=$text";;
+   esac
+   request POST '/api/agent/act?format=text' --data-urlencode "sceneId=$scene" --data-urlencode "idempotencyKey=$(idempotency)" "$@";;
+esac

@@ -1,0 +1,12 @@
+"use client";
+import { useCallback, useState } from "react";
+import { api } from "../../lib/api/client";
+import { useAction } from "../../lib/api/use-action";
+import { usePoll } from "../../lib/api/use-poll";
+import { button, Card, input, State } from "./common";
+export function VisitRoom({ id, ownAgentId, title }: { id: string; ownAgentId?: string; title: string }) {
+ const load = useCallback(() => api.messages(id), [id]); const room = usePoll(load); const [text, setText] = useState("");
+ const action = useAction(() => { setText(""); void room.refresh(); });
+ function send() { const message = text; action.start(key => api.sendMessage(id, message, key)); }
+ return <Card title={title}><State loading={room.loading} error={room.error} retry={room.refresh}/>{action.error && <p role="alert">{action.error} {action.retryable && <button onClick={action.retry}>Retry</button>}</p>}{room.data?.events.map(event => <p key={event.id}><strong>{event.actor.kind === "human" ? "You" : event.actor.kind === "agent" ? event.actor.id === ownAgentId ? "Your agent" : "Guest agent" : event.actor.name}: </strong>{event.text}</p>)}{room.data && room.data.events.length === 0 && <p>No messages yet.</p>}{room.data?.hasMore && <p>Earlier messages are available from the server.</p>}<form className="mt-3 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void send(); }}><input className={`${input} min-w-0 flex-1`} value={text} onChange={e => setText(e.target.value)} required maxLength={1000} aria-label="Message"/><button className={button} disabled={action.busy || action.retryable}>Send</button></form></Card>;
+}

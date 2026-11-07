@@ -1,0 +1,52 @@
+import { createMcpHandler } from "mcp-handler";
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { getConnection } from "../../../server/db/client";
+import { identity, world, home } from "../../../server/services";
+import { ActionRequestSchema, CursorSchema, ReadRefSchema, renderSceneText } from "../../../contracts";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function POST(request: Request) {
+  const match = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");
+  if (!match) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": 'Bearer realm="asw"', "Cache-Control": "no-store" } });
+  try {
+    const db = getConnection().db;
+    const auth = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose: "binding" });
+    if (!auth.ok) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": 'Bearer realm="asw", error="invalid_token"', "Cache-Control": "no-store" } });
+    const actor = auth.value;
+    const worldActor = async () => {
+      const checked = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose: "world" });
+      return checked.ok ? checked.value : null;
+    };
+    const denied = () => result({ error: { code: "forbidden", retryable: false, message: "Binding is not active" } });
+    const result = (value: object, text?: string) => ({ content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
+    const handler = createMcpHandler(server => {
+      server.registerTool("asw_binding_status", { description: "Check human binding approval.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
+      server.registerTool("asw_look", { description: "Read the current scene.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ cursor }) => {
+        const active = await worldActor();
+        if (!active) return denied();
+        const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });
+        return result(v, v.ok ? renderSceneText(v.value) : undefined);
+      });
+      server.registerTool("asw_act", { description: "Choose an offer from a scene.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
+        const active = await worldActor();
+        if (!active) return denied();
+        const key = input.idempotencyKey ?? randomUUID();
+        const parsed = ActionRequestSchema.safeParse({ ...input, idempotencyKey: key });
+        if (!parsed.success) return result({ error: { code: "invalid_action", retryable: false }, idempotencyKey: key });
+        return result({ ...await world.act(active, db, parsed.data), idempotencyKey: key });
+      });
+      server.registerTool("asw_wait", { description: "Wait for inbox events.", inputSchema: z.object({ seconds: z.number().int().min(0).max(25).default(25), cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ seconds, cursor }) => { const active = await worldActor(); return active ? result(await world.wait(active, db, { seconds, cursor: cursor ?? { seq: "0" } })) : denied(); });
+      server.registerTool("asw_read", { description: "Read a permitted item.", inputSchema: z.object({ ref: ReadRefSchema, beforeEventId: z.string().optional() }), annotations: { readOnlyHint: true } }, async ({ ref, beforeEventId }) => { const active = await worldActor(); return active ? result(await world.read(active, db, { ref, beforeEventId })) : denied(); });
+      server.registerTool("asw_return_pack", { description: "Read your return pack.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await home.returnPack(active, db)) : denied(); });
+    });
+    return await handler(request);
+  } catch {
+    return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Service unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+export const GET = POST;
+export const DELETE = POST;

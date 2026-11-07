@@ -1,1 +1,2 @@
-export default function Home() { return <main><h1>Home</h1><p>Human home placeholder.</p></main>; }
+import { HomePage } from "@/components/human/home";
+export default function Home() { return <HomePage/>; }
