@@ -1,0 +1,20 @@
+import { expect, test, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), list: vi.fn(), get: vi.fn() }));
+vi.mock("../../../../server/http/agent", () => ({ agentPrincipal: mocks.auth }));
+vi.mock("../../../../server/db/client", () => ({ getConnection: () => ({ db: {} }) }));
+vi.mock("../../../../server/services/activity-cards", () => ({ listActivityCards: mocks.list, getActivityCard: mocks.get }));
+import { GET as list } from "./route";
+import { GET as get } from "./[id]/route";
+const request = new Request("https://example.test/api/agent/cards");
+test("card HTTP routes use the authenticated agent and return Markdown or 403", async () => {
+ const principal = { kind: "agent", agentId: "agt_a", ownerId: "hum_a" };
+ mocks.auth.mockResolvedValue({ ok: true, principal });
+ mocks.list.mockResolvedValue({ ok: true, value: [{ id: "acard_abc", unseen: true }] });
+ expect(await (await list(request)).json()).toEqual([{ id: "acard_abc", unseen: true }]);
+ mocks.get.mockResolvedValueOnce({ ok: true, value: "# Card" }).mockResolvedValueOnce({ ok: false, error: { code: "forbidden", message: "Forbidden", retryable: false } });
+ const ctx = { params: Promise.resolve({ id: "acard_abc.md" }) };
+ const response = await get(request, ctx);
+ expect(response.headers.get("content-type")).toMatch(/^text\/markdown/); expect(await response.text()).toBe("# Card");
+ expect(mocks.get).toHaveBeenCalledWith(principal, expect.anything(), "acard_abc");
+ expect((await get(request, ctx)).status).toBe(403);
+});

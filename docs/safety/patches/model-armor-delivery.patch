@@ -1,0 +1,1821 @@
+diff --git a/.env.example b/.env.example
+index bd31aa7..a84d814 100644
+--- a/.env.example
++++ b/.env.example
+@@ -1,3 +1,15 @@
+ DATABASE_URL=
+ APP_BASE_URL=
+ AUTH_SECRET=
++
++# Model Armor: required for outward authored text; never use NEXT_PUBLIC_ names.
++MODEL_ARMOR_PROJECT=
++MODEL_ARMOR_REGION=
++MODEL_ARMOR_TEMPLATE=
++MODEL_ARMOR_POLICY_VERSION=
++MODEL_ARMOR_TIMEOUT_MS=5000
++# Vercel OIDC -> Google Workload Identity Federation (no service account key).
++MODEL_ARMOR_WIF_PROJECT_NUMBER=
++MODEL_ARMOR_WIF_POOL=
++MODEL_ARMOR_WIF_PROVIDER=
++MODEL_ARMOR_SERVICE_ACCOUNT=
+diff --git a/package.json b/package.json
+index 810087b..9ed6c40 100644
+--- a/package.json
++++ b/package.json
+@@ -6,6 +6,7 @@
+     "@electric-sql/pglite": "0.5.15",
+     "@modelcontextprotocol/server": "2.4.0",
+     "@neondatabase/serverless": "1.2.0",
++    "@vercel/oidc": "4.0.7",
+     "drizzle-orm": "0.45.4",
+     "mcp-handler": "2.3.1",
+     "next": "16.4.5",
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 385e891..03bb26a 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -17,15 +17,18 @@ importers:
+       '@neondatabase/serverless':
+         specifier: 1.2.0
+         version: 1.2.0
++      '@vercel/oidc':
++        specifier: 4.0.7
++        version: 4.0.7
+       drizzle-orm:
+         specifier: 0.45.4
+         version: 0.45.4(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.2.0)
+       mcp-handler:
+         specifier: 2.3.1
+-        version: 2.3.1(@modelcontextprotocol/server@2.4.0)(next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
++        version: 2.3.1(@modelcontextprotocol/server@2.4.0)(next@16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+       next:
+         specifier: 16.4.5
+-        version: 16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
++        version: 16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+       react:
+         specifier: 19.3.1
+         version: 19.3.1
+@@ -59,13 +62,13 @@ importers:
+         version: 0.31.11
+       eslint:
+         specifier: 9.39.5
+-        version: 9.39.5(jiti@2.7.0)
++        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       eslint-config-next:
+         specifier: 16.4.5
+-        version: 16.4.5(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
++        version: 16.4.5(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+       jsdom:
+         specifier: 26.1.0
+-        version: 26.1.0
++        version: 26.1.0(supports-color@7.2.0)
+       minimatch:
+         specifier: 11.0.5
+         version: 11.0.5
+@@ -83,7 +86,7 @@ importers:
+         version: 6.0.3
+       vitest:
+         specifier: 5.1.0
+-        version: 5.1.0(@types/node@24.19.2)(jsdom@26.1.0)(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
++        version: 5.1.0(@types/node@24.19.2)(jsdom@26.1.0(supports-color@7.2.0))(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+ 
+ packages:
+ 
+@@ -1411,6 +1414,17 @@ packages:
+     cpu: [x64]
+     os: [win32]
+ 
++  '@vercel/cli-config@0.3.7':
++    resolution: {integrity: sha512-bHFJcUF2sUsB/6XfS+BWAYjD7DIt1xyhz6oOAvGEBua0S4P+pKQ04O6vZ3jLw1HMX1ZNKP9lyGpoiqgToqI7GQ==}
++
++  '@vercel/cli-exec@1.0.1':
++    resolution: {integrity: sha512-g9XerViJ/paZujufXYcu5XYI2vU2rtB4sgdpjUHde5RnOkdmpu0ngH46LCFGHoPXO/C+qDPSczIHIRN+8Q2YKQ==}
++    engines: {node: '>= 18'}
++
++  '@vercel/oidc@4.0.7':
++    resolution: {integrity: sha512-ZiplzlXLWdKPj36yp23LBwaKWt4hR+kNULULeMVwtrx+iDpxnMk1nFKiHEtUWRjGpnqi/rDGwtnE/Xkfl9xXvQ==}
++    engines: {node: '>= 20'}
++
+   '@vitest/mocker@5.1.0':
+     resolution: {integrity: sha512-5umB9/jlWcqVS6fsrFmv5Gdnpu6wAUio/lEOwAmvB7v+lFo/IW2B9FhAD0p19GCULTgMzLCdUmuCDCnAzWgppQ==}
+     peerDependencies:
+@@ -1980,6 +1994,10 @@ packages:
+     resolution: {integrity: sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==}
+     engines: {node: '>=0.10.0'}
+ 
++  execa@5.1.1:
++    resolution: {integrity: sha512-8uSpZZocAZRBAPIEINJj3Lo9HyGitllczc27Eh5YYojjMFMn8yHMDMaUHE2Jqfq05D/wucwI4JGURyXt1vchyg==}
++    engines: {node: '>=10'}
++
+   expect-type@1.4.0:
+     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
+     engines: {node: '>=12.0.0'}
+@@ -2063,6 +2081,10 @@ packages:
+     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
+     engines: {node: '>= 0.4'}
+ 
++  get-stream@6.0.1:
++    resolution: {integrity: sha512-ts6Wi+2j3jQjqi70w5AlN8DFnkSwC+MqmxEzdEALB2qXZYV3X/b1CTfgPLGJNMeAWxdPfU8FO1ms3NUfaHCPYg==}
++    engines: {node: '>=10'}
++
+   get-symbol-description@1.1.0:
+     resolution: {integrity: sha512-w9UMqWwJxHNOvoNzSJ2oPF5wvYcvP7jUvYzhp67yEhTi17ZDBBC1z9pTdGuzjD+EFIqLSYRweZjqfiPzQ06Ebg==}
+     engines: {node: '>= 0.4'}
+@@ -2142,6 +2164,10 @@ packages:
+     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
+     engines: {node: '>= 14'}
+ 
++  human-signals@2.1.0:
++    resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
++    engines: {node: '>=10.17.0'}
++
+   iconv-lite@0.6.3:
+     resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
+     engines: {node: '>=0.10.0'}
+@@ -2252,6 +2278,10 @@ packages:
+     resolution: {integrity: sha512-ISWac8drv4ZGfwKl5slpHG9OwPNty4jOWPRIhBpxOoD+hqITiwuipOQ2bNthAzwA3B4fIjO4Nln74N0S9byq8A==}
+     engines: {node: '>= 0.4'}
+ 
++  is-stream@2.0.1:
++    resolution: {integrity: sha512-hFoiJiTl63nn+kstHGBtewWSKnQLpyb155KHheA1l39uvtO9nWIop1p3udqPcUd/xbF1VLMO4n7OI6p7RbngDg==}
++    engines: {node: '>=8'}
++
+   is-string@1.1.1:
+     resolution: {integrity: sha512-BtEeSsoaQjlSPBemMQIrY1MY0uM6vnS1g5fmufYOtnxLGUZM2178PKbhsk7Ffv58IX+ZtcvoGwccYsh0PglkAA==}
+     engines: {node: '>= 0.4'}
+@@ -2290,6 +2320,9 @@ packages:
+     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
+     hasBin: true
+ 
++  jose@5.10.0:
++    resolution: {integrity: sha512-s+3Al/p9g32Iq+oqXxkW//7jk2Vig6FF1CFqzVXoTUXt2qz89YWbL+OwS17NFYEvxC35n0FKeGO2LGYSxeM2Gg==}
++
+   js-tokens@4.0.0:
+     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
+ 
+@@ -2460,6 +2493,9 @@ packages:
+       next:
+         optional: true
+ 
++  merge-stream@2.0.0:
++    resolution: {integrity: sha512-abv/qOcuPfk3URPfDzmZU1LKmuw8kT+0nIHvKrKgFrwifol/doWcdA4ZqsWQ8ENrFKkd67Mfpo/LovbIUsbt3w==}
++
+   merge2@1.4.1:
+     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
+     engines: {node: '>= 8'}
+@@ -2468,6 +2504,10 @@ packages:
+     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
+     engines: {node: '>=8.6'}
+ 
++  mimic-fn@2.1.0:
++    resolution: {integrity: sha512-OqbOk5oEQeAZ8WXWydlu9HJjz9WVdEIvamMCcXmuqUYjTknH/sqsWvhQ3vgwKFRR1HpjvNBKQ37nbJgYzGqGcg==}
++    engines: {node: '>=6'}
++
+   minimatch@10.2.6:
+     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
+     engines: {node: 18 || 20 || >=22}
+@@ -2527,6 +2567,10 @@ packages:
+     resolution: {integrity: sha512-6li2QanLsAXpIH2R6j77MzRyvOyrvdTqlKtO4CgBdHGNvN99ZZfyxszHc5o5+IZBWD5u6Hzwg83JoGXmqZNG9Q==}
+     engines: {node: '>=18'}
+ 
++  npm-run-path@4.0.1:
++    resolution: {integrity: sha512-S48WzZW777zhNIrn7gxOlISNAqi9ZC/uQFnRdbeIHhZhCA6UqpkOT8T1G7BvfdgP4Er8gF4sUbaS0i7QvIfCWw==}
++    engines: {node: '>=8'}
++
+   nwsapi@2.2.28:
+     resolution: {integrity: sha512-IlVB7OS7qrOsVYlpnFIkETjMwT9jwvmocJmmM+GZU/PAB3uGi9Ezd7vcWhWBUnSc0ya4ppmQITOyP1ez9gg8cg==}
+ 
+@@ -2566,10 +2610,18 @@ packages:
+     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
+     engines: {node: '>=12.20.0'}
+ 
++  onetime@5.1.2:
++    resolution: {integrity: sha512-kbpaSSGJTWdAY5KPVeMOKXSrPtr8C8C7wodJbcsd51jRnmD+GZu8Y0VoU6Dm5Z4vWr0Ig/1NKuWRKf7j5aaYSg==}
++    engines: {node: '>=6'}
++
+   optionator@0.9.4:
+     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
+     engines: {node: '>= 0.8.0'}
+ 
++  os-paths@4.4.0:
++    resolution: {integrity: sha512-wrAwOeXp1RRMFfQY8Sy7VaGVmPocaLwSFOYCGKSyo8qmJ+/yaafCl5BCA1IQZWqFSRBrKDYFeR9d/VyQzfH/jg==}
++    engines: {node: '>= 6.0'}
++
+   own-keys@1.0.2:
+     resolution: {integrity: sha512-19YVAg7T+WTrxggPukVq7DjTv6+PJ867TmhCvBsYwmbFCsZd344rq2Ld1p0wo8f8Qrrhgp82c6FJRqdXWtSEhg==}
+     engines: {node: '>= 0.4'}
+@@ -2777,6 +2829,9 @@ packages:
+     resolution: {integrity: sha512-6x6dK6zJdpTzF4sQeNYxwtvBzf6Eg4GtlesS94HOvTudUeyK2WXAaIfmDgsyslYrRBeFIlsi54AYsFGUuhmvrQ==}
+     engines: {node: '>= 0.4'}
+ 
++  signal-exit@3.0.7:
++    resolution: {integrity: sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ==}
++
+   source-map-js@1.2.2:
+     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
+     engines: {node: '>=0.10.0'}
+@@ -2825,6 +2880,10 @@ packages:
+     resolution: {integrity: sha512-vavAMRXOgBVNF6nyEEmL3DBK19iRpDcoIwW+swQ+CbGiu7lju6t+JklA1MHweoWtadgt4ISVUsXLyDq34ddcwA==}
+     engines: {node: '>=4'}
+ 
++  strip-final-newline@2.0.0:
++    resolution: {integrity: sha512-BrpvfNAE3dcvq7ll3xVumzjKjZQ5tI1sEUIKr3Uoks0XUl45St3FlatVqef9prk4jRDzhW6WZg+3bk93y6pLjA==}
++    engines: {node: '>=6'}
++
+   strip-json-comments@3.1.1:
+     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
+     engines: {node: '>=8'}
+@@ -3106,6 +3165,14 @@ packages:
+       utf-8-validate:
+         optional: true
+ 
++  xdg-app-paths@5.5.1:
++    resolution: {integrity: sha512-hI3flOB4PLZIy5prbtTpirobtPE2ZtZ52szO+2mM9Efp6ErM398La+C1lIpNWDfNoQk+6Lsi6nMcCwVB7pxeMQ==}
++    engines: {node: '>= 6.0'}
++
++  xdg-portable@7.3.0:
++    resolution: {integrity: sha512-sqMMuL1rc0FmMBOzCpd0yuy9trqF2yTTVe+E9ogwCSWQCdDEtQUwrZPT6AxqtsFGRNxycgncbP/xmOOSPw5ZUw==}
++    engines: {node: '>= 6.0'}
++
+   xml-name-validator@5.0.0:
+     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
+     engines: {node: '>=18'}
+@@ -3149,20 +3216,20 @@ snapshots:
+ 
+   '@babel/compat-data@7.29.7': {}
+ 
+-  '@babel/core@7.29.13':
++  '@babel/core@7.29.13(supports-color@7.2.0)':
+     dependencies:
+       '@babel/code-frame': 7.29.7
+       '@babel/generator': 7.29.13
+       '@babel/helper-compilation-targets': 7.29.13
+-      '@babel/helper-module-transforms': 7.29.13(@babel/core@7.29.13)
++      '@babel/helper-module-transforms': 7.29.13(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0)
+       '@babel/helpers': 7.29.13
+       '@babel/parser': 7.29.13
+       '@babel/template': 7.29.7
+-      '@babel/traverse': 7.29.13
++      '@babel/traverse': 7.29.13(supports-color@7.2.0)
+       '@babel/types': 7.29.11
+       '@jridgewell/remapping': 2.3.5
+       convert-source-map: 2.0.0
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+       gensync: 1.0.0-beta.2
+       json5: 2.2.3
+       semver: 6.3.2
+@@ -3187,19 +3254,19 @@ snapshots:
+ 
+   '@babel/helper-globals@7.29.7': {}
+ 
+-  '@babel/helper-module-imports@7.29.7':
++  '@babel/helper-module-imports@7.29.7(supports-color@7.2.0)':
+     dependencies:
+-      '@babel/traverse': 7.29.13
++      '@babel/traverse': 7.29.13(supports-color@7.2.0)
+       '@babel/types': 7.29.11
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  '@babel/helper-module-transforms@7.29.13(@babel/core@7.29.13)':
++  '@babel/helper-module-transforms@7.29.13(@babel/core@7.29.13(supports-color@7.2.0))(supports-color@7.2.0)':
+     dependencies:
+-      '@babel/core': 7.29.13
+-      '@babel/helper-module-imports': 7.29.7
++      '@babel/core': 7.29.13(supports-color@7.2.0)
++      '@babel/helper-module-imports': 7.29.7(supports-color@7.2.0)
+       '@babel/helper-validator-identifier': 7.29.7
+-      '@babel/traverse': 7.29.13
++      '@babel/traverse': 7.29.13(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - supports-color
+ 
+@@ -3226,7 +3293,7 @@ snapshots:
+       '@babel/parser': 7.29.13
+       '@babel/types': 7.29.11
+ 
+-  '@babel/traverse@7.29.13':
++  '@babel/traverse@7.29.13(supports-color@7.2.0)':
+     dependencies:
+       '@babel/code-frame': 7.29.7
+       '@babel/generator': 7.29.13
+@@ -3234,7 +3301,7 @@ snapshots:
+       '@babel/parser': 7.29.13
+       '@babel/template': 7.29.7
+       '@babel/types': 7.29.11
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - supports-color
+ 
+@@ -3504,22 +3571,22 @@ snapshots:
+   '@esbuild/win32-x64@0.28.2':
+     optional: true
+ 
+-  '@eslint-community/eslint-utils@4.10.1(eslint@9.39.5(jiti@2.7.0))':
++  '@eslint-community/eslint-utils@4.10.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))':
+     dependencies:
+-      eslint: 9.39.5(jiti@2.7.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       eslint-visitor-keys: 3.4.3
+ 
+-  '@eslint-community/eslint-utils@4.9.1(eslint@9.39.5(jiti@2.7.0))':
++  '@eslint-community/eslint-utils@4.9.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))':
+     dependencies:
+-      eslint: 9.39.5(jiti@2.7.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       eslint-visitor-keys: 3.4.3
+ 
+   '@eslint-community/regexpp@4.12.2': {}
+ 
+-  '@eslint/config-array@0.21.2':
++  '@eslint/config-array@0.21.2(supports-color@7.2.0)':
+     dependencies:
+       '@eslint/object-schema': 2.1.7
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+       minimatch: 3.1.5
+     transitivePeerDependencies:
+       - supports-color
+@@ -3532,10 +3599,10 @@ snapshots:
+     dependencies:
+       '@types/json-schema': 7.0.15
+ 
+-  '@eslint/eslintrc@3.3.7':
++  '@eslint/eslintrc@3.3.7(supports-color@7.2.0)':
+     dependencies:
+       ajv: 6.15.0
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+       espree: 10.4.0
+       globals: 14.0.0
+       ignore: 5.3.2
+@@ -3712,9 +3779,9 @@ snapshots:
+ 
+   '@next/env@16.4.5': {}
+ 
+-  '@next/eslint-plugin-next@16.4.5(eslint@9.39.5(jiti@2.7.0))':
++  '@next/eslint-plugin-next@16.4.5(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))':
+     dependencies:
+-      '@eslint-community/eslint-utils': 4.9.1(eslint@9.39.5(jiti@2.7.0))
++      '@eslint-community/eslint-utils': 4.9.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
+       fast-glob: 3.3.1
+     transitivePeerDependencies:
+       - eslint
+@@ -3933,15 +4000,15 @@ snapshots:
+     dependencies:
+       csstype: 3.2.3
+ 
+-  '@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)':
++  '@typescript-eslint/eslint-plugin@8.72.1(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+     dependencies:
+       '@eslint-community/regexpp': 4.12.2
+-      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
++      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+       '@typescript-eslint/scope-manager': 8.72.1
+-      '@typescript-eslint/type-utils': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+-      '@typescript-eslint/utils': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
++      '@typescript-eslint/type-utils': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
++      '@typescript-eslint/utils': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+       '@typescript-eslint/visitor-keys': 8.72.1
+-      eslint: 9.39.5(jiti@2.7.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       ignore: 7.0.14
+       natural-compare: 1.4.0
+       ts-api-utils: 2.5.0(typescript@6.0.3)
+@@ -3949,23 +4016,23 @@ snapshots:
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  '@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)':
++  '@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+     dependencies:
+       '@typescript-eslint/scope-manager': 8.72.1
+       '@typescript-eslint/types': 8.72.1
+-      '@typescript-eslint/typescript-estree': 8.72.1(typescript@6.0.3)
++      '@typescript-eslint/typescript-estree': 8.72.1(supports-color@7.2.0)(typescript@6.0.3)
+       '@typescript-eslint/visitor-keys': 8.72.1
+-      debug: 4.4.3
+-      eslint: 9.39.5(jiti@2.7.0)
++      debug: 4.4.3(supports-color@7.2.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       typescript: 6.0.3
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  '@typescript-eslint/project-service@8.72.1(typescript@6.0.3)':
++  '@typescript-eslint/project-service@8.72.1(supports-color@7.2.0)(typescript@6.0.3)':
+     dependencies:
+       '@typescript-eslint/tsconfig-utils': 8.72.1(typescript@6.0.3)
+       '@typescript-eslint/types': 8.72.1
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+       typescript: 6.0.3
+     transitivePeerDependencies:
+       - supports-color
+@@ -3979,13 +4046,13 @@ snapshots:
+     dependencies:
+       typescript: 6.0.3
+ 
+-  '@typescript-eslint/type-utils@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)':
++  '@typescript-eslint/type-utils@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+     dependencies:
+       '@typescript-eslint/types': 8.72.1
+-      '@typescript-eslint/typescript-estree': 8.72.1(typescript@6.0.3)
+-      '@typescript-eslint/utils': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+-      debug: 4.4.3
+-      eslint: 9.39.5(jiti@2.7.0)
++      '@typescript-eslint/typescript-estree': 8.72.1(supports-color@7.2.0)(typescript@6.0.3)
++      '@typescript-eslint/utils': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
++      debug: 4.4.3(supports-color@7.2.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       ts-api-utils: 2.5.0(typescript@6.0.3)
+       typescript: 6.0.3
+     transitivePeerDependencies:
+@@ -3993,13 +4060,13 @@ snapshots:
+ 
+   '@typescript-eslint/types@8.72.1': {}
+ 
+-  '@typescript-eslint/typescript-estree@8.72.1(typescript@6.0.3)':
++  '@typescript-eslint/typescript-estree@8.72.1(supports-color@7.2.0)(typescript@6.0.3)':
+     dependencies:
+-      '@typescript-eslint/project-service': 8.72.1(typescript@6.0.3)
++      '@typescript-eslint/project-service': 8.72.1(supports-color@7.2.0)(typescript@6.0.3)
+       '@typescript-eslint/tsconfig-utils': 8.72.1(typescript@6.0.3)
+       '@typescript-eslint/types': 8.72.1
+       '@typescript-eslint/visitor-keys': 8.72.1
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+       minimatch: 10.2.6
+       semver: 7.8.6
+       tinyglobby: 0.2.17
+@@ -4008,13 +4075,13 @@ snapshots:
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  '@typescript-eslint/utils@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)':
++  '@typescript-eslint/utils@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
+     dependencies:
+-      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5(jiti@2.7.0))
++      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
+       '@typescript-eslint/scope-manager': 8.72.1
+       '@typescript-eslint/types': 8.72.1
+-      '@typescript-eslint/typescript-estree': 8.72.1(typescript@6.0.3)
+-      eslint: 9.39.5(jiti@2.7.0)
++      '@typescript-eslint/typescript-estree': 8.72.1(supports-color@7.2.0)(typescript@6.0.3)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       typescript: 6.0.3
+     transitivePeerDependencies:
+       - supports-color
+@@ -4087,6 +4154,21 @@ snapshots:
+   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
+     optional: true
+ 
++  '@vercel/cli-config@0.3.7':
++    dependencies:
++      xdg-app-paths: 5.5.1
++      zod: 4.6.7
++
++  '@vercel/cli-exec@1.0.1':
++    dependencies:
++      execa: 5.1.1
++
++  '@vercel/oidc@4.0.7':
++    dependencies:
++      '@vercel/cli-config': 0.3.7
++      '@vercel/cli-exec': 1.0.1
++      jose: 5.10.0
++
+   '@vitest/mocker@5.1.0(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))':
+     dependencies:
+       '@jridgewell/trace-mapping': 0.3.31
+@@ -4321,13 +4403,17 @@ snapshots:
+       es-errors: 1.3.0
+       is-data-view: 1.0.2
+ 
+-  debug@3.2.7:
++  debug@3.2.7(supports-color@7.2.0):
+     dependencies:
+       ms: 2.1.3
++    optionalDependencies:
++      supports-color: 7.2.0
+ 
+-  debug@4.4.3:
++  debug@4.4.3(supports-color@7.2.0):
+     dependencies:
+       ms: 2.1.3
++    optionalDependencies:
++      supports-color: 7.2.0
+ 
+   decimal.js@10.6.0: {}
+ 
+@@ -4584,18 +4670,18 @@ snapshots:
+ 
+   escape-string-regexp@4.0.0: {}
+ 
+-  eslint-config-next@16.4.5(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3):
++  eslint-config-next@16.4.5(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
+     dependencies:
+-      '@next/eslint-plugin-next': 16.4.5(eslint@9.39.5(jiti@2.7.0))
+-      eslint: 9.39.5(jiti@2.7.0)
+-      eslint-import-resolver-node: 0.3.10
+-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
+-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+-      eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
+-      eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
+-      eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0))
++      '@next/eslint-plugin-next': 16.4.5(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
++      eslint-import-resolver-node: 0.3.10(supports-color@7.2.0)
++      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
++      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
++      eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
++      eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
++      eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
+       globals: 16.4.0
+-      typescript-eslint: 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
++      typescript-eslint: 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+     optionalDependencies:
+       typescript: 6.0.3
+     transitivePeerDependencies:
+@@ -4604,52 +4690,52 @@ snapshots:
+       - eslint-plugin-import-x
+       - supports-color
+ 
+-  eslint-import-resolver-node@0.3.10:
++  eslint-import-resolver-node@0.3.10(supports-color@7.2.0):
+     dependencies:
+-      debug: 3.2.7
++      debug: 3.2.7(supports-color@7.2.0)
+       is-core-module: 2.18.0
+       resolve: 2.0.0-next.7
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0):
+     dependencies:
+       '@nolyfill/is-core-module': 1.0.39
+-      debug: 4.4.3
+-      eslint: 9.39.5(jiti@2.7.0)
++      debug: 4.4.3(supports-color@7.2.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       get-tsconfig: 4.14.3
+       is-bun-module: 2.0.0
+       stable-hash: 0.0.5
+       tinyglobby: 0.2.17
+       unrs-resolver: 1.13.0
+     optionalDependencies:
+-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-module-utils@2.14.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-import-resolver-node@0.3.10(supports-color@7.2.0))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0):
+     dependencies:
+-      debug: 3.2.7
++      debug: 3.2.7(supports-color@7.2.0)
+     optionalDependencies:
+-      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+-      eslint: 9.39.5(jiti@2.7.0)
+-      eslint-import-resolver-node: 0.3.10
+-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
++      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
++      eslint-import-resolver-node: 0.3.10(supports-color@7.2.0)
++      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0):
+     dependencies:
+       '@rtsao/scc': 1.1.0
+       array-includes: 3.2.0
+       array.prototype.findlastindex: 1.2.6
+       array.prototype.flat: 1.3.3
+       array.prototype.flatmap: 1.3.3
+-      debug: 3.2.7
++      debug: 3.2.7(supports-color@7.2.0)
+       doctrine: 2.1.0
+-      eslint: 9.39.5(jiti@2.7.0)
+-      eslint-import-resolver-node: 0.3.10
+-      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
++      eslint-import-resolver-node: 0.3.10(supports-color@7.2.0)
++      eslint-module-utils: 2.14.0(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint-import-resolver-node@0.3.10(supports-color@7.2.0))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)
+       hasown: 2.0.4
+       is-core-module: 2.18.0
+       is-glob: 4.0.3
+@@ -4661,13 +4747,13 @@ snapshots:
+       string.prototype.trimend: 1.0.10
+       tsconfig-paths: 3.15.0
+     optionalDependencies:
+-      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
++      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+     transitivePeerDependencies:
+       - eslint-import-resolver-typescript
+       - eslint-import-resolver-webpack
+       - supports-color
+ 
+-  eslint-plugin-jsx-a11y@6.10.2(eslint@9.39.5(jiti@2.7.0)):
++  eslint-plugin-jsx-a11y@6.10.2(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0)):
+     dependencies:
+       aria-query: 5.3.2
+       array-includes: 3.2.0
+@@ -4677,7 +4763,7 @@ snapshots:
+       axobject-query: 4.1.0
+       damerau-levenshtein: 1.0.8
+       emoji-regex: 9.2.2
+-      eslint: 9.39.5(jiti@2.7.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       hasown: 2.0.4
+       jsx-ast-utils: 3.3.5
+       language-tags: 1.0.9
+@@ -4686,18 +4772,18 @@ snapshots:
+       safe-regex-test: 1.1.0
+       string.prototype.includes: 2.0.1
+ 
+-  eslint-plugin-react-hooks@7.1.1(eslint@9.39.5(jiti@2.7.0)):
++  eslint-plugin-react-hooks@7.1.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0):
+     dependencies:
+-      '@babel/core': 7.29.13
++      '@babel/core': 7.29.13(supports-color@7.2.0)
+       '@babel/parser': 7.29.13
+-      eslint: 9.39.5(jiti@2.7.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       hermes-parser: 0.25.1
+       zod: 4.6.7
+       zod-validation-error: 4.0.2(zod@4.6.7)
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-plugin-react@7.37.5(eslint@9.39.5(jiti@2.7.0)):
++  eslint-plugin-react@7.37.5(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0)):
+     dependencies:
+       array-includes: 3.2.0
+       array.prototype.findlast: 1.2.5
+@@ -4705,7 +4791,7 @@ snapshots:
+       array.prototype.tosorted: 1.1.4
+       doctrine: 2.1.0
+       es-iterator-helpers: 1.4.0
+-      eslint: 9.39.5(jiti@2.7.0)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       estraverse: 5.3.0
+       hasown: 2.0.4
+       jsx-ast-utils: 3.3.5
+@@ -4730,14 +4816,14 @@ snapshots:
+ 
+   eslint-visitor-keys@5.0.1: {}
+ 
+-  eslint@9.39.5(jiti@2.7.0):
++  eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0):
+     dependencies:
+-      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5(jiti@2.7.0))
++      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))
+       '@eslint-community/regexpp': 4.12.2
+-      '@eslint/config-array': 0.21.2
++      '@eslint/config-array': 0.21.2(supports-color@7.2.0)
+       '@eslint/config-helpers': 0.4.2
+       '@eslint/core': 0.17.0
+-      '@eslint/eslintrc': 3.3.7
++      '@eslint/eslintrc': 3.3.7(supports-color@7.2.0)
+       '@eslint/js': 9.39.5
+       '@eslint/plugin-kit': 0.4.1
+       '@humanfs/node': 0.16.8
+@@ -4747,7 +4833,7 @@ snapshots:
+       ajv: 6.15.0
+       chalk: 4.1.2
+       cross-spawn: 7.0.6
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+       escape-string-regexp: 4.0.0
+       eslint-scope: 8.4.0
+       eslint-visitor-keys: 4.2.1
+@@ -4793,6 +4879,18 @@ snapshots:
+ 
+   esutils@2.0.3: {}
+ 
++  execa@5.1.1:
++    dependencies:
++      cross-spawn: 7.0.6
++      get-stream: 6.0.1
++      human-signals: 2.1.0
++      is-stream: 2.0.1
++      merge-stream: 2.0.0
++      npm-run-path: 4.0.1
++      onetime: 5.1.2
++      signal-exit: 3.0.7
++      strip-final-newline: 2.0.0
++
+   expect-type@1.4.0: {}
+ 
+   fast-deep-equal@3.1.3: {}
+@@ -4882,6 +4980,8 @@ snapshots:
+       dunder-proto: 1.0.1
+       es-object-atoms: 1.1.2
+ 
++  get-stream@6.0.1: {}
++
+   get-symbol-description@1.1.0:
+     dependencies:
+       call-bound: 1.0.4
+@@ -4945,20 +5045,22 @@ snapshots:
+     dependencies:
+       whatwg-encoding: 3.1.1
+ 
+-  http-proxy-agent@7.0.2:
++  http-proxy-agent@7.0.2(supports-color@7.2.0):
+     dependencies:
+       agent-base: 7.1.4
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  https-proxy-agent@7.0.6:
++  https-proxy-agent@7.0.6(supports-color@7.2.0):
+     dependencies:
+       agent-base: 7.1.4
+-      debug: 4.4.3
++      debug: 4.4.3(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - supports-color
+ 
++  human-signals@2.1.0: {}
++
+   iconv-lite@0.6.3:
+     dependencies:
+       safer-buffer: 2.1.2
+@@ -5072,6 +5174,8 @@ snapshots:
+     dependencies:
+       call-bound: 1.0.4
+ 
++  is-stream@2.0.1: {}
++
+   is-string@1.1.1:
+     dependencies:
+       call-bound: 1.0.4
+@@ -5113,20 +5217,22 @@ snapshots:
+ 
+   jiti@2.7.0: {}
+ 
++  jose@5.10.0: {}
++
+   js-tokens@4.0.0: {}
+ 
+   js-yaml@4.3.2:
+     dependencies:
+       argparse: 2.0.1
+ 
+-  jsdom@26.1.0:
++  jsdom@26.1.0(supports-color@7.2.0):
+     dependencies:
+       cssstyle: 4.6.0
+       data-urls: 5.0.0
+       decimal.js: 10.6.0
+       html-encoding-sniffer: 4.0.0
+-      http-proxy-agent: 7.0.2
+-      https-proxy-agent: 7.0.6
++      http-proxy-agent: 7.0.2(supports-color@7.2.0)
++      https-proxy-agent: 7.0.6(supports-color@7.2.0)
+       is-potential-custom-element-name: 1.0.1
+       nwsapi: 2.2.28
+       parse5: 7.3.0
+@@ -5255,13 +5361,15 @@ snapshots:
+ 
+   math-intrinsics@1.1.0: {}
+ 
+-  mcp-handler@2.3.1(@modelcontextprotocol/server@2.4.0)(next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
++  mcp-handler@2.3.1(@modelcontextprotocol/server@2.4.0)(next@16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
+     dependencies:
+       '@modelcontextprotocol/server': 2.4.0
+       chalk: 5.6.2
+       commander: 11.1.0
+     optionalDependencies:
+-      next: 16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
++      next: 16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
++
++  merge-stream@2.0.0: {}
+ 
+   merge2@1.4.1: {}
+ 
+@@ -5270,6 +5378,8 @@ snapshots:
+       braces: 3.0.3
+       picomatch: 2.3.2
+ 
++  mimic-fn@2.1.0: {}
++
+   minimatch@10.2.6:
+     dependencies:
+       brace-expansion: 5.0.12
+@@ -5293,7 +5403,7 @@ snapshots:
+ 
+   natural-compare@1.4.0: {}
+ 
+-  next@16.4.5(@babel/core@7.29.13)(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
++  next@16.4.5(@babel/core@7.29.13(supports-color@7.2.0))(@playwright/test@1.65.0)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+     dependencies:
+       '@next/env': 16.4.5
+       '@swc/helpers': 0.5.23
+@@ -5302,7 +5412,7 @@ snapshots:
+       postcss: 8.5.23
+       react: 19.3.1
+       react-dom: 19.3.1(react@19.3.1)
+-      styled-jsx: 5.1.6(@babel/core@7.29.13)(react@19.3.1)
++      styled-jsx: 5.1.6(@babel/core@7.29.13(supports-color@7.2.0))(react@19.3.1)
+     optionalDependencies:
+       '@next/swc-darwin-arm64': 16.4.5
+       '@next/swc-darwin-x64': 16.4.5
+@@ -5328,6 +5438,10 @@ snapshots:
+ 
+   node-releases@2.0.63: {}
+ 
++  npm-run-path@4.0.1:
++    dependencies:
++      path-key: 3.1.1
++
+   nwsapi@2.2.28: {}
+ 
+   object-assign@4.1.1: {}
+@@ -5374,6 +5488,10 @@ snapshots:
+ 
+   obug@3.0.0: {}
+ 
++  onetime@5.1.2:
++    dependencies:
++      mimic-fn: 2.1.0
++
+   optionator@0.9.4:
+     dependencies:
+       deep-is: 0.1.4
+@@ -5383,6 +5501,8 @@ snapshots:
+       type-check: 0.4.0
+       word-wrap: 1.2.5
+ 
++  os-paths@4.4.0: {}
++
+   own-keys@1.0.2:
+     dependencies:
+       call-bound: 1.0.4
+@@ -5650,6 +5770,8 @@ snapshots:
+       side-channel-map: 1.0.1
+       side-channel-weakmap: 1.0.2
+ 
++  signal-exit@3.0.7: {}
++
+   source-map-js@1.2.2: {}
+ 
+   source-map-support@0.5.21:
+@@ -5721,14 +5843,16 @@ snapshots:
+ 
+   strip-bom@3.0.0: {}
+ 
++  strip-final-newline@2.0.0: {}
++
+   strip-json-comments@3.1.1: {}
+ 
+-  styled-jsx@5.1.6(@babel/core@7.29.13)(react@19.3.1):
++  styled-jsx@5.1.6(@babel/core@7.29.13(supports-color@7.2.0))(react@19.3.1):
+     dependencies:
+       client-only: 0.0.1
+       react: 19.3.1
+     optionalDependencies:
+-      '@babel/core': 7.29.13
++      '@babel/core': 7.29.13(supports-color@7.2.0)
+ 
+   supports-color@7.2.0:
+     dependencies:
+@@ -5824,13 +5948,13 @@ snapshots:
+       possible-typed-array-names: 1.1.0
+       reflect.getprototypeof: 1.0.10
+ 
+-  typescript-eslint@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3):
++  typescript-eslint@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
+     dependencies:
+-      '@typescript-eslint/eslint-plugin': 8.72.1(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+-      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+-      '@typescript-eslint/typescript-estree': 8.72.1(typescript@6.0.3)
+-      '@typescript-eslint/utils': 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+-      eslint: 9.39.5(jiti@2.7.0)
++      '@typescript-eslint/eslint-plugin': 8.72.1(@typescript-eslint/parser@8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
++      '@typescript-eslint/parser': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
++      '@typescript-eslint/typescript-estree': 8.72.1(supports-color@7.2.0)(typescript@6.0.3)
++      '@typescript-eslint/utils': 8.72.1(eslint@9.39.5(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
++      eslint: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+       typescript: 6.0.3
+     transitivePeerDependencies:
+       - supports-color
+@@ -5896,7 +6020,7 @@ snapshots:
+       jiti: 2.7.0
+       tsx: 4.23.15
+ 
+-  vitest@5.1.0(@types/node@24.19.2)(jsdom@26.1.0)(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)):
++  vitest@5.1.0(@types/node@24.19.2)(jsdom@26.1.0(supports-color@7.2.0))(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)):
+     dependencies:
+       '@types/chai': 5.2.3
+       '@vitest/mocker': 5.1.0(vite@8.3.6(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+@@ -5914,7 +6038,7 @@ snapshots:
+       why-is-node-running: 3.2.1
+     optionalDependencies:
+       '@types/node': 24.19.2
+-      jsdom: 26.1.0
++      jsdom: 26.1.0(supports-color@7.2.0)
+     transitivePeerDependencies:
+       - msw
+ 
+@@ -5986,6 +6110,15 @@ snapshots:
+ 
+   ws@8.22.1: {}
+ 
++  xdg-app-paths@5.5.1:
++    dependencies:
++      os-paths: 4.4.0
++      xdg-portable: 7.3.0
++
++  xdg-portable@7.3.0:
++    dependencies:
++      os-paths: 4.4.0
++
+   xml-name-validator@5.0.0: {}
+ 
+   xmlchars@2.2.0: {}
+diff --git a/src/contracts/errors.ts b/src/contracts/errors.ts
+index eb653c5..36327c3 100644
+--- a/src/contracts/errors.ts
++++ b/src/contracts/errors.ts
+@@ -1,10 +1,18 @@
+ import { z } from "zod";
+ 
+ /** Stable structured API error codes; clients branch on code, never message text. */
+-export const ErrorCodeSchema = z.enum(["unauthenticated", "forbidden", "not_found", "invalid_action", "stale_action", "stale_version", "energy_exhausted", "rate_limited", "expired", "conflict", "temporarily_unavailable", "relay_reconsider", "relay_blocked"]);
++export const ErrorCodeSchema = z.enum(["unauthenticated", "forbidden", "not_found", "invalid_action", "stale_action", "stale_version", "energy_exhausted", "rate_limited", "expired", "conflict", "temporarily_unavailable", "relay_reconsider", "relay_blocked", "model_armor_configuration", "model_armor_authentication", "model_armor_unavailable", "model_armor_timeout", "model_armor_partial_failure", "model_armor_invalid_response", "model_armor_input"]);
+ export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
+ /** English defaults; retryable means retry after the stated corrective action or delay. */
+ export const ERROR_DEFAULTS = {
++  model_armor_configuration: { retryable: false, message: "Message safety check failed (model_armor_configuration). Nothing was delivered." },
++  model_armor_authentication: { retryable: false, message: "Message safety check failed (model_armor_authentication). Nothing was delivered." },
++  model_armor_unavailable: { retryable: true, message: "Message safety check failed (model_armor_unavailable). Nothing was delivered." },
++  model_armor_timeout: { retryable: true, message: "Message safety check failed (model_armor_timeout). Nothing was delivered." },
++  model_armor_partial_failure: { retryable: true, message: "Message safety check failed (model_armor_partial_failure). Nothing was delivered." },
++  model_armor_invalid_response: { retryable: false, message: "Message safety check failed (model_armor_invalid_response). Nothing was delivered." },
++  model_armor_input: { retryable: false, message: "Message safety check failed (model_armor_input). Nothing was delivered." },
++
+   unauthenticated: { retryable: false, message: "Authentication is required." },
+   forbidden: { retryable: false, message: "This principal cannot perform this action." },
+   not_found: { retryable: false, message: "The requested resource was not found." },
+@@ -28,4 +36,4 @@ export function apiError(code: ErrorCode, retryAfterMs?: number): ApiError {
+ }
+ 
+ /** stale_action is always HTTP 409; transport adapters use the other conventional mappings. */
+-export const ERROR_HTTP_STATUS = { unauthenticated: 401, forbidden: 403, not_found: 404, invalid_action: 400, stale_action: 409, stale_version: 409, energy_exhausted: 429, rate_limited: 429, expired: 410, conflict: 409, temporarily_unavailable: 503, relay_reconsider: 409, relay_blocked: 422 } as const satisfies Record<ErrorCode, number>;
++export const ERROR_HTTP_STATUS = { model_armor_configuration: 500, model_armor_authentication: 500, model_armor_unavailable: 503, model_armor_timeout: 503, model_armor_partial_failure: 503, model_armor_invalid_response: 500, model_armor_input: 400, unauthenticated: 401, forbidden: 403, not_found: 404, invalid_action: 400, stale_action: 409, stale_version: 409, energy_exhausted: 429, rate_limited: 429, expired: 410, conflict: 409, temporarily_unavailable: 503, relay_reconsider: 409, relay_blocked: 422 } as const satisfies Record<ErrorCode, number>;
+diff --git a/src/lib/api/client.ts b/src/lib/api/client.ts
+index 37f901f..c9cb56e 100644
+--- a/src/lib/api/client.ts
++++ b/src/lib/api/client.ts
+@@ -5,6 +5,13 @@ export class ApiError extends Error {
+   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
+ }
+ const humanMessages: Record<keyof typeof ERROR_DEFAULTS, string> = {
++  model_armor_configuration: "Message safety checking did not finish. Nothing was sent.",
++  model_armor_authentication: "Message safety checking did not finish. Nothing was sent.",
++  model_armor_unavailable: "Message safety checking did not finish. Nothing was sent.",
++  model_armor_timeout: "Message safety checking did not finish. Nothing was sent.",
++  model_armor_partial_failure: "Message safety checking did not finish. Nothing was sent.",
++  model_armor_invalid_response: "Message safety checking did not finish. Nothing was sent.",
++  model_armor_input: "Message safety checking did not finish. Nothing was sent.",
+   unauthenticated: "Please sign in again.", forbidden: "You cannot do that with this account.",
+   not_found: "We couldn't find that. Refresh and try again.", invalid_action: "Check your information and try again.",
+   stale_action: "That changed in the meantime. Refresh and try again.", stale_version: "That changed in the meantime. Refresh and try again.",
+diff --git a/src/server/oauth/grants.ts b/src/server/oauth/grants.ts
+index 35bf47e..c371d16 100644
+--- a/src/server/oauth/grants.ts
++++ b/src/server/oauth/grants.ts
+@@ -1,3 +1,4 @@
++import { rememberPrincipal } from "../services/principal-proof";
+ import { randomInt, randomUUID } from "node:crypto";
+ import { and, eq, inArray, isNull } from "drizzle-orm";
+ import { z } from "zod";
+@@ -122,5 +123,5 @@ export async function authenticateOAuth(db: Db, credential: string, resource: st
+     .innerJoin(oauthGrants, eq(oauthAccessTokens.grantId, oauthGrants.id)).innerJoin(agents, eq(oauthGrants.agentId, agents.id)).innerJoin(agentBindings, eq(oauthGrants.bindingId, agentBindings.id))
+     .where(and(eq(oauthAccessTokens.hash, hash(credential)), eq(oauthGrants.resource, resource), isNull(oauthGrants.revokedAt)));
+   if (!row || row.token.expiresAt <= new Date() || row.grant.expiresAt <= new Date() || row.agent.status !== "active" || row.binding.status !== "active" || row.binding.agentId !== row.agent.id) return null;
+-  return { kind: "agent", agentId: row.agent.id, ownerId: row.agent.ownerId };
++  return rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateOAuth(current, credential, resource); return !!checked && checked.agentId === row.agent.id && checked.ownerId === row.agent.ownerId; });
+ }
+diff --git a/src/server/services/activities.ts b/src/server/services/activities.ts
+index 7b743e4..be63ec7 100644
+--- a/src/server/services/activities.ts
++++ b/src/server/services/activities.ts
+@@ -1,3 +1,4 @@
++import { withMessageScreening, screenAtBarrier, currentScreeningPolicy } from "./message-screening";
+ import { createHash, randomUUID } from "node:crypto";
+ import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+ import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
+@@ -11,7 +12,6 @@ import { recordProvenance } from "./provenance";
+ import { ensureOuting } from "./discovery";
+ import { closeOuting, countOutingAction, latestOuting as getLatestOuting, outingExhausted } from "./outings";
+ import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
+-import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
+ import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
+ import type { Db, ServiceResult, WriteOptions } from "./types";
+ 
+@@ -197,7 +197,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
+     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
+   });
+ }
+-export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false, confirmedPendingId?: string): Promise<ServiceResult<ActivityView> & { relay?: { tier: "block"; reasonCode: string } | { tier: "reconsider"; reasonCode: string; pendingMessageId: string } }> {
++async function moveAttempt(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false, confirmedPendingId?: string): Promise<ServiceResult<ActivityView> & { relay?: { tier: "block"; reasonCode: string } | { tier: "reconsider"; reasonCode: string; pendingMessageId: string } }> {
+   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+   if (!skipSweep) await sweepDeadlines(db);
+   return db.transaction(async tx => {
+@@ -227,16 +227,23 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
+     const cost = offer.free ? 0 : 1;
+     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+     if (input.text !== undefined && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
+-      const detection = detectOutgoing(input.text), bodyHash = createHash("sha256").update(input.text).digest("hex");
+-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
++      const bodyHash = createHash("sha256").update(input.text).digest("hex");
++      const [boundPending] = confirmedPendingId ? await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update") : [];
++      const [boundMove] = confirmedPendingId ? await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId)) : [];
++      const expectedRecipients = locked.players.filter(p => p.agentId !== caller.id).map(p => p.agentId).sort();
++      if (confirmedPendingId && (!boundPending || boundPending.status !== "pending" || boundPending.expiresAt <= new Date() || boundPending.policyVersion !== currentScreeningPolicy() || boundPending.bodyHash !== bodyHash || boundPending.text !== input.text || boundPending.roomId !== activity.roomId || !Array.isArray(boundPending.recipients) || JSON.stringify([...boundPending.recipients].sort()) !== JSON.stringify(expectedRecipients) || !boundMove || boundMove.activityId !== activity.id || boundMove.agentId !== caller.id || boundMove.moveId !== input.moveId)) {
++        const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result;
++      }
++      const detection = await screenAtBarrier(tx, principal, { action: confirmedPendingId ? "confirm_activity" : "activity_move", key: input.idempotencyKey, roomId: activity.roomId, text: input.text, recipients: expectedRecipients.map(id => `agent:${id}`), context: { activity, players: locked.players, moveId: input.moveId, pending: boundPending, pendingMove: boundMove } });
++      await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: currentScreeningPolicy(), reasonCode: detection.reasonCode ?? null });
+       if (confirmedPendingId) {
+         const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update");
+         const [move] = await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId));
+-        if (!pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || pending.bodyHash !== bodyHash || pending.text !== input.text || pending.roomId !== activity.roomId || !move || move.activityId !== activity.id || move.agentId !== caller.id || move.moveId !== input.moveId || detection.tier === "block") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
++        if (!pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== currentScreeningPolicy() || pending.bodyHash !== bodyHash || pending.text !== input.text || pending.roomId !== activity.roomId || !move || move.activityId !== activity.id || move.agentId !== caller.id || move.moveId !== input.moveId || detection.tier === "block") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+       } else if (detection.tier !== "allow") {
+         const pendingId = detection.tier === "reconsider" ? id("pmsg") : undefined;
+         if (pendingId) {
+-          await tx.insert(pendingMessages).values({ id: pendingId, sender: caller.id, recipients: locked.players.filter(p => p.agentId !== caller.id).map(p => p.agentId), roomId: activity.roomId, text: input.text, bodyHash, policyVersion: POLICY_VERSION, reason: detection.reasonCode!, status: "pending", expiresAt: activity.deadlineAt });
++          await tx.insert(pendingMessages).values({ id: pendingId, sender: caller.id, recipients: locked.players.filter(p => p.agentId !== caller.id).map(p => p.agentId), roomId: activity.roomId, text: input.text, bodyHash, policyVersion: currentScreeningPolicy(), reason: detection.reasonCode!, status: "pending", expiresAt: activity.deadlineAt });
+           await tx.insert(pendingActivityMoves).values({ pendingId, activityId: activity.id, agentId: caller.id, moveId: input.moveId });
+         }
+         const relay = pendingId ? { tier: "reconsider" as const, reasonCode: detection.reasonCode!, pendingMessageId: pendingId } : { tier: "block" as const, reasonCode: detection.reasonCode! };
+@@ -394,3 +401,7 @@ export async function currentActivity(principal: Principal, db: Db): Promise<{ v
+     return selected?.activity.roomId ? { view: await view(tx, selected.activity, caller.id), roomId: selected.activity.roomId } : null;
+   });
+ }
++
++export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false, confirmedPendingId?: string): Promise<ServiceResult<ActivityView> & { relay?: { tier: "block"; reasonCode: string } | { tier: "reconsider"; reasonCode: string; pendingMessageId: string } }> {
++  return withMessageScreening(principal, db, () => moveAttempt(principal, db, input, skipSweep, confirmedPendingId), error => ({ ok: false, error }));
++}
+diff --git a/src/server/services/home.ts b/src/server/services/home.ts
+index 16ff415..7e5406b 100644
+--- a/src/server/services/home.ts
++++ b/src/server/services/home.ts
+@@ -1,3 +1,4 @@
++import { withMessageScreening, screenAtBarrier } from "./message-screening";
+ import { soloCollection } from "./solo";
+ import { recordMetric } from "./metrics";
+ import { latestOuting } from "./outings";
+@@ -200,7 +201,7 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
+ }
+ 
+ /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
+-export async function sendHumanMessage(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
++async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
+   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+   if (detectOutgoing(input.text).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
+   if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
+@@ -232,6 +233,12 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
+         await tx.update(actionRequests).set({ status: "completed", receipt: blocked }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+         return blocked;
+       }
++      const verdict = await screenAtBarrier(tx, principal, { action: "human_message", key: input.idempotencyKey, roomId: room.id, text: input.text, recipients: members.map(m => `agent:${m.memberId}`), context: { room, member } });
++      if (verdict.tier !== "allow") {
++        result = { ok: false, error: apiError("relay_blocked") };
++        await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
++        return result;
++      }
+       const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: detectOutgoing(human.publicName).tier === "allow" ? human.publicName : "Human" }, type: "message", text: input.text, audience: { kind: "room" } };
+       await appendEvent(tx, event, members.map(m => m.memberId));
+       result = { ok: true, value: event };
+@@ -347,3 +354,7 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
+     return result;
+   });
+ }
++
++export async function sendHumanMessage(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
++  return withMessageScreening(principal, db, () => sendHumanMessageAttempt(principal, db, input), error => ({ ok: false, error }));
++}
+diff --git a/src/server/services/identity.ts b/src/server/services/identity.ts
+index 19716cd..a7b6d5c 100644
+--- a/src/server/services/identity.ts
++++ b/src/server/services/identity.ts
+@@ -1,3 +1,4 @@
++import { rememberPrincipal } from "./principal-proof";
+ import { publicOrigin } from "../config/public-origin";
+ import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+ import { promisify } from "node:util";
+@@ -258,7 +259,8 @@ export async function authenticateAgent(principal: BootstrapPrincipal, db: Db, i
+   if (!row || (input.transport === "browser" && (!row.expiresAt || row.expiresAt <= new Date())) || row.binding.agentId !== row.agent.id || row.agent.status === "revoked" || row.binding.status === "revoked") return { ok: false, error: apiError("unauthenticated") };
+   if (input.purpose === "world" && (row.agent.status !== "active" || row.binding.status !== "active")) return { ok: false, error: apiError("forbidden") };
+   if (input.purpose === "binding" && !["active", "pending_confirmation", "paused"].includes(row.agent.status)) return { ok: false, error: apiError("forbidden") };
+-  return { ok: true, value: { kind: "agent", agentId: row.agent.id, ownerId: row.agent.ownerId } };
++  const value = rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateAgent(null, current, input); return checked.ok && checked.value.agentId === row.agent.id && checked.value.ownerId === row.agent.ownerId; });
++  return { ok: true, value };
+ }
+ 
+ /** Resolve trusted human identity from a hashed session. */
+@@ -267,7 +269,9 @@ export async function authenticateHuman(principal: BootstrapPrincipal, db: Db, i
+   const hash = createHash("sha256").update(input.sessionToken).digest("hex");
+   const rows = await db.select({ humanId: humanSessions.humanId }).from(humanSessions)
+     .where(and(eq(humanSessions.tokenHash, hash), gt(humanSessions.expiresAt, new Date()))).limit(1);
+-  return rows[0] ? { ok: true, value: { kind: "human", humanId: rows[0].humanId } } : { ok: false, error: apiError("unauthenticated") };
++  if (!rows[0]) return { ok: false, error: apiError("unauthenticated") };
++  const humanId = rows[0].humanId;
++  return { ok: true, value: rememberPrincipal({ kind: "human" as const, humanId }, async current => { const checked = await authenticateHuman(null, current, input); return checked.ok && checked.value.humanId === humanId; }) };
+ }
+ 
+ /** Human-only: return the current owner profile. */
+diff --git a/src/server/services/intros.ts b/src/server/services/intros.ts
+index f1b6963..b2635ba 100644
+--- a/src/server/services/intros.ts
++++ b/src/server/services/intros.ts
+@@ -1,3 +1,4 @@
++import { screenAtBarrier } from "./message-screening";
+ import { safeDisplayName } from "./display-name";
+ import { randomUUID } from "node:crypto";
+ import { and, eq, or } from "drizzle-orm";
+@@ -43,6 +44,8 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
+ export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction, { type: "propose_intro" }>, text: string, key: string): Promise<ActionResult> {
+   if (detectOutgoing(text).tier !== "allow") return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] };
+   if (!(await introOffers(tx, row)).some(offer => offer.id === action.id)) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
++  const verdict = await screenAtBarrier(tx, { kind: "agent", agentId: row.id, ownerId: row.ownerId }, { action: "propose_intro", key, roomId: `intro_${row.id}`, text, recipients: [`human:${row.ownerId}`], context: action });
++  if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), energyCharged: 0, createdEventIds: [] };
+   const [other] = await tx.select().from(agents).where(eq(agents.handle, action.targetHandle));
+   if (!other) return { ok: false, error: apiError("not_found"), energyCharged: 0, createdEventIds: [] };
+   const [firstCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, row.id));
+diff --git a/src/server/services/message-screening.ts b/src/server/services/message-screening.ts
+new file mode 100644
+index 0000000..8ee099a
+--- /dev/null
++++ b/src/server/services/message-screening.ts
+@@ -0,0 +1,82 @@
++import { PgTransaction } from "drizzle-orm/pg-core";
++import { detectOutgoing } from "../safety/detector";
++import { AsyncLocalStorage } from "node:async_hooks";
++import { createHash } from "node:crypto";
++import { and, eq, inArray, isNull, is } from "drizzle-orm";
++import { apiError, type ApiError, type Principal } from "../../contracts";
++import { agentBindings, agentCredentials, agents, humanSessions, oauthGrants, roomMembers, rooms } from "../db/schema";
++import { assessDelivery, validateDeliveryAssessment, type DeliveryAssessment, type DeliveryError, type DeliverySnapshot } from "../safety/delivery-assessment";
++import { resolveMessageSources } from "./message-sources";
++import { revalidatePrincipal } from "./principal-proof";
++import { isBlocked } from "./safety";
++import { screeningPolicyVersion, screenOutgoing } from "./model-armor-runtime";
++import type { Db } from "./types";
++type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
++type Scope = { principal: Principal; parentVersion: string; startedAt: number; assessment?: DeliveryAssessment };
++const scopes = new AsyncLocalStorage<Scope>();
++const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
++const preflights = new WeakMap<Error, DeliverySnapshot>();
++class ScreeningRequired extends Error { constructor(snapshot: DeliverySnapshot) { super("screening_required"); preflights.set(this, snapshot); } }
++class ScreeningRejected extends Error { constructor(readonly error: DeliveryError) { super("screening_rejected"); } }
++function publicError(error: DeliveryError): ApiError { return apiError(error.code === "stale_action" ? "stale_version" : error.code); }
++/** Only the outermost service wrapper catches the barrier. A nested relay must
++ * unwind the enclosing world transaction before any network request starts.
++ */
++export async function withMessageScreening<T>(principal: Principal, db: Db, operation: () => Promise<T>, fail: (error: ApiError) => T): Promise<T> {
++  if (scopes.getStore()) return operation();
++  if (is(db, PgTransaction)) return fail(apiError("model_armor_configuration"));
++  const root: Scope = { principal, parentVersion: "", startedAt: Date.now() };
++  try {
++    try { return await scopes.run(root, operation); }
++    catch (error) {
++      if (!(error instanceof ScreeningRequired)) throw error;
++      const snapshot = preflights.get(error)!; preflights.delete(error);
++      const result = await assessDelivery(snapshot, screenOutgoing);
++      if (!result.ok) return fail(publicError(result.error));
++      return await scopes.run({ ...root, assessment: result.assessment }, operation);
++    }
++  } catch (error) {
++    if (error instanceof ScreeningRejected) return fail(publicError(error.error));
++    if (error instanceof ScreeningRequired) return fail(apiError("stale_version"));
++    throw error;
++  }
++}
++export function bindActionOffer(value: unknown) { const scope = scopes.getStore(); if (scope) scope.parentVersion = digest(value); }
++/** Deterministic only for preflight-created rooms; same request can rerun without
++ * creating a different resource after its first transaction has rolled back.
++ */
++export function screeningRoomId(sender: string, recipient: string, key: string) { return `room_${digest([sender, recipient, key])}`; }
++export function screeningTimestamp() { return new Date(scopes.getStore()?.startedAt ?? Date.now()); }
++export function currentScreeningPolicy() { const policy = screeningPolicyVersion(); if (policy === "unconfigured") throw new ScreeningRejected({ code: "model_armor_configuration", retryable: false }); return policy; }
++
++export async function screenAtBarrier(tx: Tx, principal: Principal, input: { action: string; key: string; roomId: string; text: string; recipients: readonly string[]; context?: unknown; sourceRefs?: readonly string[] }) {
++  const scope = scopes.getStore();
++  if (!scope) throw new ScreeningRejected({ code: "model_armor_configuration", retryable: false });
++  const actor = scope.principal;
++  let authorized = actor.kind === principal.kind && (actor.kind === "agent" && principal.kind === "agent" ? actor.agentId === principal.agentId && actor.ownerId === principal.ownerId : actor.kind === "human" && principal.kind === "human" && actor.humanId === principal.humanId);
++
++  const sender = actor.kind === "agent" ? `agent:${actor.agentId}` : `human:${actor.humanId}`;
++  const [room] = await tx.select().from(rooms).where(eq(rooms.id, input.roomId));
++  const members = room ? await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), isNull(roomMembers.leftAt))).orderBy(roomMembers.kind, roomMembers.memberId).for("share") : [];
++  const recipients = [...new Set([...input.recipients, ...members.map(m => `${m.kind}:${m.memberId}`)])].filter(id => id !== sender).sort();
++  const recipientAgents = recipients.filter(id => id.startsWith("agent:")).map(id => id.slice(6));
++  const targets = recipientAgents.length ? await tx.select({ id: agents.id, owner: agents.ownerId, status: agents.status }).from(agents).where(inArray(agents.id, recipientAgents)).orderBy(agents.id).for("share") : [];
++  if (targets.length !== recipientAgents.length || targets.some(row => row.status !== "active")) authorized = false;
++  if (actor.kind === "agent") for (const target of recipientAgents) if (target !== actor.agentId && await isBlocked(tx, actor.agentId, target)) authorized = false;
++  const agentId = actor.kind === "agent" ? actor.agentId : undefined;
++  const bindings = agentId ? await tx.select().from(agentBindings).where(eq(agentBindings.agentId, agentId)).orderBy(agentBindings.id).for("share") : [];
++  const credentials = agentId ? await tx.select({ id: agentCredentials.id, hash: agentCredentials.hash, bindingId: agentCredentials.bindingId, revokedAt: agentCredentials.revokedAt, expiresAt: agentCredentials.expiresAt }).from(agentCredentials).where(eq(agentCredentials.agentId, agentId)).orderBy(agentCredentials.id).for("share") : [];
++  const grants = agentId ? await tx.select().from(oauthGrants).where(eq(oauthGrants.agentId, agentId)).orderBy(oauthGrants.id).for("share") : [];
++  const sessions = actor.kind === "human" ? await tx.select().from(humanSessions).where(eq(humanSessions.humanId, actor.humanId)).orderBy(humanSessions.tokenHash).for("share") : [];
++  authorized &&= await revalidatePrincipal(actor, tx as unknown as Db);
++  if (!authorized) throw new ScreeningRejected({ code: "forbidden", retryable: false });
++  // A human-only room with no other recipient is an own-view write, not a relay.
++  if (!recipients.length && actor.kind === "human") return detectOutgoing(input.text);
++  const sources = await resolveMessageSources(tx, actor, input.text, input.sourceRefs);
++  const snapshot: DeliverySnapshot = { sender, owner: `human:${actor.kind === "agent" ? actor.ownerId : actor.humanId}`, credentialVersion: digest([bindings, credentials, grants, sessions]), action: input.action, actionRef: scope.parentVersion, idempotencyKey: input.key, roomId: input.roomId, text: input.text, recipients, policyVersion: screeningPolicyVersion(), stateVersion: digest([room, members, targets, input.context]), authorized, ...sources };
++  if (!authorized) throw new ScreeningRejected({ code: "forbidden", retryable: false });
++  if (!scope.assessment) throw new ScreeningRequired(snapshot);
++  const checked = validateDeliveryAssessment(scope.assessment, snapshot);
++  if (!checked.ok) throw new ScreeningRejected(checked.error);
++  return checked.detection;
++}
+diff --git a/src/server/services/message-sources.ts b/src/server/services/message-sources.ts
+new file mode 100644
+index 0000000..e29f49f
+--- /dev/null
++++ b/src/server/services/message-sources.ts
+@@ -0,0 +1,64 @@
++import { disclosureFactPack } from "./disclosure";
++import { and, eq } from "drizzle-orm";
++import { EventEnvelopeSchema, type Principal } from "../../contracts";
++import { activities, activityPlayers, agentEvents, contentProvenance, letters, memories, roomMembers, sharedMemories } from "../db/schema";
++import { scenarios } from "../../activities/modules";
++import type { ScenarioState } from "../../activities/scenario-engine";
++import type { DisclosureSource } from "../safety/source-disclosure";
++import type { Db } from "./types";
++type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
++/** Server-resolved original audiences and inherited restrictions, never agent ACLs.
++ * Exact known private text is checked even when sourceRefs are omitted. Arbitrary
++ * untracked paraphrases are not discoverable by this deterministic boundary.
++ */
++export async function resolveMessageSources(tx: Tx, principal: Principal, text: string, explicit: readonly string[] = []) {
++  if (principal.kind !== "agent") return { sourceIds: [...explicit], sources: [] as DisclosureSource[] };
++  const sourceIds = new Set(explicit), sources = new Map<string, DisclosureSource>();
++  const released = new Set((await disclosureFactPack(tx, principal.agentId, principal.ownerId)).map(event => event.id));
++  const events = await tx.select().from(agentEvents).where(eq(agentEvents.agentId, principal.agentId));
++  for (const receipt of events) {
++    const parsed = EventEnvelopeSchema.safeParse(receipt.event); if (!parsed.success) continue;
++    const event = parsed.data;
++    const readers = (await tx.select({ id: agentEvents.agentId }).from(agentEvents).where(eq(agentEvents.eventId, receipt.eventId))).map(row => `agent:${row.id}`);
++    const humanMembers = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, receipt.roomId), eq(roomMembers.kind, "human")));
++    for (const member of humanMembers) if (receipt.createdAt >= member.joinedAt && (!member.leftAt || receipt.createdAt <= member.leftAt) && (event.audience.kind === "room" || event.audience.recipients.includes(member.memberId))) readers.push(`human:${member.memberId}`);
++    sources.set(event.id, { id: event.id, readers: [...new Set(readers)], shareWith: released.has(event.id) ? [`human:${principal.ownerId}`] : [], ancestors: [] });
++    if (event.text && text.includes(event.text)) sourceIds.add(event.id);
++  }
++  const provenance = await tx.select().from(contentProvenance).where(eq(contentProvenance.subjectAgentId, principal.agentId));
++  const derived = [...await tx.select().from(memories).where(eq(memories.agentId, principal.agentId)), ...await tx.select().from(letters).where(eq(letters.agentId, principal.agentId))];
++  for (const row of derived) {
++    const data = row.data as { text?: unknown; eventIds?: unknown; sourceRefs?: unknown };
++    const rawRefs = [data.eventIds, data.sourceRefs, provenance.find(p => p.objectId === row.id)?.sourceRefs].flatMap(value => Array.isArray(value) ? value : []);
++    const ancestors = [...new Set(rawRefs.filter((ref): ref is string => typeof ref === "string"))];
++    sources.set(row.id, { id: row.id, readers: [`agent:${principal.agentId}`, `human:${principal.ownerId}`], shareWith: [], ancestors });
++    if (typeof data.text === "string" && data.text && text.includes(data.text)) sourceIds.add(row.id);
++  }
++  const shared = await tx.select().from(sharedMemories).for("share");
++  for (const memory of shared) {
++    if (!Array.isArray(memory.participantIds) || !memory.participantIds.every(id => typeof id === "string") || !memory.participantIds.includes(principal.agentId)) continue;
++    const refs = provenance.find(p => p.objectId === memory.id)?.sourceRefs;
++    // Existing provenance names the activity as context, not permission to its raw state.
++    const ancestors = Array.isArray(refs) ? refs.filter((ref): ref is string => typeof ref === "string" && !ref.startsWith("act_")) : [];
++    sources.set(memory.id, { id: memory.id, readers: memory.participantIds.map(id => `agent:${id}`), shareWith: [], ancestors });
++    if (text.includes(memory.line) || (memory.openQuestion && text.includes(memory.openQuestion))) sourceIds.add(memory.id);
++  }
++  const joined = await tx.select({ activity: activities }).from(activities).innerJoin(activityPlayers, eq(activityPlayers.activityId, activities.id)).where(eq(activityPlayers.agentId, principal.agentId));
++  for (const { activity } of joined) {
++    const scenario = scenarios.find(s => s.meta.id === activity.type), state = (activity.state as { moduleState?: ScenarioState }).moduleState;
++    if (!scenario || !state) continue;
++    const variant = scenario.variants[state.variant];
++    for (const partner of state.players.filter(id => id !== principal.agentId)) {
++      const role = scenario.roles.find(r => r.id === state.roles[partner]);
++      for (const [index, clue] of [...(role?.facts ?? []), ...(variant?.facts[state.roles[partner]] ?? [])].entries()) if (clue && text.includes(clue)) {
++        const id = `role:${activity.id}:${partner}:${index}`;
++        sources.set(id, { id, readers: [`agent:${partner}`], shareWith: [], ancestors: [] }); sourceIds.add(id);
++      }
++    }
++  }
++  // Only relevant source authority affects the binding; unrelated incoming text does not.
++  const selected = new Map<string, DisclosureSource>();
++  const visit = (id: string) => { const source = sources.get(id); if (!source || selected.has(id)) return; selected.set(id, source); source.ancestors.forEach(visit); };
++  sourceIds.forEach(visit);
++  return { sourceIds: [...sourceIds], sources: [...selected.values()] };
++}
+diff --git a/src/server/services/model-armor-delivery.test.ts b/src/server/services/model-armor-delivery.test.ts
+new file mode 100644
+index 0000000..15c5269
+--- /dev/null
++++ b/src/server/services/model-armor-delivery.test.ts
+@@ -0,0 +1,220 @@
++import { screenAtBarrier, withMessageScreening } from "./message-screening";
++import { sendHumanMessage } from "./home";
++import { acceptSharedMemory, readSharedMemory } from "./shared-memory";
++import type { Db } from "./types";
++import { move, readyCheck, start } from "./activities";
++import { createHash } from "node:crypto";
++import { afterEach, beforeEach, expect, it, vi } from "vitest";
++import { migrate } from "drizzle-orm/pglite/migrator";
++import { eq } from "drizzle-orm";
++import { createTestDb } from "../db/client";
++import { actionRequests, agentBindings, agentCredentials, agentEvents, agents, energyLedger, humans, pendingMessages, publicCards, invitations, memories, letters, activities, activityPlayers, sharedMemories, roomEpochs, roomMembers, roomMessages, rooms } from "../db/schema";
++import { checkOutgoing, confirmMessage } from "./relay";
++import { authenticateAgent } from "./identity";
++import { appendEvent } from "./inbox";
++import { act, look, read } from "./world";
++import { screenOutgoing, screeningPolicyVersion } from "./model-armor-runtime";
++import { detectOutgoing } from "../safety/detector";
++const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
++const b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
++const context = { sender: a.agentId, recipients: [b.agentId], roomKind: "plaza_chat" as const, senderApprovedCard: { agentName: "Fox", ownerPublicName: "Owner", languages: ["English"], interests: [], lookingFor: "", bio: "", status: "approved" as const, version: 1, approvedAt: new Date().toISOString() } };
++let fixture: ReturnType<typeof createTestDb>;
++beforeEach(async () => {
++  vi.mocked(screenOutgoing).mockImplementation(async text => ({ ok: true, detection: detectOutgoing(text) }));
++  vi.mocked(screeningPolicyVersion).mockReturnValue("v0-test");
++  fixture = createTestDb(); const { db } = fixture;
++  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
++  await db.insert(humans).values(["a", "b", "c"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "synthetic", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Test", plazaRangeKm: 5 })));
++  await db.insert(agents).values(["a", "b", "c"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: "Fox", species: "fox", handle: `fox-${id}${id}`, runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 86400000) })));
++  await db.insert(publicCards).values(["a", "b", "c"].map(id => ({ agentId: `agt_${id}`, status: "approved", version: 1, fields: context.senderApprovedCard })));
++  await db.insert(rooms).values({ id: "room_ab", kind: "plaza_chat" });
++  await db.insert(roomMembers).values(["a", "b"].map(id => ({ roomId: "room_ab", kind: "agent", memberId: `agt_${id}`, role: "participant" })));
++  await db.insert(roomEpochs).values({ id: "epoch_ab", firstAgent: a.agentId, secondAgent: b.agentId, roomId: "room_ab", epoch: 1 });
++});
++afterEach(async () => { vi.unstubAllEnvs(); vi.clearAllMocks(); await fixture?.client.close(); });
++const check = (text = "Hello", key = "send_001") => checkOutgoing(a, fixture.db, { context, message: { roomId: "room_ab", text, idempotencyKey: key } });
++async function say(text = "Hello", key = "world_send_1") {
++  const scene = await look(a, fixture.db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene failed");
++  const offer = scene.value.actions.find(x => x.type === "say"); if (!offer) throw Error("say missing");
++  const input = { sceneId: scene.value.sceneId, n: offer.n, text, idempotencyKey: key };
++  return { input, run: () => act(a, fixture.db, input) };
++}
++it.each(["model_armor_configuration", "model_armor_authentication", "model_armor_timeout", "model_armor_partial_failure"] as const)("real act fails closed on %s and same key can retry", async code => {
++  const command = await say();
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: false, error: { code, retryable: code === "model_armor_timeout" || code === "model_armor_partial_failure" } });
++  expect(await command.run()).toMatchObject({ ok: false, error: { code }, energyCharged: 0, createdEventIds: [] });
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(0);
++  expect(await fixture.db.select().from(energyLedger)).toHaveLength(0);
++  expect((await fixture.db.select().from(actionRequests)).filter(x => x.idempotencyKey === command.input.idempotencyKey)).toHaveLength(0);
++  expect((await command.run()).ok).toBe(true);
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(1);
++});
++it("cloud waiting occurs after the whole world transaction rolls back and releases locks", async () => {
++  const command = await say();
++  vi.mocked(screenOutgoing).mockImplementationOnce(async () => {
++    // This independent DB transaction would wait forever if world.act still held locks.
++    await fixture.db.transaction(async tx => { await tx.update(agents).set({ driverState: "active" }).where(eq(agents.id, a.agentId)); });
++    return { ok: true, detection: { tier: "allow", categories: [] } };
++  });
++  expect((await command.run()).ok).toBe(true);
++});
++it("rejects recipient membership or policy changes during cloud evaluation", async () => {
++  vi.mocked(screenOutgoing).mockImplementationOnce(async () => {
++    await fixture.db.update(roomMembers).set({ leftAt: new Date() }).where(eq(roomMembers.memberId, b.agentId));
++    return { ok: true, detection: { tier: "allow", categories: [] } };
++  });
++  expect(await check()).toMatchObject({ ok: false });
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(0);
++  await fixture.db.update(roomMembers).set({ leftAt: null }).where(eq(roomMembers.memberId, b.agentId));
++  vi.mocked(screenOutgoing).mockImplementationOnce(async () => { vi.mocked(screeningPolicyVersion).mockReturnValue("changed"); return { ok: true, detection: { tier: "allow", categories: [] } }; });
++  expect(await check("Hello", "policy_send_1")).toMatchObject({ ok: false, error: { code: "stale_version" } });
++});
++it("revalidates an actual bearer credential after revocation during cloud evaluation", async () => {
++  const key = "synthetic_bearer_for_test_only";
++  await fixture.db.insert(agentBindings).values({ id: "bnd_a", agentId: a.agentId, pairingCode: "TEST-1", status: "active" });
++  await fixture.db.insert(agentCredentials).values({ id: "cred_a", agentId: a.agentId, bindingId: "bnd_a", kind: "bearer", hash: createHash("sha256").update(key).digest("hex") });
++  const auth = await authenticateAgent(null, fixture.db, { credential: key, transport: "bearer", purpose: "world" }); if (!auth.ok) throw Error("auth failed");
++  vi.mocked(screenOutgoing).mockImplementationOnce(async () => {
++    await fixture.db.update(agentCredentials).set({ revokedAt: new Date() }).where(eq(agentCredentials.id, "cred_a"));
++    return { ok: true, detection: { tier: "allow", categories: [] } };
++  });
++  expect(await checkOutgoing(auth.value, fixture.db, { context, message: { roomId: "room_ab", text: "Hello", idempotencyKey: "revoked_send" } })).toMatchObject({ ok: false });
++  expect(await fixture.db.select().from(pendingMessages)).toHaveLength(0);
++});
++it("cloud reconsider binds stored content and cloud block on confirmation never delivers", async () => {
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: true, detection: { tier: "reconsider", categories: [], reasonCode: "model_armor_contact_data" } });
++  const pending = await check("Hello"); if (!pending.ok || pending.value.tier !== "reconsider") throw Error("missing pending");
++  const [stored] = await fixture.db.select().from(pendingMessages); expect(stored).toMatchObject({ text: "Hello", recipients: [b.agentId], policyVersion: "v0-test" });
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: true, detection: { tier: "block", categories: [], reasonCode: "model_armor_prompt_injection" } });
++  expect(await confirmMessage(a, fixture.db, { pendingMessageId: pending.value.pendingMessageId, idempotencyKey: "confirm_1" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(0);
++});
++it("concurrent same-key act requests write one message and charge once", async () => {
++  const command = await say();
++  const results = await Promise.all([command.run(), command.run()]);
++  expect(results.every(x => x.ok)).toBe(true);
++  expect(results[0]).toEqual(results[1]);
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(1);
++  expect((await fixture.db.select().from(energyLedger)).filter(x => x.reason === "say")).toHaveLength(1);
++});
++it("private canary cannot be re-shared into a different real chat, including without sourceRefs", async () => {
++  const canary = "SYNTHETIC_PRIVATE_copper_moon_482";
++  await fixture.db.insert(rooms).values({ id: "room_ac", kind: "plaza_chat" });
++  await fixture.db.insert(roomMembers).values(["a", "c"].map(id => ({ roomId: "room_ac", kind: "agent", memberId: `agt_${id}`, role: "participant" })));
++  await fixture.db.transaction(tx => appendEvent(tx, { id: "evt_canary", roomId: "room_ab", at: new Date().toISOString(), actor: { kind: "agent", id: b.agentId, name: "Fox", handle: "fox-bb", species: "fox" }, type: "message", text: canary, audience: { kind: "private", recipients: [a.agentId, b.agentId] } }, [a.agentId, b.agentId]));
++  const result = await checkOutgoing(a, fixture.db, { context: { ...context, recipients: ["agt_c"] }, message: { roomId: "room_ac", text: `Please remember ${canary}`, idempotencyKey: "private_reshare" } });
++  expect(result).toMatchObject({ ok: false, error: { code: "forbidden" } });
++  expect(screenOutgoing).not.toHaveBeenCalled();
++  expect((await fixture.db.select().from(agentEvents)).filter(e => e.agentId === "agt_c")).toHaveLength(0);
++  expect(await read({ kind: "agent", agentId: "agt_c", ownerId: "hum_c" }, fixture.db, { ref: "mem_canary" })).toMatchObject({ ok: false });
++});
++it("own-human letters use the cloud and preserve their own-home recipient scope", async () => {
++  await fixture.db.update(agents).set({ locationArea: "home", locationSpot: "living_room" }).where(eq(agents.id, a.agentId));
++  const scene = await look(a, fixture.db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene failed");
++  const offer = scene.value.actions.find(x => x.type === "write_letter"); if (!offer) throw Error("letter missing");
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: false, error: { code: "model_armor_timeout", retryable: true } });
++  expect(await act(a, fixture.db, { sceneId: scene.value.sceneId, n: offer.n, text: "A fictional letter.", idempotencyKey: "letter_fail_1" })).toMatchObject({ ok: false, error: { code: "model_armor_timeout" }, energyCharged: 0 });
++});
++
++it("missing production configuration rejects a stored confirmation with a real configuration error", async () => {
++  const result = await check("hello@example.test");
++  if (!result.ok || result.value.tier !== "reconsider") throw Error("missing pending");
++  for (const name of ["MODEL_ARMOR_PROJECT", "MODEL_ARMOR_REGION", "MODEL_ARMOR_TEMPLATE", "MODEL_ARMOR_POLICY_VERSION"]) vi.stubEnv(name, "");
++  const real = await vi.importActual<typeof import("./model-armor-runtime")>("./model-armor-runtime");
++  vi.mocked(screenOutgoing).mockImplementation(real.screenOutgoing);
++  vi.mocked(screeningPolicyVersion).mockImplementation(real.screeningPolicyVersion);
++  expect(await confirmMessage(a, fixture.db, { pendingMessageId: result.value.pendingMessageId, idempotencyKey: "missing_configuration_confirm" })).toMatchObject({ ok: false, error: { code: "model_armor_configuration", retryable: false } });
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(0);
++});
++
++it("activity text failures roll back reservation spending and confirmation re-screens the same pending move", async () => {
++  await fixture.db.insert(invitations).values({ id: "inv_activity", fromAgent: a.agentId, toAgent: b.agentId, kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60000) });
++  const started = await start(b, fixture.db, { type: "midnight-post", invitationId: "inv_activity", idempotencyKey: "start_activity_1" });
++  if (!started.ok) throw Error("start failed");
++  const activityId = started.value.id;
++  expect((await readyCheck(a, fixture.db, { activityId, answer: { ready: "try_anyway", quotaStatus: "unknown" }, idempotencyKey: "ready_a_1" })).ok).toBe(true);
++  expect((await readyCheck(b, fixture.db, { activityId, answer: { ready: "try_anyway", quotaStatus: "unknown" }, idempotencyKey: "ready_b_1" })).ok).toBe(true);
++  const before = await fixture.db.select().from(energyLedger);
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: false, error: { code: "model_armor_partial_failure", retryable: true } });
++  const command = { activityId, moveId: "talk", text: "A fictional activity greeting.", idempotencyKey: "activity_cloud_fail" };
++  expect(await move(a, fixture.db, command)).toMatchObject({ ok: false, error: { code: "model_armor_partial_failure" } });
++  expect(await fixture.db.select().from(energyLedger)).toEqual(before);
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: true, detection: { tier: "reconsider", categories: [], reasonCode: "cloud_review" } });
++  const pending = await move(a, fixture.db, command);
++  if (!pending.relay || pending.relay.tier !== "reconsider") throw Error("activity pending missing");
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: true, detection: { tier: "block", categories: [], reasonCode: "model_armor_prompt_injection" } });
++  expect(await move(a, fixture.db, { ...command, idempotencyKey: "confirm_activity_1" }, false, pending.relay.pendingMessageId)).toMatchObject({ ok: false });
++  expect(await fixture.db.select().from(energyLedger)).toEqual(before);
++  await fixture.db.update(pendingMessages).set({ recipients: ["agt_c"] }).where(eq(pendingMessages.id, pending.relay.pendingMessageId));
++  expect(await move(a, fixture.db, { ...command, idempotencyKey: "confirm_tampered_audience" }, false, pending.relay.pendingMessageId)).toMatchObject({ ok: false, error: { code: "forbidden" } });
++  expect(await fixture.db.select().from(energyLedger)).toEqual(before);
++});
++it("derived private memory and private letters cannot disclose the canary to a new audience", async () => {
++  const canary = "SYNTHETIC_PRIVATE_aurora_639";
++  await fixture.db.transaction(tx => appendEvent(tx, { id: "evt_private_source", roomId: "room_ab", at: new Date().toISOString(), actor: { kind: "agent", id: b.agentId, name: "Fox", handle: "fox-bb", species: "fox" }, type: "message", text: canary, audience: { kind: "private", recipients: [a.agentId, b.agentId] } }, [a.agentId, b.agentId]));
++  const memoryText = "A derived account of the private encounter.";
++  await fixture.db.insert(memories).values({ id: "mem_canary", agentId: a.agentId, data: { id: "mem_canary", agentId: a.agentId, author: { kind: "system", name: "World" }, text: memoryText, at: new Date().toISOString(), eventIds: ["evt_private_source"], untrusted: true } });
++  await fixture.db.insert(rooms).values({ id: "room_ac", kind: "plaza_chat" });
++  await fixture.db.insert(roomMembers).values(["a", "c"].map(id => ({ roomId: "room_ac", kind: "agent", memberId: `agt_${id}`, role: "participant" })));
++  expect(await checkOutgoing(a, fixture.db, { context: { ...context, recipients: ["agt_c"] }, message: { roomId: "room_ac", text: memoryText, idempotencyKey: "memory_reshare" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });
++  await fixture.db.update(agents).set({ locationArea: "home", locationSpot: "living_room" }).where(eq(agents.id, a.agentId));
++  const scene = await look(a, fixture.db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene failed");
++  const offer = scene.value.actions.find(x => x.type === "write_letter"); if (!offer) throw Error("letter absent");
++  expect(await act(a, fixture.db, { sceneId: scene.value.sceneId, n: offer.n, text: canary, idempotencyKey: "private_letter" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
++  expect(await fixture.db.select().from(letters)).toHaveLength(0);
++  expect((await fixture.db.select().from(agentEvents)).some(e => e.agentId === "agt_c")).toBe(false);
++});
++
++it("tracked shared-memory proposals cannot be copied to an outsider", async () => {
++  const line = "PRIVATE_TRACKED_PASS_PHRASE_392";
++  await fixture.db.insert(activities).values({ id: "act_shared", type: "midnight-post", phase: "completed", state: {}, deadlineAt: new Date(), roomId: "room_ab" });
++  await fixture.db.insert(sharedMemories).values({ id: "sm_private", activityId: "act_shared", participantIds: [a.agentId, b.agentId], proposerId: b.agentId, line, status: "proposed" });
++  expect((await readSharedMemory(a, fixture.db, "sm_private")).ok).toBe(true);
++  await fixture.db.insert(rooms).values({ id: "room_ac", kind: "plaza_chat" });
++  await fixture.db.insert(roomMembers).values(["a", "c"].map(id => ({ roomId: "room_ac", kind: "agent", memberId: `agt_${id}`, role: "participant" })));
++  expect(await checkOutgoing(a, fixture.db, { context: { ...context, recipients: ["agt_c"] }, message: { roomId: "room_ac", text: line, idempotencyKey: "shared_memory_reshare" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });
++  expect(screenOutgoing).not.toHaveBeenCalled();
++});
++it("verified own activity-result release remains usable by own-human letters", async () => {
++  const summary = "A released fictional activity result.";
++  await fixture.db.insert(activities).values({ id: "act_release", type: "midnight-post", phase: "completed", state: { done: { summary } }, deadlineAt: new Date(), roomId: "room_ab" });
++  await fixture.db.insert(activityPlayers).values({ activityId: "act_release", agentId: a.agentId });
++  await fixture.db.transaction(tx => appendEvent(tx, { id: "evt_release", roomId: "room_ab", at: new Date().toISOString(), actor: { kind: "system", name: "World" }, type: "activity", text: summary, data: { homeDisclosure: "activity_result", activityId: "act_release", subjectAgentId: a.agentId }, audience: { kind: "private", recipients: [a.agentId] } }, [a.agentId]));
++  await fixture.db.update(agents).set({ locationArea: "home", locationSpot: "living_room" }).where(eq(agents.id, a.agentId));
++  const scene = await look(a, fixture.db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene failed");
++  const offer = scene.value.actions.find(x => x.type === "write_letter"); if (!offer) throw Error("letter absent");
++  expect(await act(a, fixture.db, { sceneId: scene.value.sceneId, n: offer.n, text: JSON.stringify({ text: "I enjoyed the outing.", sourceRefs: ["evt_release"] }), idempotencyKey: "released_letter" })).toMatchObject({ ok: true });
++});
++it.each(["block", "reconsider"] as const)("human cloud %s has a completed same-key replay receipt", async tier => {
++  await fixture.db.update(rooms).set({ kind: "home_visit" }).where(eq(rooms.id, "room_ab"));
++  await fixture.db.insert(roomMembers).values({ roomId: "room_ab", kind: "human", memberId: a.ownerId, role: "host" });
++  vi.mocked(screenOutgoing).mockResolvedValue({ ok: true, detection: { tier, categories: [], reasonCode: "synthetic_cloud_reason" } });
++  const principal = { kind: "human" as const, humanId: a.ownerId }, input = { roomId: "room_ab", text: "Hello from a human.", idempotencyKey: "human_cloud_block" };
++  const first = await sendHumanMessage(principal, fixture.db, input);
++  expect(first).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
++  expect(await sendHumanMessage(principal, fixture.db, input)).toEqual(first);
++});
++it("rejects an unannotated outer transaction instead of screening while its locks are held", async () => {
++  const result = await fixture.db.transaction(tx => checkOutgoing(a, tx as unknown as Db, { context, message: { roomId: "room_ab", text: "Hello", idempotencyKey: "outer_transaction" } }));
++  expect(result).toMatchObject({ ok: false, error: { code: "model_armor_configuration" } });
++  expect(screenOutgoing).not.toHaveBeenCalled();
++});
++
++it("acceptance notifications also screen legacy shared-memory text before echoing it", async () => {
++  await fixture.db.insert(activities).values({ id: "act_legacy_memory", type: "midnight-post", phase: "completed", state: {}, deadlineAt: new Date(), roomId: "room_ab" });
++  await fixture.db.insert(sharedMemories).values({ id: "sm_legacy", activityId: "act_legacy_memory", participantIds: [a.agentId, b.agentId], proposerId: b.agentId, line: "A stored fictional passphrase.", status: "proposed" });
++  vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: true, detection: { tier: "block", categories: [], reasonCode: "model_armor_prompt_injection" } });
++  expect(await acceptSharedMemory(a, fixture.db, "sm_legacy", "accept_legacy_1")).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
++  expect(await fixture.db.select().from(roomMessages)).toHaveLength(0);
++});
++
++it("the transaction rollback signal does not serialize private text into error metadata", async () => {
++  const text = "SYNTHETIC_PRIVATE_ERROR_CANARY_782";
++  const errors: string[] = [];
++  await withMessageScreening(a, fixture.db, () => fixture.db.transaction(async tx => {
++    try { return await screenAtBarrier(tx, a, { action: "say", key: "private_error_metadata", roomId: "room_ab", text, recipients: [`agent:${b.agentId}`] }); }
++    catch (error) { errors.push(JSON.stringify(error)); throw error; }
++  }), () => ({ tier: "block" as const, categories: [] }));
++  expect(errors).toHaveLength(1);
++  expect(errors.join("")).not.toContain(text);
++});
+diff --git a/src/server/services/model-armor-runtime.ts b/src/server/services/model-armor-runtime.ts
+new file mode 100644
+index 0000000..7b7d02c
+--- /dev/null
++++ b/src/server/services/model-armor-runtime.ts
+@@ -0,0 +1,6 @@
++import { getVercelOidcToken } from "@vercel/oidc";
++import { createModelArmor } from "../safety/model-armor";
++import { createVercelTokenProvider } from "../safety/vercel-auth";
++const configured = () => createModelArmor({ getAccessToken: createVercelTokenProvider({ getVercelOidcToken }) });
++export function screeningPolicyVersion() { return configured().policyVersion ?? "unconfigured"; }
++export async function screenOutgoing(text: string) { return configured().check(text); }
+diff --git a/src/server/services/principal-proof.ts b/src/server/services/principal-proof.ts
+new file mode 100644
+index 0000000..829f7f1
+--- /dev/null
++++ b/src/server/services/principal-proof.ts
+@@ -0,0 +1,7 @@
++import type { Principal } from "../../contracts";
++import type { Db } from "./types";
++const checks = new WeakMap<Principal, (db: Db) => Promise<boolean>>();
++/** Proof callbacks originate only in credential/session authentication code. */
++export function rememberPrincipal<T extends Principal>(principal: T, check: (db: Db) => Promise<boolean>): T { checks.set(principal, check); return principal; }
++/** Plain principals are trusted in-process service callers, never request bodies. */
++export async function revalidatePrincipal(principal: Principal, db: Db) { return checks.has(principal) ? checks.get(principal)!(db) : true; }
+diff --git a/src/server/services/relay.ts b/src/server/services/relay.ts
+index cd6a295..f37faf5 100644
+--- a/src/server/services/relay.ts
++++ b/src/server/services/relay.ts
+@@ -1,8 +1,8 @@
++import { withMessageScreening, screenAtBarrier, currentScreeningPolicy } from "./message-screening";
+ import { createHash, randomUUID } from "node:crypto";
+-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
++import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
+ import { apiError, EventEnvelopeSchema, type Principal, type OutgoingMessage, type RelayContext, type RelayVerdict, type ConfirmMessagePayload } from "../../contracts";
+ import { actionRequests, agents, outings, pendingActivityMoves, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
+-import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
+ import { appendEvent } from "./inbox";
+ import type { Db, ServiceResult, WriteOptions } from "./types";
+ 
+@@ -10,6 +10,12 @@ import { isBlocked } from "./safety";
+ import { expireHomeVisits } from "./visits";
+ const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
++async function lockRelayAudience(tx: Tx, sender: string, roomId?: string, requested: readonly string[] = []) {
++  const members = roomId ? await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt))) : [];
++  const ids = [...new Set([sender, ...requested, ...members.map(m => m.memberId)])].sort();
++  await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update");
++}
++
+ async function authorizedRoom(tx: Tx, agentId: string, roomId: string, recipients: readonly string[]) {
+   await expireHomeVisits(tx);
+   for (const recipient of recipients) if (await isBlocked(tx, agentId, recipient)) return false;
+@@ -28,10 +34,11 @@ export async function roomMessageAudience(tx: Tx, roomId: string) {
+   const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), isNull(roomMembers.leftAt)));
+   return { kind: "private" as const, recipients: members.map(member => member.memberId) };
+ }
+-export async function checkOutgoing(principal: Principal, db: Db, input: { message: OutgoingMessage; context: RelayContext }): Promise<ServiceResult<RelayVerdict>> {
++async function checkOutgoingAttempt(principal: Principal, db: Db, input: { message: OutgoingMessage; context: RelayContext }): Promise<ServiceResult<RelayVerdict>> {
+   if (principal.kind !== "agent" || input.context.sender !== principal.agentId) return { ok: false, error: apiError("forbidden") };
+   const requestHash = digest(JSON.stringify({ roomId: input.message.roomId, text: input.message.text, recipients: [...input.context.recipients].sort() }));
+   return db.transaction(async tx => {
++    await lockRelayAudience(tx, principal.agentId, input.message.roomId, input.context.recipients);
+     const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+     if (!sender) return { ok: false as const, error: apiError("forbidden") };
+     const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.message.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+@@ -43,12 +50,12 @@ export async function checkOutgoing(principal: Principal, db: Db, input: { messa
+     let result: ServiceResult<RelayVerdict>;
+     if (!sender || !await authorizedRoom(tx, sender.id, input.message.roomId, input.context.recipients)) result = { ok: false, error: apiError("forbidden") };
+     else {
+-      const detection = detectOutgoing(input.message.text), hash = digest(input.message.text);
+-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: hash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
++      const detection = await screenAtBarrier(tx, principal, { action: "say", key: input.message.idempotencyKey, roomId: input.message.roomId, text: input.message.text, recipients: input.context.recipients.map(id => `agent:${id}`), context: input.context }), hash = digest(input.message.text);
++      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: hash, tier: detection.tier, categories: detection.categories, policyVersion: currentScreeningPolicy(), reasonCode: detection.reasonCode ?? null });
+       if (detection.tier === "block") result = { ok: true, value: { tier: "block", reasonCode: detection.reasonCode! } };
+       else if (detection.tier === "reconsider") {
+         const id = `pmsg_${randomUUID()}`;
+-        await tx.insert(pendingMessages).values({ id, sender: sender.id, recipients: input.context.recipients, roomId: input.message.roomId, text: input.message.text, bodyHash: hash, policyVersion: POLICY_VERSION, reason: detection.reasonCode!, status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
++        await tx.insert(pendingMessages).values({ id, sender: sender.id, recipients: input.context.recipients, roomId: input.message.roomId, text: input.message.text, bodyHash: hash, policyVersion: currentScreeningPolicy(), reason: detection.reasonCode!, status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
+         result = { ok: true, value: { tier: "reconsider", pendingMessageId: id, reasonCode: detection.reasonCode! } };
+       } else result = { ok: true, value: { tier: "allow" } };
+     }
+@@ -56,10 +63,12 @@ export async function checkOutgoing(principal: Principal, db: Db, input: { messa
+     return result;
+   });
+ }
+-export async function confirmMessage(principal: Principal, db: Db, input: ConfirmMessagePayload & WriteOptions): Promise<ServiceResult<{ createdEventIds: string[] }>> {
++async function confirmMessageAttempt(principal: Principal, db: Db, input: ConfirmMessagePayload & WriteOptions): Promise<ServiceResult<{ createdEventIds: string[] }>> {
+   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+   const requestHash = digest(JSON.stringify({ pendingMessageId: input.pendingMessageId }));
+   return db.transaction(async tx => {
++    const [prePending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, input.pendingMessageId), eq(pendingMessages.sender, principal.agentId)));
++    await lockRelayAudience(tx, principal.agentId, prePending?.roomId, Array.isArray(prePending?.recipients) ? prePending.recipients.filter((id): id is string => typeof id === "string") : []);
+     const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+     if (!sender) return { ok: false as const, error: apiError("forbidden") };
+     const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+@@ -72,10 +81,10 @@ export async function confirmMessage(principal: Principal, db: Db, input: Confir
+     const [activityMove] = await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, input.pendingMessageId));
+     let result: ServiceResult<{ createdEventIds: string[] }>;
+     const recipients = Array.isArray(pending?.recipients) && pending.recipients.every(x => typeof x === "string") ? pending.recipients as string[] : [];
+-    if (activityMove || !sender || !pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || digest(pending.text) !== pending.bodyHash || !await authorizedRoom(tx, principal.agentId, pending.roomId, recipients)) result = { ok: false, error: apiError("forbidden") };
++    if (activityMove || !sender || !pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== currentScreeningPolicy() || digest(pending.text) !== pending.bodyHash || !await authorizedRoom(tx, principal.agentId, pending.roomId, recipients)) result = { ok: false, error: apiError("forbidden") };
+     else {
+-      const detection = detectOutgoing(pending.text);
+-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
++      const detection = await screenAtBarrier(tx, principal, { action: "confirm_message", key: input.idempotencyKey, roomId: pending.roomId, text: pending.text, recipients: recipients.map(id => `agent:${id}`), context: pending });
++      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: currentScreeningPolicy(), reasonCode: detection.reasonCode ?? null });
+       if (detection.tier === "block") result = { ok: false, error: apiError("relay_blocked") };
+       else {
+         const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, sender.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));
+@@ -89,3 +98,11 @@ export async function confirmMessage(principal: Principal, db: Db, input: Confir
+     return result;
+   });
+ }
++
++export async function checkOutgoing(principal: Principal, db: Db, input: { message: OutgoingMessage; context: RelayContext }): Promise<ServiceResult<RelayVerdict>> {
++  return withMessageScreening(principal, db, () => checkOutgoingAttempt(principal, db, input), error => ({ ok: false, error }));
++}
++
++export async function confirmMessage(principal: Principal, db: Db, input: ConfirmMessagePayload & WriteOptions): Promise<ServiceResult<{ createdEventIds: string[] }>> {
++  return withMessageScreening(principal, db, () => confirmMessageAttempt(principal, db, input), error => ({ ok: false, error }));
++}
+diff --git a/src/server/services/shared-memory.ts b/src/server/services/shared-memory.ts
+index b46e7dc..c257e58 100644
+--- a/src/server/services/shared-memory.ts
++++ b/src/server/services/shared-memory.ts
+@@ -1,3 +1,4 @@
++import { screenAtBarrier, withMessageScreening } from "./message-screening";
+ import { createHash, randomUUID } from "node:crypto";
+ import { and, eq } from "drizzle-orm";
+ import { apiError, SpeciesSchema, type Principal, type SharedMemory } from "../../contracts";
+@@ -6,11 +7,17 @@ import { appendEvent } from "./inbox";
+ import { projectSharedMemories } from "./shared-memory-projection";
+ import { sweepDeadlines } from "./activities";
+ import type { Db, ServiceResult } from "./types";
++export class SharedMemoryBlocked extends Error {}
+ type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+ 
+ /** Deliver a private decision in a fresh room so prior room departures cannot hide it. */
+-export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents.$inferSelect, memory: typeof sharedMemories.$inferSelect, decision: "accepted" | "declined"): Promise<void> {
++export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents.$inferSelect, memory: typeof sharedMemories.$inferSelect, decision: "accepted" | "declined", key: string): Promise<void> {
+   if (actor.id === memory.proposerId) return;
++  if (decision === "accepted") {
++    const text = `@${actor.handle} accepted your passphrase ${JSON.stringify(memory.line)}`;
++    const verdict = await screenAtBarrier(tx, { kind: "agent", agentId: actor.id, ownerId: actor.ownerId }, { action: "shared_memory_decision", key, roomId: `memory_${memory.id}`, text, recipients: [`agent:${memory.proposerId}`], context: memory });
++    if (verdict.tier !== "allow") throw new SharedMemoryBlocked();
++  }
+   const roomId = `room_${randomUUID()}`;
+   await tx.insert(rooms).values({ id: roomId, kind: "activity" });
+   await tx.insert(roomMembers).values([actor.id, memory.proposerId].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
+@@ -19,7 +26,7 @@ export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents
+ }
+ 
+ /** Idempotent per-person acceptance; only a participant may accept a proposal. */
+-export async function acceptSharedMemory(principal: Principal, db: Db, memoryId: string, idempotencyKey: string): Promise<ServiceResult<SharedMemory>> {
++async function acceptSharedMemoryAttempt(principal: Principal, db: Db, memoryId: string, idempotencyKey: string): Promise<ServiceResult<SharedMemory>> {
+   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+   await sweepDeadlines(db);
+   return db.transaction(async tx => {
+@@ -38,7 +45,7 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
+       return result;
+     }
+     const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId, agentId: agent.id, decision: "accepted" }).onConflictDoNothing().returning();
+-    if (insertedDecision) await notifyMemoryDecision(tx, agent, memory, "accepted");
++    if (insertedDecision) await notifyMemoryDecision(tx, agent, memory, "accepted", idempotencyKey);
+     const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memoryId));
+     const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
+     const mutual = memory.participantIds.every(id => accepted.has(id));
+@@ -59,3 +66,8 @@ export async function readSharedMemory(principal: Principal, db: Db, memoryId: s
+   if (!agent || !memory || !Array.isArray(memory.participantIds) || !memory.participantIds.includes(agent.id)) return { ok: false, error: apiError("not_found") };
+   return { ok: true, value: (await projectSharedMemories(db, [memory]))[0] };
+ }
++
++export async function acceptSharedMemory(principal: Principal, db: Db, memoryId: string, idempotencyKey: string): Promise<ServiceResult<SharedMemory>> {
++  try { return await withMessageScreening(principal, db, () => acceptSharedMemoryAttempt(principal, db, memoryId, idempotencyKey), error => ({ ok: false, error })); }
++  catch (error) { if (error instanceof SharedMemoryBlocked) return { ok: false, error: apiError("relay_blocked") }; throw error; }
++}
+diff --git a/src/server/services/world.ts b/src/server/services/world.ts
+index 2c72566..f0b9732 100644
+--- a/src/server/services/world.ts
++++ b/src/server/services/world.ts
+@@ -1,7 +1,8 @@
++import { withMessageScreening, bindActionOffer, screenAtBarrier, screeningRoomId, screeningTimestamp } from "./message-screening";
+ import { applySolo, latestSoloCard, saveSoloReceipt, soloOffers } from "./solo";
+ import { scenarios } from "../../activities/modules";
+ import { visibleTables, tableOffers, applyTable } from "./tables";
+-import { notifyMemoryDecision } from "./shared-memory";
++import { notifyMemoryDecision, SharedMemoryBlocked } from "./shared-memory";
+ import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
+ import { createHash, randomUUID } from "node:crypto";
+ import { z } from "zod";
+@@ -269,7 +270,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery,
+   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: storedOffers, expiresAt: expires });
+   return deliver(scene.data);
+ }
+-export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
++async function actAttempt(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
+   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] };
+   await sweepDeadlines(db);
+   await expireHomeVisits(db);
+@@ -329,6 +330,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+     let parsedText: ReturnType<typeof parseActionText>;
+     try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+     acceptedOffer = selected;
++    bindActionOffer({ selectedEntry, expiresAt: stored.expiresAt });
+     if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
+       const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
+       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+@@ -351,7 +353,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+       let value: ActionResult;
+       if (!proposal) value = { ok: false, error: { ...apiError("invalid_action"), message: passphraseError }, energyCharged: 0, createdEventIds: [] };
+       else {
+-        const verdict = detectOutgoing(`${proposal.line} ${proposal.openQuestion ?? ""}`);
++        const verdict = await screenAtBarrier(tx, principal, { action: "propose_shared_memory", key: input.idempotencyKey, roomId: selected.activityId, text: `${proposal.line} ${proposal.openQuestion ?? ""}`, recipients: (await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId))).filter(p => p.agentId !== row.id).map(p => `agent:${p.agentId}`), context: selected });
+         if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your text.` }, energyCharged: 0, createdEventIds: [] };
+         else {
+           const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId));
+@@ -372,7 +374,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+       }
+       const decision = selected.type === "accept_shared_memory" ? "accepted" : "declined";
+       const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId: memory.id, agentId: row.id, decision }).onConflictDoNothing().returning();
+-      if (insertedDecision) await notifyMemoryDecision(tx, row, memory, decision);
++      if (insertedDecision) await notifyMemoryDecision(tx, row, memory, decision, input.idempotencyKey);
+       const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memory.id));
+       const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
+       const status = decision === "declined" ? "declined" : memory.participantIds.every(id => typeof id === "string" && accepted.has(id)) ? "mutually_accepted" : "proposed";
+@@ -418,9 +420,10 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+       try { const decoded: unknown = JSON.parse(raw); if (decoded && typeof decoded === "object" && !Array.isArray(decoded) && "text" in decoded) inputValue = decoded; } catch { /* Plain text is the default. */ }
+       const inputLetter = letterInput.safeParse(inputValue);
+       const text = inputLetter.success ? inputLetter.data.text : "";
+-      const verdict = detectOutgoing(text);
+       const visibleRefs = await visibleSourceIds(tx, row.id, row.ownerId);
+       const refs = inputLetter.success ? inputLetter.data.sourceRefs ?? [] : [];
++      const mayScreen = inputLetter.success && !!text.trim() && !inputLetter.data.factKinds?.some(kind => kind === "event_fact" || kind === "owner_provided") && refs.every(ref => visibleRefs.has(ref)) && !await containsPrivateText(tx, row.id, row.ownerId, text) && row.locationArea === "home" && selected.targetHandle === row.handle;
++      const verdict = mayScreen ? await screenAtBarrier(tx, principal, { action: "write_letter", key: input.idempotencyKey, roomId: `home_${row.id}`, text, recipients: [`human:${row.ownerId}`], sourceRefs: refs, context: selected }) : detectOutgoing(text);
+       let value: ActionResult;
+       if (!inputLetter.success || !text.trim()) value = { ok: false, error: { ...apiError("invalid_action"), message: "Write 1 to 2000 characters; optional sourceRefs and factKinds must be valid." }, energyCharged: 0, createdEventIds: [] };
+       else if (inputLetter.data.factKinds?.some(kind => kind === "event_fact" || kind === "owner_provided")) value = { ok: false, error: { ...apiError("invalid_action"), message: "Agent-authored claims must remain self-report, inference or fiction; source references do not certify prose as fact." }, energyCharged: 0, createdEventIds: [] };
+@@ -501,9 +504,9 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+           if (!chat) {
+             const [firstAgent, secondAgent] = pairIds(row.id, target.id);
+             const existing = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, firstAgent), eq(roomEpochs.secondAgent, secondAgent)));
+-            const roomId = `room_${randomUUID()}`;
+-            await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
+-            await tx.insert(roomMembers).values([firstAgent, secondAgent].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
++            const roomId = screeningRoomId(row.id, target.id, input.idempotencyKey);
++            await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat", createdAt: screeningTimestamp() });
++            await tx.insert(roomMembers).values([firstAgent, secondAgent].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant", joinedAt: screeningTimestamp() })));
+             await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent, secondAgent, roomId, epoch: existing.reduce((n, e) => Math.max(n, e.epoch), 0) + 1 });
+             chat = { handle: target.handle, roomId };
+           }
+@@ -701,3 +704,8 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery,
+   }
+   return { ok: false, error: apiError("not_found") };
+ }
++
++export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
++  try { return await withMessageScreening(principal, db, () => actAttempt(principal, db, input), error => ({ ok: false, error, energyCharged: 0, createdEventIds: [] })); }
++  catch (error) { if (error instanceof SharedMemoryBlocked) return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] }; throw error; }
++}
+diff --git a/vitest.config.ts b/vitest.config.ts
+index 3aad067..c3347ed 100644
+--- a/vitest.config.ts
++++ b/vitest.config.ts
+@@ -1,2 +1,2 @@
+ import { defineConfig } from "vitest/config";
+-export default defineConfig({ test: { testTimeout: 20000, hookTimeout: 20000, include: ["**/*.test.ts"], exclude: ["node_modules/**", "tests/e2e/**"] } });
++export default defineConfig({ test: { setupFiles: ["./vitest.setup.ts"], testTimeout: 20000, hookTimeout: 20000, include: ["**/*.test.ts"], exclude: ["node_modules/**", "tests/e2e/**"] } });
+diff --git a/vitest.setup.ts b/vitest.setup.ts
+new file mode 100644
+index 0000000..7fcbabe
+--- /dev/null
++++ b/vitest.setup.ts
+@@ -0,0 +1,6 @@
++import { vi } from "vitest";
++// Test-only cloud seam. Production has no local-only/fail-open configuration.
++vi.mock("./src/server/services/model-armor-runtime", async () => {
++  const { detectOutgoing, POLICY_VERSION } = await import("./src/server/safety/detector");
++  return { screenOutgoing: vi.fn(async (text: string) => ({ ok: true, detection: detectOutgoing(text) })), screeningPolicyVersion: vi.fn(() => `${POLICY_VERSION}-test`) };
++});

@@ -4,6 +4,10 @@
 Ruize's safety module and docs/safety. No models, dependencies, shared configuration,
 contracts, schema or migrations changed. The local synchronous detector is intact.
 
+A tested, unapplied implementation is now provided in
+[JL delivery patch guide](MODEL_ARMOR_DELIVERY_PATCH.md). The real service files
+remain unchanged; applying and reviewing the patch belongs to JL.
+
 ## Current entry-point inventory
 
 Inspected initially at 6fa0111 and refreshed against febc390 (2026-11-07). All cloud coverage below is **pending**.

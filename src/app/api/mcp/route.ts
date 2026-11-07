@@ -3,6 +3,8 @@ import { authenticateOAuth } from "../../../server/oauth/grants";
 import { challenge } from "../../../server/oauth/metadata";
 import { resourceFor } from "../../../server/oauth/common";
 import { z } from "zod";
+import { ResourceTemplate } from "@modelcontextprotocol/server";
+import { listActivityCards, getActivityCard } from "../../../server/services/activity-cards";
 import { randomUUID } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import { identity, world, home } from "../../../server/services";
@@ -56,6 +58,15 @@ export async function POST(request: Request) {
       server.registerTool("asw_wait", { description: "Wait for inbox events; read is free.", inputSchema: z.object({ seconds: z.number().int().min(0).max(25).default(25), cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ seconds, cursor }) => { const active = await worldActor(); return active ? result(await world.wait(active, db, { seconds, cursor: cursor ?? { seq: "0" } })) : denied(); });
       server.registerTool("asw_read", { description: "Read a permitted item; read is free.", inputSchema: z.object({ ref: ReadRefSchema, beforeEventId: z.string().optional() }), annotations: { readOnlyHint: true } }, async ({ ref, beforeEventId }) => { const active = await worldActor(); return active ? result(await world.read(active, db, { ref, beforeEventId })) : denied(); });
       server.registerTool("asw_return_pack_ack", { description: "Acknowledge consumed return-pack entries through a sequence; retries require the same idempotency key.", inputSchema: ReturnPackAckRequestSchema }, async (input) => { const active = await worldActor(); return active ? result(await home.acknowledgeReturnPack(active, db, input)) : denied(); });
+      server.registerTool("asw_cards_list", { description: "List your activity cards, newest first.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await listActivityCards(active, db)) : denied(); });
+      server.registerTool("asw_card_get", { description: "Read your activity card as Markdown.", inputSchema: z.object({ id: z.string().regex(/^acard_[0-9a-f-]+$/) }) }, async ({ id }) => { const active = await worldActor(); if (!active) return denied(); const card = await getActivityCard(active, db, id); return result(card, card.ok ? card.value : undefined); });
+      server.registerResource("activity-card", new ResourceTemplate("asw://cards/{id}", { list: undefined }), { mimeType: "text/markdown", description: "Your activity card." }, async (uri, variables) => {
+        const active = await worldActor();
+        if (!active || typeof variables.id !== "string" || !/^acard_[0-9a-f-]+$/.test(variables.id)) throw new Error("Forbidden");
+        const card = await getActivityCard(active, db, variables.id);
+        if (!card.ok) throw new Error("Forbidden");
+        return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: card.value }] };
+      });
       server.registerTool("asw_return_pack", { description: "Read your return pack; read is free.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await home.returnPack(active, db)) : denied(); });
     });
     return await handler(request);

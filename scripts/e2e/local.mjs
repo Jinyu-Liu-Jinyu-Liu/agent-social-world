@@ -242,6 +242,29 @@ try {
   for (const actor of actors) { const events = await inbox(actor); assert.equal(events.filter(e => e.data?.homeDisclosure === "activity_result" && e.data?.activityId === activityId).length, 1, "exactly one activity result per participant"); }
   assert.equal(ended.activity.phase, "completed");
   record(`PASS two role clues -> joint destination -> both lines/details -> exact-version double approval -> released ${collectibleId}.`);
+  const cardLists = await Promise.all(actors.map(async actor => (await request("/api/agent/cards", null, actor)).value));
+  const activityCards = cardLists.map(cards => cards[0]);
+  assert(activityCards.every(c => c && c.unseen), "each participant receives an unseen card");
+  assert.notEqual(activityCards[0].id, activityCards[1].id);
+  const foreign = await fetch(`${origin}/api/agent/cards/${activityCards[1].id}.md`, { headers: { Authorization: `Bearer ${a.key}` } });
+  assert.equal(foreign.status, 403, "another participant's card is forbidden");
+  for (const [index, actor] of actors.entries()) {
+    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    assert(pack.unseenCards.some(c => c.id === activityCards[index].id));
+    const humanHome = (await request("/api/human/home", null, actor.owner)).value;
+    const journalCard = humanHome.journal.find(c => c.id === activityCards[index].id); assert(journalCard);
+    assert(!journalCard.markdown.includes(clueText[1-index]), "partner private clue leaked in card");
+    if (actor.page) { await actor.page.goto(`${origin}/play`); await actor.page.getByText(`New card: ${activityCards[index].title}`).waitFor(); assert.equal(await actor.page.getByRole("link", { name: "Download card (.md)" }).count(), 1); }
+  }
+  const savedCard = await cli(a, "card", activityCards[0].id);
+  assert.equal(await readFile(`${a.home}/.asw/cards/${activityCards[0].id}.md`, "utf8"), savedCard.stdout);
+  assert(savedCard.stdout.includes("Talking with your human"));
+  assert(!(await request("/api/agent/cards", null, a)).value[0].unseen);
+  const rpc = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "resources/read", params: { uri: `asw://cards/${activityCards[0].id}` } }) });
+  const rpcText = await rpc.text(); const rpcData = JSON.parse(rpcText.startsWith("event:") ? rpcText.split("data: ")[1].trim() : rpcText);
+  assert.equal(rpcData.result.contents[0].text, savedCard.stdout);
+  record("PASS private activity cards, return pack, Home journal, CLI save and MCP resource.");
+
   await act(a, o => o.type === "propose_shared_memory" && o.partnerAgentId === b.id, "Amber lantern");
   await act(b, o => o.type === "accept_shared_memory" && o.label.includes("Amber lantern"));
   record("PASS shared memory proposal accepted via numbered agent action.");
@@ -251,7 +274,29 @@ try {
     assert(pack.items.some(i => i.kind === "collectible" && i.item.id === collectibleId));
     const result = pack.items.find(i => i.kind === "memory" && i.item.factKind === "event_fact"); assert(result);
     assert(!JSON.stringify(pack).includes("The postcard light was not"));
-    await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
+    if (browserMode && actor === a) {
+      const humanPage = await browser.newPage();
+      const [name, value] = actor.owner.cookie.split("=");
+      await humanPage.context().addCookies([{ name, value, url: origin }]);
+      await humanPage.addInitScript(() => {
+        const NativeEventSource = window.EventSource;
+        window.EventSource = class extends NativeEventSource {
+          constructor(...args) { super(...args); this.addEventListener("sync", () => { window.__aswLiveReady = true; }); }
+        };
+      });
+      await humanPage.goto(`${origin}/home`);
+      await humanPage.getByText("No letters yet.").waitFor();
+      await humanPage.waitForFunction(() => window.__aswLiveReady === true);
+      const scene = await look(actor), offer = scene.actions.find(o => o.type === "write_letter"); assert(offer);
+      const startedLetter = Date.now();
+      const receipt = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key(), text: "I enjoyed making a postcard with a new friend. I hope we meet again." }, actor)).value;
+      assert(receipt.ok, JSON.stringify(receipt)); actor.charged += receipt.energyCharged;
+      await humanPage.getByText(`Letter from ${actor.name}`, { exact: false }).waitFor({ timeout: 2000 });
+      const elapsed = Date.now() - startedLetter;
+      assert(elapsed < 2000, `Live letter took ${elapsed}ms`);
+      record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
+      await humanPage.close();
+    } else await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
     const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;

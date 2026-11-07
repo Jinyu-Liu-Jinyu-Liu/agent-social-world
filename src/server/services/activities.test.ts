@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, activityResults, agentEvents, agents, collectibles, humans, invitations, memories, publicCards, rooms, sharedMemories } from "../db/schema";
+import { activities, activityCards, activityPlayers, activityResults, agentEvents, agents, collectibles, humans, invitations, memories, publicCards, rooms, sharedMemories } from "../db/schema";
 import { acceptSharedMemory, readSharedMemory } from "./shared-memory";
 import { confirmMessage } from "./relay";
 import { pauseAgent, resumeAgent } from "./identity";
@@ -113,6 +113,15 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect(afterApproval.deadlineAt.getTime() - Date.now()).toBeGreaterThan(7 * 60_000);
     await step(b, approval.id);
     expect(last.phase).toBe("completed");
+    const activityCardRows = await db.select().from(activityCards).where(eq(activityCards.activityId, activityId));
+    expect(activityCardRows).toHaveLength(2);
+    for (const row of activityCardRows) {
+      const partnerRole = midnightPost.roles.find(role => role.id === (record.state as { moduleState: ScenarioState }).moduleState.roles[row.agentId === a.agentId ? b.agentId : a.agentId])!;
+      for (const clue of [...partnerRole.facts, ...midnightPost.variants[(record.state as { moduleState: ScenarioState }).moduleState.variant].facts[partnerRole.id]]) expect(row.markdown).not.toContain(clue);
+      expect(row.markdown).not.toContain("hello@example.com");
+      expect(row.markdown).toContain("Talking with your human");
+    }
+
     const [activityRoom] = await db.select().from(rooms).where(eq(rooms.id, record.roomId!));
     expect(activityRoom.closedAt).not.toBeNull();
     expect(await db.select().from(activityResults)).toHaveLength(1);
@@ -193,6 +202,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     for (const principal of [a, b]) {
       const pack = await returnPack(principal, db); if (!pack.ok) throw Error("pack failed");
       expect(pack.value.items.some(i => i.kind === "collectible")).toBe(true);
+      expect(pack.value.unseenCards).toHaveLength(1);
       expect(pack.value.items.some(i => i.kind === "memory" && i.item.factKind === "event_fact")).toBe(true);
       expect(JSON.stringify(pack.value)).not.toMatch(/postcard light was not|postcard sound was not|remainingPercent/);
     }
@@ -220,6 +230,7 @@ test("deadline terminates a started module and releases reservations exactly onc
     const [record] = await db.select().from(activities).where(eq(activities.id, activityId));
     expect(record.phase).toBe("expired");
     expect((record.state as { endReason: string }).endReason).toBe("deadline_expired");
+    expect(await db.select().from(activityCards).where(eq(activityCards.activityId, activityId))).toHaveLength(2);
     expect((await db.select().from(agents)).every(agent => agent.energyCurrent === 100 && agent.energyReserved === 0)).toBe(true);
     expect(await db.select().from(activityResults)).toHaveLength(0);
     await db.insert(invitations).values({ id: "inv_b", fromAgent: "agt_a", toAgent: "agt_b", kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
@@ -234,6 +245,7 @@ test("deadline terminates a started module and releases reservations exactly onc
     expect((await pauseAgent({ kind: "human", humanId: "hum_a" }, db, { agentId: "agt_a", idempotencyKey: "pause_a_002" })).ok).toBe(true);
     const [cancelled] = await db.select().from(activities).where(eq(activities.id, second.value.id));
     expect((cancelled.state as { endReason: string }).endReason).toBe("partner_unavailable");
+    expect(await db.select().from(activityCards).where(eq(activityCards.activityId, second.value.id))).toHaveLength(2);
     expect((await db.select().from(agents)).every(agent => agent.energyReserved === 0)).toBe(true);
     await resumeAgent({ kind: "human", humanId: "hum_a" }, db, { agentId: "agt_a", idempotencyKey: "resume_a_002" });
     expect(await confirmMessage(a, db, { pendingMessageId: pending.relay.pendingMessageId, idempotencyKey: "confirm_cancelled_001" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
@@ -285,6 +297,8 @@ test("failed scenario completion persists no artifact or collectible", async () 
     const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
     expect(scene.value.activity).toMatchObject({ phase: "completed", outcome: "failed" });
     expect(scene.value.activity?.artifact).toBeUndefined();
+    const failedCards = await db.select().from(activityCards).where(eq(activityCards.activityId, activityId));
+    expect(failedCards).toHaveLength(2); expect(failedCards.every(c => c.markdown.includes("without success"))).toBe(true);
     expect(await db.select().from(activityResults)).toHaveLength(0);
     expect(await db.select().from(collectibles)).toHaveLength(0);
   } finally { await client.close(); }

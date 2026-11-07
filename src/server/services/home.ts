@@ -8,7 +8,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories, activityCards } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -100,7 +100,8 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const visibleRows = visibleIds.length ? await db.select().from(agents).where(inArray(agents.id, visibleIds)) : [];
   const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species }));
   const friendsWithPeople = friends.map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
-  const parsed = HumanHomeSchema.safeParse({ soloCards: await soloCollection(db, ids), people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const journal = ids.length ? await db.select().from(activityCards).where(inArray(activityCards.agentId, ids)).orderBy(desc(activityCards.createdAt)) : [];
+  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })), soloCards: await soloCollection(db, ids), people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 
@@ -272,7 +273,8 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
       if (item) items.push({ kind: "collectible", seq: entry.seq.toString(), item, eventIds: item.eventIds });
     }
   }
-  return { ok: true, value: ReturnPackSchema.parse({ agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  const unseen = await tx.select().from(activityCards).where(and(eq(activityCards.agentId, agent.id), isNull(activityCards.seenAt))).orderBy(desc(activityCards.createdAt));
+  return { ok: true, value: ReturnPackSchema.parse({ unseenCards: unseen.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: true })), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 

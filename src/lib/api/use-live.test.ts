@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { useLive } from "./use-live";
+
+class FakeSource extends EventTarget {
+ static instance: FakeSource;
+ onopen: (() => void) | null = null;
+ onerror: (() => void) | null = null;
+ closed = false;
+ constructor() { super(); FakeSource.instance = this; }
+ close() { this.closed = true; }
+}
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+test("refreshes on events and reconnect, and polls while disconnected", async () => {
+ vi.stubGlobal("EventSource", FakeSource);
+ const fetchPage = vi.fn(async () => "ok");
+ const hook = renderHook(() => useLive(fetchPage, "home", 30));
+ await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+ act(() => { FakeSource.instance.onopen?.(); FakeSource.instance.dispatchEvent(new Event("sync")); });
+ await waitFor(() => expect(fetchPage.mock.calls.length).toBeGreaterThanOrEqual(2));
+ const before = fetchPage.mock.calls.length;
+ act(() => { FakeSource.instance.dispatchEvent(new Event("letter")); });
+ await waitFor(() => expect(fetchPage.mock.calls.length).toBeGreaterThan(before));
+ act(() => { FakeSource.instance.onerror?.(); });
+ const disconnected = fetchPage.mock.calls.length;
+ await waitFor(() => expect(fetchPage.mock.calls.length).toBeGreaterThan(disconnected));
+ act(() => { FakeSource.instance.onopen?.(); FakeSource.instance.dispatchEvent(new Event("sync")); });
+ const reconnected = fetchPage.mock.calls.length;
+ await new Promise(resolve => setTimeout(resolve, 80));
+ expect(fetchPage).toHaveBeenCalledTimes(reconnected);
+ hook.unmount(); expect(FakeSource.instance.closed).toBe(true);
+});
