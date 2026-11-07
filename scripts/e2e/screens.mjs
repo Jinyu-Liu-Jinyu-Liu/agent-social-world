@@ -96,11 +96,12 @@ try {
       if (cookie) { const i = cookie.indexOf("="); await context.addCookies([{ name: cookie.slice(0, i), value: cookie.slice(i + 1), url: origin }]); }
       const page = await context.newPage();
       configurePage(page, record);
-      await page.goto(url, { waitUntil: "domcontentloaded" });
+      await page.goto(url, { waitUntil: "load" });
       if (selector) await page.locator(selector).first().waitFor();
       if (name === "06-join") {
         const token = new URL(url).pathname.split("/").at(-1);
         await page.locator("pre").filter({ hasText: `asw join ${origin}/join/` }).waitFor();
+        await page.waitForFunction(() => Boolean(document.querySelector('input[name="csrfToken"]')?.value));
         await page.evaluate(token => {
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replaceAll(token, "[redacted]");
