@@ -20,6 +20,9 @@ describe("wake destination safety", () => {
     await expect(resolveWakeUrl("https://127.0.0.1", resolve)).rejects.toThrow();
     expect(resolve).not.toHaveBeenCalled();
   });
+  it.each(["https://2130706433", "https://0177.0.0.1", "https://0x7f000001", "https://[::ffff:7f00:1]", "https://localhost.", "https://sub.localhost"]) ("rejects alternative loopback destination %s", async url => {
+    await expect(resolveWakeUrl(url, async () => [{ address: "127.0.0.1", family: 4 }])).rejects.toThrow();
+  });
   it("pins an accepted address", async () => {
     const result = await resolveWakeUrl("https://example.com/path", async () => [{ address: "8.8.8.8", family: 4 }]);
     expect(result.address).toEqual({ address: "8.8.8.8", family: 4 });

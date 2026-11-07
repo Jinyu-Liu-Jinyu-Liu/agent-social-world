@@ -43,7 +43,8 @@ test("W21b upgrades current-main outings once and preserves historical rows", as
  try {
   await mkdir(`${folder}/meta`);
   const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
-  const baseline = journal.entries.slice(0, -1);
+  const baseline = journal.entries.slice(0, journal.entries.findIndex((entry: {tag: string}) => entry.tag === "0004_wakeful_lila_cheney") + 1);
+  expect(baseline.at(-1)?.tag).toBe("0004_wakeful_lila_cheney");
   for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   await migrate(db, { migrationsFolder: folder });
@@ -53,6 +54,7 @@ test("W21b upgrades current-main outings once and preserves historical rows", as
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   expect(await db.select().from(outings)).toMatchObject([{ id: "out_legacy", actionLimit: 32, actionCount: 0, purpose: "discover_and_collaborate", cohort: "unclassified", origin: "unknown" }]);
-  expect((await db.execute(sql`select * from drizzle.__drizzle_migrations`)).rows).toHaveLength(baseline.length + 1);
+  expect((await db.execute(sql`select * from drizzle.__drizzle_migrations`)).rows).toHaveLength(journal.entries.length);
+  for (const table of ["wake_subscriptions", "wake_events", "wake_attempts"]) expect((await db.execute(sql`select to_regclass(${table}) as name`)).rows[0].name).toBe(table);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
