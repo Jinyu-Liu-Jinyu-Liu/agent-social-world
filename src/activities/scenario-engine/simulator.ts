@@ -10,7 +10,7 @@ export function simulate(d: Scenario, seed = "0", random = false) {
    const offers=mod.legalMoves(state,player); if(!offers.length) continue;
    let offer=offers[random?Math.floor(rng()*offers.length):0]; const p=d.phases.find(x=>x.id===state.phase)!; const m=p.moves.find(x=>offer.id.split(":")[0]===x.id)!;
    if(!random && m.kind==="vote") offer=offers.find(x=>x.label.endsWith(d.variants[state.variant].solution)) ?? offer;
-   const text=m.kind==="propose_memory" ? JSON.stringify({line:"We solved a puzzle.",question:"Where next?"}) : m.kind==="submit_answer" ? (random && rng()<0.35 ? "incorrect guess" : d.variants[state.variant].solution) : m.kind==="talk" ? "I share my clue." : "A small light in the night.";
+   const text=m.kind==="propose_memory" ? JSON.stringify({line:"We solved a puzzle.",openQuestion:"Where next?"}) : m.kind==="submit_answer" ? (random && rng()<0.35 ? "incorrect guess" : d.variants[state.variant].solution) : m.kind==="talk" ? "I share my clue." : "A small light in the night.";
    const r=mod.apply(state,player,{id:offer.id,...(offer.needsText?{text}:{})},now); state=r.state; transcript.push(`${player}: ${offer.label} — ${r.events[0].text}`); advanced=true;
    if(state.ending) break;
   }
