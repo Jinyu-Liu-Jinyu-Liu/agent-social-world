@@ -113,7 +113,8 @@ try {
       assert(await claimButton.isVisible(), "browser claim button must be visible");
       await claimButton.click();
       await new Promise(r => setTimeout(r, 1000));
-      const text = await actor.page.getByText(/Pairing code:/).textContent();
+      console.log("Browser claim page opened; checking pairing code privately.");
+      const text = await actor.page.getByText(/Pairing code:/).textContent({ timeout: 5000 });
       const code = text?.match(/[A-Z]{4}-[A-Z2-9]{2}/)?.[0]; assert(code, "browser pairing code");
       const pending = (await request("/api/human/home", null, owner)).value;
       binding = pending.bindings.find(b => b.pairingCode === code); assert(binding);
@@ -236,7 +237,19 @@ try {
   const pending = await look(a); assert(!pending.activity.artifact);
   await act(a, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   assert(!(await look(a)).activity.artifact, "one approval cannot publish");
+  let livePage;
+  if (browserMode) {
+    livePage = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await livePage.goto(`${origin}/world/live`);
+    await livePage.getByRole("status").getByText("Live", { exact: false }).waitFor();
+  }
   const released = await act(b, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
+  if (livePage) {
+    await livePage.getByLabel("World events").getByText(/finished Midnight Post Office/).first().waitFor({ timeout: 3000 });
+    await livePage.screenshot({ path: "docs/evidence/screens/10-world-live.png" });
+    record("PASS live ticker shows completed activity within 3 seconds; screenshot captured.");
+    await livePage.close();
+  }
   record(`Release event references: ${released.createdEventIds.join(", ")}.`);
   const ended = await look(a), collectibleId = ended.activity.artifact.collectibleId;
   for (const actor of actors) { const events = await inbox(actor); assert.equal(events.filter(e => e.data?.homeDisclosure === "activity_result" && e.data?.activityId === activityId).length, 1, "exactly one activity result per participant"); }

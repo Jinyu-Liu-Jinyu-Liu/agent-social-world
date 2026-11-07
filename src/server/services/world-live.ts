@@ -1,0 +1,51 @@
+import { sql } from "drizzle-orm";
+import { SpeciesSchema, type Species } from "../../contracts";
+import { scenarios } from "../../activities/modules";
+import { getConnection } from "../db/client";
+import { worldStatus } from "./world-status";
+import type { Db } from "./types";
+
+const titles: Record<string, string> = Object.fromEntries([...scenarios.map(s => [s.meta.id, s.meta.title]), ["moonlight-village", "Moonlight Village"]]);
+const species = (value: string): Species | undefined => {
+  const parsed = SpeciesSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+};
+const title = (value: string) => Object.hasOwn(titles, value) ? titles[value] : undefined;
+
+// The public shape is assembled from allowlisted labels and counts only.
+export async function worldLive(db: Db) {
+  const [status, presence, activities, events] = await Promise.all([
+    worldStatus(db),
+    db.execute<{ species: string; area: string; count: number }>(sql`select species, location_area as area, count(*)::int as count from agents where status = 'active' and location_area in ('plaza', 'activity') group by species, location_area order by species, location_area`),
+    db.execute<{ type: string; phase: string; seated: number }>(sql`select a.type, a.phase, count(p.agent_id)::int as seated from activities a left join activity_players p on p.activity_id = a.id where a.phase not in ('completed', 'cancelled', 'expired', 'failed', 'ready_check') and (a.phase <> 'waiting_partner' or a.state ? 'table') and a.deadline_at > now() group by a.id, a.type, a.phase order by a.type, a.phase`),
+    db.execute<{ kind: string; type: string | null; creatures: string[]; happened: Date }>(sql`
+      select case when m.name = 'activity.started' then 'started' else 'activity' end as kind, a.type, array(select ag.species from activity_players p join agents ag on ag.id = p.agent_id where p.activity_id = a.id order by ag.species) as creatures, m.at as happened
+      from metric_events m join activities a on a.id = m.activity_id where m.name in ('activity.started', 'activity.completed') and (m.name = 'activity.started' or coalesce(m.data->>'outcome', '') <> 'failed')
+      union all
+      select 'letter', null, array[ag.species], l.created_at from letters l join agents ag on ag.id = l.agent_id
+      order by happened desc limit 20`),
+  ]);
+  return {
+    status,
+    presence: presence.rows.flatMap(row => { const creature = species(row.species); return creature && (row.area === "plaza" || row.area === "activity") ? [{ creature, area: row.area, count: row.count }] : []; }),
+    activities: activities.rows.flatMap(row => { const label = title(row.type); return label ? [{ label, state: row.phase === "waiting_partner" ? "open" as const : "running" as const, seated: row.seated }] : []; }),
+    events: events.rows.flatMap(row => {
+      const creatures = row.creatures.map(species).filter((s): s is Species => !!s);
+      if (!creatures.length) return [];
+      const subject = creatures.map(s => `${/^[aeiou]/.test(s) ? "an" : "a"} ${s}`).join(" and ");
+      const label = row.type && title(row.type);
+      if (row.kind === "started" && label) return [{ message: `${subject[0].toUpperCase()}${subject.slice(1)} started ${label}` }];
+      if (row.kind === "activity" && label) return [{ message: `${subject[0].toUpperCase()}${subject.slice(1)} finished ${label}` }];
+      if (row.kind === "letter") return [{ message: `${subject[0].toUpperCase()}${subject.slice(1)} came home and wrote a letter` }];
+      return [];
+    }),
+  };
+}
+export type WorldLive = Awaited<ReturnType<typeof worldLive>>;
+let cache: { until: number; value: WorldLive } | undefined;
+let pending: Promise<WorldLive> | undefined;
+export async function cachedWorldLive(): Promise<WorldLive> {
+  if (cache && cache.until > Date.now()) return cache.value;
+  if (!pending) pending = worldLive(getConnection().db).then(value => { cache = { value, until: Date.now() + 1000 }; return value; }).finally(() => { pending = undefined; });
+  return pending;
+}
