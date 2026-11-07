@@ -1,0 +1,92 @@
+import { createHash } from "node:crypto";
+import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { agents, agentBindings, agentCredentials, humanSessions, humans } from "../db/schema";
+import { authenticateAgent, authenticateHuman, getBinding, getHuman, signUpHuman, signIn, createAgentInvite, claimAgent, approveBinding } from "./identity";
+
+const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+
+test("authentication checks expiry, binding state, ownership, and immediate revocation", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "test@example.test", passwordHash: "unused", publicName: "Test", latitude: 35.99, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 0.5 });
+    await db.insert(humanSessions).values([{ tokenHash: hash("valid"), humanId: "hum_1", expiresAt: new Date(Date.now() + 60_000) }, { tokenHash: hash("expired"), humanId: "hum_1", expiresAt: new Date(0) }]);
+    expect(await authenticateHuman(null, db, { sessionToken: "valid" })).toEqual({ ok: true, value: { kind: "human", humanId: "hum_1" } });
+    expect((await authenticateHuman(null, db, { sessionToken: "expired" })).ok).toBe(false);
+    await db.insert(agents).values({ id: "agt_1", ownerId: "hum_1", name: "Fox", species: "fox", handle: "fox-k7", runtime: "muse", status: "pending_confirmation", resetsAt: new Date() });
+    await db.insert(agentBindings).values({ id: "bnd_1", agentId: "agt_1", pairingCode: "MOSS-7K", status: "pending_confirmation" });
+    await db.insert(agentCredentials).values({ id: "cred_1", agentId: "agt_1", bindingId: "bnd_1", kind: "bearer", hash: hash("key") });
+    const principal = { kind: "agent" as const, agentId: "agt_1", ownerId: "hum_1" };
+    expect((await authenticateAgent(null, db, { credential: "key", transport: "bearer", purpose: "binding" })).ok).toBe(true);
+    expect((await authenticateAgent(null, db, { credential: "key", transport: "bearer", purpose: "world" })).ok).toBe(false);
+    expect((await getBinding(principal, db)).ok).toBe(true);
+    expect((await getHuman(principal, db)).ok).toBe(false);
+    await db.update(agents).set({ status: "active" }).where(eq(agents.id, "agt_1"));
+    await db.update(agentBindings).set({ status: "active" }).where(eq(agentBindings.id, "bnd_1"));
+    expect((await authenticateAgent(null, db, { credential: "key", transport: "bearer", purpose: "world" })).ok).toBe(true);
+    await db.update(agentCredentials).set({ revokedAt: new Date() }).where(eq(agentCredentials.id, "cred_1"));
+    expect((await authenticateAgent(null, db, { credential: "key", transport: "bearer", purpose: "world" })).ok).toBe(false);
+  } finally { await client.close(); }
+});
+
+
+test("signup and signin issue distinct hashed sessions and reject an incorrect password", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    const signedUp = await signUpHuman(null, db, { email: "test@example.test", password: "passphrase", publicName: "Test", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "signup_123" });
+    expect(signedUp.ok).toBe(true);
+    if (!signedUp.ok) throw Error("signup failed");
+    const [human] = await db.select().from(humans);
+    expect(human.passwordHash).toMatch(/^scrypt:/);
+    expect(human.passwordHash).not.toContain("passphrase");
+    const [session] = await db.select().from(humanSessions);
+    expect(session.tokenHash).toBe(hash(signedUp.value.sessionToken));
+    expect((await signIn(null, db, { email: "test@example.test", password: "wrong", idempotencyKey: "signin_wrong" })).ok).toBe(false);
+    const signedIn = await signIn(null, db, { email: "test@example.test", password: "passphrase", idempotencyKey: "signin_good" });
+    expect(signedIn.ok).toBe(true);
+    if (signedIn.ok) expect((await authenticateHuman(null, db, { sessionToken: signedIn.value.sessionToken })).ok).toBe(true);
+  } finally { await client.close(); }
+});
+
+
+test("claim consumes the invite once and activation requires the owning human", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "test@example.test", passwordHash: "unused", publicName: "Test", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const owner = { kind: "human" as const, humanId: "hum_1" };
+    const invite = await createAgentInvite(owner, db, { idempotencyKey: "invite_123" });
+    if (!invite.ok) throw Error("invite failed");
+    const token = new URL(invite.value.inviteUrl).pathname.split("/").at(-1)!;
+    const input = { token, name: "Fox", species: "fox" as const, runtime: "muse" as const, transport: "bearer" as const, apiKey: "A".repeat(43), idempotencyKey: "claim_123" };
+    const claimed = await claimAgent(null, db, input);
+    if (!claimed.ok) throw Error("claim failed");
+    expect(await claimAgent(null, db, input)).toEqual(claimed);
+    expect((await claimAgent(null, db, { ...input, apiKey: "B".repeat(43), idempotencyKey: "claim_456" })).ok).toBe(false);
+    const agent = { kind: "agent" as const, agentId: claimed.value.agentId, ownerId: "hum_1" };
+    expect((await authenticateAgent(null, db, { credential: input.apiKey, transport: "bearer", purpose: "world" })).ok).toBe(false);
+    expect(await approveBinding(agent, db, { bindingId: claimed.value.binding.id, idempotencyKey: "approve_123" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect((await approveBinding(owner, db, { bindingId: claimed.value.binding.id, idempotencyKey: "approve_123" })).ok).toBe(true);
+    expect((await authenticateAgent(null, db, { credential: input.apiKey, transport: "bearer", purpose: "world" })).ok).toBe(true);
+  } finally { await client.close(); }
+});
+
+
+test("concurrent claims with distinct credentials consume one invite only", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "test@example.test", passwordHash: "unused", publicName: "Test", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const invite = await createAgentInvite({ kind: "human", humanId: "hum_1" }, db, { idempotencyKey: "invite_race" });
+    if (!invite.ok) throw Error("invite failed");
+    const token = new URL(invite.value.inviteUrl).pathname.split("/").at(-1)!;
+    const base = { token, name: "Fox", species: "fox" as const, runtime: "muse" as const, transport: "bearer" as const };
+    const results = await Promise.all([claimAgent(null, db, { ...base, apiKey: "A".repeat(43), idempotencyKey: "claim_a_123" }), claimAgent(null, db, { ...base, apiKey: "B".repeat(43), idempotencyKey: "claim_b_123" })]);
+    expect(results.filter(result => result.ok)).toHaveLength(1);
+    expect(await db.select().from(agents)).toHaveLength(1);
+  } finally { await client.close(); }
+});
