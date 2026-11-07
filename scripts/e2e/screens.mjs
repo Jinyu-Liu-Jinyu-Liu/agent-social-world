@@ -96,7 +96,7 @@ try {
       if (cookie) { const i = cookie.indexOf("="); await context.addCookies([{ name: cookie.slice(0, i), value: cookie.slice(i + 1), url: origin }]); }
       const page = await context.newPage();
       configurePage(page, record);
-      await page.goto(url, { waitUntil: "networkidle" });
+      await page.goto(url, { waitUntil: "domcontentloaded" });
       if (selector) await page.locator(selector).first().waitFor();
       if (name === "06-join") {
         const token = new URL(url).pathname.split("/").at(-1);
@@ -278,7 +278,8 @@ try {
     await context.addCookies([{ name: a.owner.cookie.slice(0, i), value: a.owner.cookie.slice(i + 1), url: origin }]);
     const page = await context.newPage();
     await page.clock.install({ time: new Date(instant) });
-    await page.goto(`${origin}/home`, { waitUntil: "networkidle" });
+    await page.goto(`${origin}/home`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "Living room" }).waitFor();
     for (const [room, slug] of [["Living room", "living-room"], ["Kitchen", "kitchen"], ["Bathroom", "bathroom"]]) {
       await page.getByRole("tab", { name: room }).click();
       await page.locator("[aria-label='Interactive cottage']").screenshot({ path: `docs/evidence/screens/12-home-${slug}-${light}.png`, animations: "disabled" });
