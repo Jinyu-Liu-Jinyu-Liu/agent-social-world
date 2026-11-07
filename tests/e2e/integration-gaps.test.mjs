@@ -12,3 +12,8 @@ test('production permits an explicitly configured isolated PGlite data directory
   const source = readFileSync('src/server/db/client.ts', 'utf8');
   assert.match(source, /ASW_DATA_DIR/, 'Honor ASW_DATA_DIR and allow explicit local PGlite in production');
 });
+test('migration chain creates the human table needed for signup', () => {
+  const journal = JSON.parse(readFileSync('src/server/db/migrations/meta/_journal.json', 'utf8'));
+  const sql = journal.entries.map(entry => readFileSync(`src/server/db/migrations/${entry.tag}.sql`, 'utf8')).join('\n');
+  assert.ok(/CREATE TABLE\s+"humans"/i.test(sql), 'Regenerate the migration chain from all integrated schemas');
+});
