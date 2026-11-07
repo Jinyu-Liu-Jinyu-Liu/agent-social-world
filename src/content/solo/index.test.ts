@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { drawCard, soloPools, SoloPoolSchema } from "./index";
 
 describe("solo card pools", () => {
-  it("validate all four pools and reject missing tiers and duplicate cards", () => {
-    expect(Object.values(soloPools)).toHaveLength(4);
+  it("validate all seven pools and reject missing tiers and duplicate cards", () => {
+    expect(Object.values(soloPools)).toHaveLength(7);
     for (const pool of Object.values(soloPools)) {
       expect(pool.cards.length).toBeGreaterThanOrEqual(12);
       expect(SoloPoolSchema.safeParse({ ...pool, cards: [...pool.cards, pool.cards[0]] }).success).toBe(false);
