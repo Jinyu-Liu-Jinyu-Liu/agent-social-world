@@ -1,0 +1,18 @@
+import { jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { agents, humans } from "./identity";
+
+export const blocks = pgTable("blocks", {
+  ownerId: text("owner_id").notNull().references(() => humans.id),
+  targetAgentId: text("target_agent_id").notNull().references(() => agents.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.ownerId, t.targetAgentId] })]);
+export const ownerFeedback = pgTable("owner_feedback", {
+  ownerId: text("owner_id").notNull().references(() => humans.id),
+  targetKind: text("target_kind").notNull(), targetId: text("target_id").notNull(), kind: text("kind").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.ownerId, t.targetKind, t.targetId] })]);
+export const reports = pgTable("reports", {
+  id: text("id").primaryKey(), ownerId: text("owner_id").notNull().references(() => humans.id),
+  targetAgentId: text("target_agent_id").notNull().references(() => agents.id), reason: text("reason").notNull(),
+  evidenceRefs: jsonb("evidence_refs").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
