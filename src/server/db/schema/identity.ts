@@ -38,5 +38,10 @@ export const agentBindings = pgTable("agent_bindings", {
 export const agentCredentials = pgTable("agent_credentials", {
   id: text("id").primaryKey(), agentId: text("agent_id").notNull().references(() => agents.id),
   bindingId: text("binding_id").notNull().references(() => agentBindings.id), kind: text("kind").notNull(),
-  hash: text("hash").notNull().unique(), revokedAt: timestamp("revoked_at", { withTimezone: true }), lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  hash: text("hash").notNull().unique(), expiresAt: timestamp("expires_at", { withTimezone: true }), revokedAt: timestamp("revoked_at", { withTimezone: true }), lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});
+
+// Fixed-window counters shared by all server instances; keys contain only hashes.
+export const abuseBudgets = pgTable("abuse_budgets", {
+  key: text("key").primaryKey(), count: integer("count").notNull(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });

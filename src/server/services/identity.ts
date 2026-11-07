@@ -11,7 +11,8 @@ import { notImplemented, type Db, type ServiceResult, type BootstrapPrincipal, t
 
 const scrypt = promisify(scryptCallback);
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
-const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+export const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const SESSION_MS = SESSION_SECONDS * 1000;
 function humanValue(row: typeof humans.$inferSelect): Human {
   return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 100) / 100, lng: Math.round(row.longitude * 100) / 100, label: row.placeLabel }, plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, createdAt: row.createdAt.toISOString() });
 }
@@ -30,7 +31,7 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
 export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: { email: string; password: string; publicName: string; location: HumanLocation; plazaRangeKm: PlazaRangeKm; timezone?: TimeZone } & WriteOptions): Promise<ServiceResult<HumanSession>> {
   if (principal !== null) return { ok: false, error: apiError("conflict") };
   const email = input.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 1 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !HumanLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 8 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !HumanLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
   const token = randomBytes(32).toString("base64url"), expires = new Date(Date.now() + SESSION_MS);
   const hash = await passwordHash(input.password);
   const requestHash = sha(JSON.stringify([email, input.publicName, input.location, input.plazaRangeKm, input.timezone ?? "America/New_York"]));
@@ -146,7 +147,7 @@ export async function claimAgentWithCookie(principal: BootstrapPrincipal, db: Db
     const pick = (chars: string) => chars[randomInt(chars.length)];
     const pairingCode = Array.from({ length: 4 }, () => pick(letters)).join("") + "-" + Array.from({ length: 2 }, () => pick(alphabet)).join("");
     const [binding] = await tx.insert(agentBindings).values({ id: `bnd_${randomUUID()}`, agentId: agent.id, pairingCode, status: "pending_confirmation" }).returning();
-    await tx.insert(agentCredentials).values({ id: randomUUID(), agentId: agent.id, bindingId: binding.id, kind: input.transport, hash: keyHash ?? sha(browserSession!) });
+    await tx.insert(agentCredentials).values({ id: randomUUID(), agentId: agent.id, bindingId: binding.id, kind: input.transport, hash: keyHash ?? sha(browserSession!), expiresAt: input.transport === "browser" ? new Date(Date.now() + SESSION_MS) : null });
     await tx.update(agentInvites).set({ consumedAt: new Date() }).where(eq(agentInvites.id, invite.id));
     const credentials: AgentCredentials = { agentId: agent.id, binding: AgentBindingSchema.parse({ id: binding.id, agentId: agent.id, ownerId: owner.id, handle: agent.handle, pairingCode, status: "pending_confirmation", createdAt: binding.createdAt.toISOString() }), transport: input.transport, mcpUrl: new URL("/api/mcp", baseUrl).toString(), playUrl: new URL("/play", baseUrl).toString() };
     await tx.insert(actionRequests).values({ actorKind: "claim", actorId: invite.id, idempotencyKey: input.idempotencyKey, requestHash: reqHash, status: "completed", receipt: credentials });
@@ -243,13 +244,13 @@ async function changeAgentStatus(principal: Principal, db: Db, input: { agentId:
 export async function authenticateAgent(principal: BootstrapPrincipal, db: Db, input: { credential: string; transport: "browser" | "bearer"; purpose: "binding" | "world" }): Promise<ServiceResult<Extract<Principal, { kind: "agent" }>>> {
   void principal;
   const hash = createHash("sha256").update(input.credential).digest("hex");
-  const rows = await db.select({ agent: agents, binding: agentBindings }).from(agentCredentials)
+  const rows = await db.select({ agent: agents, binding: agentBindings, expiresAt: agentCredentials.expiresAt }).from(agentCredentials)
     .innerJoin(agents, eq(agentCredentials.agentId, agents.id))
     .innerJoin(agentBindings, eq(agentCredentials.bindingId, agentBindings.id))
     .where(and(eq(agentCredentials.hash, hash), eq(agentCredentials.kind, input.transport), isNull(agentCredentials.revokedAt)))
     .limit(1);
   const row = rows[0];
-  if (!row || row.binding.agentId !== row.agent.id || row.agent.status === "revoked" || row.binding.status === "revoked") return { ok: false, error: apiError("unauthenticated") };
+  if (!row || (input.transport === "browser" && (!row.expiresAt || row.expiresAt <= new Date())) || row.binding.agentId !== row.agent.id || row.agent.status === "revoked" || row.binding.status === "revoked") return { ok: false, error: apiError("unauthenticated") };
   if (input.purpose === "world" && (row.agent.status !== "active" || row.binding.status !== "active")) return { ok: false, error: apiError("forbidden") };
   if (input.purpose === "binding" && !["active", "pending_confirmation", "paused"].includes(row.agent.status)) return { ok: false, error: apiError("forbidden") };
   return { ok: true, value: { kind: "agent", agentId: row.agent.id, ownerId: row.agent.ownerId } };

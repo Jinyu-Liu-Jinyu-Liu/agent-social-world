@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { lt, and, eq } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, QuotaReportInputSchema, apiError, type Principal, type Energy, type QuotaReport, type QuotaReportInput, type ActionType } from "../../contracts";
+import { takeBudget } from "./abuse";
 import { actionRequests, agents, energyLedger, humans, quotaReports } from "../db/schema";
 import { nextLocalMidnight } from "./budget";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -75,7 +76,15 @@ export async function reportQuota(principal: Principal, db: Db, input: { report:
     }
     let result: ServiceResult<QuotaReport>;
     {
+      const delay = Math.max(await takeBudget(tx as unknown as Db, "quota-owner", row.ownerId, 120), await takeBudget(tx as unknown as Db, "quota-agent", row.id, 60));
+      if (delay) {
+        await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+        return { ok: false as const, error: apiError("rate_limited", delay) };
+      }
       const now = new Date();
+      await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), lt(actionRequests.expiresAt, now)));
+      await tx.update(actionRequests).set({ expiresAt: new Date(now.getTime() + 24 * 60 * 60_000) }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      await tx.delete(quotaReports).where(eq(quotaReports.agentId, row.id));
       const value: QuotaReport = { source: "self_reported", reportedAt: now.toISOString(), report: parsed.data, untrusted: true };
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsed.data, createdAt: now });
       result = { ok: true, value };

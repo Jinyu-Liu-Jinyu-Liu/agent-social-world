@@ -4,6 +4,7 @@ import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type Pl
 import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 import { isBlocked } from "./safety";
+import { blocks } from "../db/schema/home-extra";
 
 import { friendships } from "./friendship";
 
@@ -17,9 +18,10 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
-  const owned = new Set(pairs.filter(p => p.human.id === viewer.id).map(p => p.agent.id));
+  const owned = new Set((await db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id))).map(p => p.id));
+  const blocked = new Set((await db.select({ id: blocks.targetAgentId }).from(blocks).where(eq(blocks.ownerId, viewer.id))).map(p => p.id));
   const inRange = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= Math.min(viewer.plazaRangeKm, p.human.plazaRangeKm));
-  const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
+  const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || (!blocked.has(p.agent.id) && !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean))));
   const visible = inRange.filter((_, index) => visibility[index]);
   const relations = await friendships(db);
   const friends = new Set<string>();

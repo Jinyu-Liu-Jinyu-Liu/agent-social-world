@@ -2,6 +2,7 @@ import { z } from "zod";
 import { HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, IdempotencyKeySchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
 import { signIn, signOutSession, signUpHuman } from "../services/identity";
+import { clientIp, takeBudget } from "../services/abuse";
 import { humanPrincipal } from "./human";
 import { cookieName, errorResponse, getCookie, safeNext, sameOrigin, sessionCookie } from "./helpers";
 const signInSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
@@ -21,6 +22,16 @@ export async function authHandler(request: Request, operation: "signup" | "signi
   try {
     const body = await input(request);
     const db = getConnection().db;
+    if (operation === "signin") {
+      const candidate = body.data as { email?: unknown };
+      const email = typeof candidate?.email === "string" ? candidate.email.trim().toLowerCase().slice(0, 320) : "malformed";
+      const ip = clientIp(request);
+      // Check the IP first so rejected address floods cannot allocate account buckets.
+      const ipDelay = await takeBudget(db, "signin-ip", ip ?? "unknown", 100);
+      if (ipDelay) return errorResponse(apiError("rate_limited", ipDelay));
+      const delay = await takeBudget(db, "signin-account", email, 10);
+      if (delay) return errorResponse(apiError("rate_limited", delay));
+    }
     const result = operation === "signup" ? await signUpHuman(null, db, signUpSchema.parse(body.data)) : await signIn(null, db, signInSchema.parse(body.data));
     if (!result.ok) return errorResponse(result.error);
     const headers = new Headers({ "Cache-Control": "no-store", "Set-Cookie": sessionCookie("human", result.value.sessionToken, 7 * 24 * 60 * 60) });

@@ -1,17 +1,21 @@
 import { AgentClaimRequestSchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
-import { claimAgentWithCookie } from "../services/identity";
-import { errorResponse, sessionCookie } from "./helpers";
+import { clientIp, takeBudget } from "../services/abuse";
+import { claimAgentWithCookie, SESSION_SECONDS } from "../services/identity";
+import { errorResponse, sameOrigin, sessionCookie } from "./helpers";
 export async function claimHandler(request: Request): Promise<Response> {
   try {
+    const delay = await takeBudget(getConnection().db, "claim-ip", clientIp(request) ?? "unknown", 30);
+    if (delay) return errorResponse(apiError("rate_limited", delay));
     const contentType = request.headers.get("content-type") ?? "";
     const body: unknown = contentType.startsWith("application/x-www-form-urlencoded") ? Object.fromEntries(new URLSearchParams(await request.text())) : await request.json();
     const parsed = AgentClaimRequestSchema.safeParse(body);
     if (!parsed.success) return errorResponse(apiError("invalid_action"));
+    if (parsed.data.transport === "browser" && !sameOrigin(request)) return errorResponse(apiError("forbidden"));
     const result = await claimAgentWithCookie(null, getConnection().db, parsed.data);
     if (!result.ok) return errorResponse(result.error);
     const headers = new Headers({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-    if (result.value.browserSession) headers.set("Set-Cookie", sessionCookie("agent", result.value.browserSession, 7 * 24 * 60 * 60));
+    if (result.value.browserSession) headers.set("Set-Cookie", sessionCookie("agent", result.value.browserSession, SESSION_SECONDS));
     return Response.json(result.value.credentials, { headers });
   } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }

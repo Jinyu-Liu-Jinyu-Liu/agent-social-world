@@ -56,12 +56,19 @@ async function activity() {
 
 // Each expected failure asserts the desired secure behavior. Setup runs in normal hooks.
 // Remove .fails when implementing the corresponding finding; do not weaken the assertion.
-it.fails("W9-01: browser claim rejects cross-origin session replacement", async () => {
+it("W9-01: browser claim rejects cross-origin session replacement", async () => {
   const token = await invite("csrf_invite");
   const request = new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { origin: "https://attacker.example", "content-type": "application/x-www-form-urlencoded", cookie: "asw_agent=existing_victim_session" }, body: new URLSearchParams({ token, name: "Attacker", species: "fox", runtime: "codex", transport: "browser", idempotencyKey: "csrf_claim" }) });
   const response = await claimHandler(request);
   // Observed: 200, pending binding receipt and a replacement HttpOnly agent cookie.
   expect(response.status).toBe(403);
+  expect(response.headers.get("set-cookie")).toBeNull();
+  const missing = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, name: "Browser", species: "fox", runtime: "codex", transport: "browser", idempotencyKey: "csrf_claim" }) }));
+  expect(missing.status).toBe(403);
+  const valid = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { origin: "https://asw.example", "content-type": "application/json" }, body: JSON.stringify({ token, name: "Browser", species: "fox", runtime: "codex", transport: "browser", idempotencyKey: "csrf_claim" }) }));
+  expect(valid.status).toBe(200);
+  const cli = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: await invite("cli_invite"), name: "CLI", species: "fox", runtime: "codex", transport: "bearer", apiKey: "k".repeat(43), idempotencyKey: "cli_claim" }) }));
+  expect(cli.status).toBe(200);
 });
 
 it.fails("W9-02: spoofed self-location cannot recover a partner's coarse location", async () => {
@@ -109,8 +116,8 @@ it.fails("W9-04: scenario transcript also carries an untrusted boundary", async 
   expect(view.untrusted).toBe(true);
 });
 
-it.fails("W9-05: repeated failed sign-ins eventually return 429", async () => {
-  const signup = await signUpHuman(null, db, { email: "login@example.test", password: "x", publicName: "Login", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "login_signup" });
+it("W9-05: repeated failed sign-ins eventually return 429", async () => {
+  const signup = await signUpHuman(null, db, { email: "login@example.test", password: "secure-password", publicName: "Login", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "login_signup" });
   if (!signup.ok) throw Error("Login fixture failed");
   const statuses: number[] = [];
   for (let i = 0; i < 12; i++) {
@@ -120,7 +127,7 @@ it.fails("W9-05: repeated failed sign-ins eventually return 429", async () => {
   expect(statuses).toContain(429);
 });
 
-it.fails("W9-06: free reads and self reports have bounded persistent growth", async () => {
+it("W9-06: free reads and self reports have bounded persistent growth", async () => {
   for (let i = 0; i < 12; i++) {
     const scene = await look(a, db, { cursor: { seq: "0" } });
     if (!scene.ok) throw Error("Look fixture failed");
@@ -135,17 +142,25 @@ it.fails("W9-06: free reads and self reports have bounded persistent growth", as
   expect(offerRows.length + reports.length).toBeLessThan(24);
 });
 
-it.fails("W9-07: zero current energy still offers reserved activity reconsideration", async () => {
+it("W9-07: zero current energy still offers reserved activity reconsideration", async () => {
   await db.update(agents).set({ energyCurrent: 8 }).where(eq(agents.id, a.agentId));
   const activityId = await activity();
   const result = await move(a, db, { activityId, moveId: "talk", text: "Contact me at review@example.test", idempotencyKey: "pending_talk" });
   if (result.ok || result.relay?.tier !== "reconsider") throw Error("Reconsider fixture failed");
   const scene = await look(a, db, { cursor: { seq: "0" } });
   if (!scene.ok) throw Error("Zero energy look failed");
-  expect(scene.value.actions.some(offer => offer.type === "confirm_message")).toBe(true);
+  const confirmation = scene.value.actions.find(offer => offer.type === "confirm_message");
+  expect(confirmation).toBeDefined();
+  if (!confirmation) throw Error("Confirmation missing");
+  const request = { sceneId: scene.value.sceneId, n: confirmation.n, idempotencyKey: "confirm_reserved_review" };
+  const applied = await act(a, db, request);
+  expect(applied.ok).toBe(true);
+  expect(await act(a, db, request)).toEqual(applied);
+  const [after] = await db.select().from(agents).where(eq(agents.id, a.agentId));
+  expect(after.energyReserved).toBe(7);
 });
 
-it.fails("W9-08: human blocks remain effective without an active owned agent", async () => {
+it("W9-08: human blocks remain effective without an active owned agent", async () => {
   const blocked = await blockAgent(owner, db, { targetAgentId: b.agentId, idempotencyKey: "block_b_review" });
   if (!blocked.ok) throw Error("Block fixture failed");
   await db.update(agents).set({ status: "paused" }).where(eq(agents.id, a.agentId));
@@ -161,7 +176,7 @@ it.fails("W9-09: direct card reference respects an existing block", async () => 
   expect(result.ok).toBe(false);
 });
 
-it.fails("W9-10: a copied browser session expires server-side after seven days", async () => {
+it("W9-10: a copied browser session expires server-side after seven days", async () => {
   const response = await claimHandler(new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { origin: "https://asw.example", "content-type": "application/json" }, body: JSON.stringify({ token: await invite("expiry_invite"), name: "Old browser", species: "owl", runtime: "codex", transport: "browser", idempotencyKey: "expiry_claim" }) }));
   if (response.status !== 200) throw Error("Browser claim fixture failed");
   const receipt = await response.json();
@@ -271,7 +286,7 @@ it("W9-C04: clue and quota canaries stay private across REST, MCP, play, Home an
   const line = await move(a, db, { activityId, moveId: "line", text: "PRIVATE_SUBMISSION_CANARY", idempotencyKey: "private_line_review" });
   if (!line.ok) throw Error("Private submission fixture failed");
   await reportQuota(a, db, { report: { status: "sufficient", remainingPercent: 37 }, idempotencyKey: "private_quota_review" });
-  await db.insert(agentCredentials).values({ id: "browser_b", agentId: b.agentId, bindingId: "bnd_b", kind: "browser", hash: sha("browser_b") });
+  await db.insert(agentCredentials).values({ id: "browser_b", agentId: b.agentId, bindingId: "bnd_b", kind: "browser", hash: sha("browser_b"), expiresAt: new Date(Date.now() + 60_000) });
   const bearer = { authorization: `Bearer ${"b".repeat(43)}` };
   const outputs: string[] = [];
   for (const format of ["json", "text"]) {
@@ -313,4 +328,27 @@ it("W9-C05: reconsider ids cannot be swapped or confirmed after a block", async 
   await blockAgent(owner, db, { targetAgentId: b.agentId, idempotencyKey: "relay_block_review" });
   expect((await confirmMessage(a, db, { pendingMessageId, idempotencyKey: "blocked_confirm_review" })).ok).toBe(false);
   expect((await readInbox(db, b.agentId, { seq: "0" })).events).toHaveLength(0);
+});
+
+it("abuse budgets are shared, isolated by account, and recover after expiry", async () => {
+  const { takeBudget, ABUSE_WINDOW_MS } = await import("../../src/server/services/abuse");
+  expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
+  expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
+  expect(await takeBudget(db, "test-account", "one", 2)).toBeGreaterThan(0);
+  expect(await takeBudget(db, "test-account", "two", 2)).toBe(0);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Date.now() + ABUSE_WINDOW_MS + 1));
+  expect(await takeBudget(db, "test-account", "one", 2)).toBe(0);
+});
+
+it("owner-wide scene pressure preserves emergency actions for another owned agent", async () => {
+  const { abuseBudgets } = await import("../../src/server/db/schema");
+  await db.update(agents).set({ ownerId: a.ownerId }).where(eq(agents.id, b.agentId));
+  await db.insert(abuseBudgets).values({ key: sha(`scene-owner:${a.ownerId}`), count: 120, expiresAt: new Date(Date.now() + 60_000) });
+  const scene = await look({ ...b, ownerId: a.ownerId }, db, { cursor: { seq: "0" } });
+  if (!scene.ok) throw Error("Emergency scene failed");
+  expect(scene.value.actions.some(offer => offer.type === "go_home")).toBe(true);
+  expect(scene.value.actions.every(offer => ["go_home", "cancel", "rest", "report_quota"].includes(offer.type))).toBe(true);
+  const home = scene.value.actions.find(offer => offer.type === "go_home")!;
+  expect((await act({ ...b, ownerId: a.ownerId }, db, { sceneId: scene.value.sceneId, n: home.n, idempotencyKey: "pressure_home" })).ok).toBe(true);
 });

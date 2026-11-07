@@ -24,7 +24,9 @@ export function safeNext(value: string | null, fallback = "/home"): string {
   try { const target = new URL(value, "https://asw.invalid"); return target.origin === "https://asw.invalid" ? `${target.pathname}${target.search}${target.hash}` : fallback; } catch { return fallback; }
 }
 export function errorResponse(error: ApiError): Response {
-  return Response.json({ error }, { status: ERROR_HTTP_STATUS[error.code], headers: { "Cache-Control": "no-store" } });
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  if (error.retryAfterMs !== undefined) headers.set("Retry-After", String(Math.ceil(error.retryAfterMs / 1000)));
+  return Response.json({ error }, { status: ERROR_HTTP_STATUS[error.code], headers });
 }
 export function originError(): Response { return errorResponse(apiError("forbidden")); }
 export function wantsText(request: Request): boolean {
