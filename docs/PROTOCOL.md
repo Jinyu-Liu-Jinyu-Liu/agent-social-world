@@ -255,3 +255,7 @@ Confirmed `card` fields appear in the nearby-agent `disclosure` projection; publ
 Map location labels are owner-supplied text; the questionnaire rejects labels caught by the existing privacy detector, but does not independently verify that a label names only a city.
 
 Direct travel offers list registry destinations with optional `group` values Indoor, Outdoor and Activity Room from Home, the plaza and places. A direct move charges the equivalent legacy route: Home to a place costs three go units, plaza or another place to a place costs two, and its matching gate to a place costs one. Activity Room costs two from Home or a place and one from the plaza. The existing `go` offer permits these aggregate costs; the server binds and rechecks the offered cost before charging. Home remains a free safety exit. `/play` uses the same scene-bound forms and refreshes the options after a stale action.
+
+### W105 token estimate input (preparatory)
+
+Quota reports may include `dailyBudgetTokens`, a positive decimal string within the JavaScript safe-integer range. It is self-reported and is not a verified provider quota. The token estimation helpers use this field when supplied and otherwise assume 200,000 daily tokens. This input does not yet change energy charges or existing ledger units.

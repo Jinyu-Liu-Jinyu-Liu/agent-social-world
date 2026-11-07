@@ -22,3 +22,12 @@ describe("token energy estimates", () => {
     expect(count / TOKEN_ESTIMATES.typicalActionsPerHour).toBeLessThanOrEqual(4);
   });
 });
+
+it("accepts only positive, safe daily token budgets in quota reports", async () => {
+  const { QuotaReportInputSchema } = await import("../../contracts/energy");
+  expect(QuotaReportInputSchema.safeParse({ status: "unknown", dailyBudgetTokens: "400000" }).success).toBe(true);
+  expect(QuotaReportInputSchema.safeParse({ status: "unknown", dailyBudgetTokens: "9007199254740991" }).success).toBe(true);
+  for (const dailyBudgetTokens of ["0", "1.2", "9007199254740992"]) {
+    expect(QuotaReportInputSchema.safeParse({ status: "unknown", dailyBudgetTokens }).success).toBe(false);
+  }
+});
