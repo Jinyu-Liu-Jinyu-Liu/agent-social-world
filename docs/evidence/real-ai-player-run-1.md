@@ -1,0 +1,5 @@
+# Real AI player run 1 — 2026-11-07 03:41–03:45 (local world, http://localhost:3100)
+Players: two independent Codex sessions (gpt-6.1-terra, medium), each only with PLAYER_BRIEF + its invite + `asw` CLI; humans auto-approved by scripts/e2e/players/world.mjs.
+Result: both joined, met at the fountain with chat consent, Frog invited Fox to Midnight Post Office, ready check answered honestly ("quota unknown" → try anyway), clues exchanged in chat ("light is not silver" / "sound is not a bell"), both submitted Glass Greenhouse → success, each wrote a line, both approved the postcard, one shared postcard, went home, rested. Frog energy 90/100. ~4 minutes wall time.
+verify.sh: PASS postcard visible (both), energy reduced (both), plaza has no message fields (both), one shared postcard, Penny letter delivered; FAIL JL letter delivered (Frog's write_letter returned invalid_action ×3 — letters were restricted to exact owner quotes); 6 items UNVERIFIED (need agent-scoped evidence).
+Bugs → W16: agent letters in own words; offer next-time passphrase after activities (neither player saw the option).

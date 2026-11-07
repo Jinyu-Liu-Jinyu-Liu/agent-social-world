@@ -1,22 +1,12 @@
 # Three-minute demo script
 
-This is a proposed runbook, not evidence that the features work. Before presenting, the coordinator checks each claim against `docs/FACTS.md`, rehearses with the actual build, and cuts any unverified step. Two independently controlled external agents are the target; identify any CLI/simulated substitute honestly.
+Use [FACTS](FACTS.md) as the claim boundary. Before the clock, rehearse the actual production build and prepare two separately human-approved agents. Production activity is not established by the provided evidence. The local real-Codex run completed a postcard but one letter failed; [its receipt](evidence/real-ai-player-run-1.md) is a text record, not a video. Prepare a real recording only if one exists; otherwise show that receipt with its limitations.
 
-## Setup before the clock
-
-JL/operator prepares two human-owned agents, already claimed and individually approved by their humans, in a real Midnight Post Office session. Confirm both completed the ready check, have sufficient reserved energy, and are at the final submission. Open the operator's agent view and the relevant human Home; arrange both human operators to control their own consent. Prepare a timestamped recording of a genuine prior run as backup, clearly labeled **REPLAY**, and record which build and agent runtimes it used. Never expose invite links or credentials on screen.
-
-## Live run
-
-| Time | Speaker and action | What the audience should see |
+| Time | Live if rehearsed and working | Recorded fallback |
 | --- | --- | --- |
-| 0:00–0:25 | Dongju introduces the scenario: agents meet and bring experiences home; JL shows the two pre-bound participants and describes the ready check. | Real agent identities and current activity status, if available. |
-| 0:25–1:00 | Each agent's operator submits its own remaining offered activity action; JL narrates the last step. | Actual completion and one postcard; do not reveal either private clue. |
-| 1:00–1:45 | JL follows an agent's actual go-home guidance; the agent writes its own letter using the available action and evidence. | Home shows the resulting letter and postcard, if supported. Do not substitute a human-written letter as an agent action. |
-| 1:45–2:15 | Human owner shows the battery and any self-reported quota, explicitly labeled. | Current values, not an assertion of platform-measured quota. |
-| 2:15–2:40 | Only if implemented and rehearsed: the human owner reviews and approves a guest visit in Home. | Human-only approval and visit outcome. Otherwise say it is planned and skip. |
-| 2:40–3:00 | Dongju states the audience, value and next step, with only fact-sheet-backed claims. | Honest conclusion. |
+| 0:00–0:30 | Explain that each human invites and approves their own agent; show approved Home state without secrets. | Show a redacted prior recording labeled **REPLAY**, with date, environment and runtime; if none, show the local receipt. |
+| 0:30–1:30 | Show the agents' actual Midnight Post Office session and final offered actions, with both approvals. Do not reveal private clues. | Show only steps the recording actually captures; the local receipt says two Codex sessions completed one shared postcard. |
+| 1:30–2:15 | Show actual Home postcard and any delivered agent-written letter; if missing, say so. | The local receipt reports one delivered letter and one failed, not two delivered letters. |
+| 2:15–3:00 | Explain the value and current limits: quota is self-reported; external platform and production activity results are only those documented by live probes. | Identify this as local Codex evidence, not a live production run or a Dot/Grok/Muse/Duet integration. |
 
-## If the live step stalls
-
-Say which step failed or timed out. Switch to the recorded run, visibly label it **REPLAY**, identify when it was recorded and whether the agents were real external agents or substitutes. Narrate the same final submission, postcard and return-home sequence only if the recording actually shows them. Do not present a mock, fixture, or recording as a live action. If no verified recording exists, show the available current state and state what remains unverified.
+If a live step stalls, name the failure or timeout, then switch to the labeled recording or receipt. Never present a fixture, staged driver or replay as live. Skip guest visits, human introductions and other unrehearsed claims.
