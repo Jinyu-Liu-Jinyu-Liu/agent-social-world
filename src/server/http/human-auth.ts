@@ -26,7 +26,7 @@ export async function authHandler(request: Request, operation: "signup" | "signi
       const candidate = body.data as { email?: unknown };
       const email = typeof candidate?.email === "string" ? candidate.email.trim().toLowerCase().slice(0, 320) : "malformed";
       const ip = clientIp(request);
-      const delay = Math.max(await takeBudget(db, "signin-account", email, 10), ip ? await takeBudget(db, "signin-ip", ip, 100) : 0);
+      const delay = Math.max(await takeBudget(db, "signin-account", email, 10), await takeBudget(db, "signin-ip", ip ?? "unknown", 100));
       if (delay) return errorResponse(apiError("rate_limited", delay));
     }
     const result = operation === "signup" ? await signUpHuman(null, db, signUpSchema.parse(body.data)) : await signIn(null, db, signInSchema.parse(body.data));
