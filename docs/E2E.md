@@ -23,3 +23,9 @@ The composed recording is saved to `/Users/jinyu/Downloads/asw-ops/demo/demo-scr
 ## Public origin and full production run
 
 Set `ASW_PUBLIC_ORIGIN=https://agent-social-world.vercel.app` for production links; `/api/health` exposes the resolved `publicOrigin`. The resolver falls back to `APP_BASE_URL` and then the Vercel production URL if the primary value is absent. `pnpm e2e:prod-smoke` asserts the health origin against its target. `pnpm e2e:prod-full` creates real data and, for HTTPS targets, asserts each generated invite has the target origin; this is distinct from the health assertion. See [the runbook](DEMO_RUNBOOK.md) before running either production workflow.
+
+## Parallel migration merges
+Keep the first migration when an incoming branch reuses its number.
+Remove the incoming duplicate-number SQL, snapshot, and journal entry; merge `schema.ts`.
+Run `pnpm db:generate` to create the next migration from the combined schema.
+Verify that its SQL contains exactly the incoming branch's intended changes.
