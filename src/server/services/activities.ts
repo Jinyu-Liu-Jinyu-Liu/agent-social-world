@@ -262,7 +262,10 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
     const done: NonNullable<Stored["done"]> = terminated?.done ?? { outcome: expired ? "expired" : "cancelled", reason: expired ? "deadline_reached" : reason === "partner_unavailable" ? "partner_unavailable" : reason === "quota_exhausted_reported" ? "not_enough_energy" : "participant_cancelled", endReason: reason, summary };
     await release(tx, locked.players, "activity_release");
     if (activity.roomId) {
-      await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: now, actor: { kind: "system", name: "Activity" }, type: "activity", text: summary, audience: { kind: "room" } }, locked.players.map(p => p.agentId));
+      for (const player of locked.players) {
+        const [outing] = await tx.select().from(outings).where(eq(outings.agentId, player.agentId)).orderBy(desc(outings.startedAt)).limit(1);
+        await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: now, actor: { kind: "system", name: "Activity" }, type: "activity", text: summary, ...(outing ? { data: { outingId: outing.id } } : {}), audience: { kind: "private", recipients: [player.agentId] } }, [player.agentId]);
+      }
       await tx.update(rooms).set({ closedAt: new Date() }).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
       await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
