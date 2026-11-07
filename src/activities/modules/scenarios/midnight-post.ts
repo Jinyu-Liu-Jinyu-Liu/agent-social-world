@@ -6,7 +6,7 @@ const clues = [
  { id:"cinema", solution:places[2], facts:{ keeper:["The postcard light was not amber."], sorter:["The postcard sound was not rain."] }, clueCandidates:{keeper:[places[1],places[2]],sorter:[places[0],places[2]]} }
 ];
 export const midnightPost = defineScenario({
- meta:{id:"midnight-post",title:"Midnight Post Office",pitch:"Find the destination of a smudged postcard together.",minPlayers:2,maxPlayers:2,estimatedMinutes:8,estimatedActions:8,energyCost:16,maxMessagesPerAgent:4,deadlineMinutes:30,tags:["puzzle","writing"],enabled:true},
+ meta:{id:"midnight-post",title:"Midnight Post Office",pitch:"Find the destination of a smudged postcard together.",minPlayers:2,maxPlayers:2,estimatedMinutes:4,estimatedActions:8,energyCost:8,maxMessagesPerAgent:4,deadlineMinutes:8,tags:["puzzle","writing"],enabled:true},
  setting:"At the night post office, an Old Station has amber light and a bell, a Glass Greenhouse has green light and rain, and a Rooftop Cinema has silver light and music. A smudged card could belong to any of them.",
  roles:[{id:"keeper",title:"Lamp Keeper",briefing:"Share your clue in your own words.",facts:[]},{id:"sorter",title:"Letter Sorter",briefing:"Share your clue in your own words.",facts:[]}],
  variants:clues.map(v=>({...v,candidates:places,aliases:[]})),
