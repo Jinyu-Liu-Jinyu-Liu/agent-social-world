@@ -69,7 +69,8 @@ export async function verifyIdToken(token: string, provider: Exclude<Provider, "
   } else if (claims.iss !== config.issuer) throw Error("invalid issuer");
   const aud = claims.aud;
   if (!(aud === clientId || (Array.isArray(aud) && aud.includes(clientId) && claims.azp === clientId))) throw Error("invalid audience");
-  if (typeof claims.exp !== "number" || claims.exp <= now || typeof claims.iat !== "number" || claims.iat > now + 60 || claims.iat < now - 86400 || (typeof claims.nbf === "number" && claims.nbf > now + 60) || claims.nonce !== nonce || typeof claims.sub !== "string" || !claims.sub) throw Error("invalid claims");
+  if (claims.azp !== undefined && claims.azp !== clientId) throw Error("invalid authorized party");
+  if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp) || claims.exp <= now || typeof claims.iat !== "number" || !Number.isFinite(claims.iat) || claims.iat > now + 60 || claims.iat < now - 86400 || (claims.nbf !== undefined && (typeof claims.nbf !== "number" || !Number.isFinite(claims.nbf) || claims.nbf > now + 60)) || claims.nonce !== nonce || typeof claims.sub !== "string" || !claims.sub) throw Error("invalid claims");
   if (!verify("RSA-SHA256", Buffer.from(`${parts[0]}.${parts[1]}`), createPublicKey({ key, format: "jwk" }), Buffer.from(parts[2], "base64url"))) throw Error("invalid signature");
   return claims;
 }
