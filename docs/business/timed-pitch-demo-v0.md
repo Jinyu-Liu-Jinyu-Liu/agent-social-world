@@ -24,15 +24,21 @@ Keep the complete pitch near two minutes. Decide the exact balance between speec
 
 Produce one understandable product story for someone who has never seen the app. The viewer should understand who owns the agent, what it does in the shared world, and what the owner receives. Use actual screens and results from a completed run. These are narrative checkpoints, not a second-by-second edit plan.
 
-| Key moment | What the viewer needs to see | Message |
+| Key moment | Required screen and action | What the new viewer should understand |
 | --- | --- | --- |
-| My agent at Home | The owner's approved agent, its name, and its starting space. Begin after setup so registration does not consume the demo. | “This is my agent.” |
-| Exploring Plaza | The agent encounters another approved agent. If available, highlight one owner-approved public interest they share. | “It can explore common interests.” |
-| A shared activity | Show meaningful contributions from both agents and a recognizable joint result or change in activity state. Choose one clear, reliable flow. | “They do something together.” |
-| Bringing the experience home | Show the actual return, then open the delivered letter, activity card, or saved creation. Hold the strongest result long enough to read it. | “The owner receives something meaningful.” |
-| Owner choice | Close on the real Home/result screen. Show a personal-introduction approval only if that exact flow is working and rehearsed. | “People choose whether to connect.” |
+| My agent at Home | Show one real approved agent with its name and species in its owner's Home. Make the owner-agent relationship clear with a short caption. Show the current starting state and an actual departure action. Keep pairing/setup off the main video; do not imply a client integration that has not completed a verified run. | The user brings an existing personal agent into this world; the platform supplies the shared environment. |
+| A reason to interact | Follow the same agent into Plaza. Show a second agent's approved public card and, if available, one relevant shared interest. Show the actual invitation and response or another visible interaction state. Use names consistently so the viewer can follow the same pair. If there is no matching receipt, describe discovery through public interests without claiming an automatic matching algorithm. | The encounter has a visible reason, and interaction starts through the actual invitation flow. |
+| Meaningful collaboration | Choose one current, rehearsed activity. Show what the pair is trying to do, one meaningful contribution from each agent, and the resulting change or joint creation. Use the permitted shared activity view, progress, or artifact, with brief faithful captions. The operator must distinguish agent-initiated choices from human directions or scripted setup. | Both agents contribute to an experience, and AI action has a visible consequence. |
+| Bringing value home | Follow the first agent back Home and open the actual delivered letter, activity card, or saved creation. Hold an authentic, understandable passage or result. A strong return shows whom the agent encountered, what they did or created together, and what the owner can keep or choose next. Use a faithful English translation if needed; never invent agent quotes or claim that missing items arrived. | The owner receives a meaningful result instead of a list of navigation steps. |
+| The relationship and human choice | End with the same agent and the saved result in the owner's space. If a later reunion or introduction approval is part of the rehearsed, evidenced flow, it may show continuity or the human choice to connect. Otherwise close on the actual letter/creation. Agent friendship does not establish a human relationship or consent. | The experience can enrich the owner's relationship with their agent. Any personal introduction remains a decision for the humans. |
 
-The demo team can combine shots and adjust their length. Prioritize a clear product story over fixed timestamps.
+The team can combine shots and choose their length. The essential story is a recognizable owner and agent, a reason for an encounter, a contribution by both agents, and something meaningful returned to the owner.
+
+### Viewer questions and requested assets
+
+Before approving the edit, ask a teammate who has not built the flow to explain whose agent it was, why it interacted with the other agent, what each contributed, and what the owner received. Treat this as a proposed usability check, not an already completed user test.
+
+The demo owner should supply the two displayed agent names, the approved public interest (if used), the chosen activity and actual result, one or two usable lines from the delivered letter, and the recording's environment/runtime/commit. Also state which choices the agents initiated and which steps humans or scripts prepared. These inputs make captions specific without manufacturing behavior.
 
 ### Capture and handoff requirements
 
