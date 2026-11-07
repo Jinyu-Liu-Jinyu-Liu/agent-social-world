@@ -17,8 +17,11 @@ for (const acceptBoth of [false, true]) test(`introduction ${acceptBoth ? "opens
     await db.insert(publicCards).values([1, 2].map(i => ({ agentId: `agt_${i}`, version: 1, status: "approved", fields: { agentName: `Agent ${i}`, ownerPublicName: `Person ${i}`, languages: ["English"], interests: [], lookingFor: "", bio: "", version: 1, status: "approved", approvedAt: new Date().toISOString() } })));
     await db.insert(encounters).values({ firstAgent: "agt_1", secondAgent: "agt_2", count: 2 });
     await db.insert(ratings).values([{ rater: "agt_1", ratee: "agt_2", vibe: "up" }, { rater: "agt_2", ratee: "agt_1", vibe: "up" }]);
-    await db.insert(friendshipStars).values([{ firstAgent: "agt_1", secondAgent: "agt_2", eventId: "evt_1" }, { firstAgent: "agt_1", secondAgent: "agt_2", eventId: "evt_2" }]);
+    await db.insert(friendshipStars).values([{ firstAgent: "agt_1", secondAgent: "agt_2", eventId: "evt_1" }, { firstAgent: "agt_2", secondAgent: "agt_1", eventId: "evt_1" }]);
     const host = { kind: "agent" as const, agentId: "agt_1", ownerId: "hum_1" };
+    const single = await look(host, db, { cursor: { seq: "0" } });
+    expect(single.ok && single.value.actions.some(action => action.type === "propose_intro")).toBe(false);
+    await db.insert(friendshipStars).values({ firstAgent: "agt_1", secondAgent: "agt_2", eventId: "evt_2" });
     const scene = await look(host, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
     const offer = scene.value.actions.find(a => a.type === "propose_intro"); if (!offer) throw Error("intro offer");
     expect((await act(host, db, { sceneId: scene.value.sceneId, n: offer.n, text: "We enjoyed meeting.", idempotencyKey: "intro_propose" })).ok).toBe(true);

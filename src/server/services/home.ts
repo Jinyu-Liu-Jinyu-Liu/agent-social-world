@@ -46,7 +46,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const a = votes.find(v => v.rater === e.firstAgent && v.ratee === e.secondAgent && v.vibe === "up");
     const b = votes.find(v => v.rater === e.secondAgent && v.ratee === e.firstAgent && v.vibe === "up");
     const ledger = starRows.filter(s => (s.firstAgent === e.firstAgent && s.secondAgent === e.secondAgent) || (s.firstAgent === e.secondAgent && s.secondAgent === e.firstAgent));
-    const stars = ledger.length || (a && b ? 1 : 0);
+    const stars = new Set(ledger.map(s => s.eventId)).size || (a && b ? 1 : 0);
     const since = ledger.length ? new Date(Math.min(...ledger.map(s => s.createdAt.getTime()))).toISOString() : a && b ? new Date(Math.max(a.at.getTime(), b.at.getTime())).toISOString() : null;
     return { agentIds: [e.firstAgent, e.secondAgent], encounters: e.count, stars, friendsSince: since, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && m.participantIds.includes(e.firstAgent) && m.participantIds.includes(e.secondAgent)).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) };
   });

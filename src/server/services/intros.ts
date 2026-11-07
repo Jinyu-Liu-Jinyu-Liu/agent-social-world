@@ -13,7 +13,7 @@ type Agent = typeof agents.$inferSelect;
 export async function canIntroduce(db: Executor, agentIds: [string, string], owners: [string, string]): Promise<boolean> {
   if (!await canVisit(db, agentIds[0], agentIds[1])) return false;
   const stars = await db.select().from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, agentIds[0]), eq(friendshipStars.secondAgent, agentIds[1])), and(eq(friendshipStars.firstAgent, agentIds[1]), eq(friendshipStars.secondAgent, agentIds[0]))));
-  if (stars.length < 2) return false;
+  if (new Set(stars.map(star => star.eventId)).size < 2) return false;
   for (let index = 0; index < 2; index++) {
     const [agent] = await db.select().from(agents).where(and(eq(agents.id, agentIds[index]), eq(agents.ownerId, owners[index]), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, agentIds[index]), eq(publicCards.status, "approved")));
@@ -29,7 +29,7 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
   const targets = [...new Set(stars.map(s => s.firstAgent === row.id ? s.secondAgent : s.firstAgent))];
   const result: Omit<LegalAction, "n">[] = [];
   for (const targetId of targets) {
-    if (stars.filter(s => s.firstAgent === targetId || s.secondAgent === targetId).length < 2 || !await canVisit(db, row.id, targetId)) continue;
+    if (new Set(stars.filter(s => s.firstAgent === targetId || s.secondAgent === targetId).map(s => s.eventId)).size < 2 || !await canVisit(db, row.id, targetId)) continue;
     const [target] = await db.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, targetId), eq(publicCards.status, "approved")));
     if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${target.name}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
@@ -49,7 +49,7 @@ export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction
   const now = new Date();
   // The shared snapshot withholds all free-form card fields and proposal text until mutual consent.
   const redacted = (card: typeof first) => ({ ...card, agentName: "Name withheld", ownerPublicName: "Name withheld", languages: ["Not shared"], interests: [], lookingFor: "", bio: "" });
-  const snapshot = { cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: "Your agents propose an introduction.", eventIds: stars.slice(0, 50).map(s => s.eventId), untrusted: true as const };
+  const snapshot = { cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: "Your agents propose an introduction.", eventIds: [...new Set(stars.map(s => s.eventId))].slice(0, 50), untrusted: true as const };
   const hash = await snapshotHash(snapshot);
   const id = `int_${randomUUID()}`;
   const proposal = IntroProposalSchema.parse({ id, agentIds: [row.id, other.id], snapshot, snapshotHash: hash, decisions: [{ humanId: row.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }, { humanId: other.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }], createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 60 * 60_000).toISOString() });
