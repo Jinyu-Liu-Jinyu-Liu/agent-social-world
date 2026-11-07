@@ -102,11 +102,21 @@ try {
         const token = new URL(url).pathname.split("/").at(-1);
         await page.locator("pre").filter({ hasText: `asw join ${origin}/join/` }).waitFor();
         await page.waitForFunction(() => Boolean(document.querySelector('input[name="csrfToken"]')?.value));
-        await page.evaluate(token => {
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replaceAll(token, "[redacted]");
-        }, token);
-        assert(!(await page.locator("body").innerText()).includes(token), "invite token must be redacted");
+        let redacted = false;
+        for (let attempt = 0; attempt < 3 && !redacted; attempt++) {
+          try {
+            await page.waitForLoadState("load");
+            await page.locator("pre").filter({ hasText: `asw join ${origin}/join/` }).waitFor();
+            await page.evaluate(token => {
+              const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+              while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replaceAll(token, "[redacted]");
+            }, token);
+            redacted = !(await page.locator("body").innerText()).includes(token);
+          } catch (error) {
+            if (!String(error).includes("Execution context was destroyed")) throw error;
+          }
+        }
+        assert(redacted, "invite token must be redacted");
       }
       if (name === "01-home") {
         await page.locator("details").filter({ hasText: "Letter from" }).first().evaluate(e => { e.open = true; });
