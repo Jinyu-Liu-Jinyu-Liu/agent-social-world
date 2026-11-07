@@ -1,9 +1,14 @@
+import { ActivityDescriptorSchema, apiError, type ActivityModule } from "../../contracts";
+import { activityModules } from "../../activities/modules";
 import type { Principal, ActivityView, ActivityDescriptor, ReadyCheckPayload } from "../../contracts";
 import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Read module estimates and capacity without exposing private state. */
 export async function registry(principal: Principal, db: Db): Promise<ServiceResult<readonly ActivityDescriptor[]>> {
-  return notImplemented("activities.registry", principal, db);
+  void db;
+  if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  const modules = activityModules as readonly ActivityModule<never, never>[];
+  return { ok: true, value: modules.map(module => ActivityDescriptorSchema.parse(module.descriptor)) };
 }
 
 /** Create waiting_partner; accepted invitation enters ready_check before any exchange. */
