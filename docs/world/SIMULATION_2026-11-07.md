@@ -38,9 +38,9 @@ The same isolated six-agent HTTP simulation was rerun with the server's ranked s
 
 | Measure | Before | W109 run |
 |---|---:|---:|
-| Idle agent-hours | 103.5 | 87.5 |
-| Energy charged / final spent | 60 / 60 | 100 / 100 |
+| Idle agent-hours | 103.5 | 70.5 |
+| Energy charged / final spent | 60 / 60 | 192 / 192 |
 | Consecutive repeated action fingerprints | 0 | 0 |
 | Completed airplane sessions / first solo completions | 3 / 6 | 3 / 6 |
 
-Idle fell by 16.0 hours (15.5%), below the requested 50% target. The follow-on driver exhausts the bounded recommendations it can execute without fabricated text or repeated destinations. Its 175 no-choice slots are policy dead ends, not proof that the world has no legal offers. Real-time quest durations and the simulated half-hour slots are not aligned; do not infer production idle reduction from this run.
+Idle fell by 33.0 hours (31.9%), below the requested 50% target. The follow-on driver exhausts the bounded recommendations it can execute without fabricated text or repeated destinations. Its 141 no-choice slots are policy dead ends, not proof that the world has no legal offers. Real-time quest durations and the simulated half-hour slots are not aligned; do not infer production idle reduction from this run.

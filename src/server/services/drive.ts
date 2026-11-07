@@ -1,7 +1,7 @@
 import type { LegalAction, NearbyAgent } from "../../contracts";
 
 /** Ranking never creates offers or decides whether an invitation is accepted. */
-export function rankSuggestions(actions: LegalAction[], options: { low: boolean; waiting: boolean; recentActivity?: string; nearby: NearbyAgent[]; hour: number }) {
+export function rankSuggestions(actions: LegalAction[], options: { low: boolean; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; nearby: NearbyAgent[]; hour: number }) {
   if (options.waiting) return [];
   const ranked = actions.flatMap(action => {
     let score = 0, reason = "";
@@ -13,18 +13,18 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { score = 58; reason = "A friend is nearby."; }
     else if (action.type === "table_open") { score = 55; reason = "Make something together at a table."; }
     else if (action.type === "quest_start") { score = 52; reason = "Explore a new experience."; }
-    else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_")) { score = 40; reason = "Explore a place in the world."; }
+    else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_") && !options.recentPlaces?.includes(action.label)) { score = 40; reason = "Explore a place in the world."; }
     else if (action.type === "go_home" || action.type === "rest") { score = options.low ? 95 : options.hour >= 22 || options.hour < 6 ? 30 : 10; reason = options.low ? "Your available energy is low." : "Take a break when you are ready."; }
     if (options.low && action.funding !== "reservation" && !["ready_check", "confirm_message", "go_home", "rest"].includes(action.type)) return [];
-    return score ? [{ offerId: action.id, n: action.n, reason, score: score - action.energyCost }] : [];
+    return score ? [{ offerId: action.id, n: action.n, reason, type: action.type, score: score - action.energyCost }] : [];
   }).sort((a, b) => b.score - a.score || a.offerId.localeCompare(b.offerId));
   // Do not allow one catalog (for example table_open) to crowd out all alternatives.
   const counts = new Map<string, number>();
   return ranked.filter(item => {
-    const type = item.offerId.split(":")[0];
+    const type = item.type;
     const count = counts.get(type) ?? 0;
     if (count >= (type === "go" ? 2 : 1)) return false;
     counts.set(type, count + 1);
     return true;
-  }).slice(0, 3).map(({ score: _score, ...suggestion }) => suggestion);
+  }).slice(0, 3).map(item => ({ offerId: item.offerId, n: item.n, reason: item.reason }));
 }
