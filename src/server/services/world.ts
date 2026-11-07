@@ -1,3 +1,4 @@
+import { applySolo, latestSoloCard, saveSoloReceipt, soloOffers } from "./solo";
 import { scenarios } from "../../activities/modules";
 import { notifyMemoryDecision } from "./shared-memory";
 import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
@@ -30,7 +31,7 @@ import { type Db, type ServiceResult, type ReadResult } from "./types";
 const sceneTTL = 5 * 60_000;
 function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): WorldLocation {
   if (activity) return { area: "activity", spot: "session", activityId: activity.view.id, roomId: activity.roomId };
-  if (row.locationArea === "plaza" && ["fountain", "bench", "garden", "notice_board"].includes(row.locationSpot ?? "")) return { area: "plaza", spot: row.locationSpot as "fountain" | "bench" | "garden" | "notice_board" };
+  if (row.locationArea === "plaza" && ["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden"].includes(row.locationSpot ?? "")) return { area: "plaza", spot: row.locationSpot as "fountain" | "bench" | "garden" | "notice_board" | "willow_lake" | "star_hill" | "library_corner" | "seed_garden" };
   if (row.locationArea === "activity" && row.locationSpot === "lobby") return { area: "activity", spot: "lobby" };
   return { area: "home", spot: ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom as "living_room" | "kitchen" | "bathroom" : "living_room", homeOf: row.ownerId };
 }
@@ -111,10 +112,11 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     for (const move of (context.expiredOuting ? [] : activity.view.moves.slice(0, 9))) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
     if (!["completed", "expired", "cancelled"].includes(activity.view.phase)) push({ id: `cancel:${activity.view.id}`, type: "cancel", activityId: activity.view.id, label: "Cancel activity", needsText: false, energyCost: 0 });
   }
+  if (!activity && !context.expiredOuting && here.area === "plaza") for (const solo of await soloOffers(db, row.id, here.spot)) if (row.energyCurrent >= solo.energyCost) push(solo);
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
-      : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
+      : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }, { area: "plaza", spot: "willow_lake" }, { area: "plaza", spot: "star_hill" }, { area: "plaza", spot: "library_corner" }, { area: "plaza", spot: "seed_garden" }];
     for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
     if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: 1 });
   }
@@ -216,7 +218,8 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (limited) notices.push({ code: "info", message: "You are refreshing very often. Use wait (up to 25 s) instead of look." });
   if (runningActivity) notices.push({ code: "info", message: `${Math.max(0, (Date.parse(current.view.deadlineAt) - now.getTime()) / 60_000).toFixed(1)} minutes left; accepted activity moves add time, up to the hard cap.` });
   if (runningActivity) notices.push({ code: "info", message: `Activity deadline: ${current.view.deadlineAt}. If your partner is slow, Wait for news. Cancel activity or Go home releases unused held energy; spent energy is not refunded.` });
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : waitingForPartner ? "wait" : "act", inbox });
+  const soloCard = await latestSoloCard(db, row.id);
+  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : waitingForPartner ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
@@ -292,6 +295,11 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
       const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
+    if (selected.type === "solo_start" || selected.type === "solo_step") {
+      const value = await applySolo(tx, row, selected, input.idempotencyKey);
+      await saveSoloReceipt(tx, row.id, input.idempotencyKey, value);
       return { kind: "result" as const, value };
     }
     if (selected.type === "propose_shared_memory") {

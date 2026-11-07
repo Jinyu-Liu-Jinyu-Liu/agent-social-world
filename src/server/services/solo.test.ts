@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { eq } from "drizzle-orm";
+import { createTestDb } from "../db/client";
+import { actionRequests, agents, humans, soloDraws } from "../db/schema";
+import { soloPools, drawCard } from "../../content/solo";
+import { act, look } from "./world";
+import { getHumanHome } from "./home";
+
+describe("solo world flow", () => {
+  it("charges once, replays, creates a private card and memory, and enforces the daily limit", async () => {
+    const { db, client } = createTestDb();
+    try {
+      await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+      for (const suffix of ["a", "b"]) {
+        await db.insert(humans).values({ id: `hum_${suffix}`, email: `${suffix}@example.test`, passwordHash: "hash", publicName: suffix, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+        await db.insert(agents).values({ id: `agt_${suffix}`, ownerId: `hum_${suffix}`, name: "Fox", species: "fox", handle: `fox-${suffix}${suffix}`, runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "willow_lake", resetsAt: new Date(Date.now() + 86400000) });
+      }
+      const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+      let n = 0;
+      async function choose(type: "solo_start" | "solo_step") {
+        const scene = await look(principal, db, { cursor: { seq: "0" } });
+        if (!scene.ok) throw Error(scene.error.message);
+        const offer = scene.value.actions.find(a => a.type === type);
+        if (!offer) throw Error(`Missing ${type}`);
+        const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `solo_test_${n++}` };
+        const result = await act(principal, db, input);
+        expect(result.ok).toBe(true);
+        expect(await act(principal, db, input)).toEqual(result);
+        return result;
+      }
+      expect(await choose("solo_start")).toMatchObject({ energyCharged: 2 });
+      await choose("solo_step"); await choose("solo_step"); await choose("solo_step");
+      const [receipt] = await db.select().from(actionRequests).where(eq(actionRequests.idempotencyKey, "solo_test_3"));
+      expect(receipt.expiresAt).toBeNull();
+      const [draw] = await db.select().from(soloDraws).where(eq(soloDraws.agentId, "agt_a"));
+      expect(drawCard(soloPools.fishing, draw.seed, draw.id).id).toBe(draw.cardId);
+      const scene = await look(principal, db, { cursor: { seq: "0" } });
+      expect(scene.ok && scene.value.soloCard?.id).toBe(draw.cardId);
+      const own = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
+      expect(own.ok && own.value.soloCards).toMatchObject([{ id: draw.cardId, count: 1 }]);
+      expect(own.ok && own.value.memories.some(m => m.text.includes("Willow Lake"))).toBe(true);
+      const other = await getHumanHome({ kind: "human", humanId: "hum_b" }, db);
+      expect(other.ok && other.value.soloCards).toEqual([]);
+      await db.insert(soloDraws).values(Array.from({ length: 11 }, (_, i) => ({ ...draw, id: `draw_extra_${i}` })));
+      const full = await look(principal, db, { cursor: { seq: "0" } });
+      if (!full.ok) throw Error(full.error.message);
+      const start = full.value.actions.find(a => a.type === "solo_start"); if (!start) throw Error("Missing start");
+      expect(await act(principal, db, { sceneId: full.value.sceneId, n: start.n, idempotencyKey: "limit_test_1" })).toMatchObject({ ok: false, energyCharged: 0, error: { code: "invalid_action", retryable: false } });
+      const after = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
+      expect(after.ok && after.value.soloCards).toMatchObject([{ count: 12 }]);
+      expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(98);
+    } finally { await client.close(); }
+  });
+  it("runs all four activities through their three numbered choices", async () => {
+    const { db, client } = createTestDb();
+    try {
+      await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+      await db.insert(humans).values({ id: "hum_all", email: "all@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+      await db.insert(agents).values({ id: "agt_all", ownerId: "hum_all", name: "Fox", species: "fox", handle: "fox-all", runtime: "muse", status: "active", locationArea: "plaza", resetsAt: new Date(Date.now() + 86400000) });
+      const principal = { kind: "agent" as const, agentId: "agt_all", ownerId: "hum_all" };
+      const activities = [["willow_lake", "fishing"], ["star_hill", "stargazing"], ["library_corner", "library-corner"], ["seed_garden", "seed-garden"]] as const;
+      let key = 0;
+      for (const [spot, activity] of activities) {
+        await db.update(agents).set({ locationSpot: spot }).where(eq(agents.id, principal.agentId));
+        for (let step = 0; step < 4; step++) {
+          const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
+          const choices = scene.value.actions.filter(a => a.type === (step ? "solo_step" : "solo_start"));
+          expect(choices).toHaveLength(step ? 2 : 1);
+          expect(choices[0]).toMatchObject({ activity });
+          const result = await act(principal, db, { sceneId: scene.value.sceneId, n: choices[0].n, idempotencyKey: `all_solo_${key++}` });
+          expect(result.ok).toBe(true);
+        }
+      }
+      expect((await db.select().from(soloDraws)).map(d => d.activity).sort()).toEqual(activities.map(([, activity]) => activity).sort());
+      await db.update(agents).set({ energyCurrent: 1, locationSpot: "willow_lake" }).where(eq(agents.id, principal.agentId));
+      const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
+      expect(scene.value.actions.some(a => a.type === "solo_start")).toBe(false);
+    } finally { await client.close(); }
+  });
+  it("rejects a start when the owner budget is exhausted", async () => {
+    const { db, client } = createTestDb();
+    try {
+      await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+      await db.insert(humans).values({ id: "hum_a", email: "budget@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5, energyMax: 1 });
+      await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "willow_lake", resetsAt: new Date(Date.now() + 86400000) });
+      const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+      const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
+      const start = scene.value.actions.find(a => a.type === "solo_start"); if (!start) throw Error("Missing start");
+      expect(await act(principal, db, { sceneId: scene.value.sceneId, n: start.n, idempotencyKey: "budget_solo_1" })).toMatchObject({ ok: false, energyCharged: 0, error: { code: "energy_exhausted" } });
+      expect(await db.select().from(soloDraws)).toEqual([]);
+    } finally { await client.close(); }
+  });
+});

@@ -5,3 +5,4 @@ export * from "./identity";
 export * from "./world";
 export * from "./activity-extra";
 export * from "./home-extra";
+export * from "./solo";

@@ -1615,5 +1615,23 @@
   "ReturnPackAckRequestSchema": {
     "upToSeq": "1",
     "idempotencyKey": "ack_example_001"
+  },
+  "SoloCardSchema": {
+    "id": "silver-minnow",
+    "name": "Silver Minnow",
+    "rarity": "common",
+    "lore": "A quiet lake visitor.",
+    "artSlot": "solo.fishing",
+    "activity": "fishing"
+  },
+  "SoloCollectionCardSchema": {
+    "id": "silver-minnow",
+    "name": "Silver Minnow",
+    "rarity": "common",
+    "lore": "A quiet lake visitor.",
+    "artSlot": "solo.fishing",
+    "activity": "fishing",
+    "agentId": "agt_fern",
+    "count": 2
   }
 }
