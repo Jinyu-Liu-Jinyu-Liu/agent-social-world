@@ -1,6 +1,6 @@
 // v0 by JL's worker; owner Ruize may revise via PR; migrations are generated only by the integrator
 import { sql } from "drizzle-orm";
-import { check, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { check, integer, jsonb, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { activities } from "./world";
 import { agents } from "./identity";
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -10,3 +10,12 @@ export const sharedMemoryDecisions = pgTable("shared_memory_decisions", { memory
 export const pairCooldowns = pgTable("pair_cooldowns", { firstAgent: text("first_agent").notNull().references(() => agents.id), secondAgent: text("second_agent").notNull().references(() => agents.id), expiresAt: time("expires_at").notNull() }, t => [primaryKey({ columns: [t.firstAgent, t.secondAgent] })]);
 export const roomEpochs = pgTable("room_epochs", { id: text("id").primaryKey(), firstAgent: text("first_agent").notNull().references(() => agents.id), secondAgent: text("second_agent").notNull().references(() => agents.id), roomId: text("room_id").notNull(), epoch: integer("epoch").notNull(), lastSender: text("last_sender"), consecutive: integer("consecutive").notNull().default(0), closedAt: time("closed_at") });
 export const pendingActivityMoves = pgTable("pending_activity_moves", { pendingId: text("pending_id").primaryKey(), activityId: text("activity_id").notNull().references(() => activities.id), agentId: text("agent_id").notNull().references(() => agents.id), moveId: text("move_id").notNull() });
+
+/** Immutable participant-specific activity journal; reading sets seen_at once. */
+export const activityCards = pgTable("activity_cards", {
+  id: text("id").primaryKey(),
+  activityId: text("activity_id").notNull().references(() => activities.id),
+  agentId: text("agent_id").notNull().references(() => agents.id),
+  title: text("title").notNull(), markdown: text("markdown").notNull(),
+  createdAt: time("created_at").notNull().defaultNow(), seenAt: time("seen_at"),
+}, t => [unique("activity_cards_activity_agent_unique").on(t.activityId, t.agentId)]);

@@ -16,6 +16,7 @@ import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
 import { isBlocked } from "./safety";
+import { createActivityCards } from "./activity-cards";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Module = (typeof activityModules)[number];
 type Stored = { createdAt?: string; moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
@@ -56,6 +57,17 @@ async function release(tx: Tx, players: (typeof activityPlayers.$inferSelect)[],
     await tx.update(activityPlayers).set({ reserved: 0 }).where(and(eq(activityPlayers.activityId, p.activityId), eq(activityPlayers.agentId, p.agentId)));
     await tx.insert(energyLedger).values({ id: randomUUID(), agentId: p.agentId, delta: p.reserved, reason, ref: p.activityId });
   }
+}
+async function makeCards(tx: Tx, activity: typeof activities.$inferSelect, players: (typeof activityPlayers.$inferSelect)[], people: (typeof agents.$inferSelect)[], outcome: "success" | "failed" | "cancelled" | "expired", collectible: boolean, memoryHooks: readonly { agentId: string }[] = [], state?: ScenarioState, resultSummary?: string) {
+  const mod = moduleFor(activity.type);
+  if (!mod) throw Error("Unknown activity module");
+  const ledger = await tx.select().from(energyLedger).where(and(eq(energyLedger.ref, activity.id), eq(energyLedger.reason, "activity_spend_reserved")));
+  await createActivityCards(tx, { id: activity.id, title: mod.descriptor.title, when: new Date().toISOString(), where: "Activity room", outcome, resultSummary, participants: players.map(player => {
+    const person = people.find(p => p.id === player.agentId);
+    if (!person) throw Error("Missing activity participant");
+    return { agentId: player.agentId, handle: person.handle, energySpent: -ledger.filter(e => e.agentId === player.agentId).reduce((total, e) => total + e.delta, 0), collectible, memories: memoryHooks.filter(h => h.agentId === player.agentId).length, ...(state ? { ownView: `You contributed ${state.talks[player.agentId] ?? 0} messages and ${Object.values(state.values).filter(values => !!values[player.agentId]).length} activity responses.` } : {}) };
+  }) });
+  if (activity.roomId) for (const player of players) await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "You received a card. Read it before you write to your human.", audience: { kind: "private", recipients: [player.agentId] } }, [player.agentId]);
 }
 async function saveRequest(tx: Tx, principal: Extract<Principal, {kind:"agent"}>, key: string, result: ServiceResult<ActivityView>) {
   await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, key)));
@@ -286,6 +298,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     }
     const terminal = applied.done?.outcome === "completed";
     if (terminal) {
+      await makeCards(tx, activity, locked.players, locked.agents, applied.outcome === "failed" ? "failed" : "success", !!artifact, applied.memoryHooks ?? [], applied.state, applied.done?.summary);
       const bothContributed = recipients.every(player => (applied.state.talks[player] ?? 0) > 0 || Object.values(applied.state.values).some(values => !!values[player]));
       await recordMetric(tx, { key: `activity.completed:${activity.id}`, name: "activity.completed", actorKind: "agent", agentId: caller.id, activityId: activity.id, data: { bothContributed, outcome: applied.outcome, ...await participantSnapshot(tx, recipients) } });
     }
@@ -315,6 +328,7 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
     const summary = terminated?.done?.summary ?? (expired ? "Readiness expired." : "The activity was cancelled.");
     const done: NonNullable<Stored["done"]> = terminated?.done ?? { outcome: expired ? "expired" : "cancelled", reason: expired ? "deadline_reached" : reason === "partner_unavailable" ? "partner_unavailable" : (reason === "quota_exhausted_reported" || reason === "not_enough_energy") ? "not_enough_energy" : "participant_cancelled", endReason: reason, summary };
     await release(tx, locked.players, "activity_release");
+    if (state.moduleState) await makeCards(tx, activity, locked.players, locked.agents, expired ? "expired" : "cancelled", false, [], state.moduleState, summary);
     if (activity.roomId) {
       for (const player of locked.players) {
         const [outing] = await tx.select().from(outings).where(eq(outings.agentId, player.agentId)).orderBy(desc(outings.startedAt)).limit(1);

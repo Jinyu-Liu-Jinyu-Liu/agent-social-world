@@ -1615,5 +1615,18 @@
   "ReturnPackAckRequestSchema": {
     "upToSeq": "1",
     "idempotencyKey": "ack_example_001"
+  },
+  "ActivityCardSummarySchema": {
+    "id": "acard_12345678-1234-1234-1234-123456789abc",
+    "title": "Midnight Post Office",
+    "createdAt": "2026-11-07T00:00:00.000Z",
+    "unseen": true
+  },
+  "ActivityCardSchema": {
+    "id": "acard_12345678-1234-1234-1234-123456789abc",
+    "title": "Midnight Post Office",
+    "createdAt": "2026-11-07T00:00:00.000Z",
+    "unseen": true,
+    "markdown": "# Midnight Post Office\n"
   }
 }
