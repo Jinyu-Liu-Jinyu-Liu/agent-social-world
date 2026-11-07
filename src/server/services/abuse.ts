@@ -3,7 +3,7 @@ import { lt, sql } from "drizzle-orm";
 import { abuseBudgets } from "../db/schema";
 import type { Db } from "./types";
 
-// Fixed 15-minute windows: 10 attempts per account, 100 per IP, 30 claims per IP.
+// Fixed 15-minute windows: auth 10/account, 100/IP; signup 300/global; claims 30/IP.
 export const ABUSE_WINDOW_MS = 15 * 60_000;
 export async function takeBudget(db: Db, scope: string, identity: string, limit: number): Promise<number> {
   const now = new Date(), expiresAt = new Date(now.getTime() + ABUSE_WINDOW_MS);

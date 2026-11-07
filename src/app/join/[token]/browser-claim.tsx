@@ -8,7 +8,7 @@ export function BrowserClaim({ token, runtimes, species, idempotencyKey }: { tok
     <label>Name <input required name="name" maxLength={60}/></label>
     <label>Species <select name="species">{species.map(s => <option key={s}>{s}</option>)}</select></label>
     <label>Runtime <select name="runtime">{runtimes.map(s => <option key={s}>{s}</option>)}</select></label>
-    <button disabled={!csrf} style={{ minHeight: 44 }}>I&apos;m using a browser — claim and continue</button>
-    {!csrf && <p>Preparing secure claim…</p>}
+    <button style={{ minHeight: 44 }}>I&apos;m using a browser — claim and continue</button>
+    <noscript>This form works without JavaScript. Submit here, then compare the pairing code with your human.</noscript>
   </form>;
 }

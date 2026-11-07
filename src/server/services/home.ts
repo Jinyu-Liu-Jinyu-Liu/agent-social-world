@@ -1,5 +1,6 @@
 import { recordMetric } from "./metrics";
 import { latestOuting } from "./outings";
+import { sweepDeadlines } from "./activities";
 import { recordProvenance } from "./provenance";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { safeDisplayName } from "./display-name";
@@ -25,6 +26,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const human = await getHuman(principal, db);
   if (!human.ok) return human;
+  await sweepDeadlines(db);
   await expireHomeVisits(db);
   const rows = await db.select().from(agents).where(eq(agents.ownerId, principal.humanId));
   const ids = rows.map(row => row.id);

@@ -151,7 +151,7 @@ it("RR-C04: current-name credential rotation revokes old key and requires new hu
 
 it("signup limits an exhausted IP and global budget before creating an account", async () => {
   const request = (ip: string, email: string) => new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": ip, "content-type": "application/json" }, body: JSON.stringify({ email, password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: `signup_${sha(email).slice(0, 16)}` }) });
-  await db.insert(abuseBudgets).values({ key: sha("signup-ip:203.0.113.10"), count: 10, expiresAt: new Date(Date.now() + 60_000) });
+  await db.insert(abuseBudgets).values({ key: sha("signup-ip:203.0.113.10"), count: 100, expiresAt: new Date(Date.now() + 60_000) });
   const limited = await authHandler(request("203.0.113.10", "blocked@example.test"), "signup");
   expect(limited.status).toBe(429); expect(limited.headers.get("retry-after")).toBeTruthy();
   expect((await authHandler(request("203.0.113.11", "allowed@example.test"), "signup")).status).toBe(200);

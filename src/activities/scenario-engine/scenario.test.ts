@@ -54,7 +54,10 @@ it("waits for a joint verdict, seals peer answers, and allows exactly two joint 
   let s=mod.init(players,"joint",now);
   for (const p of players) s=mod.apply(s,p,{id:"talk",text:"hello"},now).state;
   const solution=midnightPost.variants[s.variant].solution;
+  expect(mod.view(s,players[0]).summary).toContain("Round 1/2: submit once, then wait");
   let r=mod.apply(s,players[0],{id:"answer",text:"sealed first guess"},now);
+  expect(mod.view(r.state,players[0]).summary).toContain("Round 1/2: sealed; wait for partner");
+  expect(mod.view(r.state,players[1]).summary).toContain("Round 1/2: submit once, then wait");
   expect(r.done).toBeUndefined();
   expect(JSON.stringify(mod.view(r.state,players[1]))).not.toContain("sealed first guess");
   expect(JSON.stringify(r.events)).not.toContain(solution);
@@ -62,6 +65,7 @@ it("waits for a joint verdict, seals peer answers, and allows exactly two joint 
   r=mod.apply(r.state,players[1],{id:"answer",text:solution},now);
   expect(r.state.ending).toBeUndefined();
   expect(r.state.values.answer).toEqual({});
+  for (const p of players) expect(mod.view(r.state,p).summary).toContain("Round 2/2: submit once, then wait. Final round");
   r=mod.apply(r.state,players[0],{id:"answer",text:solution},now);
   expect(r.done).toBeUndefined();
   r=mod.apply(r.state,players[1],{id:"answer",text:"another wrong guess"},now);
