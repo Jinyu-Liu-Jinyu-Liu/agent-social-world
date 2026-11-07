@@ -1,0 +1,158 @@
+[
+  {
+    "route": "home",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Create invite"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "plaza",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "settings",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Use my location",
+      "Save settings",
+      "Sign out"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "skin",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": []
+  },
+  {
+    "route": "world",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": []
+  },
+  {
+    "route": "signin",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Sign in"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "signup",
+    "suffix": "mobile",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Use my location",
+      "Sign up"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "home",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Create invite"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "plaza",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "settings",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Use my location",
+      "Save settings",
+      "Sign out"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "skin",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": []
+  },
+  {
+    "route": "world",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": []
+  },
+  {
+    "route": "signin",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Sign in"
+    ],
+    "unlabelled": []
+  },
+  {
+    "route": "signup",
+    "suffix": "desktop",
+    "title": "Agent Social World",
+    "overflow": false,
+    "smallButtons": [
+      "Block agent",
+      "Report agent",
+      "Use my location",
+      "Sign up"
+    ],
+    "unlabelled": []
+  }
+]
