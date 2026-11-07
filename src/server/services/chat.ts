@@ -100,10 +100,14 @@ export async function read(principal: Principal, db: Db, input: { thread: string
 
 type SendResult = { id: string; thread: string };
 async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendRequest): Promise<ServiceResult<SendResult>> {
+  const requestHash = hash(["chat_send", input.thread ?? null, input.agent ?? null, input.text]);
+  if (!await active(principal, db)) return fail("forbidden");
+  // A completed receipt remains replayable after the thread closes or is muted.
+  const [previous] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+  if (previous) return previous.requestHash === requestHash && previous.status === "completed" ? previous.receipt as ServiceResult<SendResult> : fail("conflict");
   const candidate = await resolve(db, principal, input);
   if (!candidate) return fail("forbidden");
   const participants = [principal.agentId, ...candidate.peers.map(p => p.id)].sort();
-  const requestHash = hash(["chat_send", input.thread ?? null, input.agent ?? null, input.text]);
   return db.transaction(async tx => {
     await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, participants)).orderBy(asc(agents.id)).for("update");
     const sender = await active(principal, tx);

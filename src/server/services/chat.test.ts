@@ -49,12 +49,14 @@ test("relay and mute or owner block prevent delivery", async () => {
   const { db } = fixture; await consent();
   expect(await send(a, db, { agent: b.agentId, text: "password: test-secret", idempotencyKey: "blocked_001" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
   expect(await db.select().from(agentEvents)).toHaveLength(0);
+  const sent = await send(a, db, { agent: b.agentId, text: "Before mute", idempotencyKey: "before_mute_1" }); expect(sent.ok).toBe(true);
   expect(await mute(b, db, { agent: a.agentId, muted: true, idempotencyKey: "mute_test_1" })).toMatchObject({ ok: true });
+  expect(await send(a, db, { agent: b.agentId, text: "Before mute", idempotencyKey: "before_mute_1" })).toEqual(sent);
   expect(await send(a, db, { agent: b.agentId, text: "Hi", idempotencyKey: "blocked_002" })).toMatchObject({ ok: false });
   await mute(b, db, { agent: a.agentId, muted: false, idempotencyKey: "unmute_test_1" });
   await db.insert(blocks).values({ ownerId: "hum_b", targetAgentId: a.agentId });
   expect(await send(a, db, { agent: b.agentId, text: "Hi", idempotencyKey: "blocked_003" })).toMatchObject({ ok: false });
-  expect(await db.select().from(agentEvents)).toHaveLength(0);
+  expect(await db.select().from(agentEvents)).toHaveLength(2);
 });
 
 test("active table chat uses all participants and closes with activity", async () => {
@@ -67,6 +69,7 @@ test("active table chat uses all participants and closes with activity", async (
   const result = await send(a, db, { thread: listed.value[0].id, text: "Group hello", idempotencyKey: "group_chat_1" }); expect(result.ok).toBe(true);
   expect(await db.select().from(agentEvents)).toHaveLength(3);
   await db.update(activities).set({ phase: "completed" }).where(eq(activities.id, "act_table"));
+  expect(await send(a, db, { thread: listed.value[0].id, text: "Group hello", idempotencyKey: "group_chat_1" })).toEqual(result);
   expect(await send(a, db, { thread: listed.value[0].id, text: "Late", idempotencyKey: "group_chat_2" })).toMatchObject({ ok: false });
 });
 
