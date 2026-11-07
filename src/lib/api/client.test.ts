@@ -12,7 +12,8 @@ it("sends guest consent with an idempotency key", async () => {
  await api.decide("apr_visit", { decision:"accept" }, "test-key-123");
  const [url, options] = fetchMock.mock.calls[0];
  expect(url).toBe("/api/human/approvals/apr_visit/decision");
- expect(JSON.parse(options.body)).toMatchObject({ decision:{ decision:"accept" }, idempotencyKey: expect.any(String) });
+ expect(JSON.parse(options.body)).toEqual({ decision:{ decision:"accept" } });
+ expect(options.headers["Idempotency-Key"]).toBe("test-key-123");
 });
 it("rejects malformed success responses", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status:200 })));
@@ -44,4 +45,8 @@ it("sends W0e writes with strict bodies and idempotency headers", async () => {
 it("does not treat a failure envelope with a successful HTTP status as success", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok:false }), { status:200 })));
  await expect(api.readLetter("let_hello", "read-key-1")).rejects.toMatchObject({ code:"invalid_response", retryable:true });
+});
+it("preserves the backend structured error envelope", async () => {
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code:"conflict", retryable:false, message:"Already exists." } }), { status:409 })));
+ await expect(api.settings({ publicName:"Name" }, "settings-key-1")).rejects.toMatchObject({ code:"conflict", message:"Already exists.", retryable:false });
 });
