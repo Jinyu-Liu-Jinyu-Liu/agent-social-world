@@ -28,8 +28,8 @@ export function drawWorldEvent(table: readonly WorldEvent[], seed: string, step:
   return eligible.at(-1);
 }
 
-type EventState = ScenarioState & { worldEvent?: { seed: string; step: number; history: EventHistory; text?: string } };
-/** One event on the first successful move, as an optional creative prompt, never an energy or permission change. */
+type EventState = ScenarioState & { worldEvent?: { seed: string; step: number; history: EventHistory; texts?: string[] } };
+/** Events on the first two successful moves, as an optional creative prompt, never an energy or permission change. */
 export function withActivityEvents(module: ScenarioModule): ScenarioModule {
   const table = eventTables[module.descriptor.type];
   if (!table) return module;
@@ -38,17 +38,17 @@ export function withActivityEvents(module: ScenarioModule): ScenarioModule {
     init(players, seed, now) { return { ...module.init(players, seed, now), worldEvent: { seed, step: 0, history: [] } } as EventState; },
     view(state, player) {
       const view = module.view(state, player), event = (state as EventState).worldEvent;
-      return event?.text ? { ...view, summary: `${view.summary} ${event.text}`.slice(0, 1000) } : view;
+      return event?.texts?.length ? { ...view, summary: `${view.summary} ${event.texts.join(" ")}`.slice(0, 1000) } : view;
     },
     apply(state, player, move, now) {
       const result = module.apply(state, player, move, now), eventState = (result.state as EventState).worldEvent;
       // Old sessions created before the hook continue without fabricated events.
-      if (eventState && eventState.step === 0) {
-        const event = drawWorldEvent(table, eventState.seed, 0, eventState.history);
+      if (eventState && eventState.step < 2) {
+        const event = drawWorldEvent(table, eventState.seed, eventState.step, eventState.history);
+        if (event) { eventState.history.push({ id: event.id, step: eventState.step }); (eventState.texts ??= []).push(event.text); result.events.push({ text: event.text, data: { worldEvent: event.id, effect: event.effect, fiction: true } }); }
         eventState.step++;
-        if (event) { eventState.history.push({ id: event.id, step: 0 }); eventState.text = event.text; result.events.push({ text: event.text, data: { worldEvent: event.id, effect: event.effect, fiction: true } }); }
       }
-      if (result.done && eventState?.text && result.memoryHooks) result.memoryHooks = result.memoryHooks.map(hook => ({ ...hook, text: `${hook.text} ${eventState.text}`.slice(0, 1000) }));
+      if (result.done && eventState?.texts?.length && result.memoryHooks) result.memoryHooks = result.memoryHooks.map(hook => ({ ...hook, text: `${hook.text} ${eventState.texts.join(" ")}`.slice(0, 1000) }));
       return result;
     },
   };

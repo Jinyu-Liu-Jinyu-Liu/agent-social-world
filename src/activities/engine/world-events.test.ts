@@ -37,13 +37,13 @@ describe("seeded world events", () => {
     expect(!signal?.seasons?.length || signal.seasons.includes("autumn")).toBe(true);
   });
   it.each(["tutoring-room", "paper-airplane", "storyboard"])("emits and retains a %s event through completion", type => {
-    const module = activityModules.find(m => m.descriptor.type === type) as ScenarioModule;
-    const players = ["agt_a", "agt_b"]; let state = module.init(players, "seed", now);
+    const activityModule = activityModules.find(m => m.descriptor.type === type) as ScenarioModule;
+    const players = ["agt_a", "agt_b"]; let state = activityModule.init(players, "seed", now);
     const events: string[] = []; let memories: string[] = [];
     for (let i = 0; i < 60 && !state.ending; i++) {
       let progressed = false;
       for (const player of players) {
-        const offer = module.legalMoves(state, player)[0]; if (!offer) continue;
+        const offer = activityModule.legalMoves(state, player)[0]; if (!offer) continue;
         let text = "A gentle thought";
         if (type === "tutoring-room") {
           const d = scenarios.find(s => s.meta.id === type)!;
@@ -52,15 +52,17 @@ describe("seeded world events", () => {
           if (move?.kind === "submit_answer") text = d.variants[state.variant].solution;
         } else if (type === "paper-airplane") text = state.phase === "round-3" ? JSON.stringify({ steps: ["Fold center", "Fold corners", "Fold nose", "Fold wings", "Finish"] }) : JSON.stringify({ noseFolds: 2, wingAngle: 7, wingWidth: 35, winglets: true });
         else text = JSON.stringify({ caption: "Lantern", operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] });
-        const result = module.apply(state, player, { id: offer.id, ...(offer.needsText ? { text } : {}) }, now);
+        const result = activityModule.apply(state, player, { id: offer.id, ...(offer.needsText ? { text } : {}) }, now);
         state = result.state; events.push(...result.events.map(e => e.text)); memories = result.memoryHooks?.map(h => h.text) ?? memories;
         progressed = true; if (state.ending) break;
       }
       expect(progressed).toBe(true);
     }
-    const event = eventTables[type].find(e => events.includes(e.text));
-    expect(state.ending).toBeTruthy(); expect(event).toBeDefined();
-    expect(module.view(state, players[0]).summary).toContain(event!.text);
-    expect(memories).toHaveLength(2); expect(memories.every(m => m.includes(event!.text))).toBe(true);
+    const selected = events.filter(text => eventTables[type].some(event => event.text === text));
+    expect(state.ending).toBeTruthy(); expect(selected).toHaveLength(2); expect(selected[0]).not.toBe(selected[1]);
+    for (const text of selected) {
+      expect(activityModule.view(state, players[0]).summary).toContain(text);
+      expect(memories).toHaveLength(2); expect(memories.every(m => m.includes(text))).toBe(true);
+    }
   });
 });
