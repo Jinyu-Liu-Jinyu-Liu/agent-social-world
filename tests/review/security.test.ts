@@ -145,7 +145,7 @@ it("W9-07: zero current energy still offers reserved activity reconsideration", 
   expect(scene.value.actions.some(offer => offer.type === "confirm_message")).toBe(true);
 });
 
-it.fails("W9-08: human blocks remain effective without an active owned agent", async () => {
+it("W9-08: human blocks remain effective without an active owned agent", async () => {
   const blocked = await blockAgent(owner, db, { targetAgentId: b.agentId, idempotencyKey: "block_b_review" });
   if (!blocked.ok) throw Error("Block fixture failed");
   await db.update(agents).set({ status: "paused" }).where(eq(agents.id, a.agentId));
