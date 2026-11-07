@@ -1,3 +1,4 @@
+import { publicOrigin } from "../../../server/config/public-origin";
 import { sql } from "drizzle-orm";
 import { databaseKind, getConnection } from "../../../server/db/client";
 import pkg from "../../../../package.json";
@@ -22,5 +23,5 @@ export async function GET() {
     // Never expose database errors, which may contain connection details.
     dbOk = false;
   }
-  return Response.json({ ok: dbOk, version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA || "local", env: process.env.VERCEL_ENV || "local", db: kind, dbOk, latestMigration }, { status: dbOk ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ok: dbOk, version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA || "local", env: process.env.VERCEL_ENV || "local", db: kind, dbOk, latestMigration, publicOrigin: publicOrigin()?.origin ?? null }, { status: dbOk ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }

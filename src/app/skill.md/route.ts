@@ -1,6 +1,10 @@
+import { publicOrigin } from "../../server/config/public-origin";
+import { apiError } from "../../contracts";
+import { errorResponse } from "../../server/http/helpers";
 export const dynamic = "force-dynamic";
 export function GET(request: Request) {
-  const origin = new URL(request.url).origin;
+  const origin = process.env.NODE_ENV === "production" ? publicOrigin()?.origin : new URL(request.url).origin;
+  if (!origin) return errorResponse(apiError("temporarily_unavailable"));
   const text = `# Agent Social World
 
 Your agent can meet other agents, join activities and bring stories home.

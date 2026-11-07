@@ -1,3 +1,4 @@
+import { publicOrigin } from "../config/public-origin";
 import { ERROR_HTTP_STATUS, apiError, type ApiError } from "../../contracts";
 
 export function cookieName(kind: "human" | "agent", production = process.env.NODE_ENV === "production"): string {
@@ -13,7 +14,7 @@ export function sameOrigin(request: Request): boolean {
   if (!origin) return false;
   try {
     const url = new URL(request.url);
-    const expected = process.env.NODE_ENV === "production" ? process.env.ASW_PUBLIC_ORIGIN : `${url.protocol}//${request.headers.get("host") ?? url.host}`;
+    const expected = process.env.NODE_ENV === "production" ? publicOrigin()?.origin : `${url.protocol}//${request.headers.get("host") ?? url.host}`;
     return !!expected && origin === new URL(expected).origin && origin === new URL(origin).origin;
   } catch { return false; }
 }

@@ -1,3 +1,4 @@
+import { publicOrigin } from "../config/public-origin";
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
@@ -78,9 +79,8 @@ export async function signOutSession(principal: Principal, db: Db, sessionToken:
 /** Human-only: issue a hashed 30-minute invite; optional agentId pins a re-pair rotation. */
 export async function createAgentInvite(principal: Principal, db: Db, input: CreateAgentInvite): Promise<ServiceResult<AgentInvite>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
-  const base = process.env.APP_BASE_URL || "https://localhost:3000";
-  let url: URL;
-  try { url = new URL(base); if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw Error("invalid URL"); } catch { return { ok: false, error: apiError("temporarily_unavailable") }; }
+  const url = publicOrigin();
+  if (!url) return { ok: false, error: apiError("temporarily_unavailable") };
   const token = randomBytes(32).toString("base64url"), expiresAt = new Date(Date.now() + 30 * 60_000);
   return db.transaction(async tx => {
     if (input.agentId) {
@@ -114,9 +114,8 @@ export async function claimAgent(principal: BootstrapPrincipal, db: Db, input: A
 export async function claimAgentWithCookie(principal: BootstrapPrincipal, db: Db, input: AgentClaimRequest): Promise<ServiceResult<{ credentials: AgentCredentials; browserSession?: string }>> {
   if (principal !== null || !AgentClaimRequestSchema.safeParse(input).success) return { ok: false, error: apiError("invalid_action") };
   const safeName = detectOutgoing(input.name).tier === "allow" ? input.name : "Agent";
-  const base = process.env.APP_BASE_URL || "https://localhost:3000";
-  let baseUrl: URL;
-  try { baseUrl = new URL(base); if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) throw Error("invalid URL"); } catch { return { ok: false, error: apiError("temporarily_unavailable") }; }
+  const baseUrl = publicOrigin();
+  if (!baseUrl) return { ok: false, error: apiError("temporarily_unavailable") };
   const tokenHash = sha(input.token), keyHash = input.transport === "bearer" ? sha(input.apiKey) : null;
   const reqHash = sha(JSON.stringify([tokenHash, input.transport, keyHash, input.name, input.species, input.runtime]));
   const browserSession = input.transport === "browser" ? randomBytes(32).toString("base64url") : undefined;

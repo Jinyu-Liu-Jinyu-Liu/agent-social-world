@@ -12,6 +12,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 test("reports the latest applied migration without connection details", async () => {
   vi.stubEnv("DATABASE_URL", "");
+  vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
   vi.stubEnv("VERCEL_ENV", "");
   const { db, client } = createTestDb();
   fixture.connection = { db };
@@ -20,7 +21,7 @@ test("reports the latest applied migration without connection details", async ()
     const response = await GET();
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body).toMatchObject({ ok: true, db: "pglite", dbOk: true, env: "local" });
+    expect(body).toMatchObject({ ok: true, db: "pglite", dbOk: true, env: "local", publicOrigin: "https://public.example" });
     expect(body.latestMigration).toMatch(/^[a-f0-9]{64}$/);
   } finally { await client.close(); }
 });

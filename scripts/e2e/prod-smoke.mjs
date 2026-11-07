@@ -14,7 +14,7 @@ async function get(path, options = {}) {
 }
 await check('health: postgres', async () => {
   const r = await get('/api/health'); assert.equal(r.status, 200); const body = await r.json();
-  assert.equal(body.ok, true); assert.equal(body.dbOk, true); assert.equal(body.db, 'postgres');
+  assert.equal(body.publicOrigin, origin); assert.equal(body.ok, true); assert.equal(body.dbOk, true); assert.equal(body.db, 'postgres');
 });
 for (const [path, contentType] of [['/skill.md', /text\/markdown|text\/plain/i], ['/install.sh', /text\/(plain|x-shellscript)|application\/(x-sh|octet-stream)/i], ['/asw', /text\/(plain|x-shellscript)|application\/(x-sh|octet-stream)/i]]) {
   await check(`${path}: content type and nonempty`, async () => {
