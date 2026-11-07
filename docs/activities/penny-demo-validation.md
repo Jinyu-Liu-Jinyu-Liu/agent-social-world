@@ -114,3 +114,19 @@ Validation: source and exact-export core runner **141/141 passed** (13 new commu
 Integration details: [community handoff](penny-demo-community.md). Real presence transport and moderation authorization/enforcement remain team integration work; this is a standalone bridge and explicit demo, not a deployed enforcement service.
 
 Repository verification for this update: bounded `pnpm check` passed typecheck, lint (24 existing upstream warnings), **889 tests passed / 5 skipped**, and the production Next build. Final targeted standalone ESLint passed with zero warnings/errors.
+
+
+## Plaza scale and dining motion — 2026-11-07
+
+- Plaza sprites are **15% smaller in linear dimensions** (16% -> 13.6% of the scene width). Their foot anchor, shadow and interaction target scale together; home room sizes are unchanged.
+- Moving actors now retain their visual/image, hit target and shadow DOM nodes. Frame updates change position/pose instead of removing/recreating the full actor layers. Position transitions and idle animations therefore continue across movement ticks. Scene departure still removes the corresponding nodes.
+- Sprites prewarm supported walk/boarding/flight frames for visible skins. A frame only replaces the existing image after decoding; slow, failed or late frame requests retain the last valid sprite and cannot overwrite a newer request. Fixed aspect boxes avoid image-size layout jumps.
+
+Verification: source and exact-export standalone runner **146/146 passed**. Five rendering checks cover pending decoding, stale completion, failed/detached targets, shared warming across nine skins and stable actor/target/shadow identity during movement/removal. Existing physical support, nine-skin, permissions, restriction, locale and save checks continue passing. Exported art/server checks **11/11 passed**.
+
+Browser QA used separate storage: cat (60 samples), dog (45) and owl (45) included disembarking plus walk/flight frames, all with loaded images and no blank/transparent actor states. Four walking frames were observed for each species. The exact exported demo separately sampled 45 moving dog frames across 14 positions with all images loaded and no browser errors. Plaza width was verified at 13.6%; root user save preserved and local services retained.
+
+![Smaller Plaza animals](penny-demo-preview/motion-plaza-smaller.jpg)
+![Dining movement](penny-demo-preview/motion-dining.jpg)
+
+Full repository `pnpm check` passed for the rendering update: typecheck/lint (24 existing upstream warnings), **889 tests passed / 5 skipped**, and Next production build. Final standalone ESLint passed with zero warnings/errors.

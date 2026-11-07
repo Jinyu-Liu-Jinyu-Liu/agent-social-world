@@ -40,3 +40,6 @@
 .restriction-badge{display:flex;align-items:center;gap:4px;background:#f7e4c2;color:#694d34;border:1px solid #b28e5d;border-radius:12px;padding:7px 10px;min-height:36px;font-size:17px}
 .restriction-badge small{font-size:11px;max-width:64px;line-height:1.2}.restriction-badge[hidden]{display:none}.restriction-cover{text-align:center;font-size:42px;color:#8a795b}
 @media(max-width:540px){.restriction-badge{position:fixed;left:14px;top:78px;z-index:250}.place-sign{width:102px}.place-sign>span{font-size:12px}}
+
+/* Fixed sprite boxes and retained nodes keep decoding and layout out of walking frames. */
+.pet-body img{height:auto;aspect-ratio:4/3}.actor-hit{aspect-ratio:4/3}.contact-shadow{transition:left .085s linear,top .085s linear,width .085s linear}

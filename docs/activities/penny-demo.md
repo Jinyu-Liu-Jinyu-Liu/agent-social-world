@@ -52,3 +52,8 @@ The running demo now uses paired, source-bound authored EN/ZH expression for let
 ## Plaza presence and home restrictions
 
 Readable bilingual plaques, sample neighbor routines, fresh public peer positions and trusted home-restriction decisions are available. See [integration and limits](penny-demo-community.md). Human Plaza input remains observational. Expression skills are unchanged in this update.
+
+
+## Latest visual fix
+
+Plaza animals are 15% smaller. Retained actor/target/shadow nodes and decode-before-swap sprite caching remove blank-frame flicker and preserve continuous dining movement. Source and export runners pass 146/146; see the latest validation section. No expression skill or gameplay policy changes.
