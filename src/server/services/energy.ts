@@ -7,7 +7,7 @@ import type { Db, ServiceResult, WriteOptions } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export function energyView(row: typeof agents.$inferSelect): Energy {
-  return { current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
+  return { current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, limit: row.energyMax, spent: row.energyMax - row.energyCurrent - row.energyReserved, held: row.energyReserved, available: row.energyCurrent, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
 }
 /** Runs with a row lock so reset, reservations and charges cannot race. */
 export async function lockEnergy(tx: Tx, agentId: string) {

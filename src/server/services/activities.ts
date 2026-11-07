@@ -52,9 +52,9 @@ export async function registry(principal: Principal, db: Db): Promise<ServiceRes
   const [active] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   return active ? { ok: true, value: activityModules.map(mod => ActivityDescriptorSchema.parse(mod.descriptor)) } : { ok: false, error: apiError("forbidden") };
 }
-export async function start(principal: Principal, db: Db, input: { type: string; invitationId?: string } & WriteOptions): Promise<ServiceResult<ActivityView>> {
+export async function start(principal: Principal, db: Db, input: { type: string; invitationId?: string } & WriteOptions, skipSweep = false): Promise<ServiceResult<ActivityView>> {
   if (principal.kind !== "agent" || !input.invitationId) return { ok: false, error: apiError("forbidden") };
-  await sweepDeadlines(db);
+  if (!skipSweep) await sweepDeadlines(db);
   const mod = moduleFor(input.type);
   if (!mod) return { ok: false, error: apiError("not_found") };
   return db.transaction(async tx => {

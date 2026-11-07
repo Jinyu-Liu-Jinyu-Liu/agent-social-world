@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, type Principal, type OutgoingMessage, type RelayContext, type RelayVerdict, type ConfirmMessagePayload } from "../../contracts";
-import { actionRequests, agents, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
+import { actionRequests, agents, outings, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { appendEvent } from "./inbox";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -64,7 +64,8 @@ export async function confirmMessage(principal: Principal, db: Db, input: Confir
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
       if (detection.tier === "block") result = { ok: false, error: apiError("relay_blocked") };
       else {
-        const event = EventEnvelopeSchema.parse({ id: `evt_${randomUUID()}`, roomId: pending.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: sender.species }, type: "message", text: pending.text, audience: { kind: "room" } });
+        const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, sender.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));
+        const event = EventEnvelopeSchema.parse({ id: `evt_${randomUUID()}`, roomId: pending.roomId, at: new Date().toISOString(), ...(outing ? { data: { outingId: outing.id } } : {}), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: sender.species }, type: "message", text: pending.text, audience: { kind: "room" } });
         await appendEvent(tx, event, [sender.id, ...recipients]);
         await tx.update(pendingMessages).set({ status: "delivered" }).where(eq(pendingMessages.id, pending.id));
         result = { ok: true, value: { createdEventIds: [event.id] } };

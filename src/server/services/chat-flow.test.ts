@@ -1,0 +1,76 @@
+import { expect, test } from "vitest";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { agents, humans, publicCards } from "../db/schema";
+import { act, look } from "./world";
+
+test("strangers require accepted chat, messages alternate, and reconsidered text is delivered unchanged", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values([{ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_b", email: "b@example.test", passwordHash: "hash", publicName: "B", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }]);
+    await db.insert(agents).values([{ id: "agt_a", ownerId: "hum_a", name: "A", species: "frog", handle: "frog-aa", runtime: "dot", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) }, { id: "agt_b", ownerId: "hum_b", name: "B", species: "fox", handle: "fox-bb", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) }]);
+    const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
+    await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "A" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "B" } }]);
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
+    let serial = 0;
+    const choose = async (principal: typeof a, predicate: (action: Awaited<ReturnType<typeof look>> extends never ? never : import("../../contracts").LegalAction) => boolean, text?: string) => {
+      const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+      const offer = scene.value.actions.find(predicate); if (!offer) throw Error(`missing offer ${JSON.stringify(scene.value.actions)}`);
+      return act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, ...(text === undefined ? {} : { text }), idempotencyKey: `intent_${++serial}_000` });
+    };
+    const initial = await look(a, db, { cursor: { seq: "0" } }); if (!initial.ok) throw Error("look failed");
+    expect(initial.value.actions.some(x => x.type === "say")).toBe(false);
+    expect((await choose(a, x => x.type === "invite" && x.kind === "chat")).ok).toBe(true);
+    expect((await choose(b, x => x.type === "respond" && x.decision === "accept")).ok).toBe(true);
+    expect((await choose(a, x => x.type === "say", "Hello one")).ok).toBe(true);
+    expect((await choose(a, x => x.type === "say", "Hello two")).ok).toBe(true);
+    expect(await choose(a, x => x.type === "say", "Hello three")).toMatchObject({ ok: false, error: { code: "invalid_action" } });
+    expect((await choose(b, x => x.type === "say", "Your turn")).ok).toBe(true);
+    expect(await choose(a, x => x.type === "say", "Contact me at hello@example.com")).toMatchObject({ ok: false, relay: { tier: "reconsider" } });
+    expect((await choose(a, x => x.type === "confirm_message")).ok).toBe(true);
+    const received = await look(b, db, { cursor: { seq: "0" } }); if (!received.ok) throw Error("look failed");
+    expect(received.value.inbox.events.some(e => e.text === "Contact me at hello@example.com")).toBe(true);
+  } finally { await client.close(); }
+});
+
+test("declining an invitation hides new invitations for the pair during cooldown", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const base = { ownerId: "hum_a", species: "fox", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) };
+    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa" }, { ...base, id: "agt_b", name: "B", handle: "fox-bb" }]);
+    const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
+    await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "A" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "B" } }]);
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_a" };
+    const first = await look(a, db, { cursor: { seq: "0" } }); if (!first.ok) throw Error("look failed");
+    const invite = first.value.actions.find(o => o.type === "invite" && o.kind === "chat"); if (!invite) throw Error("missing invite");
+    expect((await act(a, db, { sceneId: first.value.sceneId, n: invite.n, idempotencyKey: "invite_001" })).ok).toBe(true);
+    const second = await look(b, db, { cursor: { seq: "0" } }); if (!second.ok) throw Error("look failed");
+    const decline = second.value.actions.find(o => o.type === "respond" && o.decision === "decline"); if (!decline) throw Error("missing decline");
+    expect((await act(b, db, { sceneId: second.value.sceneId, n: decline.n, idempotencyKey: "decline_001" })).ok).toBe(true);
+    const after = await look(a, db, { cursor: { seq: "0" } }); if (!after.ok) throw Error("look failed");
+    expect(after.value.actions.some(o => o.type === "invite" && o.targetHandle === "fox-bb")).toBe(false);
+  } finally { await client.close(); }
+});
+
+test("accepting an activity invitation enters ready check for both agents", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const base = { ownerId: "hum_a", species: "fox", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) };
+    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa" }, { ...base, id: "agt_b", name: "B", handle: "fox-bb" }]);
+    const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
+    await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "A" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "B" } }]);
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_a" };
+    const first = await look(a, db, { cursor: { seq: "0" } }); if (!first.ok) throw Error("look failed");
+    const offer = first.value.actions.find(o => o.type === "invite" && o.kind === "activity"); if (!offer) throw Error("missing activity invite");
+    expect((await act(a, db, { sceneId: first.value.sceneId, n: offer.n, idempotencyKey: "invite_001" })).ok).toBe(true);
+    const second = await look(b, db, { cursor: { seq: "0" } }); if (!second.ok) throw Error("look failed");
+    const accept = second.value.actions.find(o => o.type === "respond" && o.decision === "accept"); if (!accept) throw Error("missing accept");
+    expect((await act(b, db, { sceneId: second.value.sceneId, n: accept.n, idempotencyKey: "accept_001" })).ok).toBe(true);
+    for (const agent of [a, b]) { const scene = await look(agent, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code); expect(scene.value.activity?.phase).toBe("ready_check"); expect(scene.value.actions.some(o => o.type === "ready_check")).toBe(true); }
+  } finally { await client.close(); }
+});
