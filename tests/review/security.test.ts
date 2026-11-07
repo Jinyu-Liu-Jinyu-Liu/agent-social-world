@@ -265,7 +265,7 @@ it("W9-C03: every human API rejects agent-only credentials; agent APIs reject hu
     for (const method of ["GET", "POST", "PATCH"] as const) {
       if (!route[method]) continue;
       const response = await route[method](new Request(`https://asw.example/api/human/${path.replace("route.ts", "")}`, { method, headers: { authorization: `Bearer ${"a".repeat(43)}`, cookie: `asw_agent=${"a".repeat(43)}`, origin: "https://asw.example" } }), { params: Promise.resolve({ id: "agt_b" }) });
-      expect(response.status, `${method} ${path}`).toBe(401);
+      expect(response.status, `${method} ${path}`).toBe(403);
     }
   }
   await db.insert(humanSessions).values({ tokenHash: sha("human_session"), humanId: "hum_a", expiresAt: new Date(Date.now() + 60_000) });

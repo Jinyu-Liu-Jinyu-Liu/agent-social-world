@@ -23,6 +23,6 @@ export async function actor(request: Request, purpose: "binding" | "world") {
   const result = await identity.authenticateAgent(null, db, { credential, transport: "browser", purpose });
   return result.ok ? { principal: result.value, db } : null;
 }
-export function sameOrigin(request: Request) { return request.headers.get("origin") === new URL(request.url).origin; }
+export { validFormOrigin } from "../../../server/http/csrf";
 export function redirect(request: Request, message: string) { const url = new URL("/play", request.url); url.searchParams.set("result", message); return Response.redirect(url, 303); }
-export const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer" };
+export const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "same-origin" };

@@ -11,7 +11,11 @@ export function sessionCookie(kind: "human" | "agent", token: string, maxAge: nu
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return false;
-  try { return new URL(origin).origin === new URL(request.url).origin && origin === new URL(origin).origin; } catch { return false; }
+  try {
+    const url = new URL(request.url);
+    const expected = process.env.NODE_ENV === "production" ? process.env.ASW_PUBLIC_ORIGIN : `${url.protocol}//${request.headers.get("host") ?? url.host}`;
+    return !!expected && origin === new URL(expected).origin && origin === new URL(origin).origin;
+  } catch { return false; }
 }
 export function getCookie(request: Request, name: string): string | null {
   const matches = (request.headers.get("cookie") ?? "").split(";").map(part => part.trim()).filter(part => part.startsWith(`${name}=`));

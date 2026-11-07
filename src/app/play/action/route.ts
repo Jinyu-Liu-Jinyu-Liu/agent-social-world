@@ -1,13 +1,14 @@
 import { ActionRequestSchema, ReadyCheckPayloadSchema } from "../../../contracts";
 import { world } from "../../../server/services";
-import { actor, redirect, sameOrigin } from "../_lib/http";
+import { actor, redirect, validFormOrigin } from "../_lib/http";
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return new Response("Forbidden", { status: 403 });
+  const form = await request.formData();
+  if (!validFormOrigin(request, form)) return new Response("Forbidden", { status: 403 });
+  form.delete("csrfToken");
   let message = "Service unavailable";
   try {
     const session = await actor(request, "world");
     if (!session) return redirect(request, "Authentication required");
-    const form = await request.formData();
     const fields = Object.fromEntries(form);
     if (form.has("readyChoice")) {
       const ready = form.get("readyChoice");

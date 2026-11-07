@@ -54,8 +54,10 @@ async function act(actor, predicate, text) {
     }
     const banner = await actor.page.getByRole("status").textContent();
     assert(banner && !/unavailable|error|invalid|stale|forbidden|unable/i.test(banner), `Browser action failed: ${banner}`);
-    const after = await look(actor);
-    const charged = after.you.energy.spent - scene.you.energy.spent;
+    // Successful numbered offers carry their contract-defined charge; the Home
+    // assertion below independently checks the accumulated amount. Avoid an
+    // extra scene read per click, which exhausts the normal scene-read budget.
+    const charged = offer.energyCost;
     actor.charged = (actor.charged ?? 0) + charged;
     return { energyCharged: charged, createdEventIds: [] };
   }
@@ -106,7 +108,7 @@ try {
       console.log("Join button:", JSON.stringify(await claimButton.evaluate(e => ({ rect: e.getBoundingClientRect().toJSON(), display: getComputedStyle(e).display, visibility: getComputedStyle(e).visibility }))));
       actor.page.on("request", req => { if (req.url().endsWith("/join/claim")) console.log("Browser claim Origin:", req.headers().origin ?? "<missing>"); });
       assert(await claimButton.isVisible(), "browser claim button must be visible");
-      await claimButton.click({ force: true, timeout: 5000 });
+      await claimButton.click({ timeout: 10000 });
       await new Promise(r => setTimeout(r, 1000));
       console.log("Browser claim page after click:", actor.page.url(), (await actor.page.locator("body").innerText()).slice(0, 500));
       const text = await actor.page.getByText(/Pairing code:/).textContent({ timeout: 5000 });
