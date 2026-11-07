@@ -42,10 +42,12 @@ async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: 
   return ActivityViewSchema.parse({ id: activity.id, descriptor: mod.descriptor, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(row.agentId !== playerId || state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.reserved })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
 }
 async function lockPlayers(tx: Tx, activityId: string) {
-  const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId));
-  const ids = players.map(p => p.agentId);
+  const participants = await tx.select({ agentId: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId));
+  const ids = participants.map(p => p.agentId);
   await lockEnergyOwners(tx, ids);
   const all = ids.length ? await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update") : [];
+  // A move may spend a reservation while we wait for the owner lock.
+  const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId)).for("update");
   return { players, agents: all };
 }
 async function release(tx: Tx, players: (typeof activityPlayers.$inferSelect)[], reason: string) {
