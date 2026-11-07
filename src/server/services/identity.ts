@@ -64,6 +64,13 @@ export async function signOut(principal: Principal, db: Db, input: WriteOptions)
   return notImplemented("identity.signOut", principal, db, input);
 }
 
+/** Revoke exactly the authenticated browser session; the wire token is never persisted. */
+export async function signOutSession(principal: Principal, db: Db, sessionToken: string): Promise<ServiceResult<void>> {
+  if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  await db.delete(humanSessions).where(and(eq(humanSessions.tokenHash, sha(sessionToken)), eq(humanSessions.humanId, principal.humanId)));
+  return { ok: true, value: undefined };
+}
+
 /** Human-only: issue a hashed 30-minute invite; optional agentId pins a re-pair rotation. */
 export async function createAgentInvite(principal: Principal, db: Db, input: CreateAgentInvite): Promise<ServiceResult<AgentInvite>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
