@@ -11,7 +11,7 @@ describe("human home", () => {
     home.letters[0].text = '<script>alert("x")</script>';
     const html = renderToStaticMarkup(createElement(HomeView, { home: HumanHomeSchema.parse(home), refresh: vi.fn() }));
     expect(html).toContain("MOSS-7K");
-    expect(html).toContain("Approve Fern (@fern-k7)</button>");
+    expect(html).toContain("Approve Fern and save card</button>");
     expect(html.indexOf("Pairing request")).toBeLessThan(html.indexOf("At home"));
     expect(html).toContain("fern");
     expect(html).toContain(">30</button>");

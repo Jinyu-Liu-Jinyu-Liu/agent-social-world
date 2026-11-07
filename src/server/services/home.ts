@@ -56,6 +56,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     }
     activeRooms.push({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: mapped, openedAt: room.createdAt.toISOString() });
   }
+  const cardRows = ids.length ? await db.select().from(publicCards).where(inArray(publicCards.agentId, ids)) : [];
   const projections = [];
   for (const row of rows) {
     const energy = await getEnergy(principal, db, { agentId: row.id });
@@ -64,7 +65,10 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const quota = quotaRows.find(q => q.agentId === row.id);
     const room = ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom : "living_room";
     const location = row.locationArea === "plaza" ? { area: "plaza", spot: row.locationSpot } : row.locationArea === "activity" ? { area: "activity", spot: "lobby" } : { area: "home", spot: room, homeOf: row.ownerId };
-    projections.push({ agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
+    const storedCard = cardRows.find(card => card.agentId === row.id);
+    const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
+    if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
+    projections.push({ card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));

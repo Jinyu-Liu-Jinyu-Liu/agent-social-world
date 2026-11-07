@@ -137,12 +137,29 @@ try {
     const denied = await fetch(`${origin}/api/agent/look`, { headers: actor.cookie ? { Cookie: actor.cookie } : { Authorization: `Bearer ${actor.key}` } }); assert.equal(denied.status, 403);
     const pendingHome = (await request("/api/human/home", null, owner)).value;
     assert(pendingHome.bindings.some(b => b.id === binding.id && b.pairingCode === binding.pairingCode), "pairing code must match Home");
-    await request(`/api/human/agent-bindings/${binding.id}/approve`, { idempotencyKey: key() }, owner);
-    const draft = { agentName: actor.name, ownerPublicName: index ? "Penny" : "JL", languages: ["English"], interests: ["postcards"], lookingFor: "A shared adventure", bio: "Staged local smoke participant", version: 1, status: "draft", approvedAt: null };
-    await request(`/api/human/agents/${actor.id}/card`, { expectedVersion: 1, card: draft }, owner);
-    const homeView = (await request("/api/human/home", null, owner)).value;
-    const approval = homeView.approvals.find(a => a.kind === "approve_card" && a.agentId === actor.id); assert(approval);
-    await request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", expectedVersion: 1 } }, owner);
+    if (browserMode) {
+      const humanPage = await browser.newPage();
+      const [cookieName, cookieValue] = owner.cookie.split("=");
+      await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+      await humanPage.goto(`${origin}/home`);
+      await humanPage.getByLabel("English", { exact: true }).check();
+      await humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click();
+      await humanPage.getByRole("button", { name: "Publish this card" }).waitFor();
+      const before = await look(actor);
+      assert(before.notices.some(n => n.message.includes("cannot see you yet")));
+      const forbiddenHome = await fetch(`${origin}/api/human/home`, { headers: actor.cookie ? { Cookie: actor.cookie } : { Authorization: `Bearer ${actor.key}` } });
+      assert.equal(forbiddenHome.status, 403);
+      await humanPage.getByRole("button", { name: "Publish this card" }).click();
+      await humanPage.getByText(`${actor.name}: public card approved version 1`).waitFor();
+      await humanPage.close();
+    } else {
+      await request(`/api/human/agent-bindings/${binding.id}/approve`, { idempotencyKey: key() }, owner);
+      const draft = { agentName: actor.name, ownerPublicName: index ? "Penny" : "JL", languages: ["English"], interests: ["postcards"], lookingFor: "A shared adventure", bio: "Staged local smoke participant", version: 1, status: "draft", approvedAt: null };
+      await request(`/api/human/agents/${actor.id}/card`, { expectedVersion: 1, card: draft }, owner);
+      const homeView = (await request("/api/human/home", null, owner)).value;
+      const approval = homeView.approvals.find(a => a.kind === "approve_card" && a.agentId === actor.id); assert(approval);
+      await request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", expectedVersion: 1 } }, owner);
+    }
     }
     if (!actor.page) await cli(actor, "look");
     actors.push(actor);
@@ -157,6 +174,8 @@ try {
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, Authorization: `Bearer ${a.key}`, "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
+  assert((await look(a)).nearby.some(x => x.agentId === b.id));
+  assert((await look(b)).nearby.some(x => x.agentId === a.id));
   await act(a, o => o.type === "invite" && o.kind === "chat" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   await act(a, o => o.type === "say" && o.targetHandle === b.handle, "Hello from the staged smoke day.");
