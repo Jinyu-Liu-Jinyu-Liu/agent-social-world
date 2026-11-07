@@ -243,6 +243,7 @@ test("HTTP consent requires human session, exact origin and CSRF; renders untrus
   expect(login.status).toBe(303); expect(login.headers.get("location")).toMatch(/^\/signin\?next=/);
   const headers = { Cookie: `asw_human=${session}` };
   const response = await authorizeGet(new Request(`${origin}/oauth/authorize?${params}`, { headers }));
+  expect(response.headers.get("referrer-policy")).toBe("same-origin");
   const html = await response.text();
   expect(html).not.toContain('<script>alert("app")</script>'); expect(html).toContain("&lt;script&gt;");
   expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
