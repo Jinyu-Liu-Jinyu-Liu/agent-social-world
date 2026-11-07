@@ -8,7 +8,7 @@ import { getPlazaView } from "../../../../server/services/plaza";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const kinds = ["agent", "letter", "collectible", "card", "approval"] as const;
+const kinds = ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] as const;
 const tickMs = 500, lifetimeMs = 55_000;
 
 export async function GET(request: Request): Promise<Response> {
@@ -20,6 +20,7 @@ export async function GET(request: Request): Promise<Response> {
   const encoder = new TextEncoder();
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let finish = () => {};
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const started = Date.now();
@@ -27,7 +28,9 @@ export async function GET(request: Request): Promise<Response> {
       let plazaSnapshot: string | undefined;
       let initialized = false;
       const close = () => { if (stopped) return; stopped = true; if (timer) clearTimeout(timer); request.signal.removeEventListener("abort", close); try { controller.close(); } catch { /* already closed */ } };
+      finish = close;
       request.signal.addEventListener("abort", close, { once: true });
+      if (request.signal.aborted) { close(); return; }
       const send = (type: string) => controller.enqueue(encoder.encode(`event: ${type}\ndata: {"type":"${type}"}\n\n`));
       controller.enqueue(encoder.encode("retry: 1000\n\n"));
       const run = async () => {
@@ -56,7 +59,7 @@ export async function GET(request: Request): Promise<Response> {
       };
       void run();
     },
-    cancel() { stopped = true; if (timer) clearTimeout(timer); },
+    cancel() { finish(); },
   });
   return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
 }

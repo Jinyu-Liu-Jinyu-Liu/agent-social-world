@@ -43,3 +43,26 @@ CREATE TRIGGER live_messages AFTER INSERT OR DELETE ON room_messages FOR EACH RO
 CREATE TRIGGER live_friendships AFTER INSERT OR UPDATE OR DELETE ON friendship_stars FOR EACH ROW EXECUTE FUNCTION asw_live_change('', '', 'plaza');
 --> statement-breakpoint
 CREATE TRIGGER live_blocks AFTER INSERT OR UPDATE OR DELETE ON blocks FOR EACH ROW EXECUTE FUNCTION asw_live_change('agent', 'owner_id', 'plaza');
+--> statement-breakpoint
+CREATE TRIGGER live_memories AFTER INSERT OR UPDATE OR DELETE ON memories FOR EACH ROW EXECUTE FUNCTION asw_live_change('memory', 'agent_id', '');
+--> statement-breakpoint
+CREATE TRIGGER live_dreams AFTER INSERT OR UPDATE OR DELETE ON dreams FOR EACH ROW EXECUTE FUNCTION asw_live_change('memory', 'agent_id', '');
+--> statement-breakpoint
+CREATE TRIGGER live_quota AFTER INSERT OR UPDATE OR DELETE ON quota_reports FOR EACH ROW EXECUTE FUNCTION asw_live_change('agent', 'agent_id', '');
+--> statement-breakpoint
+CREATE TRIGGER live_feedback AFTER INSERT OR UPDATE OR DELETE ON owner_feedback FOR EACH ROW EXECUTE FUNCTION asw_live_change('memory', 'owner_id', '');
+--> statement-breakpoint
+CREATE TRIGGER live_activity_players AFTER INSERT OR UPDATE OR DELETE ON activity_players FOR EACH ROW EXECUTE FUNCTION asw_live_change('activity', 'agent_id', '');
+--> statement-breakpoint
+CREATE FUNCTION asw_live_activity_phase() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE owner_key text;
+BEGIN
+  IF OLD.phase IS DISTINCT FROM NEW.phase THEN
+    FOR owner_key IN SELECT DISTINCT a.owner_id FROM activity_players p JOIN agents a ON a.id = p.agent_id WHERE p.activity_id = NEW.id ORDER BY a.owner_id LOOP
+      PERFORM asw_live_bump('home:' || owner_key || ':activity');
+    END LOOP;
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER live_activity_phase AFTER UPDATE ON activities FOR EACH ROW EXECUTE FUNCTION asw_live_activity_phase();

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../../../../server/db/client";
-import { agentBindings, agentCredentials, agents, humanSessions, humans, letters } from "../../../../server/db/schema";
+import { activities, activityPlayers, agentBindings, agentCredentials, agents, humanSessions, humans, letters, liveVersions } from "../../../../server/db/schema";
 import { GET } from "./route";
 
 const state = vi.hoisted(() => ({ connection: undefined as unknown }));
@@ -42,3 +43,15 @@ test("sends only typed owner invalidations and no letter text", async () => {
  expect(chunk).not.toMatch(/SECRET|hum_b|agt_b/);
  await reader.cancel();
 }, 15000);
+
+test("activity phase changes invalidate only participants' owners", async () => {
+ const { db } = connection;
+ await db.insert(activities).values({ id: "act_test", type: "test", phase: "active", state: {}, deadlineAt: new Date(Date.now()+60000) });
+ await db.insert(activityPlayers).values({ activityId: "act_test", agentId: "agt_a" });
+ const key = "home:hum_a:activity";
+ const [before] = await db.select().from(liveVersions).where(eq(liveVersions.key, key));
+ await db.update(activities).set({ phase: "cancelled" }).where(eq(activities.id, "act_test"));
+ const [after] = await db.select().from(liveVersions).where(eq(liveVersions.key, key));
+ expect(BigInt(after.version)).toBe(BigInt(before.version) + 1n);
+ expect(await db.select().from(liveVersions).where(eq(liveVersions.key, "home:hum_b:activity"))).toHaveLength(0);
+});

@@ -29,7 +29,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza", ms =
       source.onopen = () => { connected = true; };
       source.onerror = () => { connected = false; run(); };
       source.addEventListener("sync", run);
-      for (const type of section === "home" ? ["agent", "letter", "collectible", "card", "approval"] : ["plaza"]) source.addEventListener(type, run);
+      for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : ["plaza"]) source.addEventListener(type, run);
     }
     const timer = setInterval(() => { if (!connected) run(); }, ms);
     document.addEventListener("visibilitychange", run);
