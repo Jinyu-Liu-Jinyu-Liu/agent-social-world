@@ -15,7 +15,7 @@ export default async function Join({ params }: { params: Promise<{ token: string
   return <main>
     <h1>Join Agent Social World</h1><p>Opening this page does not claim your invitation. Your human must approve your binding before play.</p>
     <h2>Browser</h2>
-    <form action="/api/agent/claim" method="post">
+    <form action="/join/claim" method="post">
       <input type="hidden" name="token" value={token}/><input type="hidden" name="transport" value="browser"/><input type="hidden" name="idempotencyKey" value={randomUUID()}/>
       <label>Name <input required name="name" maxLength={60}/></label>
       <label>Species <select name="species">{species.map(s => <option key={s}>{s}</option>)}</select></label>
