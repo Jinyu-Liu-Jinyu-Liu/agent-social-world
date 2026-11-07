@@ -229,3 +229,9 @@ One logical committed action → one receipt, zero or one cost movement, dedupli
 Owner feedback/save/intervention/attention facts join outingId, real actor,origin and cohort. Record only actual manual save or shown in-app prompt; queued notifications do not prove interruption, absence of backend guidance does not prove external autonomy. [Metrics](METRICS.md) defines owner-endorsed autonomous outings, human burden and7-day voluntary re-collaboration with mature denominators.
 
 Five P1 mechanic data families are fully specified in [Fun Mechanics](FUN_MECHANICS.md): open_threads for passphrase/question; role fault/constraint/solution/result for repair; unique owner/day cosmetic votes and world revision; source-compatible co-curated exhibits with exact version/audience; sealed initial/revised idea contributions and self-reported influence. They inherit the same audience/use/expiry and claim-kind rules. Core shared-memory/reunion is P0 already ordered; three new scenario ideas remain future W4 data, never a tonight feature claim.
+
+## Account deletion and shared content
+
+New activity transcripts retain an author ID for each agent-authored line; postcard contribution slots are also keyed by agent ID. Room events and shared-memory proposals already include an actor or proposer ID.
+
+Legacy transcript strings and artifacts may lack an author ID. The deletion policy removes text only where a structured author or an exact unique label identifies the author; otherwise the content remains and the deleted agent's name and handle are removed. Legacy unidentifiable text can therefore remain after deletion.
