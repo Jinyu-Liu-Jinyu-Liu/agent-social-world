@@ -201,3 +201,21 @@ test("dynamic routes encode path segments", () => {
   expect(contracts.routePath(contracts.API_ROUTES.human.approveBinding, { id: "bnd_x/y" })).toBe("/api/human/agent-bindings/bnd_x%2Fy/approve");
   expect(() => contracts.routePath(contracts.API_ROUTES.human.approveBinding, {})).toThrow();
 });
+
+test("additive human contracts preserve authorization and pagination boundaries", () => {
+  const home = examples.HumanHomeSchema;
+  expect(contracts.HumanHomeSchema.safeParse(home).success).toBe(true);
+  expect(contracts.AuthResponseSchema.safeParse({ ...examples.AuthResponseSchema, token: "secret" }).success).toBe(false);
+  expect(contracts.SendHumanMessageRequestSchema.safeParse({ ...examples.SendHumanMessageRequestSchema, humanId: "hum_other" }).success).toBe(false);
+  expect(contracts.RoomMessagesPageSchema.safeParse({ ...examples.RoomMessagesPageSchema, roomId: "room_other" }).success).toBe(false);
+  expect(contracts.PlazaViewSchema.safeParse({ ...examples.PlazaViewSchema, edges: [{ ...examples.PlazaEdgeSchema, kind: "unknown" }] }).success).toBe(false);
+});
+
+test("completed content outcomes permit failed activities without artifacts", () => {
+  const completed = contracts.SceneCardSchema.parse(scenario("completed-activity-go-home.json").value).activity!;
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "success" }).success).toBe(true);
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "twist" }).success).toBe(true);
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "failed", artifact: undefined }).success).toBe(true);
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "failed" }).success).toBe(false);
+  expect(contracts.ActivityViewSchema.safeParse({ ...examples.ActivityViewSchema, outcome: "failed" }).success).toBe(false);
+});
