@@ -1,0 +1,29 @@
+import { describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ requireHuman: vi.fn(), currentHuman: vi.fn(), select: vi.fn() }));
+vi.mock("./require-human", () => ({ requireHuman: mocks.requireHuman, currentHuman: mocks.currentHuman }));
+vi.mock("@/server/db/client", () => ({ getConnection: () => ({ db: { select: mocks.select } }) }));
+vi.mock("@/server/db/schema", () => ({ oauthIdentities: { id: {}, provider: {}, humanId: {} } }));
+vi.mock("@/server/auth/providers", () => ({ configuredProviders: () => [] }));
+vi.mock("@/components/human/home", () => ({ HomePage: () => null }));
+vi.mock("@/components/human/plaza", () => ({ PlazaPage: () => null }));
+vi.mock("@/components/human/settings", () => ({ SettingsPage: () => null }));
+import Home from "./home/page";
+import Plaza from "./plaza/page";
+import Settings from "./settings/page";
+
+describe.each([
+ ["/home", () => Home()],
+ ["/plaza", () => Plaza()],
+ ["/settings", () => Settings({ searchParams: Promise.resolve({}) })],
+] as const)("%s", (path, renderPage) => {
+ it("propagates the authentication redirect and renders for a session", async () => {
+  mocks.requireHuman.mockRejectedValueOnce(new Error("redirect"));
+  await expect(renderPage()).rejects.toThrow("redirect");
+  expect(mocks.requireHuman).toHaveBeenLastCalledWith(path);
+  mocks.requireHuman.mockResolvedValueOnce({ kind: "human", humanId: "hum_1" });
+  mocks.select.mockReturnValue({ from: () => ({ where: async () => [] }) });
+  await expect(renderPage()).resolves.toBeTruthy();
+  expect(mocks.requireHuman).toHaveBeenLastCalledWith(path);
+ });
+});
