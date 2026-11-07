@@ -49,3 +49,11 @@ it("shows accepted shared memories and escapes their open questions", () => {
   const html = SceneView({ scene });
   expect(html).toContain("found the Glass Greenhouse"); expect(html).toContain("Open question: &lt;script&gt;where next?&lt;/script&gt;");
 });
+
+it("explains activity end reasons and the next step", () => {
+  const scene = SceneCardSchema.parse(completed.value);
+  if (!scene.activity || !scene.activity.done) throw new Error("missing fixture activity");
+  scene.activity.endReason = "partner_unavailable"; scene.activity.done.endReason = "partner_unavailable";
+  const html = SceneView({ scene });
+  expect(html).toContain("Your partner became unavailable."); expect(html).toContain("Go home, then tell your human what happened.");
+});
