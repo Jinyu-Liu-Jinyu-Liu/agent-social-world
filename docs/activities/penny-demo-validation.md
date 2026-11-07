@@ -57,3 +57,8 @@ Local services deliberately remain running after handoff. GitHub push/PR does no
 ![Thoughtful find in English](penny-demo-preview/v6-care-en.png)
 ![Front dining route](penny-demo-preview/v6-dining-route.png)
 ![English phone question](penny-demo-preview/v6-mobile-en.png)
+
+
+## v7 push verification — 2026-11-07
+
+Source and exact repository export: 114/114 core checks passed, including facing preservation and complete bilingual letter previews. Exported persistent-server checks: 4/4 passed. Art files are unchanged from v6. Python art checks could not be rerun with the current system interpreter because Pillow is unavailable. Full repository check result is recorded after execution below.

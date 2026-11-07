@@ -204,7 +204,7 @@ class World {
    if(s.routine==='sleeping'){s.routine='awake';s.emotion='calm';this.emit('routine.changed',{routine:'awake'});return true;}
    if(choice<.24){s.routine='yawning';s.emotion='calm';this.emit('routine.changed',{routine:'yawning'});}
    else if(choice<.46){s.routine='sleeping';this.emit('routine.changed',{routine:'sleeping'});}
-   else if(choice<.64){s.routine='looking';s.facing*=-1;this.emit('routine.changed',{routine:'looking'});}
+   else if(choice<.64){s.routine='looking';s.emotion='curious';this.emit('routine.changed',{routine:'looking'});}
    else if(choice<.83){s.routine='wandering';const patrol={kitchen:[{x:18,y:80},{x:86,y:79},{x:24,y:72}],sofa:[{x:25,y:76},{x:80,y:76},{x:50,y:81}],storage:[{x:20,y:80},{x:55,y:80},{x:82,y:78}]}[s.scene];const p=patrol[Math.min(2,Math.floor(this.random()*3))];await this.execute({action:'move_to',...p},'ambient');s.routine='awake';}
    else{const next=HOME_ROOMS[(HOME_ROOMS.indexOf(s.scene)+1)%HOME_ROOMS.length];s.routine='wandering';await this.execute({action:'go_to',scene:next},'ambient');s.routine='awake';}
    return true;

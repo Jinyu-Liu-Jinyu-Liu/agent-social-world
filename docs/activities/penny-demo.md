@@ -35,3 +35,10 @@ The action model is stylized 2D support geometry, not a general collision/rigid-
 - EN / 中文 tabs provide persistent bilingual UI, labels, authored content and fixture dialogue; English is the default. The 534-entry approved-copy dictionary does not rewrite command IDs or unknown user/provider prose. English mobile navigation is a four-column icon/label row, verified at 375 and 390 CSS px.
 - A small folded paper fits alongside the rearranged book and cup on the living-room coffee table. Its separate visual and hit layers avoid the old sofa hotspot stealing clicks while preserving depth order. The card explains a demo preference, asks why it was chosen, shows its origin and verification considerations, accepts a question, and can be saved to the keepsake drawer.
 - This is a one-off local thoughtful-find fixture, not a real commercial recommendation or model conversation. The source, fictional stand and sample preference are explicit. `getFinds` / `ingestFind` / `askFind` plus an optional budget-checked `care` adapter prepare later integration; social/activity histories remain separate.
+
+
+## v7 refinement
+
+- Resting look/yawn actions preserve facing across all nine skins; yawn animation stays on the image rather than overwriting the facing wrapper.
+- Generated letters and archive previews translate complete sentences before truncation. Dates, clocks and labels follow the selected locale without changing saved provider text.
+- Standalone source and exported runners: 114/114 passed. Persistent-server checks: 4/4 passed.
