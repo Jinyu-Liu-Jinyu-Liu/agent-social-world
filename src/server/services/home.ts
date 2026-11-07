@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, ratings, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
-import { ownerFeedback, returnPackProgress, friendshipStars, introductionProposals } from "../db/schema/home-extra";
+import { ownerFeedback, returnPackDeliveries, friendshipStars, introductionProposals } from "../db/schema/home-extra";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
@@ -233,7 +233,7 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
     if (!agent) return { ok: false, error: apiError("forbidden") };
     const facts = await disclosureFactPack(tx, agent.id, agent.ownerId);
     const allowed = new Set(facts.map(fact => fact.id));
-    const [prior] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
+    const delivered = new Set((await tx.select().from(returnPackDeliveries).where(eq(returnPackDeliveries.agentId, agent.id))).map(row => row.itemId));
     const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
     // Legacy memories/artifacts have no disclosure proof. Do not widen their audience.
     const factItems = facts.map(fact => {
@@ -246,12 +246,11 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
       if (!parsed.success || parsed.data.factKind !== "owner_provided" || !parsed.data.eventIds.every(id => allowed.has(id)) || !facts.some(fact => fact.id === parsed.data.eventIds[0] && fact.text === parsed.data.text)) return [];
       return [{ id: row.id, at: row.createdAt, item: { kind: "letter" as const, item: parsed.data, eventIds: parsed.data.eventIds } }];
     });
-    const candidates = [...factItems, ...letterItems].filter(row => !prior || row.at > prior.lastAt || (row.at.getTime() === prior.lastAt.getTime() && row.id > prior.lastId)).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 50);
+    const candidates = [...factItems, ...letterItems].filter(row => !delivered.has(row.id)).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 50);
     const items = candidates.map(row => row.item);
     const now = new Date(), parsed = ReturnPackSchema.safeParse({ agentId: agent.id, generatedAt: now.toISOString(), items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." });
     if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
-    const last = candidates.at(-1);
-    if (last) await tx.insert(returnPackProgress).values({ agentId: agent.id, lastAt: last.at, lastId: last.id }).onConflictDoUpdate({ target: returnPackProgress.agentId, set: { lastAt: last.at, lastId: last.id } });
+    if (candidates.length) await tx.insert(returnPackDeliveries).values(candidates.map(item => ({ agentId: agent.id, itemId: item.id, deliveredAt: now }))).onConflictDoNothing();
     return { ok: true, value: parsed.data };
   });
 }

@@ -32,3 +32,9 @@ export const introductionProposals = pgTable("introduction_proposals", {
   id: text("id").primaryKey(), data: jsonb("data").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+/** A delivered object is recorded independently so late commits cannot fall behind a time cursor. */
+export const returnPackDeliveries = pgTable("return_pack_deliveries", {
+  agentId: text("agent_id").notNull().references(() => agents.id),
+  itemId: text("item_id").notNull(),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.agentId, t.itemId] })]);

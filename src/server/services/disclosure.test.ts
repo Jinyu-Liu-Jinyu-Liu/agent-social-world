@@ -42,5 +42,8 @@ test("letter accepts only a human-visible fact and never a partner private clue"
     const first = await returnPack(principal, db); expect(first.ok).toBe(true);
     if (first.ok) { expect(first.value.items).toHaveLength(2); expect(JSON.stringify(first.value)).not.toContain("Partner secret clue"); }
     const second = await returnPack(principal, db); expect(second.ok && second.value.items).toEqual([]);
+    await db.transaction(tx => appendEvent(tx, { id: "evt_late", roomId: "room_1", at: new Date(0).toISOString(), actor: { kind: "human", id: "hum_1", name: "Owner" }, type: "message", text: "A late fact.", audience: { kind: "room" } }, ["agt_1"]));
+    const third = await returnPack(principal, db);
+    expect(third.ok && third.value.items.some(item => item.item.eventIds.includes("evt_late"))).toBe(true);
   } finally { await client.close(); }
 });
