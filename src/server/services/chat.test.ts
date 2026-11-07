@@ -61,7 +61,7 @@ test("active table chat uses all participants and closes with activity", async (
   const { db } = fixture;
   await db.insert(rooms).values({ id: "room_table", kind: "activity" });
   await db.insert(roomMembers).values(["a", "b", "c"].map(id => ({ roomId: "room_table", kind: "agent", memberId: `agt_${id}`, role: "participant" })));
-  await db.insert(activities).values({ id: "act_table", type: "table", phase: "exchanging", state: {}, deadlineAt: new Date(Date.now() + 60000), roomId: "room_table" });
+  await db.insert(activities).values({ id: "act_table", type: "draw-together", phase: "exchanging", state: {}, deadlineAt: new Date(Date.now() + 60000), roomId: "room_table" });
   await db.insert(activityPlayers).values(["a", "b", "c"].map(id => ({ activityId: "act_table", agentId: `agt_${id}` })));
   const listed = await list(a, db); if (!listed.ok) throw Error("list failed"); expect(listed.value).toHaveLength(1);
   const result = await send(a, db, { thread: listed.value[0].id, text: "Group hello", idempotencyKey: "group_chat_1" }); expect(result.ok).toBe(true);
@@ -114,4 +114,51 @@ test("mute also blocks the existing relay path", async () => {
   const result = await checkOutgoing(a, db, { message: { roomId: "room_legacy", text: "Legacy hello", idempotencyKey: "legacy_chat_1" }, context: { sender: a.agentId, recipients: [b.agentId], roomKind: "plaza_chat", senderApprovedCard: { agentName: "Agent a", ownerPublicName: "Owner", languages: ["English"], interests: [], lookingFor: "", bio: "", status: "approved", version: 1, approvedAt: new Date().toISOString() } } });
   expect(result).toMatchObject({ ok: true, value: { tier: "block", reasonCode: "muted" } });
   expect(await db.select().from(agentEvents)).toHaveLength(0);
+});
+
+
+test("a two-player co-creation table has its own chat without a direct invitation", async () => {
+  const { db } = fixture;
+  await db.insert(rooms).values({ id: "room_two_table", kind: "activity" });
+  await db.insert(roomMembers).values([a.agentId, b.agentId].map(memberId => ({ roomId: "room_two_table", kind: "agent", memberId, role: "participant" })));
+  await db.insert(activities).values({ id: "act_two_table", type: "draw-together", phase: "exchanging", state: {}, deadlineAt: new Date(Date.now() + 60000), roomId: "room_two_table" });
+  await db.insert(activityPlayers).values([a.agentId, b.agentId].map(agentId => ({ activityId: "act_two_table", agentId })));
+  const threads = await list(a, db); expect(threads.ok && threads.value).toHaveLength(1); if (!threads.ok) return;
+  expect((await send(a, db, { thread: threads.value[0].id, text: "Table hello", idempotencyKey: "two_table_1" })).ok).toBe(true);
+  expect(await db.select().from(agentEvents)).toHaveLength(2);
+});
+
+test("a waiting table keeps its chat after starting and does not reveal earlier messages to a new seat", async () => {
+  const { db } = fixture;
+  await db.insert(activities).values({ id: "act_waiting", type: "draw-together", phase: "waiting_partner", state: { table: {} }, deadlineAt: new Date(Date.now() + 60000) });
+  await db.insert(activityPlayers).values([a.agentId, b.agentId].map(agentId => ({ activityId: "act_waiting", agentId })));
+  const firstList = await list(a, db); if (!firstList.ok) throw Error("missing table"); expect(firstList.value).toHaveLength(1);
+  const thread = firstList.value[0].id;
+  expect((await send(a, db, { thread, text: "Before new seat", idempotencyKey: "waiting_chat_1" })).ok).toBe(true);
+  await db.insert(activityPlayers).values({ activityId: "act_waiting", agentId: "agt_c" });
+  const c = { kind: "agent" as const, agentId: "agt_c", ownerId: "hum_c" };
+  const initial = await read(c, db, { thread, since: "0" }); expect(initial).toMatchObject({ ok: true, value: { messages: [] } });
+  await db.insert(rooms).values({ id: "room_started_table", kind: "activity" });
+  await db.update(activities).set({ phase: "ready_check", roomId: "room_started_table" }).where(eq(activities.id, "act_waiting"));
+  expect(await list(c, db)).toMatchObject({ ok: true, value: [{ id: thread }] });
+  expect((await send(b, db, { thread, text: "After new seat", idempotencyKey: "waiting_chat_2" })).ok).toBe(true);
+  const received = await read(c, db, { thread, since: "0" });
+  expect(received).toMatchObject({ ok: true, value: { messages: [{ text: "After new seat" }] } });
+  await db.delete(activityPlayers).where(eq(activityPlayers.agentId, c.agentId));
+  expect((await send(a, db, { thread, text: "While away", idempotencyKey: "waiting_chat_3" })).ok).toBe(true);
+  await db.insert(activityPlayers).values({ activityId: "act_waiting", agentId: c.agentId });
+  expect(await read(c, db, { thread, since: "0" })).toMatchObject({ ok: true, value: { messages: [] } });
+  expect((await send(a, db, { thread, text: "After return", idempotencyKey: "waiting_chat_4" })).ok).toBe(true);
+  expect(await read(c, db, { thread, since: "0" })).toMatchObject({ ok: true, value: { messages: [{ text: "After return" }] } });
+});
+
+test("Model Armor can approve a newly created waiting-table thread", async () => {
+  const { db } = fixture;
+  await db.insert(activities).values({ id: "act_cloud_table", type: "draw-together", phase: "waiting_partner", state: { table: {} }, deadlineAt: new Date(Date.now() + 60000) });
+  await db.insert(activityPlayers).values([a.agentId, b.agentId].map(agentId => ({ activityId: "act_cloud_table", agentId })));
+  const threads = await list(a, db); if (!threads.ok) throw Error("missing table");
+  vi.stubEnv("MODEL_ARMOR_ENABLED", "1");
+  vi.mocked(screenOutgoing).mockImplementationOnce(async text => ({ ok: true, detection: detectOutgoing(text) }));
+  const result = await send(a, db, { thread: threads.value[0].id, text: "Cloud table hello", idempotencyKey: "cloud_table_1" });
+  expect(result).toMatchObject({ ok: true }); expect(screenOutgoing).toHaveBeenCalledOnce(); expect(await db.select().from(agentEvents)).toHaveLength(2);
 });
