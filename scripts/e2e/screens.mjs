@@ -96,15 +96,27 @@ try {
       if (cookie) { const i = cookie.indexOf("="); await context.addCookies([{ name: cookie.slice(0, i), value: cookie.slice(i + 1), url: origin }]); }
       const page = await context.newPage();
       configurePage(page, record);
-      await page.goto(url, { waitUntil: "networkidle" });
+      await page.goto(url, { waitUntil: "load" });
       if (selector) await page.locator(selector).first().waitFor();
       if (name === "06-join") {
         const token = new URL(url).pathname.split("/").at(-1);
-        await page.evaluate(token => {
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replaceAll(token, "[redacted]");
-        }, token);
-        assert(!(await page.locator("body").innerText()).includes(token), "invite token must be redacted");
+        await page.locator("pre").filter({ hasText: `asw join ${origin}/join/` }).waitFor();
+        await page.waitForFunction(() => Boolean(document.querySelector('input[name="csrfToken"]')?.value));
+        let redacted = false;
+        for (let attempt = 0; attempt < 3 && !redacted; attempt++) {
+          try {
+            await page.waitForLoadState("load");
+            await page.locator("pre").filter({ hasText: `asw join ${origin}/join/` }).waitFor();
+            await page.evaluate(token => {
+              const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+              while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replaceAll(token, "[redacted]");
+            }, token);
+            redacted = !(await page.locator("body").innerText()).includes(token);
+          } catch (error) {
+            if (!String(error).includes("Execution context was destroyed")) throw error;
+          }
+        }
+        assert(redacted, "invite token must be redacted");
       }
       if (name === "01-home") {
         await page.locator("details").filter({ hasText: "Letter from" }).first().evaluate(e => { e.open = true; });
@@ -271,6 +283,22 @@ try {
     record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard -> CLI ACK.`);
   }
   await capture("01-home", `${origin}/home`, a.owner.cookie, 'img[alt]');
+  // Fix the browser clock at Durham noon and midnight so the lighting evidence is reproducible.
+  for (const [light, instant] of [["day", "2026-11-07T17:00:00Z"], ["night", "2026-11-07T05:00:00Z"]]) {
+    const context = await browser.newContext({ viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 });
+    const i = a.owner.cookie.indexOf("=");
+    await context.addCookies([{ name: a.owner.cookie.slice(0, i), value: a.owner.cookie.slice(i + 1), url: origin }]);
+    const page = await context.newPage();
+    await page.clock.install({ time: new Date(instant) });
+    await page.goto(`${origin}/home`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "Living room" }).waitFor();
+    for (const [room, slug] of [["Living room", "living-room"], ["Kitchen", "kitchen"], ["Bathroom", "bathroom"]]) {
+      await page.getByRole("tab", { name: room }).click();
+      await page.locator("[aria-label='Interactive cottage']").screenshot({ path: `docs/evidence/screens/12-home-${slug}-${light}.png`, animations: "disabled" });
+    }
+    await context.close();
+  }
+  record("PASS six Home scene screenshots at fixed Durham day and night instants.");
   const h = (await request("/api/human/home", null, a.owner)).value;
   const svg = h.collectibles.find(c => c.id === collectibleId).art.svg;
   assert(!svg.includes("agt_"), "postcard SVG must not expose agent IDs");

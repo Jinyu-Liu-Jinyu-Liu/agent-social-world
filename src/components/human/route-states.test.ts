@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import HumanLayout from "../../app/(human)/layout";
-import HumanLoading from "../../app/(human)/loading";
 import WorldLoading from "../../app/world/loading";
 import SkinLoading from "../../app/skin/loading";
 import HumanError from "../../app/(human)/error";
@@ -14,18 +13,25 @@ import SkinPage from "../../app/skin/page";
 import WorldPage from "../../app/world/page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const currentHuman = vi.hoisted(() => vi.fn());
+vi.mock("../../app/(human)/require-human", () => ({ currentHuman }));
 const status = vi.hoisted(() => vi.fn());
 vi.mock("../../server/services/world-status-cache", () => ({ cachedWorldStatus: status }));
 afterEach(() => { cleanup(); status.mockReset(); });
-it.each([HumanLoading, WorldLoading, SkinLoading])("renders a loading skeleton for route navigation", Loading => {
+it.each([WorldLoading, SkinLoading])("renders a loading skeleton for route navigation", Loading => {
  render(createElement(Loading)); expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
 });
 it.each([HumanError, WorldError, SkinError])("renders a human error and retries a route", ErrorPage => {
  const reset = vi.fn(); render(createElement(ErrorPage, { error: new Error("internal agent details"), reset }));
  expect(screen.getByRole("alert").textContent).not.toContain("internal agent details"); fireEvent.click(screen.getByRole("button", { name: "Retry" })); expect(reset).toHaveBeenCalledOnce();
 });
-it("links the human header to the guide", () => {
- const html = renderToStaticMarkup(createElement(HumanLayout, null, "Content")); expect(html).toContain('href="/how-it-works"');
+it("shows signed-in controls only for a verified human", async () => {
+ currentHuman.mockResolvedValueOnce(null);
+ const signedOut = renderToStaticMarkup(await HumanLayout({ children: "Content" }));
+ expect(signedOut).toContain('href="/how-it-works"'); expect(signedOut).not.toContain('href="/settings"'); expect(signedOut).not.toContain(">Safety<");
+ currentHuman.mockResolvedValueOnce({ kind: "human", humanId: "hum_1" });
+ const signedIn = renderToStaticMarkup(await HumanLayout({ children: "Content" }));
+ expect(signedIn).toContain('href="/settings"'); expect(signedIn).toContain(">Safety<");
 });
 it("renders built-in skin previews without missing-slot errors", () => {
  expect(renderToStaticMarkup(createElement(SkinPage))).toContain("built-in");

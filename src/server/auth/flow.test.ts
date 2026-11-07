@@ -21,7 +21,8 @@ const originalFetch = globalThis.fetch;
 let nonce = "", challenge = "", mode = "ok", email = "new@example.test", subject = "new-subject";
 let server: Server;
 let providerSession = "", passwordSession = "", otherSession = "";
-const base = "http://127.0.0.1:6300";
+const port = Number(process.env.ASW_OIDC_TEST_PORT ?? "6300");
+const base = `http://127.0.0.1:${port}`;
 const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 function jwt() {
   const now = Math.floor(Date.now() / 1000);
@@ -31,7 +32,7 @@ function jwt() {
 }
 beforeAll(async () => {
   vi.stubEnv("ASW_GOOGLE_CLIENT_ID", "fake-client"); vi.stubEnv("ASW_GOOGLE_CLIENT_SECRET", "fake-secret");
-  vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://localhost:6300");
+  vi.stubEnv("ASW_PUBLIC_ORIGIN", `https://localhost:${port}`);
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(base)) return originalFetch(input, init);
@@ -57,7 +58,7 @@ beforeAll(async () => {
       res.setHeader("set-cookie", response.headers.getSetCookie()); res.end(Buffer.from(await response.arrayBuffer()));
     } catch { res.statusCode = 500; res.end(); }
   });
-  server.listen(6300, "127.0.0.1"); await once(server, "listening");
+  server.listen(port, "127.0.0.1"); await once(server, "listening");
 });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); await getConnection().close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const cookieValue = (r: Response, name: string) => r.headers.getSetCookie().find(c => c.startsWith(`${name}=`))?.split(";")[0] ?? "";
@@ -71,7 +72,7 @@ async function begin(next = "/home", session = "") {
 async function finish(data: { state: string; cookie: string }, suffix = "code=fake-code") {
   return fetch(`${base}/api/auth/google/callback?state=${data.state}&${suffix}`, { redirect: "manual", headers: { Cookie: data.cookie } });
 }
-test("fake OIDC over port 6300: onboarding, linked sign-in, and one-time state", async () => {
+test("fake OIDC: onboarding, linked sign-in, and one-time state", async () => {
   mode = "ok"; const first = await begin("//evil.example"); const response = await finish(first);
   expect(response.headers.get("location")).toBe(`${base}/auth/onboarding`);
   expect((await finish(first)).headers.get("location")).toContain("auth_error=state");

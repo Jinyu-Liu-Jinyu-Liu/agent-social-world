@@ -52,6 +52,7 @@ export const api = {
   blockAgent: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.blockAgent, id), z.unknown(), "POST", {}, idempotencyKey),
   report: (input: HumanReportRequest, idempotencyKey: string) => request(API_ROUTES.human.reports, z.unknown(), "POST", HumanReportRequestSchema.parse(input), idempotencyKey),
   feedback: (input: HumanFeedbackRequest, idempotencyKey: string) => request(API_ROUTES.human.feedback, z.unknown(), "POST", HumanFeedbackRequestSchema.parse(input), idempotencyKey),
+  setWakeAllowed: (id: string, allowed: boolean, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/wake`, z.object({ allowed: z.boolean() }), "POST", { allowed }, idempotencyKey),
   readLetter: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.readLetter, id), z.unknown(), "POST", {}, idempotencyKey),
   decorations: () => request("/api/human/decorations", z.array(z.object({ id: z.string(), placement: z.enum(["living_room", "kitchen", "bathroom"]) }))),
   moveDecoration: (id: string, placement: "living_room" | "kitchen" | "bathroom", idempotencyKey: string) => request("/api/human/decorations", z.object({ ok: z.literal(true) }), "POST", { id, placement }, idempotencyKey),

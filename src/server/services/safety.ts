@@ -1,3 +1,4 @@
+import { enqueueWake } from "./wake";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
@@ -86,7 +87,10 @@ export async function markLetterRead(principal: Principal, db: Db, input: { lett
     if (!row) return { ok: false, error: apiError("forbidden") };
     const parsed = LetterSchema.safeParse(row.letter.data);
     if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
-    if (!parsed.data.readAt) await tx.update(letters).set({ data: { ...parsed.data, readAt: new Date().toISOString() } }).where(eq(letters.id, input.letterId));
+    if (!parsed.data.readAt) {
+      await tx.update(letters).set({ data: { ...parsed.data, readAt: new Date().toISOString() } }).where(eq(letters.id, input.letterId));
+      await enqueueWake(tx, row.letter.agentId, "letter_acknowledged", input.letterId);
+    }
     return { ok: true, value: { ok: true } };
   });
 }

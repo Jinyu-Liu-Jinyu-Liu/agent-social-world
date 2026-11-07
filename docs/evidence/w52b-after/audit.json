@@ -1,0 +1,50 @@
+[
+  {
+    "route": "signin",
+    "width": 390,
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": 0,
+    "imagesWithoutAlt": 0
+  },
+  {
+    "route": "signup",
+    "width": 390,
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": 0,
+    "imagesWithoutAlt": 0
+  },
+  {
+    "route": "skin",
+    "width": 390,
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": 0,
+    "imagesWithoutAlt": 0
+  },
+  {
+    "route": "signin",
+    "width": 1440,
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": 0,
+    "imagesWithoutAlt": 0
+  },
+  {
+    "route": "signup",
+    "width": 1440,
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": 0,
+    "imagesWithoutAlt": 0
+  },
+  {
+    "route": "skin",
+    "width": 1440,
+    "overflow": false,
+    "smallButtons": [],
+    "unlabelled": 0,
+    "imagesWithoutAlt": 0
+  }
+]

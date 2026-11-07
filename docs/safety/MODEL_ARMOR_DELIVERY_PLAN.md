@@ -41,3 +41,18 @@ patch for JL. The actual branch changes only safety and docs/safety.
 All shared implementation work above is contained only in the unapplied JL patch.
 Production rollout, live cloud/OIDC validation, and arbitrary untracked paraphrase
 protection remain unverified and are explicitly outside the completed patch handoff.
+
+## Follow-up: latest-main compatibility and bounded query count
+
+- Refresh the isolated JL proposal against main `7c97110`, preserving upstream
+  wake notifications and account/privacy behavior; keep shared code unapplied.
+- Reproduce event-history-dependent query growth and fleet-wide shared-memory
+  locking before fixing them. Batch receipt audiences and historical human
+  memberships, preserving verified owner-only activity-result releases.
+- Filter shared memories by sender participation before share locks. Do not
+  truncate history. Measure statement count; live Postgres contention remains unrun.
+- [x] Reproduced both issues, then passed the six new source tests and 21 delivery
+  tests; independent review found no actionable P0/P1/P2 delta findings.
+- Run targeted and full checks and refresh the patch,
+  baseline, checksum and verification receipt.
+- Live Model Armor/Vercel tests await authorized staging identifiers and access.

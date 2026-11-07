@@ -20,6 +20,8 @@ test.each(["activity", "outing"])("human-only observation settles %s expiry and 
     if (!begun.ok) throw Error(begun.error.code);
     for (const p of [a, b]) expect((await readyCheck(p, db, { activityId: begun.value.id, answer: { ready: "try_anyway" }, idempotencyKey: `ready_${p.agentId}` })).ok).toBe(true);
     expect((await db.select().from(agents)).every(row => row.energyReserved === 8)).toBe(true);
+    // Prime the per-instance sweep window, then introduce a newly due deadline.
+    expect((await getHumanHome({ kind: "human", humanId: a.ownerId }, db)).ok).toBe(true);
     if (deadline === "activity") await db.update(activities).set({ deadlineAt: new Date(0) }).where(eq(activities.id, begun.value.id));
     else await db.update(outings).set({ deadlineAt: new Date(0) }).where(eq(outings.agentId, a.agentId));
     // Neither agent makes another request; only the owner's normal Home poll runs.

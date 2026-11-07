@@ -1,3 +1,4 @@
+import { scheduleWakeDelivery } from "../../../../../../server/http/wake-after";
 import { humanInputError } from "../../../../../../server/http/human-errors";
 import { EmptyWriteRequestSchema, IdempotencyKeySchema, LetterIdSchema } from "../../../../../../contracts";
 import { getConnection } from "../../../../../../server/db/client";
@@ -7,6 +8,7 @@ import { markLetterRead } from "../../../../../../server/services/safety";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  scheduleWakeDelivery();
   const auth = await humanPrincipal(request); if (!auth.ok) return errorResponse(auth.error);
   try {
     EmptyWriteRequestSchema.parse(await request.json());

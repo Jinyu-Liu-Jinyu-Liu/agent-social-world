@@ -8,7 +8,8 @@ its existence is not a production integration or deployment claim.
 
 Patch: [patches/model-armor-delivery.patch](patches/model-armor-delivery.patch).
 Prerequisite: this PR's adapter, Vercel WIF provider and delivery-assessment files.
-Tested upstream baseline: main `28a0d5e`; proposal base `a14e3615902e262751088bd7ba8534fcdb8e631f`.
+Tested upstream baseline: main `7c971109a4f43b4f221d3284d41a8b75fec777b4`;
+proposal base `54a78b273322f619178198e08ac104c7874143da`.
 If main changes, JL must resolve/revalidate the patch on the new base.
 
 ## Applying and reviewing (JL only)
@@ -23,7 +24,7 @@ pnpm install --frozen-lockfile
 VITEST_MAX_WORKERS=2 pnpm check
 ```
 
-Use Node 24. Review the 20-file patch before applying. It adds @vercel/oidc 4.0.7
+Use Node 24. Review the 21-file patch before applying. It adds @vercel/oidc 4.0.7
 and its resolved dependencies; peer suffix changes in the lockfile come from that
 resolution. No migration or model change is included. JL owns the shared changes,
 review, identity mapping for CI, and merge. The patch itself does not change
@@ -85,6 +86,13 @@ must authorize every target. Existing verified disclosureFactPack grants are
 preserved for own-human activity-result references; raw transcript grants are not
 inferred from ownership. Source authorization runs before cloud disclosure and
 again in the commit pass.
+
+Source resolution uses nine SQL statements, independent of event history length
+in the tested 1/121-event fixture. Receipt audiences and historical human membership
+are batched with subqueries instead of per-event requests. Shared-memory share locks
+are filtered to the sender participant set in SQL. The refreshed patch preserves
+upstream wake notifications. Constant statement count does not bound historical row
+volume or prove Neon latency; no JSONB participant index is added in this patch.
 
 Limits remain: deterministic whole-text matching does not discover arbitrary
 paraphrases, encodings, excerpts of a larger private message, or undeclared source

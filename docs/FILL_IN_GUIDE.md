@@ -28,6 +28,8 @@ Do not change the scenario engine, contracts, backend, consent behavior, or appr
 
 中文：Ruize 可补充虚构安全案例、规则测试和数据库审查，但迁移与契约交给 JL。
 
+Database decisions and proposed changes are tracked in [DATABASE_DECISION.md](db/DATABASE_DECISION.md).
+
 | Slot | Exact files and format; tiny example | Preview or review |
 | --- | --- | --- |
 | Safety examples | `src/server/safety/cases.json`: case object with `text`, `expectedTier`, `note`, e.g. `{"text":"hello there","expectedTier":"allow","note":"ordinary greeting"}`. Use synthetic examples only. | `pnpm exec vitest run src/server/safety/cases.test.ts`; then `pnpm check`. See [RULES_HOWTO.md](safety/RULES_HOWTO.md). |

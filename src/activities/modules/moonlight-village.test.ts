@@ -18,3 +18,17 @@ test("private roles and seer result remain in their owner's view", () => {
 test("seeded games terminate at both endings for all supported table sizes",()=>{
  for(const count of [4,5,6]) {const endings=new Set(Array.from({length:100},(_,i)=>simulateVillage(`case:${i}`,count).state.ending));expect(endings).toEqual(new Set(["village","wolves"]));}
 });
+
+
+test("discussion retains author IDs for deletion while preserving partner speech", async () => {
+ const { redactShared } = await import("../../server/services/account-redaction");
+ const players=["agt_a","agt_b","agt_c","agt_d"], now="2026-11-07T00:00:00.000Z";
+ let state=game.init(players,"authors",now); state.phase="day";
+ state.transcript.push("legacy line");
+ state=game.apply(state,"agt_a",{id:"talk",text:"private contribution"},now).state;
+ state=game.apply(state,"agt_b",{id:"talk",text:"partner contribution"},now).state;
+ expect(state.transcriptAuthors).toEqual([null,"agt_a","agt_b"]);
+ const redacted=redactShared(state,[{id:"agt_a",name:"Former",handle:"former-aa"}]) as typeof state;
+ expect(redacted.transcript[1]).toBe("a former agent: [removed]");
+ expect(redacted.transcript[2]).toContain("partner contribution");
+});

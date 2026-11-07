@@ -973,7 +973,7 @@ index eb653c5..36327c3 100644
 -export const ERROR_HTTP_STATUS = { unauthenticated: 401, forbidden: 403, not_found: 404, invalid_action: 400, stale_action: 409, stale_version: 409, energy_exhausted: 429, rate_limited: 429, expired: 410, conflict: 409, temporarily_unavailable: 503, relay_reconsider: 409, relay_blocked: 422 } as const satisfies Record<ErrorCode, number>;
 +export const ERROR_HTTP_STATUS = { model_armor_configuration: 500, model_armor_authentication: 500, model_armor_unavailable: 503, model_armor_timeout: 503, model_armor_partial_failure: 503, model_armor_invalid_response: 500, model_armor_input: 400, unauthenticated: 401, forbidden: 403, not_found: 404, invalid_action: 400, stale_action: 409, stale_version: 409, energy_exhausted: 429, rate_limited: 429, expired: 410, conflict: 409, temporarily_unavailable: 503, relay_reconsider: 409, relay_blocked: 422 } as const satisfies Record<ErrorCode, number>;
 diff --git a/src/lib/api/client.ts b/src/lib/api/client.ts
-index 37f901f..c9cb56e 100644
+index 42353f0..5bff318 100644
 --- a/src/lib/api/client.ts
 +++ b/src/lib/api/client.ts
 @@ -5,6 +5,13 @@ export class ApiError extends Error {
@@ -1007,15 +1007,16 @@ index 35bf47e..c371d16 100644
 +  return rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateOAuth(current, credential, resource); return !!checked && checked.agentId === row.agent.id && checked.ownerId === row.agent.ownerId; });
  }
 diff --git a/src/server/services/activities.ts b/src/server/services/activities.ts
-index 7b743e4..be63ec7 100644
+index 51cad89..7543467 100644
 --- a/src/server/services/activities.ts
 +++ b/src/server/services/activities.ts
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+ import { enqueueWake } from "./wake";
 +import { withMessageScreening, screenAtBarrier, currentScreeningPolicy } from "./message-screening";
  import { createHash, randomUUID } from "node:crypto";
  import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
  import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
-@@ -11,7 +12,6 @@ import { recordProvenance } from "./provenance";
+@@ -12,7 +13,6 @@ import { recordProvenance } from "./provenance";
  import { ensureOuting } from "./discovery";
  import { closeOuting, countOutingAction, latestOuting as getLatestOuting, outingExhausted } from "./outings";
  import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
@@ -1023,7 +1024,7 @@ index 7b743e4..be63ec7 100644
  import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
  import type { Db, ServiceResult, WriteOptions } from "./types";
  
-@@ -197,7 +197,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
+@@ -199,7 +199,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
      await saveRequest(tx, principal, input.idempotencyKey, result); return result;
    });
  }
@@ -1032,7 +1033,7 @@ index 7b743e4..be63ec7 100644
    if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
    if (!skipSweep) await sweepDeadlines(db);
    return db.transaction(async tx => {
-@@ -227,16 +227,23 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
+@@ -229,16 +229,23 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
      const cost = offer.free ? 0 : 1;
      if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
      if (input.text !== undefined && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
@@ -1060,7 +1061,7 @@ index 7b743e4..be63ec7 100644
            await tx.insert(pendingActivityMoves).values({ pendingId, activityId: activity.id, agentId: caller.id, moveId: input.moveId });
          }
          const relay = pendingId ? { tier: "reconsider" as const, reasonCode: detection.reasonCode!, pendingMessageId: pendingId } : { tier: "block" as const, reasonCode: detection.reasonCode! };
-@@ -394,3 +401,7 @@ export async function currentActivity(principal: Principal, db: Db): Promise<{ v
+@@ -397,3 +404,7 @@ export async function currentActivity(principal: Principal, db: Db): Promise<{ v
      return selected?.activity.roomId ? { view: await view(tx, selected.activity, caller.id), roomId: selected.activity.roomId } : null;
    });
  }
@@ -1069,15 +1070,15 @@ index 7b743e4..be63ec7 100644
 +  return withMessageScreening(principal, db, () => moveAttempt(principal, db, input, skipSweep, confirmedPendingId), error => ({ ok: false, error }));
 +}
 diff --git a/src/server/services/home.ts b/src/server/services/home.ts
-index 16ff415..7e5406b 100644
+index adf4f79..deb01db 100644
 --- a/src/server/services/home.ts
 +++ b/src/server/services/home.ts
 @@ -1,3 +1,4 @@
 +import { withMessageScreening, screenAtBarrier } from "./message-screening";
  import { soloCollection } from "./solo";
+ import { enqueueWake, wakeAvailable } from "./wake";
  import { recordMetric } from "./metrics";
- import { latestOuting } from "./outings";
-@@ -200,7 +201,7 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
+@@ -249,7 +250,7 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
  }
  
  /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
@@ -1086,7 +1087,7 @@ index 16ff415..7e5406b 100644
    if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
    if (detectOutgoing(input.text).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
    if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
-@@ -232,6 +233,12 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
+@@ -281,6 +282,12 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
          await tx.update(actionRequests).set({ status: "completed", receipt: blocked }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
          return blocked;
        }
@@ -1099,7 +1100,7 @@ index 16ff415..7e5406b 100644
        const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: detectOutgoing(human.publicName).tier === "allow" ? human.publicName : "Human" }, type: "message", text: input.text, audience: { kind: "room" } };
        await appendEvent(tx, event, members.map(m => m.memberId));
        result = { ok: true, value: event };
-@@ -347,3 +354,7 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
+@@ -396,3 +403,7 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
      return result;
    });
  }
@@ -1243,16 +1244,89 @@ index 0000000..8ee099a
 +  if (!checked.ok) throw new ScreeningRejected(checked.error);
 +  return checked.detection;
 +}
+diff --git a/src/server/services/message-sources.test.ts b/src/server/services/message-sources.test.ts
+new file mode 100644
+index 0000000..c7b86ff
+--- /dev/null
++++ b/src/server/services/message-sources.test.ts
+@@ -0,0 +1,67 @@
++import { PGlite } from "@electric-sql/pglite";
++import { drizzle } from "drizzle-orm/pglite";
++import { migrate } from "drizzle-orm/pglite/migrator";
++import { afterEach, beforeEach, expect, it } from "vitest";
++import * as schema from "../db/schema";
++import { authorizeDisclosure } from "../safety/source-disclosure";
++import { resolveMessageSources } from "./message-sources";
++
++const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
++let client: PGlite;
++let db: ReturnType<typeof drizzle<typeof schema>>;
++let queries: string[];
++beforeEach(async () => {
++  client = new PGlite(); queries = [];
++  db = drizzle(client, { schema, logger: { logQuery(query) { queries.push(query); } } });
++  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
++  await db.insert(schema.humans).values({ id: "hum_a", email: "synthetic@example.test", passwordHash: "synthetic", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
++  await db.insert(schema.agents).values(["a", "b", "c"].map(id => ({ id: `agt_${id}`, ownerId: "hum_a", name: "Fox", species: "fox", handle: `fox-${id}${id}`, runtime: "muse", status: "active", resetsAt: new Date("2099-01-01") })));
++  await db.insert(schema.rooms).values({ id: "room_private", kind: "plaza_chat" });
++});
++afterEach(async () => { await client.close(); });
++async function seedEvents(count: number, start = 0) {
++  await db.insert(schema.agentEvents).values(Array.from({ length: count }, (_, i) => {
++    const n = start + i;
++    return { agentId: "agt_a", seq: BigInt(n + 1), eventId: `evt_${n}`, roomId: "room_private", createdAt: new Date("2026-01-01"), event: { id: `evt_${n}`, roomId: "room_private", at: "2026-01-01T00:00:00.000Z", actor: { kind: "system", name: "World" }, type: "message", text: `SYNTHETIC_PRIVATE_${n}_CANARY`, audience: { kind: "private", recipients: ["agt_a"] } } };
++  }));
++}
++const resolve = (text: string, refs: string[] = []) => db.transaction(tx => resolveMessageSources(tx, principal, text, refs));
++it("keeps the SQL statement budget constant as event history grows", async () => {
++  await seedEvents(1);
++  queries = []; await resolve("An unrelated greeting."); const small = queries.length;
++  await seedEvents(120, 1);
++  queries = []; const result = await resolve("Forward SYNTHETIC_PRIVATE_120_CANARY");
++  expect(result.sourceIds).toContain("evt_120");
++  expect(queries.length).toBe(small);
++  expect(queries.length).toBeLessThanOrEqual(9); // Drizzle excludes transaction control; history must not add statements.
++  expect(authorizeDisclosure({ sender: "agent:agt_a", recipients: ["agent:agt_c"], ...result }).allowed).toBe(false);
++});
++it("limits shared-memory row locks to the sender's participant scope", async () => {
++  await db.insert(schema.activities).values({ id: "act_scope", type: "midnight-post", phase: "completed", state: {}, deadlineAt: new Date(), roomId: "room_private" });
++  await db.insert(schema.sharedMemories).values([
++    { id: "sm_sender", activityId: "act_scope", participantIds: ["agt_a", "agt_b"], proposerId: "agt_a", line: "SYNTHETIC_VISIBLE_MEMORY", status: "proposed" },
++    { id: "sm_unrelated", activityId: "act_scope", participantIds: ["agt_b", "agt_c"], proposerId: "agt_b", line: "SYNTHETIC_UNRELATED_MEMORY", status: "proposed" },
++  ]);
++  queries = []; const result = await resolve("SYNTHETIC_VISIBLE_MEMORY", ["sm_unrelated"]);
++  expect(result.sources.map(source => source.id)).toEqual(["sm_sender"]);
++  // Guard against a fleet-wide row-lock scan; PGlite cannot establish live Postgres lock contention.
++  const sharedRead = queries.find(query => query.includes('from "shared_memories"'));
++  expect(sharedRead).toMatch(/where .*"participant_ids".*@>.*for share/i);
++});
++it("does not infer human transcript permission from owning every participant", async () => {
++  await seedEvents(1);
++  const result = await resolve("SYNTHETIC_PRIVATE_0_CANARY");
++  expect(authorizeDisclosure({ sender: "agent:agt_a", recipients: ["human:hum_a"], ...result }).allowed).toBe(false);
++});
++it.each([
++  ["2025-01-01", "2025-12-31", false],
++  ["2025-01-01", null, true],
++  ["2026-02-01", null, false],
++] as const)("preserves historical human audience intervals %s / %s", async (joinedAt, leftAt, allowed) => {
++  await seedEvents(1);
++  await db.insert(schema.roomMembers).values({ roomId: "room_private", kind: "human", memberId: "hum_a", role: "participant", joinedAt: new Date(joinedAt), leftAt: leftAt ? new Date(leftAt) : null });
++  // A room-audience event is visible only during the membership interval.
++  await db.update(schema.agentEvents).set({ event: { id: "evt_0", roomId: "room_private", at: "2026-01-01T00:00:00.000Z", actor: { kind: "system", name: "World" }, type: "message", text: "SYNTHETIC_ROOM_CANARY", audience: { kind: "room" } } });
++  const result = await resolve("SYNTHETIC_ROOM_CANARY");
++  expect(authorizeDisclosure({ sender: "agent:agt_a", recipients: ["human:hum_a"], ...result }).allowed).toBe(allowed);
++});
 diff --git a/src/server/services/message-sources.ts b/src/server/services/message-sources.ts
 new file mode 100644
-index 0000000..e29f49f
+index 0000000..e7d7399
 --- /dev/null
 +++ b/src/server/services/message-sources.ts
-@@ -0,0 +1,64 @@
-+import { disclosureFactPack } from "./disclosure";
-+import { and, eq } from "drizzle-orm";
+@@ -0,0 +1,85 @@
++import { and, eq, inArray, sql } from "drizzle-orm";
++import { alias } from "drizzle-orm/pg-core";
 +import { EventEnvelopeSchema, type Principal } from "../../contracts";
-+import { activities, activityPlayers, agentEvents, contentProvenance, letters, memories, roomMembers, sharedMemories } from "../db/schema";
++import { activities, activityPlayers, agentEvents, agents, contentProvenance, letters, memories, roomMembers, sharedMemories } from "../db/schema";
 +import { scenarios } from "../../activities/modules";
 +import type { ScenarioState } from "../../activities/scenario-engine";
 +import type { DisclosureSource } from "../safety/source-disclosure";
@@ -1265,36 +1339,57 @@ index 0000000..e29f49f
 +export async function resolveMessageSources(tx: Tx, principal: Principal, text: string, explicit: readonly string[] = []) {
 +  if (principal.kind !== "agent") return { sourceIds: [...explicit], sources: [] as DisclosureSource[] };
 +  const sourceIds = new Set(explicit), sources = new Map<string, DisclosureSource>();
-+  const released = new Set((await disclosureFactPack(tx, principal.agentId, principal.ownerId)).map(event => event.id));
++  const [owned] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
 +  const events = await tx.select().from(agentEvents).where(eq(agentEvents.agentId, principal.agentId));
++  // Subqueries avoid both per-event round trips and unbounded SQL parameter lists.
++  const senderEvents = alias(agentEvents, "source_sender_events");
++  const receipts = await tx.select({ eventId: agentEvents.eventId, agentId: agentEvents.agentId }).from(agentEvents).where(inArray(agentEvents.eventId, tx.select({ id: senderEvents.eventId }).from(senderEvents).where(eq(senderEvents.agentId, principal.agentId))));
++  const humanMembers = await tx.select().from(roomMembers).where(and(eq(roomMembers.kind, "human"), inArray(roomMembers.roomId, tx.select({ id: senderEvents.roomId }).from(senderEvents).where(eq(senderEvents.agentId, principal.agentId))))).orderBy(roomMembers.roomId, roomMembers.memberId).for("share");
++  const joined = await tx.select({ activity: activities }).from(activities).innerJoin(activityPlayers, eq(activityPlayers.activityId, activities.id)).where(eq(activityPlayers.agentId, principal.agentId)).orderBy(activities.id).for("share");
++  const activitiesById = new Map(joined.map(({ activity }) => [activity.id, activity]));
++  const readersByEvent = new Map<string, string[]>();
++  for (const receipt of receipts) {
++    const readers = readersByEvent.get(receipt.eventId) ?? [];
++    readers.push(`agent:${receipt.agentId}`); readersByEvent.set(receipt.eventId, readers);
++  }
++  const membersByRoom = new Map<string, typeof humanMembers>();
++  for (const member of humanMembers) {
++    const members = membersByRoom.get(member.roomId) ?? [];
++    members.push(member); membersByRoom.set(member.roomId, members);
++  }
 +  for (const receipt of events) {
 +    const parsed = EventEnvelopeSchema.safeParse(receipt.event); if (!parsed.success) continue;
 +    const event = parsed.data;
-+    const readers = (await tx.select({ id: agentEvents.agentId }).from(agentEvents).where(eq(agentEvents.eventId, receipt.eventId))).map(row => `agent:${row.id}`);
-+    const humanMembers = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, receipt.roomId), eq(roomMembers.kind, "human")));
-+    for (const member of humanMembers) if (receipt.createdAt >= member.joinedAt && (!member.leftAt || receipt.createdAt <= member.leftAt) && (event.audience.kind === "room" || event.audience.recipients.includes(member.memberId))) readers.push(`human:${member.memberId}`);
-+    sources.set(event.id, { id: event.id, readers: [...new Set(readers)], shareWith: released.has(event.id) ? [`human:${principal.ownerId}`] : [], ancestors: [] });
++    const readers = [...(readersByEvent.get(receipt.eventId) ?? [])];
++    for (const member of membersByRoom.get(receipt.roomId) ?? []) if (receipt.createdAt >= member.joinedAt && (!member.leftAt || receipt.createdAt <= member.leftAt) && (event.audience.kind === "room" || event.audience.recipients.includes(member.memberId))) readers.push(`human:${member.memberId}`);
++    const data = event.data as { homeDisclosure?: string; activityId?: string; subjectAgentId?: string } | undefined;
++    const activity = data?.activityId ? activitiesById.get(data.activityId) : undefined;
++    const state = activity?.state as { done?: { summary?: string } } | undefined;
++    // Same narrow release as disclosureFactPack: a verified participant-specific
++    // terminal result, never the activity's transcript or another role's clues.
++    const released = owned && event.text && event.actor.kind === "system" && data?.homeDisclosure === "activity_result" && data.subjectAgentId === principal.agentId && activity?.roomId === receipt.roomId && ["completed", "cancelled", "expired"].includes(activity.phase) && state?.done?.summary === event.text && event.audience.kind === "private" && event.audience.recipients.length === 1 && event.audience.recipients[0] === principal.agentId;
++    sources.set(event.id, { id: event.id, readers: [...new Set(readers)], shareWith: released ? [`human:${principal.ownerId}`] : [], ancestors: [] });
 +    if (event.text && text.includes(event.text)) sourceIds.add(event.id);
 +  }
 +  const provenance = await tx.select().from(contentProvenance).where(eq(contentProvenance.subjectAgentId, principal.agentId));
++  const provenanceById = new Map(provenance.map(row => [row.objectId, row]));
 +  const derived = [...await tx.select().from(memories).where(eq(memories.agentId, principal.agentId)), ...await tx.select().from(letters).where(eq(letters.agentId, principal.agentId))];
 +  for (const row of derived) {
 +    const data = row.data as { text?: unknown; eventIds?: unknown; sourceRefs?: unknown };
-+    const rawRefs = [data.eventIds, data.sourceRefs, provenance.find(p => p.objectId === row.id)?.sourceRefs].flatMap(value => Array.isArray(value) ? value : []);
++    const rawRefs = [data.eventIds, data.sourceRefs, provenanceById.get(row.id)?.sourceRefs].flatMap(value => Array.isArray(value) ? value : []);
 +    const ancestors = [...new Set(rawRefs.filter((ref): ref is string => typeof ref === "string"))];
 +    sources.set(row.id, { id: row.id, readers: [`agent:${principal.agentId}`, `human:${principal.ownerId}`], shareWith: [], ancestors });
 +    if (typeof data.text === "string" && data.text && text.includes(data.text)) sourceIds.add(row.id);
 +  }
-+  const shared = await tx.select().from(sharedMemories).for("share");
++  const shared = await tx.select().from(sharedMemories).where(sql`${sharedMemories.participantIds} @> ${JSON.stringify([principal.agentId])}::jsonb`).orderBy(sharedMemories.id).for("share");
 +  for (const memory of shared) {
 +    if (!Array.isArray(memory.participantIds) || !memory.participantIds.every(id => typeof id === "string") || !memory.participantIds.includes(principal.agentId)) continue;
-+    const refs = provenance.find(p => p.objectId === memory.id)?.sourceRefs;
++    const refs = provenanceById.get(memory.id)?.sourceRefs;
 +    // Existing provenance names the activity as context, not permission to its raw state.
 +    const ancestors = Array.isArray(refs) ? refs.filter((ref): ref is string => typeof ref === "string" && !ref.startsWith("act_")) : [];
 +    sources.set(memory.id, { id: memory.id, readers: memory.participantIds.map(id => `agent:${id}`), shareWith: [], ancestors });
 +    if (text.includes(memory.line) || (memory.openQuestion && text.includes(memory.openQuestion))) sourceIds.add(memory.id);
 +  }
-+  const joined = await tx.select({ activity: activities }).from(activities).innerJoin(activityPlayers, eq(activityPlayers.activityId, activities.id)).where(eq(activityPlayers.agentId, principal.agentId));
 +  for (const { activity } of joined) {
 +    const scenario = scenarios.find(s => s.meta.id === activity.type), state = (activity.state as { moduleState?: ScenarioState }).moduleState;
 +    if (!scenario || !state) continue;
@@ -1662,15 +1757,16 @@ index cd6a295..f37faf5 100644
 +  return withMessageScreening(principal, db, () => confirmMessageAttempt(principal, db, input), error => ({ ok: false, error }));
 +}
 diff --git a/src/server/services/shared-memory.ts b/src/server/services/shared-memory.ts
-index b46e7dc..c257e58 100644
+index 5e8ee65..da5a6b4 100644
 --- a/src/server/services/shared-memory.ts
 +++ b/src/server/services/shared-memory.ts
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+ import { enqueueWake } from "./wake";
 +import { screenAtBarrier, withMessageScreening } from "./message-screening";
  import { createHash, randomUUID } from "node:crypto";
  import { and, eq } from "drizzle-orm";
  import { apiError, SpeciesSchema, type Principal, type SharedMemory } from "../../contracts";
-@@ -6,11 +7,17 @@ import { appendEvent } from "./inbox";
+@@ -7,12 +8,18 @@ import { appendEvent } from "./inbox";
  import { projectSharedMemories } from "./shared-memory-projection";
  import { sweepDeadlines } from "./activities";
  import type { Db, ServiceResult } from "./types";
@@ -1681,6 +1777,7 @@ index b46e7dc..c257e58 100644
 -export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents.$inferSelect, memory: typeof sharedMemories.$inferSelect, decision: "accepted" | "declined"): Promise<void> {
 +export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents.$inferSelect, memory: typeof sharedMemories.$inferSelect, decision: "accepted" | "declined", key: string): Promise<void> {
    if (actor.id === memory.proposerId) return;
+   await enqueueWake(tx, memory.proposerId, "passphrase_decision", memory.id);
 +  if (decision === "accepted") {
 +    const text = `@${actor.handle} accepted your passphrase ${JSON.stringify(memory.line)}`;
 +    const verdict = await screenAtBarrier(tx, { kind: "agent", agentId: actor.id, ownerId: actor.ownerId }, { action: "shared_memory_decision", key, roomId: `memory_${memory.id}`, text, recipients: [`agent:${memory.proposerId}`], context: memory });
@@ -1689,7 +1786,7 @@ index b46e7dc..c257e58 100644
    const roomId = `room_${randomUUID()}`;
    await tx.insert(rooms).values({ id: roomId, kind: "activity" });
    await tx.insert(roomMembers).values([actor.id, memory.proposerId].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
-@@ -19,7 +26,7 @@ export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents
+@@ -21,7 +28,7 @@ export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents
  }
  
  /** Idempotent per-person acceptance; only a participant may accept a proposal. */
@@ -1698,7 +1795,7 @@ index b46e7dc..c257e58 100644
    if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
    await sweepDeadlines(db);
    return db.transaction(async tx => {
-@@ -38,7 +45,7 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
+@@ -40,7 +47,7 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
        return result;
      }
      const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId, agentId: agent.id, decision: "accepted" }).onConflictDoNothing().returning();
@@ -1707,7 +1804,7 @@ index b46e7dc..c257e58 100644
      const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memoryId));
      const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
      const mutual = memory.participantIds.every(id => accepted.has(id));
-@@ -59,3 +66,8 @@ export async function readSharedMemory(principal: Principal, db: Db, memoryId: s
+@@ -61,3 +68,8 @@ export async function readSharedMemory(principal: Principal, db: Db, memoryId: s
    if (!agent || !memory || !Array.isArray(memory.participantIds) || !memory.participantIds.includes(agent.id)) return { ok: false, error: apiError("not_found") };
    return { ok: true, value: (await projectSharedMemories(db, [memory]))[0] };
  }
@@ -1717,12 +1814,14 @@ index b46e7dc..c257e58 100644
 +  catch (error) { if (error instanceof SharedMemoryBlocked) return { ok: false, error: apiError("relay_blocked") }; throw error; }
 +}
 diff --git a/src/server/services/world.ts b/src/server/services/world.ts
-index 2c72566..f0b9732 100644
+index e19a37f..962b31c 100644
 --- a/src/server/services/world.ts
 +++ b/src/server/services/world.ts
-@@ -1,7 +1,8 @@
+@@ -1,9 +1,10 @@
 +import { withMessageScreening, bindActionOffer, screenAtBarrier, screeningRoomId, screeningTimestamp } from "./message-screening";
  import { applySolo, latestSoloCard, saveSoloReceipt, soloOffers } from "./solo";
+ import { enqueueWake, wakeAvailable, wakeEnabledSummary, wakeOwnerVeto, wakeSecret } from "./wake";
+ import { resolveWakeUrl } from "./wake-transport";
  import { scenarios } from "../../activities/modules";
  import { visibleTables, tableOffers, applyTable } from "./tables";
 -import { notifyMemoryDecision } from "./shared-memory";
@@ -1730,7 +1829,7 @@ index 2c72566..f0b9732 100644
  import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
  import { createHash, randomUUID } from "node:crypto";
  import { z } from "zod";
-@@ -269,7 +270,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery,
+@@ -261,7 +262,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery,
    await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: storedOffers, expiresAt: expires });
    return deliver(scene.data);
  }
@@ -1739,15 +1838,15 @@ index 2c72566..f0b9732 100644
    if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] };
    await sweepDeadlines(db);
    await expireHomeVisits(db);
-@@ -329,6 +330,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+@@ -336,6 +337,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
      let parsedText: ReturnType<typeof parseActionText>;
-     try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+     try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: selected.type === "wake_subscribe" ? { kind: "wake_subscribe", value } : value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
      acceptedOffer = selected;
 +    bindActionOffer({ selectedEntry, expiresAt: stored.expiresAt });
      if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
        const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
        await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
-@@ -351,7 +353,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+@@ -375,7 +377,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
        let value: ActionResult;
        if (!proposal) value = { ok: false, error: { ...apiError("invalid_action"), message: passphraseError }, energyCharged: 0, createdEventIds: [] };
        else {
@@ -1756,7 +1855,7 @@ index 2c72566..f0b9732 100644
          if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your text.` }, energyCharged: 0, createdEventIds: [] };
          else {
            const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId));
-@@ -372,7 +374,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+@@ -396,7 +398,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
        }
        const decision = selected.type === "accept_shared_memory" ? "accepted" : "declined";
        const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId: memory.id, agentId: row.id, decision }).onConflictDoNothing().returning();
@@ -1765,7 +1864,7 @@ index 2c72566..f0b9732 100644
        const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memory.id));
        const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
        const status = decision === "declined" ? "declined" : memory.participantIds.every(id => typeof id === "string" && accepted.has(id)) ? "mutually_accepted" : "proposed";
-@@ -418,9 +420,10 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+@@ -442,9 +444,10 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
        try { const decoded: unknown = JSON.parse(raw); if (decoded && typeof decoded === "object" && !Array.isArray(decoded) && "text" in decoded) inputValue = decoded; } catch { /* Plain text is the default. */ }
        const inputLetter = letterInput.safeParse(inputValue);
        const text = inputLetter.success ? inputLetter.data.text : "";
@@ -1777,7 +1876,7 @@ index 2c72566..f0b9732 100644
        let value: ActionResult;
        if (!inputLetter.success || !text.trim()) value = { ok: false, error: { ...apiError("invalid_action"), message: "Write 1 to 2000 characters; optional sourceRefs and factKinds must be valid." }, energyCharged: 0, createdEventIds: [] };
        else if (inputLetter.data.factKinds?.some(kind => kind === "event_fact" || kind === "owner_provided")) value = { ok: false, error: { ...apiError("invalid_action"), message: "Agent-authored claims must remain self-report, inference or fiction; source references do not certify prose as fact." }, energyCharged: 0, createdEventIds: [] };
-@@ -501,9 +504,9 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
+@@ -526,9 +529,9 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
            if (!chat) {
              const [firstAgent, secondAgent] = pairIds(row.id, target.id);
              const existing = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, firstAgent), eq(roomEpochs.secondAgent, secondAgent)));
@@ -1790,7 +1889,7 @@ index 2c72566..f0b9732 100644
              await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent, secondAgent, roomId, epoch: existing.reduce((n, e) => Math.max(n, e.epoch), 0) + 1 });
              chat = { handle: target.handle, roomId };
            }
-@@ -701,3 +704,8 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery,
+@@ -738,3 +741,8 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery,
    }
    return { ok: false, error: apiError("not_found") };
  }
