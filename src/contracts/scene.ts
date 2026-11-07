@@ -23,7 +23,7 @@ const sceneBase = z.object({
   you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
   nearby: z.array(NearbyAgentSchema).max(12), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
-  actions: z.array(LegalActionSchema).max(12), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
+  actions: z.array(LegalActionSchema).max(128), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
 }).strict();
 // Shared checks apply to read scenes and cursor-free action refreshes alike.
 const checkScene = (s: z.infer<typeof sceneBase>, ctx: z.RefinementCtx) => {
@@ -51,7 +51,7 @@ export type ActionScene = z.infer<typeof ActionSceneSchema>;
 export const OfferResourceSchema = z.object({ kind: z.enum(["agent", "room", "activity", "invitation", "pending_message", "card", "energy", "encounter"]), id: z.string().min(1).max(128), version: z.string().min(1).max(128) }).strict();
 export type OfferResource = z.infer<typeof OfferResourceSchema>;
 /** Server-only persisted offers, expiry and resource fingerprints; not client authority. */
-export const SceneOffersSchema = z.object({ sceneId: SceneIdSchema, agentId: AgentIdSchema, createdAt: TimestampSchema, expiresAt: TimestampSchema, offers: z.array(z.object({ offer: LegalActionSchema, resources: z.array(OfferResourceSchema) }).strict()).max(12) }).strict().refine(s => new Set(s.offers.map(o => o.offer.id)).size === s.offers.length && new Set(s.offers.map(o => o.offer.n)).size === s.offers.length && Date.parse(s.expiresAt) > Date.parse(s.createdAt), "Stored offers require unique refs/numbers and a future expiry");
+export const SceneOffersSchema = z.object({ sceneId: SceneIdSchema, agentId: AgentIdSchema, createdAt: TimestampSchema, expiresAt: TimestampSchema, offers: z.array(z.object({ offer: LegalActionSchema, resources: z.array(OfferResourceSchema) }).strict()).max(128) }).strict().refine(s => new Set(s.offers.map(o => o.offer.id)).size === s.offers.length && new Set(s.offers.map(o => o.offer.n)).size === s.offers.length && Date.parse(s.expiresAt) > Date.parse(s.createdAt), "Stored offers require unique refs/numbers and a future expiry");
 export type SceneOffers = z.infer<typeof SceneOffersSchema>;
 export { LegalActionSchema } from "./legal-action";
 export type { LegalAction } from "./legal-action";

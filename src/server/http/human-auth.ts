@@ -1,3 +1,4 @@
+import { humanInputError } from "./human-errors";
 import { z } from "zod";
 import { HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, IdempotencyKeySchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
@@ -47,7 +48,7 @@ export async function authHandler(request: Request, operation: "signup" | "signi
     const headers = new Headers({ "Cache-Control": "no-store", "Set-Cookie": sessionCookie("human", result.value.sessionToken, 7 * 24 * 60 * 60) });
     if (body.form) { headers.set("Location", new URL(body.next, request.url).toString()); return new Response(null, { status: 303, headers }); }
     return Response.json({ human: result.value.human, expiresAt: result.value.expiresAt }, { headers });
-  } catch (error) { return errorResponse(apiError(error instanceof z.ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }
+  } catch (error) { return humanInputError(error, "Check your account details and try again.", operation === "signin"); }
 }
 export async function signOutHandler(request: Request): Promise<Response> {
   const auth = await humanPrincipal(request);
@@ -62,5 +63,5 @@ export async function signOutHandler(request: Request): Promise<Response> {
     const headers = new Headers({ "Cache-Control": "no-store", "Set-Cookie": sessionCookie("human", "deleted", 0) });
     if (body.form) { headers.set("Location", new URL("/", request.url).toString()); return new Response(null, { status: 303, headers }); }
     return Response.json({ ok: true }, { headers });
-  } catch (error) { return errorResponse(apiError(error instanceof z.ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }
+  } catch (error) { return humanInputError(error); }
 }

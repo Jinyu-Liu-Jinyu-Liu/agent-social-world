@@ -1,5 +1,6 @@
+import { humanInputError } from "../../../../../../server/http/human-errors";
 import { z } from "zod";
-import { ApprovalDecisionSchema, ApprovalIdSchema, IdempotencyKeySchema, apiError } from "../../../../../../contracts";
+import { ApprovalDecisionSchema, ApprovalIdSchema, IdempotencyKeySchema } from "../../../../../../contracts";
 import { getConnection } from "../../../../../../server/db/client";
 import { errorResponse } from "../../../../../../server/http/helpers";
 import { humanPrincipal } from "../../../../../../server/http/human";
@@ -12,5 +13,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const body = z.object({ decision: ApprovalDecisionSchema }).strict().parse(await request.json());
     const result = await decideApproval(auth.principal, getConnection().db, { approvalId: ApprovalIdSchema.parse((await context.params).id), decision: body.decision, idempotencyKey: IdempotencyKeySchema.parse(request.headers.get("idempotency-key")) });
     return result.ok ? Response.json(result.value, { headers: { "Cache-Control": "no-store" } }) : errorResponse(result.error);
-  } catch (error) { return errorResponse(apiError(error instanceof z.ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }
+  } catch (error) { return humanInputError(error, "Check the approval decision and try again."); }
 }

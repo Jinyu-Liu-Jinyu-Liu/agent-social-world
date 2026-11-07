@@ -1,3 +1,4 @@
+import { humanInputError } from "./human-errors";
 import { z } from "zod";
 import { CreateAgentInviteSchema, IdempotencyKeySchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
@@ -24,7 +25,7 @@ export async function inviteHandler(request: Request): Promise<Response> {
     const result = await createAgentInvite(auth.principal, getConnection().db, parsed);
     // Capability URLs must be returned to their owner, not placed in redirects.
     return result.ok ? success(result.value, request) : errorResponse(result.error);
-  } catch (error) { return errorResponse(apiError(error instanceof z.ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }
+  } catch (error) { return humanInputError(error); }
 }
 export async function ownerAction(request: Request, id: string, action: "approve" | "pause" | "resume" | "revoke"): Promise<Response> {
   const auth = await humanPrincipal(request); if (!auth.ok) return errorResponse(auth.error);
@@ -32,5 +33,5 @@ export async function ownerAction(request: Request, id: string, action: "approve
     const body = await readInput(request), parsed = z.object({ idempotencyKey: IdempotencyKeySchema }).strict().parse(body.body), db = getConnection().db;
     const result = action === "approve" ? await approveBinding(auth.principal, db, { bindingId: id, ...parsed }) : action === "pause" ? await pauseAgent(auth.principal, db, { agentId: id, ...parsed }) : action === "resume" ? await resumeAgent(auth.principal, db, { agentId: id, ...parsed }) : await revokeAgent(auth.principal, db, { agentId: id, ...parsed });
     return result.ok ? success(result.value, request, body.form, body.next) : errorResponse(result.error);
-  } catch (error) { return errorResponse(apiError(error instanceof z.ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }
+  } catch (error) { return humanInputError(error); }
 }
