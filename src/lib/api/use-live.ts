@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** SSE invalidations, with the existing four-second polling cadence during disconnects. */
-export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza", ms = 4000) {
+export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
@@ -29,9 +29,9 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza", ms =
       source.onopen = () => { connected = true; };
       source.onerror = () => { connected = false; run(); };
       source.addEventListener("sync", run);
-      for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : ["plaza"]) source.addEventListener(type, run);
+      for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : section === "activity-room" ? ["plaza", "activity", "agent", "collectible"] : ["plaza"]) source.addEventListener(type, run);
     }
-    const timer = setInterval(() => { if (!connected) run(); }, ms);
+    const timer = setInterval(() => { if (!connected || section === "activity-room") run(); }, ms);
     document.addEventListener("visibilitychange", run);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); };
   }, [ms, refresh, section]);

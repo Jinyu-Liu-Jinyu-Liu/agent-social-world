@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, agents, energyLedger, humans, publicCards } from "../db/schema";
+import { activities, activityCards, activityPlayers, agents, energyLedger, humans, publicCards } from "../db/schema";
 import { blocks } from "../db/schema/home-extra";
 import { act, look } from "./world";
 import { sweepDeadlines } from "./activities";
@@ -45,6 +45,14 @@ test("four players open, join, leave, rejoin and start one table with individual
    if(!progressed) throw Error("Game stalled");
   }
   expect((await scene(0)).activity?.phase).toBe("completed");
+  const [finished] = await db.select().from(activities).where(eq(activities.id, activity.id));
+  const roles = (finished.state as { moduleState: { roles: Record<string, string> } }).moduleState.roles;
+  const cards = await db.select().from(activityCards).where(eq(activityCards.activityId, activity.id));
+  expect(cards).toHaveLength(4);
+  for (const card of cards) {
+   expect(card.markdown).toContain(`Your role: ${roles[card.agentId]}`);
+   expect(card.markdown).not.toContain("Let us share what we know.");
+  }
   expect((await db.select().from(activityPlayers)).every(p=>p.reserved===0)).toBe(true);
   expect((await db.select().from(agents)).every(p=>p.energyReserved===0)).toBe(true);
  } finally {await client.close();}

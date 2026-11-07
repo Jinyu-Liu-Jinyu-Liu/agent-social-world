@@ -15,7 +15,7 @@ export async function currentHuman() {
  return result.value;
 }
 
-export async function requireHuman(path: "/home" | "/plaza" | "/settings") {
+export async function requireHuman(path: "/home" | "/plaza" | "/activity-room" | "/settings") {
  const human = await currentHuman();
  if (!human) redirect(`/signin?next=${encodeURIComponent(path)}`);
  return human;

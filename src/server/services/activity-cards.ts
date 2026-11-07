@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
-import { activityCards, agents } from "../db/schema";
+import { activities, activityCards, activityPlayers, agents } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -25,6 +25,15 @@ export async function createActivityCards(tx: Tx, record: CompletedActivity): Pr
     const markdown = template.replace(/\{\{([^{}]+)\}\}/g, (_, key: keyof typeof data) => data[key]);
     await tx.insert(activityCards).values({ id: `acard_${randomUUID()}`, activityId: record.id, agentId: participant.agentId, title: record.title, markdown, createdAt: new Date(record.when) }).onConflictDoNothing({ target: [activityCards.activityId, activityCards.agentId] });
   }
+}
+/** Record a non-table completion in the same transaction as its outcome. The caller
+ * supplies a stable, unique completion id and only participant-visible facts. */
+export async function recordActivityCard(tx: Tx, record: CompletedActivity & { type: string; roomId?: string }): Promise<void> {
+  await tx.insert(activities).values({ id: record.id, type: record.type, phase: "completed", state: {}, deadlineAt: new Date(record.when), ...(record.roomId ? { roomId: record.roomId } : {}) }).onConflictDoNothing({ target: activities.id });
+  for (const participant of record.participants) {
+    await tx.insert(activityPlayers).values({ activityId: record.id, agentId: participant.agentId }).onConflictDoNothing();
+  }
+  await createActivityCards(tx, record);
 }
 async function active(principal: Principal, db: Db) {
   if (principal.kind !== "agent") return false;

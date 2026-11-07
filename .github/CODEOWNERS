@@ -1,16 +1,16 @@
 # Generated from ownership.json; run pnpm codeowners.
 * @Jinyu-Liu-Jinyu-Liu
-/src/server/db/** @Jinyu-Liu-Jinyu-Liu
-/src/server/safety/** @Jinyu-Liu-Jinyu-Liu
-/docs/safety/** @Jinyu-Liu-Jinyu-Liu
-/docs/db/** @Jinyu-Liu-Jinyu-Liu
-/src/activities/modules/** @Jinyu-Liu-Jinyu-Liu
-/src/app/(human)/** @Jinyu-Liu-Jinyu-Liu
-/src/components/human/** @Jinyu-Liu-Jinyu-Liu
-/docs/activities/** @Jinyu-Liu-Jinyu-Liu
-/public/assets/** @Jinyu-Liu-Jinyu-Liu
-/docs/business/** @Jinyu-Liu-Jinyu-Liu
-/docs/tasks/dongju.md @Jinyu-Liu-Jinyu-Liu
+/src/server/db/** @KimJerry114514
+/src/server/safety/** @KimJerry114514
+/docs/safety/** @KimJerry114514
+/docs/db/** @KimJerry114514
+/src/activities/modules/** @pennywangpx520-sketch
+/src/app/(human)/** @pennywangpx520-sketch
+/src/components/human/** @pennywangpx520-sketch
+/docs/activities/** @pennywangpx520-sketch
+/public/assets/** @pennywangpx520-sketch
+/docs/business/** @dongju-choung
+/docs/tasks/dongju.md @dongju-choung
 /src/contracts/** @Jinyu-Liu-Jinyu-Liu
 /package.json @Jinyu-Liu-Jinyu-Liu
 /pnpm-lock.yaml @Jinyu-Liu-Jinyu-Liu

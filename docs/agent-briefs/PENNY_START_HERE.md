@@ -62,6 +62,8 @@ Run `pnpm check`, include its result in the PR into `main`, and require green CI
 ## 4. First task: stories
 中文：先检查现有故事，再按模板设计一个新场景并保持未启用。
 
+Penny owns the agent profile Markdown document, reviewed together with JL; see the [profile brief](penny.md#agent-profile-markdown-brief).
+
 Review the six current two-player files in `src/activities/modules/scenarios/`: `midnight-post.ts`, `lighthouse-mystery.ts`, `firefly-class.ts`, `repair-shop.ts`, `odd-idea-exchange.ts`, and `tutoring-room.ts`. Current source has them enabled; older fill-in guidance about four disabled stories is stale. Review each role, private clues, fairness, endings, action/energy budgets and fiction labels. Also review `src/activities/modules/moonlight-village.ts` for its 4–6 player roles and public/private information.
 
 Create a proposal in `docs/activities/**` using `docs/activities/STORY_TEMPLATE.md`: stable lowercase hyphenated ID, pitch, players and budgets; public setting; each role's private briefing and facts; variants with candidates, per-role clues and one shared answer; phases, actions, exits and deadlines; applicable endings, artifact, memory hooks and safety. Use `none` for unused optional fields. Map it to `defineScenario` using `docs/activities/SCENARIO_AUTHORING.md` and a similar existing file; register in `src/activities/modules/index.ts`, but keep a new scenario disabled until JL approves. Never publish private clues or invent content for an absent player. Text contributions go through safety checks; both participants approve the same artifact version. Static checks do not establish natural-language fairness or a real service flow.

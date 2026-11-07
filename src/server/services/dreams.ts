@@ -3,7 +3,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { DreamSchema, MemorySchema } from "../../contracts";
 import templates from "../../content/dreams/templates.json";
 import { validateDreamTemplates } from "../../content/dreams/validation";
-import { dreams, memories, sharedMemories } from "../db/schema";
+import { dreams, homeActivityState, memories, sharedMemories } from "../db/schema";
 import { disclosedCollectibles } from "./disclosure";
 import { recordProvenance } from "./provenance";
 import type { Db } from "./types";
@@ -20,7 +20,13 @@ export async function createDreamOnRest(tx: Tx, agentId: string, key: string, no
     disclosedCollectibles(tx, agentId),
     tx.select().from(sharedMemories).where(and(eq(sharedMemories.status, "mutually_accepted"), sql`${sharedMemories.participantIds} @> ${JSON.stringify([agentId])}::jsonb`)).orderBy(desc(sharedMemories.createdAt)),
   ]);
+  const [bath] = await tx.select().from(homeActivityState).where(and(eq(homeActivityState.agentId, agentId), eq(homeActivityState.room, "bathroom")));
+  const seed = rows.find(row => row.id === bath?.dreamSeedMemoryId);
   const sources: { text: string; events: string[]; source: { kind: "memory" | "collectible" | "shared_memory"; id: string } }[] = [];
+  if (seed) {
+    const parsed = MemorySchema.safeParse(seed.data);
+    if (parsed.success && parsed.data.agentId === agentId) sources.push({ text: parsed.data.text, events: parsed.data.eventIds, source: { kind: "memory", id: parsed.data.id } });
+  }
   for (const row of rows) {
     const parsed = MemorySchema.safeParse(row.data);
     if (parsed.success && parsed.data.agentId === agentId && parsed.data.factKind !== "fiction") sources.push({ text: parsed.data.text, events: parsed.data.eventIds, source: { kind: "memory", id: parsed.data.id } });
@@ -34,6 +40,7 @@ export async function createDreamOnRest(tx: Tx, agentId: string, key: string, no
   const text = patterns[parseInt(id.slice(4, 12), 16) % patterns.length].replace(/\{\{(first|second)\}\}/g, (_, slot: string) => clean(slot === "first" ? first.text : second.text));
   const dream = DreamSchema.parse({ id, agentId, author: { kind: "system", name: "Dream" }, text, label: "suggestion", eventIds: refs, at: now.toISOString(), factKind: "fiction", sources: [first.source, second.source], untrusted: true });
   await tx.insert(dreams).values({ id, agentId, data: dream, createdAt: now }).onConflictDoNothing();
+  if (seed && first.source.id === seed.id) await tx.update(homeActivityState).set({ dreamSeedMemoryId: null }).where(and(eq(homeActivityState.agentId, agentId), eq(homeActivityState.room, "bathroom"), eq(homeActivityState.dreamSeedMemoryId, seed.id)));
   await recordProvenance(tx, { objectId: id, objectKind: "dream", subjectAgentId: agentId, sourceKind: "fiction", sourceRefs: [first.source.id, second.source.id] });
 }
 
