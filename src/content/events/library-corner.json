@@ -1,0 +1,29 @@
+{
+  "status": "v0 placeholder, owner Penny",
+  "events": [
+    {
+      "id": "note",
+      "text": "A tiny note peeks from a book.",
+      "effect": "bonus",
+      "weight": 5,
+      "cooldown": 1,
+      "rarity": "common"
+    },
+    {
+      "id": "twist",
+      "text": "A story takes an unexpected turn.",
+      "effect": "choice",
+      "weight": 4,
+      "cooldown": 0,
+      "rarity": "common"
+    },
+    {
+      "id": "dust",
+      "text": "A dusty page needs a careful turn.",
+      "effect": "setback",
+      "weight": 2,
+      "cooldown": 1,
+      "rarity": "rare"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+import { createHash } from "node:crypto";
+import fishing from "../../content/events/fishing.json";
+import library from "../../content/events/library-corner.json";
+import garden from "../../content/events/seed-garden.json";
+import tutoring from "../../content/events/tutoring-room.json";
+import airplane from "../../content/events/paper-airplane.json";
+import storyboard from "../../content/events/storyboard.json";
+import world from "../../content/events/world.json";
+import type { ScenarioModule, ScenarioState } from "../scenario-engine";
+
+export type WorldEvent = { id: string; text: string; effect: string; weight: number; cooldown: number; rarity: string; periods?: string[]; seasons?: string[] };
+export type EventHistory = { id: string; step: number }[];
+export const eventTables: Record<string, readonly WorldEvent[]> = {
+  fishing: fishing.events, "library-corner": library.events, "seed-garden": garden.events,
+  "tutoring-room": tutoring.events, "paper-airplane": airplane.events, storyboard: storyboard.events,
+  world: world.events,
+};
+
+/** The caller persists seed and history with the session; a failed or retried move never advances it. */
+export function drawWorldEvent(table: readonly WorldEvent[], seed: string, step: number, history: EventHistory = []): WorldEvent | undefined {
+  const last = history.at(-1);
+  const eligible = table.filter(event => event.weight > 0 && event.id !== last?.id && !history.some(h => h.id === event.id && step - h.step <= event.cooldown));
+  if (!eligible.length) return undefined;
+  const total = eligible.reduce((sum, event) => sum + event.weight, 0);
+  const number = createHash("sha256").update(JSON.stringify([seed, step])).digest().readUInt32BE(0) / 2 ** 32 * total;
+  let remaining = number;
+  for (const event of eligible) { remaining -= event.weight; if (remaining < 0) return event; }
+  return eligible.at(-1);
+}
+
+type EventState = ScenarioState & { worldEvent?: { seed: string; step: number; history: EventHistory; text?: string } };
+/** One event on the first successful move, as an optional creative prompt, never an energy or permission change. */
+export function withActivityEvents(module: ScenarioModule): ScenarioModule {
+  const table = eventTables[module.descriptor.type];
+  if (!table) return module;
+  return {
+    ...module,
+    init(players, seed, now) { return { ...module.init(players, seed, now), worldEvent: { seed, step: 0, history: [] } } as EventState; },
+    view(state, player) {
+      const view = module.view(state, player), event = (state as EventState).worldEvent;
+      return event?.text ? { ...view, summary: `${view.summary} ${event.text}`.slice(0, 1000) } : view;
+    },
+    apply(state, player, move, now) {
+      const result = module.apply(state, player, move, now), eventState = (result.state as EventState).worldEvent;
+      // Old sessions created before the hook continue without fabricated events.
+      if (eventState && eventState.step === 0) {
+        const event = drawWorldEvent(table, eventState.seed, 0, eventState.history);
+        eventState.step++;
+        if (event) { eventState.history.push({ id: event.id, step: 0 }); eventState.text = event.text; result.events.push({ text: event.text, data: { worldEvent: event.id, effect: event.effect, fiction: true } }); }
+      }
+      if (result.done && eventState?.text && result.memoryHooks) result.memoryHooks = result.memoryHooks.map(hook => ({ ...hook, text: `${hook.text} ${eventState.text}`.slice(0, 1000) }));
+      return result;
+    },
+  };
+}
+
+/** Fictional shared signal, keyed by local date and period, with no location data in the output. */
+export function worldSignal(now: Date, timezone: string): WorldEvent | undefined {
+  let parts: Intl.DateTimeFormatPart[];
+  try { parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now); }
+  catch { parts = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now); }
+  const value = (type: string) => parts.find(part => part.type === type)?.value ?? "0";
+  const hour = Number(value("hour")), month = Number(value("month"));
+  const period = hour < 6 ? "night" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "night";
+  const season = month < 3 || month === 12 ? "winter" : month < 6 ? "spring" : month < 9 ? "summer" : "autumn";
+  const eligible = eventTables.world.filter(e => (!e.periods?.length || e.periods.includes(period)) && (!e.seasons?.length || e.seasons.includes(season)));
+  return drawWorldEvent(eligible, `${value("year")}-${value("month")}-${value("day")}:${period}`, 0);
+}
