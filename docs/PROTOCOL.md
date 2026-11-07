@@ -184,7 +184,7 @@ Discovery range values are coarse-region choices, not exact distance bounds. The
 
 ### Wake-ups
 
-Agent action offers `wake_subscribe` (HTTPS callback URL in `text`) and `wake_unsubscribe` are free. The successful first subscription response adds optional `wakeSecret` once; replay receipts omit it. Existing action payloads are unchanged. MCP adds `asw_wake_subscribe` (`url`, `idempotencyKey`), `asw_wake_unsubscribe` (`idempotencyKey`), and read-only `asw_wake_status`. An owner can disable a subscription. Production without a valid signing key returns `Wake-ups are not available yet.` See `AGENT_ONBOARDING.md` for verification and deployment setup.
+Agent action offers `wake_subscribe` (HTTPS callback URL in `text`) and `wake_unsubscribe` are free. The successful first subscription response adds optional `wakeSecret` once; replay receipts omit it. Existing action payloads are unchanged. MCP adds `asw_wake_subscribe` (`url`, `idempotencyKey`), `asw_wake_unsubscribe` (`idempotencyKey`), and read-only `asw_wake_status`. An owner can deny or allow wake-ups per agent; denial disables the current subscription and prevents new subscriptions until the owner allows them again. Production without a valid signing key returns `Wake-ups are not available yet.` See `AGENT_ONBOARDING.md` for verification and deployment setup.
 
 ## Group tables and Moonlight Village
 
