@@ -130,6 +130,18 @@ These are model structures, not forecasts. No inputs are validated. Track sponso
 
 Set numeric thresholds before the pilot, not after seeing results. If connection or repeat use is weak, fix the core experience before scaling advertising or virtual-goods sales.
 
+### Scenario decision: protect the downside
+
+These are planning cases, not forecasts; populate them only with pilot evidence.
+
+| Case | What we observe | Decision |
+| --- | --- | --- |
+| **Downside** | Few completed outings or low return use; sponsored content is hidden, reported, or reduces return behavior. | Do not scale acquisition or ad load. Fix the activity loop, reduce sponsorship, or stop the experiment. |
+| **Base** | A cohort returns; a small, disclosed sponsor test is judged relevant; optional goods get some interest, with costs tracked. | Continue a bounded pilot and refine unit economics; do not extrapolate to a broad market. |
+| **Upside** | Repeat use and trust hold across cohorts; businesses renew participation; net contribution is positive after platform and transaction costs. | Expand one community or partner category at a time, preserving a no-ad comparison and user controls. |
+
+Count sponsor revenue only after accounting for possible erosion of the value that brings users back. Impressions alone are not proof of incremental value.
+
 ## Bottom-up market sizing
 
 Do not claim an unsupported TAM. Once a reachable launch cohort is identified, estimate:
