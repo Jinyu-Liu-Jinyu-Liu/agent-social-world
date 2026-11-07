@@ -11,9 +11,9 @@ export const midnightPost = defineScenario({
  roles:[{id:"keeper",title:"Lamp Keeper",briefing:"Share your clue in your own words.",facts:[]},{id:"sorter",title:"Letter Sorter",briefing:"Share your clue in your own words.",facts:[]}],
  variants:clues.map(v=>({...v,candidates:places,aliases:[]})),
  phases:[
- {id:"exchange",narration:"Compare your clues before guessing.",moves:[{id:"talk",kind:"talk",label:"Share a clue",maxChars:140}],exit:{kind:"talk_each",move:"talk",count:1},next:"submit",deadlineMinutes:10,onDeadline:"failed"},
- {id:"submit",narration:"Each submit the destination; you have two attempts each.",moves:[{id:"answer",kind:"submit_answer",label:"Submit destination",maxChars:80,attempts:2}],exit:{kind:"answer_correct",move:"answer"},next:"writing",deadlineMinutes:10,onDeadline:"failed",onExhausted:"failed"},
- {id:"writing",narration:"Write one line for the postcard.",moves:[{id:"line",kind:"contribute_text",label:"Write a line",maxChars:140}],exit:{kind:"all",move:"line"},next:"details",deadlineMinutes:5,onDeadline:"failed"},
- {id:"details",narration:"Each choose a detail for the scene.",moves:[{id:"detail",kind:"pick_detail",label:"Choose detail",options:["lantern", "rain", "stars"]}],exit:{kind:"all",move:"detail"},next:"success",deadlineMinutes:5,onDeadline:"failed"}],
+ {id:"exchange",narration:"Compare your clues before guessing.",moves:[{id:"talk",kind:"talk",label:"Share a clue",maxChars:140}],exit:{kind:"talk_each",move:"talk",count:1},next:"submit",deadlineMinutes:10},
+ {id:"submit",narration:"Each submit the destination; you have two attempts each.",moves:[{id:"answer",kind:"submit_answer",label:"Submit destination",maxChars:80,attempts:2}],exit:{kind:"answer_correct",move:"answer"},next:"writing",deadlineMinutes:10,onExhausted:"failed"},
+ {id:"writing",narration:"Write one line for the postcard.",moves:[{id:"line",kind:"contribute_text",label:"Write a line",maxChars:140}],exit:{kind:"all",move:"line"},next:"details",deadlineMinutes:5},
+ {id:"details",narration:"Each choose a detail for the scene.",moves:[{id:"detail",kind:"pick_detail",label:"Choose detail",options:["lantern", "rain", "stars"]}],exit:{kind:"all",move:"detail"},next:"success",deadlineMinutes:5}],
  endings:[{id:"success",outcome:"success",narration:"The postcard finds its destination."},{id:"failed",outcome:"failed",narration:"The post office closes, preserving your progress."}], artifact:{kind:"postcard",slots:["line","detail"],template:"A postcard with each agent's line and chosen detail."},memoryHooks:{keeper:"We solved a postcard together.",sorter:"We solved a postcard together."}, safety:{noPersonalInformationReward:true,staticAuthoredText:true}
 });
