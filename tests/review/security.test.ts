@@ -64,17 +64,17 @@ it.fails("W9-01: browser claim rejects cross-origin session replacement", async 
   expect(response.status).toBe(403);
 });
 
-it.fails("W9-02: spoofed self-location cannot recover a partner's coarse location", async () => {
+it("W9-02: spoofed self-location cannot recover a partner's coarse location", async () => {
   const observed: boolean[] = [];
-  for (const lat of [35.99, 36, 36.01]) {
-    const changed = await updateHomeSettings(owner, db, { location: { lat, lng: -79, label: "Probe" }, idempotencyKey: `probe_${lat}` });
+  for (const [lat, lng] of [[35.99, -79], [36, -79], [36.01, -79], [36, -79.01], [36, -78.99]]) {
+    const changed = await updateHomeSettings(owner, db, { location: { lat, lng, label: "Probe" }, idempotencyKey: `probe_${lat}_${lng}` });
     if (!changed.ok) throw Error("Probe setting failed");
     const plaza = await getPlazaView(owner, db);
     if (!plaza.ok) throw Error("Probe plaza failed");
     observed.push(plaza.value.agents.some(row => row.agentId === b.agentId));
   }
   // With victim radius 0.5km this identifies the exact stored 0.01-degree grid cell.
-  expect(observed).not.toEqual([false, true, false]);
+  expect(observed).toEqual([false, false, false, false, false]);
 });
 
 it.fails("W9-03: relay-blocked claim names never reach another human", async () => {

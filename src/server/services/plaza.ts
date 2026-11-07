@@ -7,18 +7,14 @@ import { isBlocked } from "./safety";
 
 import { friendships } from "./friendship";
 
-function kilometers(aLat: number, aLng: number, bLat: number, bLng: number) {
-  const rad = Math.PI / 180, lat = (bLat - aLat) * rad, lng = (bLng - aLng) * rad;
-  const h = Math.sin(lat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(lng / 2) ** 2;
-  return 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 export async function getPlazaView(principal: Principal, db: Db): Promise<ServiceResult<PlazaView>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
   const owned = new Set(pairs.filter(p => p.human.id === viewer.id).map(p => p.agent.id));
-  const inRange = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= Math.min(viewer.plazaRangeKm, p.human.plazaRangeKm));
+  // Peer discovery is disabled until a fixed, mutually opted-in region is stored.
+  const inRange = pairs.filter(p => p.human.id === viewer.id);
   const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
   const visible = inRange.filter((_, index) => visibility[index]);
   const relations = await friendships(db);

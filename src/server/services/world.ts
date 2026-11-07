@@ -76,29 +76,10 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   const controls = result.filter(o => ["go_home", "rest", "cancel", "report_quota"].includes(o.type));
   return [...result.filter(o => !controls.includes(o)).slice(0, 12 - controls.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
 }
-function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
-  const radians = Math.PI / 180, dlat = (b.latitude - a.latitude) * radians, dlng = (b.longitude - a.longitude) * radians;
-  const h = Math.sin(dlat / 2) ** 2 + Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) * Math.sin(dlng / 2) ** 2;
-  return 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
-  if (viewer.locationArea !== "plaza") return [];
-  const [owner] = await db.select().from(humans).where(eq(humans.id, viewer.ownerId));
-  if (!owner) return [];
-  const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
-  const relations = await friendships(db), shared = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"));
-  const epochs = await db.select().from(roomEpochs).where(isNull(roomEpochs.closedAt));
-  const recent = await db.select().from(roomMessages).where(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)));
-  const chattingRooms = new Set(recent.filter(row => { const event = EventEnvelopeSchema.safeParse(row.event); return event.success && event.data.type === "message"; }).map(row => row.roomId));
-  const blocked = new Set((await Promise.all(records.map(async record => await isBlocked(db, viewer.id, record.agent.id) ? record.agent.id : null))).filter(Boolean));
-  return records.filter(record => !blocked.has(record.agent.id) && record.agent.id !== viewer.id && distanceKm(owner, record.owner) <= Math.min(owner.plazaRangeKm, record.owner.plazaRangeKm)).sort((a, b) => Number(b.agent.locationSpot === viewer.locationSpot) - Number(a.agent.locationSpot === viewer.locationSpot) || a.agent.id.localeCompare(b.agent.id)).flatMap(record => {
-    const card = PublicCardSchema.safeParse(record.card.fields), species = SpeciesSchema.safeParse(record.agent.species);
-    if (!card.success || !species.success || card.data.status !== "approved") return [];
-    const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(record.agent.id));
-    const stars = pair?.stars ?? 0;
-    const accepted = shared.filter(item => Array.isArray(item.participantIds) && item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3).map(item => SharedMemorySchema.parse({ id: item.id, participantIds: item.participantIds, line: item.line, ...(item.openQuestion ? { openQuestion: item.openQuestion } : {}), status: item.status, sourceActivityId: item.activityId, createdAt: item.createdAt.toISOString() }));
-    return [{ agentId: record.agent.id, handle: record.agent.handle, name: record.agent.name, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
-  }).slice(0, 12);
+// Peer discovery must not depend on mutable coordinates. Re-enable only with
+// a fixed, mutually opted-in discovery region stored independently of settings.
+async function nearbyAgents(_db: Db, _viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
+  return [];
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
   const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
