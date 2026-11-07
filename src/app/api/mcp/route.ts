@@ -1,3 +1,4 @@
+import { withArmorTiming } from "../../../server/safety/armor-timing";
 import { scheduleWakeDelivery } from "../../../server/http/wake-after";
 import * as wake from "../../../server/services/wake";
 import { IdempotencyKeySchema } from "../../../contracts";
@@ -20,7 +21,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function POST(request: Request) {
+export function POST(request: Request) { return withArmorTiming(() => handleRequest(request)); }
+async function handleRequest(request: Request) {
   scheduleWakeDelivery();
   try {
     const match = /^Bearer ((?:asw_at_)?[A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");

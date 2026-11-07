@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { timedArmorStage } from "./armor-timing";
 import { detectOutgoing, POLICY_VERSION, type Detection } from "./detector";
 
 /** Internal errors: JL must map these into the shared API contract before rollout. */
@@ -110,7 +111,7 @@ export function createModelArmor(options: { env?: Env; getAccessToken: AccessTok
         if (controller.signal.aborted) return failure("model_armor_timeout", true);
         let response: Response;
         try {
-          response = await fetcher(config.endpoint, { method: "POST", redirect: "error", signal: controller.signal, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ userPromptData: { text } }) });
+          response = await timedArmorStage("armor_sanitize", () => fetcher(config.endpoint, { method: "POST", redirect: "error", signal: controller.signal, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ userPromptData: { text } }) }));
         } catch { return failure("model_armor_unavailable", true); }
         if (!response.ok) {
           if (response.status === 401 || response.status === 403) return failure("model_armor_authentication", false);

@@ -36,3 +36,43 @@ it("rejects malformed or expired impersonated credentials and redacts SDK failur
   const provider = createVercelTokenProvider({ env, getVercelOidcToken: () => { throw Error("PRIVATE_CANARY"); } });
   await expect(provider(new AbortController().signal)).rejects.toThrow("model_armor_authentication");
 });
+
+it("reuses a warm token and refreshes shortly before expiry", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url => String(url).includes("sts.googleapis")
+      ? Response.json({ access_token: "federated", token_type: "Bearer" })
+      : Response.json({ accessToken: "google", expireTime: new Date(Date.now() + 60000).toISOString() }));
+    const provider = createVercelTokenProvider({ env, fetch: fetcher, getVercelOidcToken: () => "oidc" });
+    const signal = new AbortController().signal;
+    await provider(signal); await provider(signal);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(30001);
+    await provider(signal);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  } finally { vi.useRealTimers(); }
+});
+
+it("shares concurrent refreshes and isolates caller cancellation", async () => {
+  let release!: (token: string) => void;
+  const oidc = new Promise<string>(resolve => { release = resolve; });
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ access_token: "federated", token_type: "Bearer" })).mockResolvedValueOnce(Response.json({ accessToken: "google", expireTime: "2099-01-01T00:00:00Z" }));
+  const provider = createVercelTokenProvider({ env, fetch: fetcher, getVercelOidcToken: () => oidc });
+  const first = new AbortController();
+  const cancelled = provider(first.signal);
+  const second = provider(new AbortController().signal);
+  first.abort(); release("oidc");
+  await expect(cancelled).rejects.toBeDefined();
+  await expect(second).resolves.toBe("google");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("does not cache failed refreshes", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response("failure", { status: 503 })).mockResolvedValueOnce(Response.json({ access_token: "federated", token_type: "Bearer" })).mockResolvedValueOnce(Response.json({ accessToken: "google", expireTime: "2099-01-01T00:00:00Z" }));
+  const provider = createVercelTokenProvider({ env, fetch: fetcher, getVercelOidcToken: () => "oidc" });
+  const signal = new AbortController().signal;
+  await expect(provider(signal)).rejects.toMatchObject({ code: "model_armor_unavailable", retryable: true });
+  await expect(provider(signal)).resolves.toBe("google");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
