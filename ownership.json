@@ -13,7 +13,8 @@
       "paths": [
         "src/server/db/**",
         "src/server/safety/**",
-        "docs/safety/**"
+        "docs/safety/**",
+        "docs/db/**"
       ]
     },
     "penny": {
