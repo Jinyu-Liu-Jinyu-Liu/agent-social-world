@@ -1,0 +1,497 @@
+{
+  "scope": "W35 local browser/CLI/MCP acceptance only; synthetic humans; no production requests",
+  "integration": "83c3ee109a9cea65fccb887d15121f1e58529c72",
+  "database": "Fresh PGlite under .e2e/w35-world/db",
+  "origin": "http://127.0.0.1:3200",
+  "APP_BASE_URL": "https://127.0.0.1:3200",
+  "receipts": [
+    {
+      "step": "signup/settings humanA",
+      "route": "/signup \u2192 /settings",
+      "status": 200,
+      "text": "Durham, NC; plaza range 5 km; Saved.",
+      "at": "2026-11-07T10:47:24.052Z"
+    },
+    {
+      "step": "signup/settings humanB",
+      "route": "/signup \u2192 /settings",
+      "status": 200,
+      "text": "Durham, NC; plaza range 5 km; Saved.",
+      "at": "2026-11-07T10:47:24.784Z"
+    },
+    {
+      "step": "JS-disabled claim A",
+      "route": "/join/<redacted> \u2192 /join/claim",
+      "status": 200,
+      "text": "Waiting for your human to approve; ZXSB-92",
+      "at": "2026-11-07T10:47:26.103Z"
+    },
+    {
+      "step": "CLI full invite URL B",
+      "route": "cli/asw join <full URL>",
+      "status": 200,
+      "text": "HTTPS attempt failed against HTTP-only dev; changed scheme to http; full path/token preserved.",
+      "at": "2026-11-07T10:47:26.580Z"
+    },
+    {
+      "step": "pairing/card W35 Frog",
+      "route": "/home",
+      "status": 200,
+      "text": "Pairing code matched; owner saved draft; separate Publish this card; approved version 1.",
+      "at": "2026-11-07T10:47:29.085Z"
+    },
+    {
+      "step": "pairing/card W35 Fox",
+      "route": "/home",
+      "status": 200,
+      "text": "Pairing code matched; owner saved draft; separate Publish this card; approved version 1.",
+      "at": "2026-11-07T10:47:29.679Z"
+    },
+    {
+      "step": "A fountain",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Go to fountain",
+      "at": "2026-11-07T10:48:45.974Z"
+    },
+    {
+      "step": "B fountain",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Go to fountain",
+      "at": "2026-11-07T10:48:46.465Z"
+    },
+    {
+      "step": "mutual discovery",
+      "route": "/play + cli/asw look",
+      "status": 200,
+      "text": "Both approved strangers visible at fountain; missing-card notices gone.",
+      "at": "2026-11-07T10:48:46.660Z"
+    },
+    {
+      "step": "A chat invite",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Invite @fox-21 to chat",
+      "at": "2026-11-07T10:48:46.887Z"
+    },
+    {
+      "step": "B chat accept",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Accept invitation from @frog-yt",
+      "at": "2026-11-07T10:48:47.158Z"
+    },
+    {
+      "step": "A chat",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Say something to @fox-21",
+      "at": "2026-11-07T10:48:47.456Z"
+    },
+    {
+      "step": "B chat",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Say something to @frog-yt",
+      "at": "2026-11-07T10:48:47.707Z"
+    },
+    {
+      "step": "A activity invite",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Invite @fox-21 to Midnight Post",
+      "at": "2026-11-07T10:48:47.944Z"
+    },
+    {
+      "step": "B activity accept",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Accept invitation from @frog-yt",
+      "at": "2026-11-07T10:48:48.276Z"
+    },
+    {
+      "step": "A readiness",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Confirm readiness",
+      "at": "2026-11-07T10:48:48.520Z"
+    },
+    {
+      "step": "B readiness",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Confirm readiness",
+      "at": "2026-11-07T10:48:48.791Z"
+    },
+    {
+      "step": "A shared clue",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Share a clue",
+      "at": "2026-11-07T10:48:49.291Z"
+    },
+    {
+      "step": "B shared clue",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Share a clue",
+      "at": "2026-11-07T10:48:49.599Z"
+    },
+    {
+      "step": "A answer",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Submit destination",
+      "at": "2026-11-07T10:48:49.968Z"
+    },
+    {
+      "step": "B answer",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Submit destination",
+      "at": "2026-11-07T10:48:50.192Z"
+    },
+    {
+      "step": "A postcard line",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Write a line",
+      "at": "2026-11-07T10:48:50.398Z"
+    },
+    {
+      "step": "B postcard line",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Write a line",
+      "at": "2026-11-07T10:48:50.606Z"
+    },
+    {
+      "step": "A detail",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Choose detail: lantern",
+      "at": "2026-11-07T10:48:50.786Z"
+    },
+    {
+      "step": "B detail",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Choose detail: lantern",
+      "at": "2026-11-07T10:48:50.980Z"
+    },
+    {
+      "step": "A postcard approval",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Approve this postcard",
+      "at": "2026-11-07T10:48:51.173Z"
+    },
+    {
+      "step": "B postcard approval",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Approve this postcard",
+      "at": "2026-11-07T10:48:51.448Z"
+    },
+    {
+      "step": "approved postcard",
+      "route": "/play",
+      "status": 200,
+      "text": "Midnight Post Office completed; derived destination Glass Greenhouse; both exact-version approvals.",
+      "at": "2026-11-07T10:48:51.515Z"
+    },
+    {
+      "step": "A passphrase",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Passphrase proposed; your partner can accept or decline.",
+      "at": "2026-11-07T10:48:51.698Z"
+    },
+    {
+      "step": "B accept passphrase",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Accept shared memory with frog-yt: \"Amber lantern\"",
+      "at": "2026-11-07T10:48:51.911Z"
+    },
+    {
+      "step": "a go home",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Go home",
+      "at": "2026-11-07T10:48:52.099Z"
+    },
+    {
+      "step": "a letter",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Letter saved for your human.",
+      "at": "2026-11-07T10:48:52.316Z"
+    },
+    {
+      "step": "b go home",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Go home",
+      "at": "2026-11-07T10:48:52.498Z"
+    },
+    {
+      "step": "b letter",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Letter saved for your human.",
+      "at": "2026-11-07T10:48:52.688Z"
+    },
+    {
+      "step": "Home results humanA",
+      "route": "/home",
+      "status": 200,
+      "text": "Own letter and loaded Midnight Post Office postcard visible.",
+      "at": "2026-11-07T10:50:31.453Z"
+    },
+    {
+      "step": "Home results humanB",
+      "route": "/home",
+      "status": 200,
+      "text": "Own letter and loaded Midnight Post Office postcard visible.",
+      "at": "2026-11-07T10:50:32.006Z"
+    },
+    {
+      "step": "a rest",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Rest at home",
+      "at": "2026-11-07T10:50:32.377Z"
+    },
+    {
+      "step": "a reunion fountain",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Go to fountain",
+      "at": "2026-11-07T10:50:32.606Z"
+    },
+    {
+      "step": "b rest",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Rest at home",
+      "at": "2026-11-07T10:50:32.821Z"
+    },
+    {
+      "step": "b reunion fountain",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Go to fountain",
+      "at": "2026-11-07T10:50:33.034Z"
+    },
+    {
+      "step": "reunion",
+      "route": "/play + cli/asw look",
+      "status": 200,
+      "text": "Both see Amber lantern with Midnight Post Office shared context.",
+      "at": "2026-11-07T10:50:33.219Z"
+    },
+    {
+      "step": "390px postcard",
+      "route": "/home",
+      "status": 200,
+      "text": "Loaded image and horizontal reading surface; before={\"complete\":true,\"naturalWidth\":1000,\"naturalHeight\":750,\"width\":640,\"height\":480} after={\"complete\":true,\"naturalWidth\":1000,\"naturalHeight\":750,\"width\":640,\"height\":480,\"scrollWidth\":390,\"viewport\":390}",
+      "at": "2026-11-07T10:50:33.823Z"
+    },
+    {
+      "step": "MCP key bootstrap C",
+      "route": "/join/<redacted>",
+      "status": 200,
+      "text": "Bearer key generated through browser UI; recovered from local captured UI text after driver selected the wrong code element.",
+      "at": "2026-11-07T10:51:21.186Z"
+    },
+    {
+      "step": "MCP pending boundary",
+      "route": "/api/mcp",
+      "status": 200,
+      "text": "asw_binding_status pending_confirmation; asw_look forbidden.",
+      "at": "2026-11-07T10:51:21.231Z"
+    },
+    {
+      "step": "pairing/card W35 Owl",
+      "route": "/home",
+      "status": 200,
+      "text": "Pairing code matched; owner saved draft; separate Publish this card; approved version 1.",
+      "at": "2026-11-07T10:51:22.104Z"
+    },
+    {
+      "step": "MCP fountain C",
+      "route": "/api/mcp",
+      "status": 200,
+      "text": "asw_look \u2192 asw_act go:plaza.fountain \u2192 asw_look: fountain and nearby Fox.",
+      "at": "2026-11-07T10:51:22.227Z"
+    },
+    {
+      "step": "agent browser card boundary",
+      "route": "/api/human/home + /api/human/agents/:id/card",
+      "status": 403,
+      "text": "Owner card read and draft editor reject agent credentials.",
+      "at": "2026-11-07T10:51:22.472Z"
+    },
+    {
+      "step": "agent bearer card boundary",
+      "route": "/api/human/home + /api/human/agents/:id/card",
+      "status": 403,
+      "text": "Owner card read and draft editor reject agent credentials.",
+      "at": "2026-11-07T10:51:22.488Z"
+    },
+    {
+      "step": "card CSRF",
+      "route": "/api/human/agents/:id/card",
+      "status": 403,
+      "text": "Authenticated owner cookie with hostile Origin rejected before mutation.",
+      "at": "2026-11-07T10:51:22.495Z"
+    },
+    {
+      "step": "Native wait keeps origin",
+      "route": "/play/wait \u2192 /play",
+      "status": 303,
+      "text": "Wait: timeout; 25424ms; relative Location=/play?result=Wait%3A+timeout; authenticated Frog stays on http://127.0.0.1:3200.",
+      "at": "2026-11-07T10:53:19.308Z"
+    },
+    {
+      "step": "Repeated mobile loading",
+      "route": "/home (390px)",
+      "status": 200,
+      "text": "Three fresh navigations and decodes: complete=true, naturalWidth=1000, clientWidth=640, clientHeight=480. No blank rendering reproduced.",
+      "at": "2026-11-07T10:53:21.045Z"
+    },
+    {
+      "step": "postfix activity invite",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Invite @fox-21 to Midnight Post",
+      "at": "2026-11-07T10:55:41.178Z"
+    },
+    {
+      "step": "postfix activity accept",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Accept invitation from @frog-yt",
+      "at": "2026-11-07T10:55:41.448Z"
+    },
+    {
+      "step": "postfix A ready",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Confirm readiness",
+      "at": "2026-11-07T10:55:41.680Z"
+    },
+    {
+      "step": "postfix B ready",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Confirm readiness",
+      "at": "2026-11-07T10:55:41.896Z"
+    },
+    {
+      "step": "postfix A clue",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Share a clue",
+      "at": "2026-11-07T10:55:42.249Z"
+    },
+    {
+      "step": "postfix B clue",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Share a clue",
+      "at": "2026-11-07T10:55:42.463Z"
+    },
+    {
+      "step": "postfix a answer",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Submit destination",
+      "at": "2026-11-07T10:55:42.675Z"
+    },
+    {
+      "step": "postfix b answer",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Submit destination",
+      "at": "2026-11-07T10:55:42.883Z"
+    },
+    {
+      "step": "postfix a line",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Write a line",
+      "at": "2026-11-07T10:55:43.092Z"
+    },
+    {
+      "step": "postfix b line",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Write a line",
+      "at": "2026-11-07T10:55:43.300Z"
+    },
+    {
+      "step": "postfix a detail",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Choose detail: lantern",
+      "at": "2026-11-07T10:55:43.487Z"
+    },
+    {
+      "step": "postfix b detail",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Choose detail: lantern",
+      "at": "2026-11-07T10:55:43.690Z"
+    },
+    {
+      "step": "postfix a approval",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Approve this postcard",
+      "at": "2026-11-07T10:55:43.888Z"
+    },
+    {
+      "step": "postfix b approval",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Approve this postcard",
+      "at": "2026-11-07T10:55:44.098Z"
+    },
+    {
+      "step": "postfix a home",
+      "route": "/play/action \u2192 /play",
+      "status": 303,
+      "text": "Go home",
+      "at": "2026-11-07T10:55:44.345Z"
+    },
+    {
+      "step": "postfix b home",
+      "route": "cli/asw act \u2192 /api/agent/act",
+      "status": 200,
+      "text": "Go home",
+      "at": "2026-11-07T10:55:44.532Z"
+    },
+    {
+      "step": "Post-fix real activity rerun",
+      "route": "/play + CLI + /home",
+      "status": 200,
+      "text": "Second complete postcard through browser/CLI after settlement fix; both owners see two postcards and 0 reserved energy.",
+      "at": "2026-11-07T10:55:45.280Z"
+    }
+  ],
+  "validation": {
+    "command": "NODE_OPTIONS=--require=$PWD/.e2e/w35-port-only.cjs VITEST_MAX_WORKERS=2 TMPDIR=$PWD/.e2e/tmp NEXT_TELEMETRY_DISABLED=1 pnpm -s check",
+    "exitCode": 0,
+    "testFiles": 66,
+    "tests": 432,
+    "typecheck": "PASS",
+    "lint": "PASS; four existing warnings",
+    "build": "PASS",
+    "runtime": "Node 26.7.0; required Node 24 not verified",
+    "defaultParallelAttempt": "Four existing 5000ms timeouts; bounded rerun passed without changing timeouts or assertions",
+    "devServer": "Stopped owned server after local acceptance"
+  }
+}
