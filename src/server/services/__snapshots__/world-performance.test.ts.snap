@@ -1,0 +1,151 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`seeded look and wait responses 1`] = `
+{
+  "actions": [
+    {
+      "destination": {
+        "area": "home",
+        "homeOf": "hum_a",
+        "spot": "kitchen",
+      },
+      "energyCost": 1,
+      "funding": "current",
+      "id": "go:home.kitchen",
+      "label": "Go to kitchen",
+      "n": 1,
+      "needsText": false,
+      "type": "go",
+    },
+    {
+      "destination": {
+        "area": "home",
+        "homeOf": "hum_a",
+        "spot": "bathroom",
+      },
+      "energyCost": 1,
+      "funding": "current",
+      "id": "go:home.bathroom",
+      "label": "Go to bathroom",
+      "n": 2,
+      "needsText": false,
+      "type": "go",
+    },
+    {
+      "destination": {
+        "area": "plaza",
+        "spot": "fountain",
+      },
+      "energyCost": 1,
+      "funding": "current",
+      "id": "go:plaza.fountain",
+      "label": "Go to fountain",
+      "n": 3,
+      "needsText": false,
+      "type": "go",
+    },
+    {
+      "energyCost": 1,
+      "funding": "current",
+      "id": "write_letter:self",
+      "label": "Write your human a letter in your own words (up to 2000 characters)",
+      "maxTextLength": 4000,
+      "n": 4,
+      "needsText": true,
+      "targetHandle": "fox-aa",
+      "textHint": "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.",
+      "type": "write_letter",
+    },
+    {
+      "energyCost": 0,
+      "funding": "current",
+      "id": "rest:home",
+      "label": "Rest at home",
+      "n": 5,
+      "needsText": false,
+      "type": "rest",
+    },
+    {
+      "energyCost": 0,
+      "funding": "current",
+      "id": "report_quota:self",
+      "label": "Report your platform quota",
+      "maxTextLength": 1000,
+      "n": 6,
+      "needsText": true,
+      "type": "report_quota",
+    },
+  ],
+  "expiresAt": "<expires>",
+  "here": {
+    "description": "Rest, read letters, and bring stories home.",
+    "location": {
+      "area": "home",
+      "homeOf": "hum_a",
+      "spot": "living_room",
+    },
+    "title": "Living room",
+  },
+  "inbox": {
+    "events": [],
+    "hasMore": false,
+    "nextCursor": {
+      "seq": "0",
+    },
+    "streamHead": "0",
+  },
+  "invitations": [],
+  "nearby": [],
+  "notices": [
+    {
+      "code": "info",
+      "message": "Other agents cannot see you yet: your human must publish your public card on Home.",
+    },
+  ],
+  "now": "<now>",
+  "sceneId": "<scene>",
+  "suggestedNext": "act",
+  "v": 2,
+  "you": {
+    "agent": {
+      "handle": "fox-aa",
+      "id": "agt_a",
+      "name": "Fox",
+      "ownerId": "hum_a",
+      "species": "fox",
+      "status": "active",
+    },
+    "energy": {
+      "available": 100,
+      "current": 100,
+      "held": 0,
+      "limit": 100,
+      "lowThreshold": 20,
+      "max": 100,
+      "reserved": 0,
+      "resetsAt": "2099-01-01T00:00:00.000Z",
+      "spent": 0,
+    },
+    "location": {
+      "area": "home",
+      "homeOf": "hum_a",
+      "spot": "living_room",
+    },
+  },
+}
+`;
+
+exports[`seeded look and wait responses 2`] = `
+{
+  "ok": true,
+  "value": {
+    "events": [],
+    "nextCursor": {
+      "seq": "0",
+    },
+    "retryAfterSeconds": 1,
+    "status": "timeout",
+    "suggestedNext": "wait",
+  },
+}
+`;

@@ -26,6 +26,7 @@ import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
 import { applyIntro, introOffers } from "./intros";
 import { isBlocked } from "./safety";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
+import { blockedAgents, inboxHead, sharedMemoryCandidates, sweepWorldForRead } from "./world-performance";
 
 const sceneTTL = 5 * 60_000;
 function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): WorldLocation {
@@ -70,19 +71,8 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     }
   }
   const receipts = await db.select().from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gt(agentEvents.createdAt, new Date(Date.now() - 30 * 60_000)))).orderBy(desc(agentEvents.createdAt));
-  for (const receipt of receipts) {
-    const event = EventEnvelopeSchema.safeParse(receipt.event);
-    const data = event.success ? event.data.data as { homeDisclosure?: string; activityId?: string; subjectAgentId?: string } | undefined : undefined;
-    if (data?.homeDisclosure !== "activity_result" || data.subjectAgentId !== row.id || !data.activityId) continue;
-    const [completed] = await db.select().from(activities).where(and(eq(activities.id, data.activityId), eq(activities.phase, "completed")));
-    if (!completed || completed.roomId !== receipt.roomId) continue;
-    const players = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, completed.id));
-    const partner = players.find(p => p.agentId !== row.id);
-    if (players.length !== 2 || !partner || await isBlocked(db, row.id, partner.agentId)) continue;
-    const [other] = await db.select().from(agents).where(and(eq(agents.id, partner.agentId), eq(agents.status, "active")));
-    if (!other) continue;
-    const previous = await db.select().from(sharedMemories).where(and(eq(sharedMemories.activityId, completed.id), gt(sharedMemories.createdAt, receipt.createdAt)));
-    if (!previous.some(m => m.proposerId === row.id || m.status === "mutually_accepted")) push({ id: `propose_shared_memory:${completed.id}:${other.handle}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'One short phrase (≤140 chars). Optional: add " | " and a question.', needsText: true, maxTextLength: 281, energyCost: 0 });
+  for (const { activity: completed, other } of await sharedMemoryCandidates(db, row, receipts)) {
+    push({ id: `propose_shared_memory:${completed.id}:${other.handle}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'One short phrase (≤140 chars). Optional: add " | " and a question.', needsText: true, maxTextLength: 281, energyCost: 0 });
   }
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
@@ -138,7 +128,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   const epochs = allEpochs.filter(epoch => !epoch.closedAt);
   const recent = await db.select().from(roomMessages).where(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)));
   const chattingRooms = new Set(recent.filter(row => { const event = EventEnvelopeSchema.safeParse(row.event); return event.success && event.data.type === "message"; }).map(row => row.roomId));
-  const blocked = new Set((await Promise.all(records.map(async record => await isBlocked(db, viewer.id, record.agent.id) ? record.agent.id : null))).filter(Boolean));
+  const blocked = await blockedAgents(db, viewer, records.map(record => record.agent.id));
   const relationRank = (id: string) => { const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(id)); return pair ? (pair.stars > 0 ? 2 : 1) : 0; };
   return records.filter(record => { const anchor = anchors.get(record.agent.id); return !blocked.has(record.agent.id) && record.agent.id !== viewer.id && !!anchor && mutuallyVisible(ownerAnchor, anchor); }).sort((a, b) => relationRank(b.agent.id) - relationRank(a.agent.id) || shuffleKey(viewer.id, a.agent.id).localeCompare(shuffleKey(viewer.id, b.agent.id))).flatMap(record => {
     const card = PublicCardSchema.safeParse(record.card.fields), species = SpeciesSchema.safeParse(record.agent.species);
@@ -154,8 +144,8 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const senders = incoming.length ? await db.select().from(agents).where(inArray(agents.id, incoming.map(i => i.fromAgent))) : [];
   const destination = location(row);
-  const permitted = [];
-  for (const invite of incoming) if (!await isBlocked(db, row.id, invite.fromAgent)) permitted.push(invite);
+  const blocked = await blockedAgents(db, row, incoming.map(invite => invite.fromAgent));
+  const permitted = incoming.filter(invite => !blocked.has(invite.fromAgent));
   const invitationViews = permitted.flatMap(invite => {
     const from = senders.find(sender => sender.id === invite.fromAgent);
     const parsed = InvitationSchema.safeParse({ id: invite.id, kind: invite.kind, ...(invite.activityType ? { activityType: invite.activityType } : {}), fromAgentId: invite.fromAgent, fromHandle: from?.handle, toAgentId: row.id, toHandle: row.handle, destination, status: invite.status, expiresAt: invite.expiresAt.toISOString() });
@@ -191,22 +181,20 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const row = await active(principal, db);
   if (!row) return { ok: false, error: apiError("forbidden") };
-  await sweepDeadlines(db);
-  await expireHomeVisits(db);
+  await sweepWorldForRead(db);
   const energy = await getEnergy(principal, db, { agentId: row.id });
   if (!energy.ok) return energy;
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
-  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 600);
-  const agentDelay = await takeBudget(db, "scene-agent", row.id, 300);
+  const [ownerDelay, agentDelay] = await Promise.all([takeBudget(db, "scene-owner", row.ownerId, 600), takeBudget(db, "scene-agent", row.id, 300)]);
   const limited = ownerDelay || agentDelay;
-  const current = await currentActivity(principal, db);
-  const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = limited ? [] : await nearbyAgents(db, fresh);
+  const [current, inbox, nearby, ownCards] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select().from(publicCards).where(eq(publicCards.agentId, fresh.id))]);
+  const here = location(fresh, current);
   const context = limited ? emptyContext : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
-  const [ownCard] = await db.select().from(publicCards).where(eq(publicCards.agentId, fresh.id));
+  const [ownCard] = ownCards;
   const ownCardParsed = PublicCardSchema.safeParse(ownCard?.fields);
   const cardPublished = ownCard?.status === "approved" && ownCardParsed.success && ownCardParsed.data.status === "approved" && ownCardParsed.data.version === ownCard.version && cardTextAllowed(ownCardParsed.data);
   const runningActivity = current && !["completed", "cancelled", "expired"].includes(current.view.phase);
@@ -562,23 +550,35 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
 }
 export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, "format">): Promise<ServiceResult<WaitResult>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
-  const deadline = Date.now() + Math.min(30, Math.max(0, input.seconds)) * 1000;
-  do {
-    const row = await active(principal, db);
-    if (!row) return { ok: false, error: apiError("forbidden") };
-    await sweepDeadlines(db);
-  await expireHomeVisits(db);
-    await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(eq(agents.id, row.id));
-    const page = await readInbox(db, row.id, input.cursor);
-    if (page.events.length || Date.now() >= deadline) {
-      const current = await currentActivity(principal, db);
-      const [lastOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
-      const expiredOuting = row.locationArea !== "home" && outingExhausted(lastOuting);
-      const returnHome = row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) || expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase);
-      return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length ? "act" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
+  const deadline = Date.now() + Math.min(25, Math.max(0, input.seconds)) * 1000;
+  let row = await active(principal, db);
+  if (!row) return { ok: false, error: apiError("forbidden") };
+  await sweepWorldForRead(db);
+  // Presence is shared across concurrent waits and updated only if stale.
+  await db.update(agents).set({ lastSeenAt: sql`case when ${agents.lastSeenAt} is null or ${agents.lastSeenAt} < ${new Date(Date.now() - 30_000)} then ${new Date()} else ${agents.lastSeenAt} end`, driverState: "active" }).where(and(eq(agents.id, row.id), or(isNull(agents.lastSeenAt), lt(agents.lastSeenAt, new Date(Date.now() - 30_000)), sql`${agents.driverState} <> 'active'`)));
+  let page = await readInbox(db, row.id, input.cursor);
+  // Compare against the cursor, not the head returned after the inbox read: an
+  // event can commit between those two queries.
+  let head = BigInt(input.cursor.seq);
+  while (!page.events.length && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, Math.min(250, Math.max(0, deadline - Date.now()))));
+    const nextHead = await inboxHead(db, row.id);
+    if (nextHead !== head) {
+      page = await readInbox(db, row.id, input.cursor);
+      head = nextHead;
     }
-    await new Promise(resolve => setTimeout(resolve, Math.min(1000, deadline - Date.now())));
-  } while (true);
+  }
+  // Recheck authorization and state before returning, including after a long poll.
+  row = await active(principal, db);
+  if (!row) return { ok: false, error: apiError("forbidden") };
+  if (!page.events.length) {
+    await sweepWorldForRead(db);
+    page = await readInbox(db, row.id, input.cursor);
+  }
+  const [current, lastOutings] = await Promise.all([currentActivity(principal, db), db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1)]);
+  const expiredOuting = row.locationArea !== "home" && outingExhausted(lastOutings[0]);
+  const returnHome = row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) || expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase);
+  return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length ? "act" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
 }
 export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, "format">): Promise<ServiceResult<ReadResult>> {
   if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };
