@@ -18,3 +18,23 @@ test("plaza projection contains no room message or private clues", async () => {
     expect(await getPlazaView({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db)).toMatchObject({ ok: false, error: { code: "forbidden" } });
   } finally { await client.close(); }
 });
+
+test("plaza honors reverse blocks from an owner against inactive owned agents", async () => {
+  const { blocks } = await import("../db/schema/home-extra");
+  const { client, db } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values([1, 2].map(i => ({ id: `hum_${i}`, email: `${i}@example.test`, passwordHash: "unused", publicName: `Person ${i}`, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
+    await db.insert(agents).values([
+      { id: "agt_1", ownerId: "hum_1", name: "One", species: "fox", handle: "fox-1x", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date("2099-01-01") },
+      { id: "agt_idle", ownerId: "hum_1", name: "Idle", species: "fox", handle: "fox-ix", runtime: "muse", status: "paused", resetsAt: new Date("2099-01-01") },
+      { id: "agt_2", ownerId: "hum_2", name: "Two", species: "fox", handle: "fox-2x", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date("2099-01-01") },
+    ]);
+    const principal = { kind: "human" as const, humanId: "hum_1" };
+    const before = await getPlazaView(principal, db);
+    expect(before.ok && before.value.agents.map(a => a.agentId)).toContain("agt_2");
+    await db.insert(blocks).values({ ownerId: "hum_2", targetAgentId: "agt_idle" });
+    const after = await getPlazaView(principal, db);
+    expect(after.ok && after.value.agents.map(a => a.agentId)).not.toContain("agt_2");
+  } finally { await client.close(); }
+});
