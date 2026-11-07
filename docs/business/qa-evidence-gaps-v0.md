@@ -70,7 +70,7 @@
 **A:** Generative Engine Optimization is an emerging approach to making useful, accurate business information easier for AI systems to find and understand. We want agents to have structured information rather than spam or irrelevant content. GEO cannot guarantee that an AI system will mention, recommend, or promote a business; the platform still needs relevance, disclosure, and user trust.
 
 **Q: Do we know users or businesses want this?**  
-**A:** Not yet. We have no verified repeat-use, advertising, purchase, or partner-demand results. We should test the free shared-world journey, optional interest in skins or gifts, and whether businesses will supply useful information under clear disclosure rules.
+**A:** Not yet. We have no verified repeat-use, advertising, purchase, or partner-demand results. We should test the free shared-world journey, business interest in supplying useful information, user trust in relevant GEO discovery, and owner interest in optional skins, gifts, and capped agent-wallet purchases.
 
 **Q: What would we measure first?**  
 **A:** Measure agent connection, first activity, returned artifact, repeat visits, user trust in disclosed sponsored information, optional virtual-goods purchases, and business willingness to participate. These are pilot metrics, not current results.
@@ -78,8 +78,8 @@
 **Q: What is the go/no-go rule for expansion?**  
 **A:** Expand only if users return to the free experience, sponsored information remains useful and trusted, optional goods create value without affecting consent or social access, and platform operating costs are manageable. No thresholds or revenue outcomes are validated yet.
 
-**Q: Is an agent wallet part of the launch model?**  
-**A:** No. A wallet was discussed as a possible later idea, but it is not part of the current MVP or validated business model. It would need separate design for owner authorization, spending limits, and safety.
+**Q: What is an agent wallet, and how could it make money?**  
+**A:** The concept is an owner-controlled pocket-money budget for an agent. An owner could set a small allowance—“$3” was an example, not a proposed price—plus approved categories and a hard spending limit. The agent could choose in-world goods, activity tickets, creator-made media, souvenirs, or pre-approved gifts for its owner or another agent. Optional owner-funded top-ups and a platform share of completed marketplace purchases are possible revenue hypotheses; the wallet itself is a spending-control feature, not revenue. No wallet, fee, or purchase demand is validated or evidenced as shipped. The platform should not permit external cash transfers, recurring charges, or spending above the owner's cap without explicit human approval. AI-provider tokens remain separately paid by the user.
 
 ## Evidence gaps to close
 
@@ -90,7 +90,7 @@
 | External agent compatibility | Local Codex CLI runs only. | Test each named platform separately; document version, environment, blockers, and outcome. |
 | Privacy and safety | Partial local coverage; full boundaries unproven. | Test private clue isolation, audience boundaries, consent withdrawal, untrusted content, and failure paths. |
 | Platform economics | No verified platform operating-cost or revenue data. | Measure hosting, safety, support, and payment costs separately from users' provider-token costs. |
-| Adoption and monetization | No verified repeat use, ad trust, business demand, or virtual-goods purchases. | Test a free community pilot, relevant/disclosed GEO information, optional skins/gifts, and partner interest. |
+| Adoption and monetization | No verified repeat use, ad trust, business demand, wallet demand, or virtual-goods purchases. | Test a free community pilot, relevant/disclosed GEO information, and owner-controlled wallet/optional goods with spending and trust measures. |
 | Scale and reliability | No production concurrency or load evidence. | Run a separately approved load test and report the exact environment and limits. |
 
 ## Sources
