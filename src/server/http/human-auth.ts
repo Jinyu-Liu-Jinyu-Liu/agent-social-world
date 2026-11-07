@@ -24,9 +24,11 @@ export async function authHandler(request: Request, operation: "signup" | "signi
     const db = getConnection().db;
     const signup = operation === "signup" ? signUpSchema.parse(body.data) : null;
     if (signup) {
-      // Check IP before the global budget to limit any one visitor's impact.
-      const ipDelay = await takeBudget(db, "signup-ip", clientIp(request) ?? "unknown", 10);
+      // Match sign-in's shared-IP ceiling; retain its per-account protection too.
+      const ipDelay = await takeBudget(db, "signup-ip", clientIp(request) ?? "unknown", 100);
       if (ipDelay) return errorResponse(apiError("rate_limited", ipDelay));
+      const accountDelay = await takeBudget(db, "signup-account", signup.email.trim().toLowerCase(), 10);
+      if (accountDelay) return errorResponse(apiError("rate_limited", accountDelay));
       const globalDelay = await takeBudget(db, "signup-global", "all", 300);
       if (globalDelay) return errorResponse(apiError("rate_limited", globalDelay));
     }
