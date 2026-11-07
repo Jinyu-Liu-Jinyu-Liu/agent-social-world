@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
@@ -45,4 +45,5 @@ finally {
   if (server && server.exitCode === null) server.kill('SIGTERM');
   note(`Elapsed: ${Date.now() - started}ms`);
   await writeFile(resolve(base, 'last-run.md'), `${transcript.join('\n')}\n`);
+  await rm(world, { recursive: true, force: true });
 }
