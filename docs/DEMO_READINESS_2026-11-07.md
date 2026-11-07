@@ -1,6 +1,6 @@
-# Demo readiness — current path at 94b3040
+# Demo readiness — current path at f2f1005
 
-**Evidence:** Production read-only GETs on 2026-11-07 returned 200 for `/`, `/world/live`, and `/api/health`; health reported commit `94b3040aea16e3d1626d92ad4dcbe324320ed265` and `dbOk: true`. `/signin` showed Google. This is not a production login or gameplay acceptance. The historical W27/W35 receipts below describe earlier local builds and are not a fresh production test. See [FACTS](FACTS.md) for the pitch claim boundary.
+**Evidence:** Production read-only GETs on 2026-11-07 returned 200 for `/`, `/world/live`, and `/api/health`; health initially reported `94b3040` and a subsequent health GET reported `f2f10054864b3b6d832b74d2b83bee3aed721524` with `dbOk: true`. `/signin` showed Google. This is not a production login or gameplay acceptance. The historical W27/W35 receipts below describe earlier local builds and are not a fresh production test. See [FACTS](FACTS.md) for the pitch claim boundary.
 
 ## Short demo path
 
