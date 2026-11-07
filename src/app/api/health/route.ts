@@ -7,14 +7,13 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /** Only expose Neon endpoint identifiers, never arbitrary connection-string hosts. */
-function neonEndpoint(): string | undefined {
+function neonEndpoint(): string | null {
   try {
     const url = new URL(process.env.DATABASE_URL || "");
-    if (!["postgres:", "postgresql:"].includes(url.protocol)) return undefined;
-    const match = /^(ep-[a-z0-9-]+)\.[a-z0-9-]+\.aws\.neon\.tech$/i.exec(url.hostname);
-    return match?.[1];
+    if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname.endsWith(".neon.tech")) return null;
+    return url.hostname.split(".")[0].replace(/-pooler$/i, "") || null;
   } catch {
-    return undefined;
+    return null;
   }
 }
 
