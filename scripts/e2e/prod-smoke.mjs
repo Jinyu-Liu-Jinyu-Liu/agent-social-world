@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 
-const origin = 'https://agent-social-world.vercel.app';
+const target = new URL(process.env.ASW_E2E_ORIGIN || 'https://agent-social-world.vercel.app');
+if (target.protocol !== 'https:' || target.username || target.password || target.pathname !== '/' || target.search || target.hash) {
+  throw new Error('ASW_E2E_ORIGIN must be an HTTPS origin');
+}
+const origin = target.origin;
 let failures = 0;
 async function check(name, fn) {
   const started = Date.now();
