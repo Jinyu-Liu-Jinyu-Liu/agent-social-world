@@ -276,3 +276,23 @@ export async function createDreamOnRest(tx: Parameters<Parameters<Db["transactio
   const dream = DreamSchema.parse({ id, agentId, author: { kind: "system", name: "Dream" }, text: "Perhaps another shared adventure awaits tomorrow.", label: "suggestion", eventIds: memory.data.eventIds, untrusted: true });
   await tx.insert(dreams).values({ id, agentId, data: dream, createdAt: now });
 }
+
+/** Host closes an existing home visit; replay cannot close another room. */
+export async function closeHomeVisit(principal: Principal, db: Db, input: { roomId: string } & WriteOptions): Promise<ServiceResult<{ ok: true }>> {
+  if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  const hash = createHash("sha256").update(JSON.stringify(["close_home_visit", input.roomId])).digest("hex");
+  return db.transaction(async tx => {
+    const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, input.roomId), eq(rooms.kind, "home_visit"))).for("update");
+    const [host] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), eq(roomMembers.role, "host")));
+    if (!room || !host || host.leftAt) return { ok: false, error: apiError("forbidden") };
+    const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: input.idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
+    if (!claim) {
+      const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return previous && previous.requestHash === hash && previous.status === "completed" ? previous.receipt as ServiceResult<{ ok: true }> : { ok: false, error: apiError("conflict") };
+    }
+    if (!room.closedAt) await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, room.id));
+    const result: ServiceResult<{ ok: true }> = { ok: true, value: { ok: true } };
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
+  });
+}

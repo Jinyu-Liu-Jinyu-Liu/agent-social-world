@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, approvals, encounters, humans, ratings, roomMembers, rooms } from "../db/schema";
 import { act, look } from "./world";
-import { decideApproval, getHumanHome } from "./home";
+import { closeHomeVisit, decideApproval, getHumanHome } from "./home";
 
 test("home visit requires guest acceptance and host human approval", async () => {
   const { db, client } = createTestDb();
@@ -32,6 +32,12 @@ test("home visit requires guest acceptance and host human approval", async () =>
     expect(await decideApproval({ kind: "human", humanId: "hum_1" }, db, decision)).toEqual(result);
     expect(await db.select().from(rooms)).toHaveLength(1);
     expect(await db.select().from(roomMembers)).toHaveLength(3);
+    const [opened] = await db.select().from(rooms);
+    const close = { roomId: opened.id, idempotencyKey: "close_visit_1" };
+    expect((await closeHomeVisit({ kind: "human", humanId: "hum_2" }, db, close)).ok).toBe(false);
+    const closed = await closeHomeVisit({ kind: "human", humanId: "hum_1" }, db, close);
+    expect(closed.ok).toBe(true);
+    expect(await closeHomeVisit({ kind: "human", humanId: "hum_1" }, db, close)).toEqual(closed);
   } finally { await client.close(); }
 });
 
