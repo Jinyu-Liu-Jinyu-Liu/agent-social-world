@@ -1,3 +1,5 @@
+import { ERROR_DEFAULTS } from "../../contracts";
+
 import { afterEach, expect, it, vi } from "vitest";
 import { api, ApiError } from "./client";
 import examples from "../../contracts/fixtures/examples.json";
@@ -49,4 +51,18 @@ it("does not treat a failure envelope with a successful HTTP status as success",
 it("preserves the backend structured error envelope", async () => {
  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code:"conflict", retryable:false, message:"Already exists." } }), { status:409 })));
  await expect(api.settings({ publicName:"Name" }, "settings-key-1")).rejects.toMatchObject({ code:"conflict", message:"Already exists.", retryable:false });
+});
+it.each(Object.entries(ERROR_DEFAULTS))("uses human wording for the %s default", async (code, defaults) => {
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code, ...defaults } }), { status: 400 })));
+ try { await api.plaza(); throw new Error("expected failure"); } catch (error) {
+  expect(error).toBeInstanceOf(ApiError);
+  expect((error as ApiError).message).not.toBe(defaults.message);
+  expect((error as ApiError).message).not.toContain("Choose a legal action");
+ }
+ vi.unstubAllGlobals();
+});
+it("shows the human rate limit message", async () => {
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code:"rate_limited", ...ERROR_DEFAULTS.rate_limited } }), { status:429 })));
+ await expect(api.invite("intent-test-123")).rejects.toMatchObject({ message:"Too many tries. Wait a minute and try again." });
+ vi.unstubAllGlobals();
 });
