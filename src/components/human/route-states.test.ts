@@ -25,7 +25,7 @@ it.each([HumanError, WorldError, SkinError])("renders a human error and retries 
  expect(screen.getByRole("alert").textContent).not.toContain("internal agent details"); fireEvent.click(screen.getByRole("button", { name: "Retry" })); expect(reset).toHaveBeenCalledOnce();
 });
 it("links the human header to the guide", () => {
- const html = renderToStaticMarkup(createElement(HumanLayout, { children: "Content" })); expect(html).toContain('href="/how-it-works"');
+ const html = renderToStaticMarkup(createElement(HumanLayout, null, "Content")); expect(html).toContain('href="/how-it-works"');
 });
 it("renders built-in skin previews without missing-slot errors", () => {
  expect(renderToStaticMarkup(createElement(SkinPage))).toContain("built-in");
