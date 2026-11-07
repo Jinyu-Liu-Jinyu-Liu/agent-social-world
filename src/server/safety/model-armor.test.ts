@@ -109,7 +109,8 @@ describe("strict response normalization", () => {
       b => { Object.assign(b.sanitizationResult.filterResults, { csam: { csamFilterFilterResult: { executionState: "EXECUTION_SKIPPED", matchState: "NO_MATCH_FOUND" } } }); },
     ];
     for (const mutate of mutations) { const body = clean(); mutate(body); expect(normalizeModelArmor(body)).toMatchObject({ ok: false }); }
-    for (const body of [null, {}, { sanitizationResult: {} }]) expect(normalizeModelArmor(body)).toMatchObject({ ok: false });
+    // Observed in the isolated INSPECT_ONLY cloud probe: HTTP 200/SUCCESS is not a verdict.
+    for (const body of [null, {}, { sanitizationResult: {} }, { sanitizationResult: { invocationResult: "SUCCESS" } }]) expect(normalizeModelArmor(body)).toMatchObject({ ok: false });
   });
   it("does not return raw findings or messageItems", () => {
     const body = clean(); Object.assign(body.sanitizationResult.filterResults.sdp.sdpFilterResult.inspectResult, { extractedImageText: "PRIVATE_CANARY" });
