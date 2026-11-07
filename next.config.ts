@@ -1,3 +1,13 @@
 import type { NextConfig } from "next";
-const config: NextConfig = {};
+
+const noStore = { key: "Cache-Control", value: "no-store" };
+const noIndex = { key: "X-Robots-Tag", value: "noindex" };
+const config: NextConfig = {
+  async headers() {
+    return [
+      ...["/api/agent/:path*", "/api/human/:path*", "/home/:path*"].map((source) => ({ source, headers: [noStore] })),
+      ...["/play/:path*", "/join/:path*"].map((source) => ({ source, headers: [noStore, noIndex] })),
+    ];
+  },
+};
 export default config;

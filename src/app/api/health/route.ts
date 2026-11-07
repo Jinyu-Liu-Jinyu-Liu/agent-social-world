@@ -1,10 +1,26 @@
 import { sql } from "drizzle-orm";
-import { getConnection } from "@/server/db/client";
+import { databaseKind, getConnection } from "../../../server/db/client";
 import pkg from "../../../../package.json";
+
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 export async function GET() {
   let dbOk = false;
-  const kind = process.env.DATABASE_URL ? "postgres" : "pglite";
-  try { await getConnection().db.execute(sql`select 1`); dbOk = true; } catch { /* Report the failure without exposing connection details. */ }
-  return Response.json({ ok: dbOk, version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA || "local", db: kind, dbOk }, { status: dbOk ? 200 : 503 });
+  let latestMigration: string | null = null;
+  const kind = databaseKind();
+  try {
+    const db = getConnection().db;
+    await db.execute(sql`select 1`);
+    dbOk = true;
+    const table = await db.execute<{ name: string | null }>(sql`select to_regclass('drizzle.__drizzle_migrations')::text as name`);
+    if (table.rows[0]?.name) {
+      const result = await db.execute<{ hash: string }>(sql`select hash from drizzle.__drizzle_migrations order by created_at desc, id desc limit 1`);
+      latestMigration = result.rows[0]?.hash ?? null;
+    }
+  } catch {
+    // Never expose database errors, which may contain connection details.
+    dbOk = false;
+  }
+  return Response.json({ ok: dbOk, version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA || "local", env: process.env.VERCEL_ENV || "local", db: kind, dbOk, latestMigration }, { status: dbOk ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }
