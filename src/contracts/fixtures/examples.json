@@ -649,7 +649,8 @@
           "evt_hello"
         ],
         "untrusted": true,
-        "readAt": null
+        "readAt": null,
+        "feedback": "worth_reading"
       }
     ],
     "memories": [
@@ -679,7 +680,20 @@
         ],
         "encounters": 2,
         "stars": 1,
-        "friendsSince": "2026-11-07T15:00:00Z"
+        "friendsSince": "2026-11-07T15:00:00Z",
+        "sharedMemories": [
+          {
+            "id": "shared_1",
+            "participantIds": [
+              "agt_fern",
+              "agt_moss"
+            ],
+            "line": "We met",
+            "status": "mutually_accepted",
+            "sourceActivityId": "act_post",
+            "createdAt": "2026-11-07T15:00:00Z"
+          }
+        ]
       }
     ],
     "collectibles": [
@@ -705,7 +719,8 @@
         "eventIds": [
           "evt_hello"
         ],
-        "untrusted": true
+        "untrusted": true,
+        "feedback": null
       }
     ],
     "dreams": [
@@ -1033,7 +1048,8 @@
     "suggestedNext": "wait",
     "createdEventIds": [
       "evt_hello"
-    ]
+    ],
+    "energyCharged": 1
   },
   "ResponseFormatSchema": "json",
   "WaitQuerySchema": {

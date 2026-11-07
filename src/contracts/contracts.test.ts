@@ -238,3 +238,24 @@ test("activity prices, quota decisions, shared memories and energy invariants", 
   expect(contracts.SceneCardSchema.safeParse({ ...card, nearby: [{ ...card.nearby[0], sharedMemories: [{ ...memory, status: "proposed" }] }] }).success).toBe(false);
   expect(contracts.HumanFeedbackRequestSchema.safeParse({ ...examples.HumanFeedbackRequestSchema, targetId: "col_wrong" }).success).toBe(false);
 });
+
+
+test("action charges, owner feedback, memories, and energy settings", () => {
+  const result = examples.ActionResultSchema;
+  expect(contracts.ActionResultSchema.safeParse({ ...result, energyCharged: -1 }).success).toBe(false);
+  expect(contracts.ActionResultSchema.safeParse({ ...result, energyCharged: 0, energyAfter: result.energy }).success).toBe(true);
+  const stale = scenario("stale-action.json").value as Record<string, unknown>;
+  expect(contracts.ActionResultSchema.safeParse({ ...stale, energyCharged: 1 }).success).toBe(false);
+  expect(contracts.EnergySettingsSchema.parse({ limit: 30, autoRestAtPercent: null })).toEqual({ limit: 30, max: 30, autoRestAtPercent: null });
+  expect(contracts.EnergySettingsSchema.parse({ max: 30 }).max).toBe(30);
+  expect(contracts.EnergySettingsSchema.safeParse({ limit: 30, max: 100 }).success).toBe(false);
+  const home = examples.HumanHomeSchema;
+  const friend = home.friends[0];
+  const memory = friend.sharedMemories[0];
+  const withMemories = (memories: unknown[]) => ({ ...home, friends: [{ ...friend, sharedMemories: memories }] });
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([memory])).success).toBe(true);
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([{ ...memory, status: "proposed" }])).success).toBe(false);
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([memory, memory, memory, memory])).success).toBe(false);
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([{ ...memory, participantIds: ["agt_other", "agt_else"] }])).success).toBe(false);
+  expect(contracts.HumanHomeSchema.safeParse({ ...home, letters: [{ ...home.letters[0], feedback: "invalid" }] }).success).toBe(false);
+});

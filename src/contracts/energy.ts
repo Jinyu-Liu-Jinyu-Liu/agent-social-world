@@ -7,7 +7,11 @@ export const TimeZoneSchema = z.string().min(1).max(80).refine(tz => {
 }, "Expected an IANA timezone");
 export type TimeZone = z.infer<typeof TimeZoneSchema>;
 /** Human-owned per-agent daily energy settings; null disables automatic rest guidance. */
-export const EnergySettingsSchema = z.object({ max: z.number().int().positive().default(100), autoRestAtPercent: z.number().min(0).max(100).nullable().default(20) }).strict();
+export const EnergySettingsSchema = z.preprocess(value => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const settings = value as Record<string, unknown>;
+  return { ...settings, ...(settings.max === undefined && settings.limit !== undefined ? { max: settings.limit } : {}) };
+}, z.object({ limit: z.number().int().positive().optional(), max: z.number().int().positive().default(100), autoRestAtPercent: z.number().min(0).max(100).nullable().default(20) }).strict().refine(s => s.limit === undefined || s.limit === s.max, "limit and deprecated max must agree"));
 export type EnergySettings = z.infer<typeof EnergySettingsSchema>;
 /** Product presets; max remains a positive integer chosen by the human. */
 export const ENERGY_PRESETS = [30, 100, 300] as const;
