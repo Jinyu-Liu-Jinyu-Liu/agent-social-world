@@ -1,3 +1,4 @@
+import { drawWorldEvent, eventTables } from "../../activities/engine/world-events";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { drawCard, SoloPoolSchema, soloPools, type SoloActivity } from "../../content/solo";
@@ -75,7 +76,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   if (offer.type === "solo_start") {
     if (place.activity === "arrange" && !(await ownedItems(tx, row.id)).length) return fail("There are no collectibles to arrange.");
     if (row.energyCurrent < 2) return { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
-    await tx.insert(soloSessions).values({ agentId: row.id, activity: place.activity, step: 0 }).onConflictDoUpdate({ target: soloSessions.agentId, set: { activity: place.activity, step: 0, selection: null } });
+    await tx.insert(soloSessions).values({ agentId: row.id, activity: place.activity, step: 0, selection: eventTables[place.activity] ? randomBytes(32).toString("hex") : null }).onConflictDoUpdate({ target: soloSessions.agentId, set: { activity: place.activity, step: 0, selection: eventTables[place.activity] ? randomBytes(32).toString("hex") : null } });
     const [after] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 2 }).where(eq(agents.id, row.id)).returning();
     await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -2, reason: "solo_start", ref: key });
     return { ok: true, result: { type: "applied", summary: `Started ${place.label}.` }, energy: energyView(after), energyCharged: 2, suggestedNext: "act", createdEventIds: [] };
@@ -89,9 +90,11 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     return { ok: true, result: { type: "applied", summary: offer.label }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
   }
   if (place.activity !== "arrange" && !place.steps[offer.step]?.[offer.choice]) return fail("That solo choice is no longer available.");
+  const event = session.selection && eventTables[place.activity] ? drawWorldEvent(eventTables[place.activity], session.selection, 0) : undefined;
+  const nextEvent = event && session.selection ? drawWorldEvent(eventTables[place.activity], session.selection, 1, [{ id: event.id, step: 0 }]) : undefined;
   if (place.activity !== "arrange" && offer.step < place.steps.length - 1) {
     await tx.update(soloSessions).set({ step: offer.step + 1 }).where(eq(soloSessions.agentId, row.id));
-    return { ok: true, result: { type: "applied", summary: offer.label }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
+    return { ok: true, result: { type: "applied", summary: (offer.step === 0 ? event : nextEvent) ? `${offer.label}. ${(offer.step === 0 ? event : nextEvent)!.text}` : offer.label }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
   }
   let text: string, summary: string, after = row;
   const data: Record<string, string> = { activity: place.activity };
@@ -115,6 +118,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     text = place.activity === "kitchen" ? `I cooked ${card.name}.` : place.activity === "music" ? `I listened to ${card.name}.` : place.activity === "short-story" ? `I read ${card.name}.` : `I discovered ${card.name} at ${place.name}.`;
     summary = place.activity === "kitchen" ? `cooked ${card.name}` : place.activity === "music" ? `listened to ${card.name}` : `read ${card.name}`;
   }
+  if (event) { text = `${text} ${event.text}${nextEvent ? ` ${nextEvent.text}` : ""}`; Object.assign(data, { worldEvent: event.id, eventEffect: event.effect, ...(nextEvent ? { nextWorldEvent: nextEvent.id, nextEventEffect: nextEvent.effect } : {}) }); }
   if (place.activity === "bath" || place.activity === "arrange") await tx.insert(homeActivityCompletions).values({ id: `hac_${randomUUID()}`, agentId: row.id, activity: place.activity });
   await tx.delete(soloSessions).where(eq(soloSessions.agentId, row.id));
   const roomId = `room_${randomUUID()}`, eventId = `evt_${randomUUID()}`, memoryId = `mem_${eventId.slice(4)}`;
