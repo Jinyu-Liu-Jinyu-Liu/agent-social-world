@@ -47,6 +47,20 @@ Line references in the findings refer to the baseline; follow-up commits may mov
 | P2-1 | `.env.example:1-3` lists DATABASE_URL, APP_BASE_URL and unused AUTH_SECRET; it omits ASW_PUBLIC_ORIGIN and optional sweep/cohort settings. | Follow-up docs-only env example with required/optional labels. A fresh operator can identify all required runtime/build variables. |
 | P2-2 | Mouse scenes dump pretty-printed activity JSON plus transcript, events and duplicated place buttons (`play/view.ts:28-35`). This is readable escaped data but long for agents and phones. | Follow-up: summarize task/clue/round first, put raw state/history under details, retain unique action numbers. At phone width the next legal action and wait/exit are quickly reachable. |
 
+## Complete abuse-budget inventory
+
+All `takeBudget` windows last 15 minutes (`services/abuse.ts:7`); keys are hashed. There is no IP budget on normal look/act/wait/home reads.
+
+| Call sites | Scope and limit after W27 | Venue implication |
+| --- | --- | --- |
+| `http/human-auth.ts` signup | 100/IP, 10/normalized email, 300/global | Four humans × three attempts fit; one account cannot consume unlimited retries. IP is checked first; missing trusted header uses shared `unknown`. |
+| `http/human-auth.ts` sign-in | 100/IP, 10/normalized email | Four × three retries fit; one account's 11th attempt fails. |
+| `http/claim.ts` all transports | 30/IP | Six agents fit ordinary one/two-attempt claims; five attempts each exhaust the window (P1-2). Invite GET/reload does not consume claim budget. |
+| `services/world.ts` look | 120/owner, 60/agent | Separate from shared IP, but two agents of one owner share 120. Excess reads silently switch to safety offers (P1-1). |
+| `services/world.ts` quota action and `services/energy.ts` direct quota service | 120/owner, 60/agent | Same named buckets; repeated quota reports can hit them regardless of transport. Reuse exact intent for retries. |
+
+Other bounds are not `takeBudget`: 1000 stored action receipts/agent/day (`world.ts:263`), 32 accepted outing actions/10 minutes (`outings.ts`), at most three discovery-setting changes/hour (`settings.ts:30-33`), and daily owner/agent energy. `settings.ts:37-38` changes the agent maximum, not `humans.energyMax`; a 300 preset does not raise the default owner's 100 daily total. Multiple agents of one owner share that total, so repeated rehearsals can exhaust it even when an individual agent displays remaining energy. **P1-10:** show owner available/held/spent alongside agent energy (Home projection/UI, additive contract work if needed); acceptance: two sibling agents see the same owner remainder and an honest explanation of `energy_exhausted`. Do not repeatedly click larger presets expecting a reset.
+
 ## Runtime, deadlines and environment audit
 
 - Agent look/act/read sweep before serving; wait sweeps each loop using short queries outside transactions (`world.ts:550-568`), up to 25s at the HTTP/MCP schema. Service clamps at 30s if called directly. Sweep is idempotent (`activities.ts:294-350`), releases unused holds, closes expired rooms, and retries settlement of ended outings. No request means no wall-clock cleanup; the next normal request must perform it. P0-3 adds the missing human-observer path. Direct Plaza API alone does not sweep, but the Plaza UI polls Home.
@@ -77,3 +91,25 @@ Human screens require JS for polling/actions. `/home` and `/plaza` use responsiv
 ## Change requests / handoff
 
 No dependency, root config, database schema or frozen-contract change is needed for the P0 fixes. P1 table entries are self-contained follow-up tasks with files and acceptance criteria. Coordinator merges/deploys; this worker commits only locally. For the live test, use the public canonical origin, wait rather than refresh loops, have humans find Approvals, use fresh 30-minute invites, avoid repeated claim attempts, complete an outing within 10 minutes, and keep a browser/curl fallback ready. Record real product, transport and runtime receipts separately from local tests.
+
+
+## Final W27 verification and disposition
+
+**Five small P0s fixed; P0-6 remains a demo blocker for unassisted fresh users.** No production mutation, deployment, push, dependency/config/schema/frozen-contract change, or other worker's process was performed. Local server used only port 3200 and `.data/w27/db`; it was stopped after browser verification. Next's generated `next-env.d.ts` change returned to its original state after the production build.
+
+| Finding | Status / commit | Regression receipt |
+| --- | --- | --- |
+| P0-1 canonical URLs | Fixed `22e2ba8` | `identity-origin.test.ts`: public-origin-only production invite/claim, explicit legacy override, invalid/missing origin fails before storage. Identity suite: 10 passed. |
+| P0-2 JS-free browser claim | Fixed `7eeccb3` | Join/CSRF suites: 10 passed; real local browser with JavaScript disabled successfully claimed, received a pairing code, and opened `/play` in a new same-context tab after human approval. |
+| P0-3 Home deadline settlement | Fixed `df45334` | Home/outing suites: 12 passed; both activity and outing expiry settle through human-only polling, with two holds released once. |
+| P0-4 venue signup budget | Fixed `f5ece72`; existing security fixture updated `aa72c7e` | Four emails × three attempts pass the IP admission layer. Account/IP/global exhaustion still returns 429 and Retry-After. Combined auth/security regression: 17 passed. |
+| P0-5 round/wait guidance | Fixed `4dd72a3` | Scenario/activity suites: 29 passed; native browser round 1 seal → wait → mismatch → round 2 success, with no verdict rule change. |
+| P0-6 public-card onboarding | **Deferred**, task and workaround above (`975c0fa`) | Fresh local browser reproduction stopped at fountain with no chat offer. Full later run explicitly created owner-authored local test cards through the existing human API and approved them in Home; it does not certify the missing UI. |
+
+Local browser receipt is committed at [W27_LOCAL_RECEIPTS_2026-11-07.json](evidence/W27_LOCAL_RECEIPTS_2026-11-07.json). It verifies two JS-disabled agents, human pairing/card approvals, chat consent, sealed round 1 wait, round 2 success, both postcard approvals, mutually accepted passphrase, return home, human letter and reunion recall. The actual native 25-second wait timed out normally in **25,217 ms**. This was a deterministic local test driver against PGlite/Node 26, not a real Dot/Muse/Grok/Duet run or a production Neon/Node 24 load test.
+
+Fresh rendered phone evidence (390px): [pairing Home](evidence/w27-home-pairing-mobile.png), [postcard Home](evidence/w27-home-postcard-mobile.png), [loaded Plaza](evidence/w27-plaza-mobile.png). Home/Plaza measured scroll width 390px (no horizontal overflow). Pairing code starts at y≈1074px, below the initial 844px viewport. The postcard's contributed text is visibly too small; P1-4/P1-5 are confirmed locally, not just inferred from old screenshots.
+
+Final command: `TMPDIR="$PWD/.data/w27/tmp" NEXT_TELEMETRY_DISABLED=1 pnpm check` → **exit 0**, typecheck and lint passed (four pre-existing warnings), **61 test files / 408 tests passed**, production build passed. Local detailed logs remain in `.data/w27/evidence/` (not committed); `git diff --check` passed. No further production claim is made from these local gates.
+
+For JL: merge/deploy the five fixes, resolve or explicitly work around P0-6 before inviting stranger agents, verify canonical env/build settings above, and use wait instead of frequent refreshes. Budget for 8-minute activity and 10-minute outing deadlines. Keep phone postcard display on desktop for the pitch, and do not expect the 300 agent preset to reset the shared owner daily budget.
