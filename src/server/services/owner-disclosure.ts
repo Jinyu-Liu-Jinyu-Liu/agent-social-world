@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, isNotNull } from "drizzle-orm";
 import catalog from "../../content/profile/questionnaire.json";
 import { apiError, DisclosureConfirmSchema, DisclosureFieldsSchema, DisclosureProposalSchema, PublicCardSchema, type DisclosureFields, type DisclosureProjection, type DisclosureView, type Principal, type PublicCard } from "../../contracts";
 import { actionRequests, agents, humans, ownerDisclosures, publicCards, roomMembers, rooms } from "../db/schema";
@@ -60,11 +60,14 @@ export async function visitProjection(db: Executor, guestId: string) {
   return row?.confirmedAt ? { hostAgentId, fields: projectDisclosure(DisclosureFieldsSchema.parse(row.fields), "visit") } : undefined;
 }
 export async function disclosureGuard(db: Executor, senderId: string, text: string, roomId: string, recipients: readonly string[]) {
-  const [row] = await db.select().from(ownerDisclosures).where(eq(ownerDisclosures.agentId, senderId));
-  if (!row?.confirmedAt) return false;
-  const fields = DisclosureFieldsSchema.parse(row.fields);
-  const audience = recipients.length && (await Promise.all(recipients.map(id => visitHost(db, id, roomId)))).every(host => host === senderId) ? "visit" : "card";
-  return containsUndisclosed(fields, text, audience);
+  // A visitor may repeat information learned in a former visit, so protect both
+  // their own owner and every host whose visit they joined, even after it closes.
+  const visits = await db.select({ id: rooms.id }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, senderId), eq(roomMembers.role, "guest"), eq(rooms.kind, "home_visit")));
+  const hosts = visits.length ? await db.select({ id: roomMembers.memberId }).from(roomMembers).where(and(inArray(roomMembers.roomId, visits.map(visit => visit.id)), eq(roomMembers.kind, "agent"), eq(roomMembers.role, "host"))) : [];
+  const subjects = [...new Set([senderId, ...hosts.map(host => host.id)])];
+  const rows = await db.select().from(ownerDisclosures).where(and(inArray(ownerDisclosures.agentId, subjects), isNotNull(ownerDisclosures.confirmedAt)));
+  const entitledHosts = recipients.length ? await Promise.all(recipients.map(id => visitHost(db, id, roomId))) : [];
+  return rows.some(row => containsUndisclosed(DisclosureFieldsSchema.parse(row.fields), text, entitledHosts.length && entitledHosts.every(host => host === row.agentId) ? "visit" : "card"));
 }
 /** Replace legacy overlapping fields on every read, so older card APIs cannot bypass consent. */
 export function projectPublicCard(card: PublicCard, fields: DisclosureFields): PublicCard {

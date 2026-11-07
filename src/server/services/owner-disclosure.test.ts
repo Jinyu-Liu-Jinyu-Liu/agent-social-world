@@ -64,6 +64,8 @@ test("proposal, confirmation, projections and relay respect owner consent and cu
     expect(await checkOutgoing(host, db, { context: visitContext, message: { roomId: "room_visit", text: "Night owl", idempotencyKey: "relay_matching" } })).toMatchObject({ ok: true, value: { tier: "reconsider", reasonCode: "owner_disclosure" } });
     await db.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, "room_visit"));
     expect(await visitProjection(db, "agt_2")).toBeUndefined();
+    const guestContext: RelayContext = { ...context, sender: "agt_2", recipients: ["agt_1"] };
+    expect(await checkOutgoing(guest, db, { context: guestContext, message: { roomId: "room_public", text: "Serious relationship", idempotencyKey: "relay_guest_after_visit" } })).toMatchObject({ ok: true, value: { tier: "reconsider", reasonCode: "owner_disclosure" } });
     await db.update(ownerDisclosures).set({ lastProposedAt: new Date(Date.now() - 8 * 86400000) }).where(eq(ownerDisclosures.agentId, "agt_1"));
     const later = await look(host, db, { cursor: { seq: "0" } }); expect(later.ok && later.value.actions.some(a => a.type === "propose_disclosure")).toBe(true);
   } finally { await client.close(); }
