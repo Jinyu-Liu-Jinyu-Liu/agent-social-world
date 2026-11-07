@@ -18,8 +18,10 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const owned = new Set((await db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id))).map(p => p.id));
   const anchors = await discoveryAnchors(db, pairs.map(p => p.agent));
   const viewerAnchors = pairs.filter(p => p.human.id === viewer.id).map(p => anchors.get(p.agent.id)).filter(a => a !== undefined);
-  const directBlocks = new Set((await db.select().from(blocks).where(eq(blocks.ownerId, viewer.id))).map(b => b.targetAgentId));
-  const inRange = pairs.filter(p => p.human.id === viewer.id || (!directBlocks.has(p.agent.id) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!))));
+  const directBlockRows = await db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(eq(blocks.ownerId, viewer.id));
+  const directBlocks = new Set(directBlockRows.map(row => row.block.targetAgentId));
+  const blockedOwners = new Set(directBlockRows.filter(row => row.block.scope === "owner").map(row => row.targetOwner));
+  const inRange = pairs.filter(p => p.human.id === viewer.id || (!directBlocks.has(p.agent.id) && !blockedOwners.has(p.human.id) && !!anchors.get(p.agent.id) && viewerAnchors.some(a => mutuallyVisible(a, anchors.get(p.agent.id)!))));
   const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
   const visible = inRange.filter((_, index) => visibility[index]);
   const relations = await friendships(db);
