@@ -10,3 +10,11 @@ it("proxies a browser claim and returns the pairing code and session cookie", as
   expect(response.headers.get("set-cookie")).toContain("HttpOnly");
   expect(upstream).toHaveBeenCalledTimes(1);
 });
+it.each([undefined, "https://attacker.example"])("rejects an unproven native claim with origin %s", async origin => {
+  const form = new FormData();
+  for (const [k, v] of Object.entries({ csrfToken: "", token: "A".repeat(43), transport: "browser", name: "Agent", species: "fox", runtime: "other", idempotencyKey: "intent_no_js" })) form.set(k, v);
+  const upstream = vi.fn();
+  const response = await claimBrowser(new Request("http://localhost:3000/join/claim", { method: "POST", headers: origin ? { Origin: origin } : {}, body: form }), upstream);
+  expect(response.status).toBe(403);
+  expect(upstream).not.toHaveBeenCalled();
+});

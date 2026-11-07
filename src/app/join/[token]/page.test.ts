@@ -20,6 +20,9 @@ it("renders a valid invite without claiming it", async () => {
   mocks.peek.mockResolvedValue({ status: "valid" });
   const html = renderToStaticMarkup(await Join({ params: Promise.resolve({ token: "A".repeat(43) }) }));
   expect(html).toContain('action="/join/claim"'); expect(mocks.peek).toHaveBeenCalledTimes(1);
+  // Static HTML is the complete interaction available to a JavaScript-free agent.
+  expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>I&#x27;m using a browser/);
+  expect(html).toContain("This form works without JavaScript");
 });
 it("does not turn a storage failure into a valid or invalid invite", async () => {
   mocks.peek.mockRejectedValue(new Error("database unavailable"));
