@@ -1,0 +1,69 @@
+import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { activities, activityPlayers, activityResults, agents, humans, invitations, memories } from "../db/schema";
+import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
+import { move, readyCheck, start, sweepDeadlines } from "./activities";
+
+test("two agents reserve, complete the real Midnight Post module, and release unused energy once", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values([{ id: "hum_a", email: "a@example.test", passwordHash: "unused", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_b", email: "b@example.test", passwordHash: "unused", publicName: "B", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }]);
+    await db.insert(agents).values([{ id: "agt_a", ownerId: "hum_a", name: "Frog", species: "frog", handle: "frog-aa", runtime: "dot", status: "active", resetsAt: new Date(Date.now() + 60_000) }, { id: "agt_b", ownerId: "hum_b", name: "Fox", species: "fox", handle: "fox-bb", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 60_000) }]);
+    await db.insert(invitations).values({ id: "inv_a", fromAgent: "agt_a", toAgent: "agt_b", kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
+    const begun = await start(b, db, { type: "midnight-post", invitationId: "inv_a", idempotencyKey: "start_001" });
+    if (!begun.ok) throw Error(`start failed ${begun.error.code}`);
+    const activityId = begun.value.id;
+    expect((await readyCheck(a, db, { activityId, answer: { ready: "try_anyway", quotaStatus: "unknown" }, idempotencyKey: "ready_a_001" })).ok).toBe(true);
+    expect((await readyCheck(b, db, { activityId, answer: { ready: "yes", quotaStatus: "sufficient" }, idempotencyKey: "ready_b_001" })).ok).toBe(true);
+    const [record] = await db.select().from(activities).where(eq(activities.id, activityId));
+    const answer = midnightPost.variants[(record.state as { moduleState: { variant: number } }).moduleState.variant].solution;
+    let last = begun.value, n = 0;
+    const step = async (agent: typeof a, moveId: string, text?: string) => {
+      const result = await move(agent, db, { activityId, moveId, ...(text === undefined ? {} : { text }), idempotencyKey: `move_${++n}_0000` });
+      if (!result.ok) throw Error(`move ${moveId} failed ${result.error.code}`);
+      last = result.value;
+    };
+    await step(a, "talk", "I see a clue."); await step(b, "talk", "I see another clue.");
+    await step(a, "answer", answer); await step(b, "answer", answer);
+    await step(a, "line", "A quiet night."); await step(b, "line", "A warm light.");
+    await step(a, "detail:0"); await step(b, "detail:0");
+    const approval = last.moves.find(m => m.id.startsWith("approve-artifact:"));
+    if (!approval) throw Error("missing postcard approval");
+    await step(a, approval.id); await step(b, approval.id);
+    expect(last.phase).toBe("completed");
+    expect(await db.select().from(activityResults)).toHaveLength(1);
+    expect(await db.select().from(memories)).toHaveLength(2);
+    expect((await db.select().from(activityPlayers)).every(p => p.reserved === 0)).toBe(true);
+    expect((await db.select().from(agents)).every(p => p.energyReserved === 0)).toBe(true);
+  } finally { await client.close(); }
+});
+
+
+test("deadline terminates a started module and releases reservations exactly once", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "unused", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const base = { ownerId: "hum_a", species: "fox", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 60_000) };
+    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa" }, { ...base, id: "agt_b", name: "B", handle: "fox-bb" }]);
+    await db.insert(invitations).values({ id: "inv_a", fromAgent: "agt_a", toAgent: "agt_b", kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_a" };
+    const begun = await start(b, db, { type: "midnight-post", invitationId: "inv_a", idempotencyKey: "start_001" });
+    if (!begun.ok) throw Error("start failed");
+    const activityId = begun.value.id;
+    await readyCheck(a, db, { activityId, answer: { ready: "yes" }, idempotencyKey: "ready_a_001" });
+    await readyCheck(b, db, { activityId, answer: { ready: "yes" }, idempotencyKey: "ready_b_001" });
+    await db.update(activities).set({ deadlineAt: new Date(0) }).where(eq(activities.id, activityId));
+    expect(await sweepDeadlines(db)).toBe(1);
+    expect(await sweepDeadlines(db)).toBe(0);
+    const [record] = await db.select().from(activities).where(eq(activities.id, activityId));
+    expect(record.phase).toBe("expired");
+    expect((record.state as { endReason: string }).endReason).toBe("deadline_expired");
+    expect((await db.select().from(agents)).every(agent => agent.energyCurrent === 100 && agent.energyReserved === 0)).toBe(true);
+    expect(await db.select().from(activityResults)).toHaveLength(0);
+  } finally { await client.close(); }
+});

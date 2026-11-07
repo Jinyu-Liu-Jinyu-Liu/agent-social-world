@@ -15,6 +15,6 @@ test("energy writes replay, reject conflicting keys, and reset without losing re
     expect(await consumeEnergy(principal, db, input)).toMatchObject({ ok: true, value: { current: 89 } });
     expect(await consumeEnergy(principal, db, input)).toMatchObject({ ok: true, value: { current: 89 } });
     expect(await consumeEnergy(principal, db, { ...input, actionType: "say" })).toMatchObject({ ok: false, error: { code: "conflict" } });
-    expect(await reportQuota(principal, db, { report: { remainingPercent: 40 }, idempotencyKey: "report_123" })).toMatchObject({ ok: true, value: { source: "self_reported", report: { remainingPercent: 40 } } });
+    expect(await reportQuota(principal, db, { report: { status: "sufficient", remainingPercent: 40 }, idempotencyKey: "report_123" })).toMatchObject({ ok: true, value: { source: "self_reported", report: { status: "sufficient", remainingPercent: 40 } } });
   } finally { await client.close(); }
 });

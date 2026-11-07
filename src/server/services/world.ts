@@ -4,6 +4,7 @@ import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, D
 import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
+import { sweepDeadlines } from "./activities";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
 const sceneTTL = 5 * 60_000;
@@ -36,6 +37,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const row = await active(principal, db);
   if (!row) return { ok: false, error: apiError("forbidden") };
+  await sweepDeadlines(db);
   const energy = await getEnergy(principal, db, { agentId: row.id });
   if (!energy.ok) return energy;
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
@@ -51,6 +53,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
 }
 export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden"), createdEventIds: [] };
+  await sweepDeadlines(db);
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const outcome = await db.transaction(async tx => {
     const row = await lockEnergy(tx, principal.agentId);
@@ -69,7 +72,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     try { parsedText = parseActionText(selected, input.text); } catch { const value = { ok: false as const, error: apiError("invalid_action"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     if (selected.type === "report_quota") {
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsedText });
-      const value: ActionResult = { ok: true, result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
+      const value: ActionResult = { ok: true, result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), energyCharged: 0, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value };
     }
@@ -80,7 +83,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - cost, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     const energy = energyView(updated);
-    const value: ActionResult = { ok: true, result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : selected.type === "rest" ? "stop" : "act", createdEventIds: [] };
+    const value: ActionResult = { ok: true, result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, energyCharged: cost, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : selected.type === "rest" ? "stop" : "act", createdEventIds: [] };
     await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return { kind: "result" as const, value };
   });
@@ -88,7 +91,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   const fresh = await look(principal, db, { cursor: { seq: "0" } });
   if (!fresh.ok) return { ok: false, error: fresh.error, createdEventIds: [] };
   const { inbox, ...scene } = fresh.value;
-  return { ok: false, error: apiError("stale_action"), scene: { ...scene, inbox: { streamHead: inbox.streamHead } }, createdEventIds: [] };
+  return { ok: false, error: apiError("stale_action"), energyCharged: 0, scene: { ...scene, inbox: { streamHead: inbox.streamHead } }, createdEventIds: [] };
 }
 export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, "format">): Promise<ServiceResult<WaitResult>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
@@ -96,6 +99,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   do {
     const row = await active(principal, db);
     if (!row) return { ok: false, error: apiError("forbidden") };
+    await sweepDeadlines(db);
     await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(eq(agents.id, row.id));
     const page = await readInbox(db, row.id, input.cursor);
     if (page.events.length || Date.now() >= deadline) return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : page.hasMore ? "read_more" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
@@ -104,6 +108,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
 }
 export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, "format">): Promise<ServiceResult<ReadResult>> {
   if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };
+  await sweepDeadlines(db);
   const agentId = principal.agentId;
   if (input.ref.startsWith("room_")) {
     const [membership] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.ref), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId)));
