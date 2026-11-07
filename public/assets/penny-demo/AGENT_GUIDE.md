@@ -104,3 +104,8 @@ A live care adapter checks the current budget before calling. Missing live adapt
 ## v7 locale and idle correction
 
 The yawn/look effects animate the inner image only; the outer facing transform is stable. Resting looks do not toggle facing. Letter archive entries carry full canonical content and truncate only after localization. Profile/exchange-generated summaries have explicit sentence templates. Dates, clocks, completion labels and human-readable fixture provenance also follow the locale. English language controls use EN/ZH; Chinese controls use native labels. Developer machine payloads and command identifiers remain literal. Unknown provider content stays intact in the state/API; absent display-language versions are signaled in that language rather than fabricated. The browser regression opened every existing QA letter and expanded its provenance.
+
+
+## Source-bound home expression
+
+`getExpressionPolicy`, `getExpressionContext`, `prepareExpressionRequest`, `generateExpression`, `getHomeExpression` and `getLetterExpression` expose the optional presentation layer. Authored EN/ZH demo variants preserve canonical factual summaries and event IDs. A skill install is not a live generator. See `resources/agent-home-expression/references/integration.md` and repository `docs/activities/penny-demo-expression/INTEGRATION.md` for the trusted, budget-checked adapter contract.

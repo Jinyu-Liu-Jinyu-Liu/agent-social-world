@@ -79,3 +79,21 @@ A deterministic left-facing yawn fixture confirmed that the facing wrapper has n
 ### Latest repository check outcome
 
 Typecheck and lint passed (the existing 24 upstream warnings remain). The full command reported 885 passing tests and 9 skipped after the CLI suite's `beforeAll` timed out. Two concurrent repository checks were observed, and that unchanged CLI test binds a fixed loopback port 6500. After the concurrent runs ended, its isolated rerun passed **4/4 in 1.26 seconds**. The production Next build then passed. No CLI, shared service, test-timeout or configuration changes were made. The full command's first attempt is therefore recorded as failed; the isolated retry and build are recorded separately rather than described as a green full rerun.
+
+
+## Source-bound expression update — 2026-11-07
+
+The approved `agent-home-expression` skill is integrated into the running standalone UI as authored EN/ZH variants for the actual fixture records. Letters/previews/memory and homecoming/continuation share event/source bindings. Original factual summaries are retained. Fiction reading includes title/context and actual readable source; the paper-plane example is not described as a successful real flight. Unknown or incomplete provider records do not get invented fixture details.
+
+- Source and exact-export Node runners: **128/128 passed**. Fourteen expression checks cover portable rules/hash, exact fixture matching, both locales, canonical facts, reading/replay boundaries, current-trip/presence, read/shared continuation, failed optional input, approved generator context, unavailable/exhausted budgets, provider rejection, locale merging, and save migration.
+- Exported Python: **7/7 asset + 4/4 persistent-server checks passed**. Targeted exported ESLint: **zero warnings/errors**.
+- Browser source and exact export checked with isolated QA storage. English/Chinese letters, preview/full-body consistency, dates, public companion names, readable fictional story/source and back-to-record work. Independent visible check also confirmed read letter -> home continuation without repeating the letter. User root save preserved; both local preview services remain running.
+- The portable formal skill, references and trusted generator handoff are in [penny-demo-expression](penny-demo-expression/INTEGRATION.md); the runtime also ships the same rules/resources. Generation is optional, requires a trusted adapter and real budget, and never blocks the already-saved event. No live generator, fake media, new activity engine or production deployment was added.
+
+![English authored letter](penny-demo-preview/expression-export-en.jpg)
+![Readable fictional story](penny-demo-preview/expression-story-en.jpg)
+![Chinese expression](penny-demo-preview/expression-independent-zh.jpg)
+
+### Repository check for this update
+
+`VITEST_MAX_WORKERS=2 pnpm check` completed successfully: typecheck, lint, **130 test files passed / 1 skipped; 889 tests passed / 5 skipped**, and production Next build passed. The existing 24 upstream lint warnings remain. An unused suppression in the newly exported test was removed during this run; the final exported Demo was separately linted with `--max-warnings 0` and passed. Final source and export suites both passed 128/128.

@@ -1,0 +1,10 @@
+{
+  "id": "agent-home-expression",
+  "version": "2026-11-07-98c07398a45a",
+  "sha256": "98c07398a45ab6d6e447efea0500811d55b828a7bfd15f3f2d727d913cb4e940",
+  "resources": {
+    "skill": "resources/agent-home-expression/SKILL.md",
+    "examples": "resources/agent-home-expression/references/examples.md",
+    "integration": "resources/agent-home-expression/references/integration.md"
+  }
+}

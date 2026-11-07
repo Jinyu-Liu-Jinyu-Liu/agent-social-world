@@ -42,3 +42,8 @@ The action model is stylized 2D support geometry, not a general collision/rigid-
 - Resting look/yawn actions preserve facing across all nine skins; yawn animation stays on the image rather than overwriting the facing wrapper.
 - Generated letters and archive previews translate complete sentences before truncation. Dates, clocks and labels follow the selected locale without changing saved provider text.
 - Standalone source and exported runners: 114/114 passed. Persistent-server checks: 4/4 passed.
+
+
+## Home expression integration
+
+The running demo now uses paired, source-bound authored EN/ZH expression for letters, previews, memories and homecoming continuation. Original facts and read/save/trip semantics are preserved. Fiction reading and sample replay stay explicitly labeled. See [portable skill and generator handoff](penny-demo-expression/INTEGRATION.md) and the latest [validation](penny-demo-validation.md). No live generator is connected by installing the skill.
