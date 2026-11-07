@@ -37,7 +37,7 @@ export async function checkOutgoing(principal: Principal, db: Db, input: { messa
     if (!sender || !await authorizedRoom(tx, sender.id, input.message.roomId, input.context.recipients)) result = { ok: false, error: apiError("forbidden") };
     else {
       const detection = detectOutgoing(input.message.text), hash = digest(input.message.text);
-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: hash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: hash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
       if (detection.tier === "block") result = { ok: true, value: { tier: "block", reasonCode: detection.reasonCode! } };
       else if (detection.tier === "reconsider") {
         const id = `pmsg_${randomUUID()}`;
@@ -68,7 +68,7 @@ export async function confirmMessage(principal: Principal, db: Db, input: Confir
     if (activityMove || !sender || !pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || digest(pending.text) !== pending.bodyHash || !await authorizedRoom(tx, principal.agentId, pending.roomId, recipients)) result = { ok: false, error: apiError("forbidden") };
     else {
       const detection = detectOutgoing(pending.text);
-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
       if (detection.tier === "block") result = { ok: false, error: apiError("relay_blocked") };
       else {
         const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, sender.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));

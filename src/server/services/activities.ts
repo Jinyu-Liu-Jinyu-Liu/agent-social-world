@@ -207,7 +207,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     if (input.text !== undefined && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
       const detection = detectOutgoing(input.text), bodyHash = createHash("sha256").update(input.text).digest("hex");
-      await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: caller.id, bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION, reasonCode: detection.reasonCode ?? null });
       if (confirmedPendingId) {
         const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update");
         const [move] = await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId));

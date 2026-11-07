@@ -5,6 +5,7 @@ import { agents, humans } from "./identity";
 export const blocks = pgTable("blocks", {
   ownerId: text("owner_id").notNull().references(() => humans.id),
   targetAgentId: text("target_agent_id").notNull().references(() => agents.id),
+  scope: text("scope").notNull().default("agent"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.ownerId, t.targetAgentId] })]);
 export const ownerFeedback = pgTable("owner_feedback", {
