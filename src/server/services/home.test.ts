@@ -76,7 +76,7 @@ test("rest creates at most one dream from a non-fiction memory without adding me
   const { createTestDb } = await import("../db/client");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const { humans, agents, memories, dreams } = await import("../db/schema");
-  const { createDreamOnRest } = await import("./home");
+  const { createDreamOnRest } = await import("./dreams");
   const { DreamSchema } = await import("../../contracts");
   const { db, client } = createTestDb();
   try {
@@ -85,11 +85,12 @@ test("rest creates at most one dream from a non-fiction memory without adding me
     await db.insert(agents).values({ id: "agt_1", ownerId: "hum_1", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) });
     const now = new Date();
     await db.insert(memories).values({ id: "mem_1", agentId: "agt_1", data: { id: "mem_1", agentId: "agt_1", author: { kind: "system", name: "World" }, text: "A meeting", at: now.toISOString(), eventIds: ["evt_1"], factKind: "event_fact", untrusted: true }, createdAt: now });
-    await db.transaction(tx => createDreamOnRest(tx, "agt_1", "UTC", now));
-    await db.transaction(tx => createDreamOnRest(tx, "agt_1", "UTC", now));
+    await db.insert(memories).values({ id: "mem_2", agentId: "agt_1", data: { id: "mem_2", agentId: "agt_1", author: { kind: "system", name: "World" }, text: "A lantern", at: now.toISOString(), eventIds: ["evt_2"], factKind: "event_fact", untrusted: true }, createdAt: now });
+    await db.transaction(tx => createDreamOnRest(tx, "agt_1", "rest_1", now));
+    await db.transaction(tx => createDreamOnRest(tx, "agt_1", "rest_1", now));
     const rows = await db.select().from(dreams); expect(rows).toHaveLength(1);
     expect(DreamSchema.parse(rows[0].data).label).toBe("suggestion");
-    expect(await db.select().from(memories)).toHaveLength(1);
+    expect(await db.select().from(memories)).toHaveLength(2);
   } finally { await client.close(); }
 });
 
