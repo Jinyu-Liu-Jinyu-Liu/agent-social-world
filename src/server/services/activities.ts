@@ -7,7 +7,7 @@ import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "
 export async function registry(principal: Principal, db: Db): Promise<ServiceResult<readonly ActivityDescriptor[]>> {
   void db;
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
-  const modules = activityModules as readonly ActivityModule<never, never>[];
+  const modules = activityModules as unknown as readonly ActivityModule<never, never>[];
   return { ok: true, value: modules.map(module => ActivityDescriptorSchema.parse(module.descriptor)) };
 }
 
