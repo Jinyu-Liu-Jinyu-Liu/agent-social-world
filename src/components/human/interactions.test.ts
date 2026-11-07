@@ -120,3 +120,9 @@ it("pauses an owned agent from the safety menu", async () => {
  fireEvent.click(await screen.findByRole("button", { name: "Pause agent" }));
  await waitFor(() => expect(pause).toHaveBeenCalledWith("agt_fern", "pause", expect.any(String)));
 });
+
+it("labels memory provenance and dreams as fiction", () => {
+ const h = home(); h.memories[0].factKind = "inference";
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("inference")).toBeTruthy(); expect(screen.getByText("dream — fiction")).toBeTruthy();
+});
