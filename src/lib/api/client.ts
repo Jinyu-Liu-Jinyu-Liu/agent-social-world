@@ -22,6 +22,9 @@ async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", bod
 const path = (template: string, id: string) => routePath(template, { id });
 const write = <T>(url: string, schema: z.ZodType<T>, body: object = {}, method = "POST") => request(url, schema, method, { ...body, idempotencyKey: key() });
 export const api = {
+  signup: (input: { email: string; password: string; publicName: string; location: HumanLocation; plazaRangeKm: PlazaRangeKm; timezone: string; idempotencyKey: string }) => request(API_ROUTES.human.signup, z.object({ human: HumanSchema }), "POST", input),
+  signin: (input: { email: string; password: string; idempotencyKey: string }) => request(API_ROUTES.human.signin, z.object({ human: HumanSchema }), "POST", input),
+  signout: (idempotencyKey: string) => request(API_ROUTES.human.signout, z.object({ success: z.literal(true) }), "POST", { idempotencyKey }),
   me: () => request(API_ROUTES.human.me, HumanSchema),
   home: () => request(API_ROUTES.human.home, HumanHomeSchema),
   plaza: () => request(API_ROUTES.human.plaza, PlazaViewSchema),
