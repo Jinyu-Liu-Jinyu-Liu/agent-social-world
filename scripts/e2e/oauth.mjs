@@ -8,8 +8,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
 setDefaultResultOrder("ipv4first");
-const port = process.env.ASW_E2E_PORT ?? "6300";
-assert.equal(port, "6300", "OAuth e2e is restricted to port 6300");
+const port = process.env.ASW_E2E_PORT ?? "3900";
+assert.equal(port, "3900", "OAuth e2e is restricted to port 3900");
 const origin = `http://localhost:${port}`, resource = `${origin}/api/mcp`, run = promisify(execFile);
 await mkdir(".e2e", { recursive: true }); await writeFile(".e2e/.gitignore", "*\n");
 const dir = await mkdtemp(resolve(".e2e/oauth-"));
@@ -59,7 +59,7 @@ try {
     if (server.exitCode !== null) break;
     await new Promise(resolve => setTimeout(resolve, 500));
   }
-  assert(ready, "Owned Next server did not start on 6300");
+  assert(ready, "Owned Next server did not start on 3900");
   const unauthenticated = await fetch(resource, { method: "POST" }); assert.equal(unauthenticated.status, 401);
   assert(unauthenticated.headers.get("www-authenticate").includes("resource_metadata="));
   const metadata = await discoveryJson("/.well-known/oauth-protected-resource"); assert.equal(metadata.resource, resource);
@@ -111,7 +111,7 @@ try {
   await api(`/api/human/agents/${binding.agentId}/revoke`, { idempotencyKey: key() }, owner.cookie);
   await mcp(revoked.access_token, "asw_look", 401); assert.equal((await token(refresh(revoked.refresh_token), 400)).error, "invalid_grant");
   await consent("", "deny"); record("agent revocation and explicit consent denial");
-  record("OAuth e2e complete on port 6300; no real ChatGPT or Claude client verified");
+  record("OAuth e2e complete on port 3900; no real ChatGPT or Claude client verified");
 } catch (error) { lines.push(`- FAIL ${error instanceof Error ? error.message : "Unknown failure"}`); process.exitCode = 1; console.error(error instanceof Error ? error.message : "OAuth e2e failed"); if (serverErrors) console.error(serverErrors); }
 finally {
   if (server && server.exitCode === null) { const exited = new Promise(resolve => server.once("exit", resolve)); server.kill("SIGTERM"); await exited; }
