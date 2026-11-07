@@ -42,6 +42,7 @@
     "lint": "eslint . --ignore-pattern '.e2e/**'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:property": "FUZZ_STEPS=2000 vitest run tests/property",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "check:boundaries": "tsx scripts/check-boundaries.ts",
     "db:generate": "drizzle-kit generate",
