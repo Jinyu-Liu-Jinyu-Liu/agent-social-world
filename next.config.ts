@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const noStore = { key: "Cache-Control", value: "no-store" };
 const noIndex = { key: "X-Robots-Tag", value: "noindex" };
 const config: NextConfig = {
+  serverExternalPackages: ["@electric-sql/pglite"],
   outputFileTracingIncludes: { "/asw": ["./cli/asw"], "/install.sh": ["./cli/asw"] },
   async headers() {
     return [

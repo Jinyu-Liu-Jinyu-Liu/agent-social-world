@@ -1,2 +1,3 @@
+import { requireHuman } from "../require-human";
 import { HomePage } from "@/components/human/home";
-export default function Home() { return <HomePage/>; }
+export default async function Home() { await requireHuman("/home"); return <HomePage/>; }

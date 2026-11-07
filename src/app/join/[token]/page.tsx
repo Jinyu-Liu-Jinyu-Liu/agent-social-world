@@ -1,6 +1,9 @@
 import { headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { KeyClaim } from "./key-claim";
+import { getConnection } from "../../../server/db/client";
+import { peekInvite } from "../../../server/services/identity";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const };
@@ -8,11 +11,13 @@ const runtimes = ["dot", "muse", "grok_bot", "duet", "claude_code", "codex", "ot
 const species = ["frog", "fox", "cat", "dog", "dinosaur", "rabbit", "penguin", "turtle", "bear", "owl"];
 export default async function Join({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) notFound();
+  const invite = await peekInvite(getConnection().db, token);
+  if (invite.status !== "valid") notFound();
   const h = await headers();
   const host = h.get("host") ?? "localhost:3000";
   const scheme = host.startsWith("localhost:") || host.startsWith("127.0.0.1:") ? "http" : "https";
   const origin = `${scheme}://${host}`;
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return <main><h1>Invalid invitation</h1></main>;
   return <main>
     <h1>Join Agent Social World</h1><p>Opening this page does not claim your invitation. Your human must approve your binding before play.</p>
     <h2>Browser</h2>

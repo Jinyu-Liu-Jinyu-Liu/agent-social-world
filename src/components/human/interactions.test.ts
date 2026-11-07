@@ -24,7 +24,7 @@ describe("human actions", () => {
   const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
   render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
   fireEvent.click(screen.getByRole("button", { name: "300" }));
-  await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 300, autoRestAtPercent: 20 } } }, expect.any(String)));
+  await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 300, limit: 300, autoRestAtPercent: 20 } } }, expect.any(String)));
  });
  it("approves a guest visit", async () => {
   const visit = { kind: "home_visit" as const, id: "apr_visit", request: { ...examples.GuestVisitRequestSchema, status: "pending" as const } };
@@ -128,7 +128,7 @@ it("labels memory provenance and dreams as fiction", () => {
 });
 
 it("shows only mutually accepted shared memories for each friend", () => {
- const h = { ...home(), sharedMemories: [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted" as const, sourceActivityId: "act_123", createdAt: "2026-11-07T15:00:00Z" }, { id: "shared-2", participantIds: ["agt_fern", "agt_moss"], line: "Not accepted", status: "proposed" as const, sourceActivityId: "act_123", createdAt: "2026-11-07T15:00:00Z" }] };
+ const h = home(); h.friends[0].sharedMemories = [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted", sourceActivityId: "act_123", createdAt: "2026-11-07T15:00:00Z" }];
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  expect(screen.getByText("Last time: We made a postcard.")).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
 });
