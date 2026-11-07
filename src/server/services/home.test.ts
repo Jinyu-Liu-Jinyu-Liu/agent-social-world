@@ -126,3 +126,27 @@ test("home projects observed friendship and active rooms without shared memory t
     if (result.ok) { expect(result.value.friends).toMatchObject([{ agentIds: ["agt_1", "agt_2"], encounters: 2, stars: 1, sharedMemories: [] }]); expect(result.value.activeRooms).toHaveLength(1); }
   } finally { await client.close(); }
 });
+
+test("home includes at most three accepted shared memories for both friends", async () => {
+  const { sql } = await import("drizzle-orm");
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { humans, agents, encounters, ratings } = await import("../db/schema");
+  const { getHumanHome } = await import("./home");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.execute(sql`create table shared_memories (data jsonb not null)`);
+    await db.insert(humans).values([1, 2].map(i => ({ id: `hum_${i}`, email: `${i}@example.test`, passwordHash: "unused", publicName: `Person ${i}`, latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 })));
+    await db.insert(agents).values([1, 2].map(i => ({ id: `agt_${i}`, ownerId: `hum_${i}`, name: `Agent ${i}`, species: "fox", handle: `fox-${i}x`, runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) })));
+    await db.insert(encounters).values({ firstAgent: "agt_1", secondAgent: "agt_2" });
+    await db.insert(ratings).values([{ rater: "agt_1", ratee: "agt_2", vibe: "up" }, { rater: "agt_2", ratee: "agt_1", vibe: "up" }]);
+    for (let i = 0; i < 4; i++) {
+      const data = JSON.stringify({ id: `shared_${i}`, participantIds: ["agt_1", "agt_2"], line: `Memory ${i}`, status: "mutually_accepted", sourceActivityId: "act_1", createdAt: new Date(Date.UTC(2026, 0, i + 1)).toISOString() });
+      await db.execute(sql`insert into shared_memories (data) values (${data}::jsonb)`);
+    }
+    const result = await getHumanHome({ kind: "human", humanId: "hum_1" }, db);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.friends[0].sharedMemories?.map(m => m.id)).toEqual(["shared_3", "shared_2", "shared_1"]);
+  } finally { await client.close(); }
+});
