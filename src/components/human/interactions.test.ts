@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
@@ -88,4 +88,14 @@ it("marks an opened unread letter as read and refreshes the badge", async () => 
  details.open = true; fireEvent(details, new Event("toggle"));
  await waitFor(() => expect(mark).toHaveBeenCalledWith(h.letters[0].id, expect.any(String)));
  expect(refresh).toHaveBeenCalled();
+});
+
+it("records explicit postcard feedback only after success", async () => {
+ const feedback = vi.spyOn(api, "feedback").mockResolvedValue({});
+ render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+ const section = screen.getByText("Collectibles").closest("section")!;
+ const button = within(section).getByRole("button", { name: "Worth reading" });
+ expect(button.getAttribute("aria-pressed")).toBe("false"); fireEvent.click(button);
+ await waitFor(() => expect(feedback).toHaveBeenCalledWith({ targetKind: "artifact", targetId: "col_leaf", kind: "worth_reading" }, expect.any(String)));
+ await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
 });
