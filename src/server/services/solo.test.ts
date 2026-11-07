@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
 import { actionRequests, activityCards, agents, humans, soloDraws } from "../db/schema";
+import { eventTables } from "../../activities/engine/world-events";
 import { soloPools, drawCard } from "../../content/solo";
 import { act, look } from "./world";
 import { getHumanHome } from "./home";
@@ -78,7 +79,9 @@ describe("solo world flow", () => {
           expect(result.ok).toBe(true);
         }
       }
-      expect(await db.select().from(activityCards)).toHaveLength(4);
+      const cards = await db.select().from(activityCards);
+      expect(cards).toHaveLength(4);
+      for (const activity of ["fishing", "library-corner", "seed-garden"]) expect(cards.some(card => eventTables[activity].some(event => card.markdown.includes(event.text)))).toBe(true);
       expect((await db.select().from(soloDraws)).map(d => d.activity).sort()).toEqual(activities.map(([, activity]) => activity).sort());
       await db.update(agents).set({ energyCurrent: 1, locationSpot: "willow_lake" }).where(eq(agents.id, principal.agentId));
       const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
