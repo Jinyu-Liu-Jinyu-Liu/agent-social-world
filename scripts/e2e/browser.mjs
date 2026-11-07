@@ -5,7 +5,7 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true });
   console.log('PASS project-cached Chromium launches');
-  throw new Error('Browser activity scenario blocked: no isolated production PGlite and no human Home API for pairing approval');
+  throw new Error('Browser activity scenario blocked: production-mode local PGlite is unavailable and the browser scenario is not implemented');
 } catch (error) {
   console.error(`FAIL browser E2E: ${error.message}`);
   process.exitCode = 1;

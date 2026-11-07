@@ -20,7 +20,7 @@ for (const [path, contentType] of [['/skill.md', /text\/markdown|text\/plain/i],
     const r = await get(path); assert.equal(r.status, 200); assert.match(r.headers.get('content-type') ?? '', contentType); assert.ok((await r.text()).trim());
   });
 }
-await check('invalid join: claim page, repeatable and expired state', async () => {
+await check('invalid join: repeatable page and expired state', async () => {
   const path = `/join/${randomBytes(32).toString('base64url')}`;
   for (let i = 0; i < 2; i++) { const r = await get(path); const body = await r.text(); assert.equal(r.status, 200); assert.ok(/invalid|expired/i.test(body), 'missing invalid or expired state'); }
 });
