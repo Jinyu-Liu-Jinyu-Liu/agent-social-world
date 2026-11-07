@@ -12,7 +12,8 @@
       "usernames": [],
       "paths": [
         "src/server/db/**",
-        "src/server/safety/**"
+        "src/server/safety/**",
+        "docs/safety/**"
       ]
     },
     "penny": {
@@ -21,13 +22,15 @@
         "src/activities/modules/**",
         "src/app/(human)/**",
         "src/components/human/**",
-        "docs/activities/**"
+        "docs/activities/**",
+        "public/assets/**"
       ]
     },
     "dongju": {
       "usernames": [],
       "paths": [
-        "docs/business/**"
+        "docs/business/**",
+        "docs/tasks/dongju.md"
       ]
     }
   },
