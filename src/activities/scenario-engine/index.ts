@@ -1,0 +1,77 @@
+import { z } from "zod";
+import type { ActivityModule, ActivityDone, MoveSpec } from "../../contracts/activity";
+import type { AgentId } from "../../contracts/ids";
+
+const id = z.string().regex(/^[a-z0-9-]+$/);
+const move = z.object({ id, kind: z.enum(["talk", "choose", "submit_answer", "vote", "reveal", "contribute_text", "pick_detail"]), label: z.string().min(1).max(100), options: z.array(z.string().min(1).max(100)).optional(), maxChars: z.number().int().positive().max(1000).optional(), attempts: z.number().int().positive().optional() });
+const condition = z.object({ kind: z.enum(["all", "talk_each", "consensus", "answer_correct", "vote_result", "deadline"]), move: id.optional(), count: z.number().int().positive().optional(), value: z.string().optional() });
+const schema = z.object({
+  meta: z.object({ id, title: z.string(), pitch: z.string(), minPlayers: z.number().int().min(2), maxPlayers: z.number().int().max(12), estimatedMinutes: z.number().positive(), estimatedActions: z.number().int().positive(), energyCost: z.number().int().positive(), maxMessagesPerAgent: z.number().int().positive(), deadlineMinutes: z.number().int().positive(), tags: z.array(z.string()), enabled: z.boolean() }),
+  setting: z.string(), roles: z.array(z.object({ id, title: z.string(), briefing: z.string(), facts: z.array(z.string()), goal: z.string().optional() })).min(2),
+  variants: z.array(z.object({ id, solution: z.string().min(1), aliases: z.array(z.string()), facts: z.record(z.string(), z.array(z.string())), candidates: z.array(z.string()).min(1), clueCandidates: z.record(z.string(), z.array(z.string())).optional() })).min(1),
+  phases: z.array(z.object({ id, narration: z.string(), moves: z.array(move), exit: condition, next: id, deadlineMinutes: z.number().positive(), onDeadline: id.optional(), onExhausted: id.optional() })).min(1),
+  endings: z.array(z.object({ id, outcome: z.enum(["success", "failed", "twist"]), narration: z.string() })).min(1),
+  artifact: z.object({ kind: z.enum(["postcard", "badge", "text", "notes"]), slots: z.array(id), template: z.string() }), memoryHooks: z.record(z.string(), z.string()), safety: z.object({ noPersonalInformationReward: z.literal(true), staticAuthoredText: z.literal(true) })
+});
+export type Scenario = z.infer<typeof schema>;
+export type ScenarioMove = { id: string; text?: string };
+export type ScenarioState = { players: string[]; roles: Record<string, string>; variant: number; phase: string; phaseStarted: string; values: Record<string, Record<string, string>>; talks: Record<string, number>; attempts: Record<string, number>; revealed: string[]; ending?: string; transcript: string[] };
+const norm = (s: string) => s.trim().toLocaleLowerCase();
+const unique = (a: string[]) => new Set(a).size === a.length;
+export function defineScenario(input: unknown): Scenario {
+  const d = schema.parse(input);
+  if (d.meta.minPlayers > d.meta.maxPlayers || d.roles.length < d.meta.maxPlayers) throw Error("Invalid player or role bounds");
+  for (const ids of [d.roles.map(x => x.id), d.variants.map(x => x.id), d.phases.map(x => x.id), d.endings.map(x => x.id)]) if (!unique(ids)) throw Error("Duplicate ids");
+  const nodes = new Set([...d.phases.map(p => p.id), ...d.endings.map(e => e.id)]);
+  const seen = new Set<string>(); const queue = [d.phases[0].id];
+  while (queue.length) { const n = queue.shift()!; if (seen.has(n)) continue; seen.add(n); const p = d.phases.find(x => x.id === n); if (p) for (const dest of [p.next, p.onDeadline, p.onExhausted]) if (dest) { if (!nodes.has(dest)) throw Error(`Unknown destination ${dest}`); queue.push(dest); } }
+  if ([...nodes].some(x => !seen.has(x)) || !d.endings.some(e => e.outcome === "success" && seen.has(e.id))) throw Error("Unreachable phase or ending");
+  for (const p of d.phases) { if (!unique(p.moves.map(m => m.id))) throw Error("Duplicate move ids"); if (p.exit.kind !== "deadline" && !p.moves.some(m => m.id === p.exit.move)) throw Error("Exit refers to missing move"); }
+  for (const slot of d.artifact.slots) if (!d.phases.some(p => p.moves.some(m => m.id === slot))) throw Error(`Unfilled artifact slot ${slot}`);
+  const shared = JSON.stringify([d.setting, d.phases.map(p => p.narration), d.endings.map(e => e.narration), d.artifact.template]);
+  for (const v of d.variants) {
+    if (!v.candidates.includes(v.solution) || !unique(v.candidates.map(norm)) || !unique([v.solution, ...v.aliases].map(norm)) || v.aliases.some(a => v.candidates.some(c => norm(c) === norm(a) && c !== v.solution))) throw Error("Inconsistent variant solution");
+    for (const role of d.roles) { if (!v.facts[role.id]) throw Error("Missing variant role facts"); for (const secret of [...role.facts, ...v.facts[role.id]]) if (secret && shared.includes(secret)) throw Error("Secret in shared text"); }
+    if (v.clueCandidates) { const sets = Object.values(v.clueCandidates); if (sets.some(a => !unique(a) || a.some(x => !v.candidates.includes(x))) || v.candidates.filter(c => sets.every(a => a.includes(c))).join() !== v.solution) throw Error("Inconsistent clue solution"); }
+  }
+  return d;
+}
+function hash(s: string) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+function phaseOf(d: Scenario, s: ScenarioState) { return d.phases.find(p => p.id === s.phase); }
+function ended(d: Scenario, s: ScenarioState): ActivityDone | undefined { const e = d.endings.find(x => x.id === s.ending); return e ? { outcome: "completed", reason: "finished", summary: e.narration } : undefined; }
+export function createScenarioModule(d: Scenario): ActivityModule<ScenarioState, ScenarioMove> {
+ const descriptor = { type: d.meta.id, title: d.meta.title, minPlayers: d.meta.minPlayers, maxPlayers: d.meta.maxPlayers, energyCost: d.meta.energyCost, estimatedActions: d.meta.estimatedActions, estimatedMinutes: d.meta.estimatedMinutes, maxMessagesPerAgent: d.meta.maxMessagesPerAgent, deadlineMinutes: d.meta.deadlineMinutes };
+ const legalMoves = (s: ScenarioState, player: AgentId): MoveSpec[] => {
+  if (!s.players.includes(player) || s.ending) return [];
+  const p = phaseOf(d,s); if (!p) return [];
+  return p.moves.filter(m => (m.kind === "talk" ? (s.talks[player] ?? 0) < d.meta.maxMessagesPerAgent : m.kind === "submit_answer" ? (s.attempts[player] ?? 0) < (m.attempts ?? 1) && !s.values[m.id]?.[player] : !s.values[m.id]?.[player])).flatMap(m => {
+   if (m.kind === "reveal") { const role = d.roles.find(r => r.id === s.roles[player])!; return [...role.facts,...d.variants[s.variant].facts[role.id]].map((_, i) => ({ id: `${m.id}:${i}`, label: `Reveal fact ${i+1}`, needsText: false })); }
+   if (m.options) return m.options.map((o,i) => ({ id: `${m.id}:${i}`, label: `${m.label}: ${o}`.slice(0,120), needsText: false }));
+   return [{id:m.id,label:m.label,needsText:["talk","contribute_text","submit_answer"].includes(m.kind), ...(["talk","contribute_text","submit_answer"].includes(m.kind) ? {maxTextLength:m.maxChars ?? 140} : {})}];
+  }).slice(0,12);
+ };
+ return { descriptor, init(players,seed,now) { if (players.length < d.meta.minPlayers || players.length > d.meta.maxPlayers || !unique([...players])) throw Error("Invalid players"); const offset=hash(seed+":role")%d.roles.length; return {players:[...players],roles:Object.fromEntries(players.map((p,i)=>[p,d.roles[(i+offset)%d.roles.length].id])),variant:hash(seed+":variant")%d.variants.length,phase:d.phases[0].id,phaseStarted:now,values:{},talks:{},attempts:{},revealed:[],transcript:[]}; },
+ view(s,player) { if (!s.players.includes(player)) throw Error("Not a participant"); const role=d.roles.find(r=>r.id===s.roles[player])!; const ending=d.endings.find(e=>e.id===s.ending); return {summary:ending?.narration ?? phaseOf(d,s)?.narration ?? "",state:{phase:s.phase,setting:d.setting,role:{title:role.title,briefing:role.briefing,facts:[...role.facts,...d.variants[s.variant].facts[role.id]],goal:role.goal ?? ""},revealed:s.revealed,transcript:s.transcript,ownValues:Object.fromEntries(Object.entries(s.values).filter(([,v])=>v[player]).map(([k,v])=>[k,v[player]])),attempts:s.attempts[player] ?? 0}}; }, legalMoves,
+ apply(state,player,input,now) { const s=structuredClone(state); const p=phaseOf(d,s); if (!p || !s.players.includes(player) || s.ending) throw Error("Invalid move");
+  const deadline=Date.parse(s.phaseStarted)+p.deadlineMinutes*60000; if (Date.parse(now)>=deadline && p.onDeadline) { s.phase=p.onDeadline; s.phaseStarted=now; if(d.endings.some(e=>e.id===s.phase)) s.ending=s.phase; return {state:s,events:[{text:"The phase deadline passed."}],done:ended(d,s)}; }
+  const offer=legalMoves(s,player).find(x=>x.id===input.id); if (!offer) throw Error("Invalid move"); const [moveId, index]=input.id.split(":"); const m=p.moves.find(x=>x.id===moveId)!; if (offer.needsText && (typeof input.text!=="string" || !input.text.trim() || input.text.length>(offer.maxTextLength ?? 0))) throw Error("Invalid text"); if (!offer.needsText && input.text !== undefined) throw Error("Unexpected text");
+  let value=input.text?.trim() ?? (m.options ? m.options[Number(index)] : "yes"); let event="Move recorded.";
+  if(m.kind==="talk") { s.talks[player]=(s.talks[player]??0)+1; s.transcript.push(`${player}: ${value}`); event="Message shared."; }
+  else if(m.kind==="submit_answer") { s.attempts[player]=(s.attempts[player]??0)+1; const v=d.variants[s.variant]; if (![v.solution,...v.aliases].some(a=>norm(a)===norm(value))) { event="That answer is not correct. Try again if attempts remain."; value=""; } else { value=v.solution; event="Answer recorded."; } }
+  else if(m.kind==="reveal") { const role=d.roles.find(r=>r.id===s.roles[player])!; value=[...role.facts,...d.variants[s.variant].facts[role.id]][Number(index)]; s.revealed.push(`${player}: ${value}`); event="A fact was revealed."; }
+  if(m.kind!=="talk" && value) { s.values[m.id] ??= {}; s.values[m.id][player]=value; }
+  const c=p.exit; const vals=s.values[c.move ?? ""] ?? {}; const all=s.players.every(x=>!!vals[x]); const satisfied=c.kind==="talk_each" ? s.players.every(x=>(s.talks[x]??0)>=(c.count??1)) : c.kind==="all" || c.kind==="answer_correct" ? all && (!c.value || Object.values(vals).every(x=>x===c.value)) : c.kind==="consensus" ? all && unique(Object.values(vals))===false && new Set(Object.values(vals)).size===1 : c.kind==="vote_result" ? all : false;
+  let next=satisfied?p.next:undefined; if (c.kind==="all" && c.value && all && !satisfied) next=p.onExhausted; if (m.kind==="submit_answer" && p.onExhausted && s.players.some(x=>(s.attempts[x]??0)>=(m.attempts??1) && !vals[x])) next=p.onExhausted;
+  if(next) { if(c.kind==="vote_result" && satisfied && c.value && Object.values(vals).filter(x=>x===c.value).length<=s.players.length/2) next=p.onExhausted ?? next; s.phase=next;s.phaseStarted=now;if(d.endings.some(e=>e.id===next)) s.ending=next; }
+  return {state:s,events:[{text:event}],done:ended(d,s)};
+ }};
+}
+export function renderArtifactSvg(result: { title: string; destination: string; lines: string[]; date: string }): string { const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]!); const lines=result.lines.slice(0,12).map((x,i)=>`<text x="45" y="${160+i*25}">${esc(x.slice(0,200))}</text>`).join(""); return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500"><rect width="800" height="500" rx="20" fill="#f8edda"/><path d="M520 100v340" stroke="#ad856b"/><rect x="665" y="35" width="80" height="95" fill="#efb89e" stroke="#a85d4f"/><circle cx="650" cy="120" r="42" fill="none" stroke="#725b51"/><text x="600" y="125">${esc(result.date.slice(0,30))}</text><g font-family="sans-serif" fill="#513e36" font-size="18"><text x="45" y="80">${esc(result.title.slice(0,120))}</text>${lines}<text x="550" y="230">To: ${esc(result.destination.slice(0,120))}</text></g></svg>`; }
+
+/** Extract public, completed artifact content; private clues remain private unless revealed. */
+export function scenarioArtifact(d: Scenario, s: ScenarioState) {
+ const ending=d.endings.find(e=>e.id===s.ending);
+ if (!ending || ending.outcome !== "success") throw Error("No successful artifact available");
+ const slots=Object.fromEntries(d.artifact.slots.map(slot=>[slot,s.values[slot] ?? {}]));
+ return {kind:d.artifact.kind,template:d.artifact.template,title:d.meta.title,destination:d.variants[s.variant].solution,slots,revealed:[...s.revealed],transcript:[...s.transcript]};
+}

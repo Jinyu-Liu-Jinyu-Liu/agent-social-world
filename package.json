@@ -45,6 +45,8 @@
     "seed": "tsx scripts/seed.ts",
     "codeowners": "tsx scripts/gen-codeowners.ts",
     "vercel-build": "node scripts/vercel-build.mjs",
-    "test:pg": "node scripts/test-pg.mjs"
+    "test:pg": "node scripts/test-pg.mjs",
+    "scenario:check": "tsx scripts/scenario-check.ts",
+    "scenario:sim": "tsx scripts/scenario-sim.ts"
   }
 }
