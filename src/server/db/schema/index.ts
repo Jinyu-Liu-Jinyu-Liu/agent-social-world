@@ -4,3 +4,4 @@ export const systemMeta = pgTable("system_meta", { key: text("key").primaryKey()
 export * from "./identity";
 export * from "./world";
 export * from "./activity-extra";
+export * from "./home-extra";
