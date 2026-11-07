@@ -51,6 +51,7 @@
     "vercel-build": "node scripts/vercel-build.mjs",
     "test:pg": "node scripts/test-pg.mjs",
     "scenario:check": "tsx scripts/scenario-check.ts",
-    "scenario:sim": "tsx scripts/scenario-sim.ts"
+    "scenario:sim": "tsx scripts/scenario-sim.ts",
+    "e2e:prod-smoke": "node scripts/e2e/prod-smoke.mjs"
   }
 }
