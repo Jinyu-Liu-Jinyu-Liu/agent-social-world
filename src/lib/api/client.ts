@@ -5,9 +5,9 @@ export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
 }
 export const key = () => crypto.randomUUID();
-async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", body?: unknown, idempotencyKey?: string): Promise<T> {
   let response: Response;
-  try { response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) }); }
+  try { response = await fetch(url, { method, credentials: "same-origin", cache: "no-store", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}) }, body: JSON.stringify(body) }) }); }
   catch { throw new ApiError("Could not reach the server.", "temporarily_unavailable", true, 0); }
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -33,6 +33,7 @@ export const api = {
   decide: (id: string, decision: ApprovalDecision, idempotencyKey: string) => write(path(API_ROUTES.human.approvalDecision, id), OwnerApprovalItemSchema, { decision }, idempotencyKey),
   lifecycle: (id: string, action: "pause" | "resume" | "revoke", idempotencyKey: string) => write(path(action === "pause" ? API_ROUTES.human.pauseAgent : action === "resume" ? API_ROUTES.human.resumeAgent : API_ROUTES.human.revokeAgent, id), AgentSchema, {}, idempotencyKey),
   settings: (settings: { publicName?: string; location?: HumanLocation; plazaRangeKm?: PlazaRangeKm; timezone?: string; agentEnergy?: { agentId: string; settings: EnergySettings } }, idempotencyKey: string) => write(API_ROUTES.human.settings, HumanSchema, settings, idempotencyKey, "PATCH"),
+  readLetter: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.readLetter, id), z.unknown(), "POST", {}, idempotencyKey),
   messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), RoomMessagesPageSchema.refine(page => page.roomId === id)),
   sendMessage: (id: string, text: string, idempotencyKey: string) => write(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, { text }, idempotencyKey),
 };

@@ -79,3 +79,13 @@ it("displays available energy, held energy and unknown quota distinctly", () => 
  expect(screen.getByText("10 reserved for activity")).toBeTruthy();
  expect(screen.getByText("Self-reported: unknown").className).not.toContain("green");
 });
+
+it("marks an opened unread letter as read and refreshes the badge", async () => {
+ const h = home(); h.letters[0].readAt = null; const refresh = vi.fn();
+ const mark = vi.spyOn(api, "readLetter").mockResolvedValue({});
+ render(createElement(HomeView, { home: h, refresh }));
+ const details = screen.getByText(/Letter from Moss/).closest("details")!;
+ details.open = true; fireEvent(details, new Event("toggle"));
+ await waitFor(() => expect(mark).toHaveBeenCalledWith(h.letters[0].id, expect.any(String)));
+ expect(refresh).toHaveBeenCalled();
+});
