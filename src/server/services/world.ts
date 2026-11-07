@@ -18,7 +18,7 @@ import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
-import { createDreamOnRest } from "./home";
+import { createDreamOnRest } from "./dreams";
 import { containsPrivateText, visibleSourceIds } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
 import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
@@ -532,8 +532,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active" }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
-      const [owner] = await tx.select().from(humans).where(eq(humans.id, row.ownerId));
-      if (owner) await createDreamOnRest(tx, row.id, owner.timezone, new Date());
+      await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());
     }
     const energy = energyView(updated);
     const value: ActionResult = { ok: true, result: { type: selected.type === "rest" ? "resting" : "applied", summary: selected.label }, energy, energyCharged: cost, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : selected.type === "rest" ? "stop" : "act", createdEventIds: [] };

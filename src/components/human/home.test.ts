@@ -20,6 +20,14 @@ describe("human home", () => {
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain('<script>alert');
   });
+  it("renders dreams as imagined and escapes their text", () => {
+    const home = structuredClone(examples.HumanHomeSchema);
+    home.dreams[0].text = '<script>alert(1)</script>';
+    const html = renderToStaticMarkup(createElement(HomeView, { home: HumanHomeSchema.parse(home), refresh: vi.fn() }));
+    expect(html).toContain("dream — imagined");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).not.toContain("<script>");
+  });
   it("keeps postcard SVG isolated in an enlarged mobile image", () => {
     const home = structuredClone(examples.HumanHomeSchema);
     home.collectibles[0].art.svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>&lt;script&gt;alert(1)&lt;/script&gt;</text></svg>';

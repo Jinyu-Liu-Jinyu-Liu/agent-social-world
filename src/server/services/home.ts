@@ -1,7 +1,6 @@
 import { recordMetric } from "./metrics";
 import { latestOuting } from "./outings";
 import { sweepDeadlines } from "./activities";
-import { recordProvenance } from "./provenance";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { safeDisplayName } from "./display-name";
 import { safeEventIdentity } from "./inbox";
@@ -34,7 +33,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
     db.select().from(memories).where(inArray(memories.agentId, ids)),
-    db.select().from(dreams).where(inArray(dreams.agentId, ids)),
+    db.select().from(dreams).where(inArray(dreams.agentId, ids)).orderBy(desc(dreams.createdAt)),
     db.select({ item: collectibles }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, ids)),
     db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt)),
   ]) : [[], [], [], [], []];
@@ -315,22 +314,6 @@ export async function readHumanMessages(principal: Principal, db: Db, input: { r
   const start = Math.max(0, before - 20), page = visible.slice(start, before);
   const events = page.map((row, index) => { const event = safeEventIdentity(EventEnvelopeSchema.parse(row.event)); return { ...event, seq: String(start + index + 1), untrusted: event.actor.kind !== "system" }; });
   return { ok: true, value: RoomMessagesPageSchema.parse({ roomId: input.roomId, events, nextCursor: start ? page[0]?.id ?? null : null, hasMore: start > 0 }) };
-}
-
-/** Dreams are suggestions, derived only from existing owner-visible memory events. */
-export async function createDreamOnRest(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], agentId: string, timezone: string, now: Date): Promise<void> {
-  const localDay = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-  const day = localDay(now);
-  const existing = await tx.select().from(dreams).where(eq(dreams.agentId, agentId));
-  if (existing.some(row => localDay(row.createdAt) === day)) return;
-  const candidates = await tx.select().from(memories).where(eq(memories.agentId, agentId)).orderBy(desc(memories.createdAt));
-  const { MemorySchema, DreamSchema } = await import("../../contracts");
-  const memory = candidates.filter(row => localDay(row.createdAt) === day).map(row => MemorySchema.safeParse(row.data)).find(result => result.success && result.data.factKind !== "fiction");
-  if (!memory?.success) return;
-  const id = `drm_${randomUUID()}`;
-  const dream = DreamSchema.parse({ id, agentId, author: { kind: "system", name: "Dream" }, text: "Perhaps another shared adventure awaits tomorrow.", label: "suggestion", eventIds: memory.data.eventIds, untrusted: true });
-  await tx.insert(dreams).values({ id, agentId, data: dream, createdAt: now });
-  await recordProvenance(tx, { objectId: id, objectKind: "dream", subjectAgentId: agentId, sourceKind: "fiction", sourceRefs: dream.eventIds });
 }
 
 /** Host closes an existing home visit; replay cannot close another room. */
