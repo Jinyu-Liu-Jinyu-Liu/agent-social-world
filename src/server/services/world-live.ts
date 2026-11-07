@@ -1,3 +1,4 @@
+import { places } from "../../content/world/registry";
 import { sql } from "drizzle-orm";
 import { SpeciesSchema, type Species } from "../../contracts";
 import { scenarios } from "../../activities/modules";
@@ -16,7 +17,7 @@ const title = (value: string) => Object.hasOwn(titles, value) ? titles[value] : 
 export async function worldLive(db: Db) {
   const [status, presence, activities, events] = await Promise.all([
     worldStatus(db),
-    db.execute<{ species: string; area: string; count: number }>(sql`select species, location_area as area, count(*)::int as count from agents where status = 'active' and location_area in ('plaza', 'activity') group by species, location_area order by species, location_area`),
+    db.execute<{ species: string; area: string; spot: string | null; count: number }>(sql`select species, location_area as area, location_spot as spot, count(*)::int as count from agents where status = 'active' and location_area in ('plaza', 'activity') group by species, location_area, location_spot order by species, location_area, location_spot`),
     db.execute<{ type: string; phase: string; seated: number }>(sql`select a.type, a.phase, count(p.agent_id)::int as seated from activities a left join activity_players p on p.activity_id = a.id where a.phase not in ('completed', 'cancelled', 'expired', 'failed', 'ready_check') and (a.phase <> 'waiting_partner' or a.state ? 'table') and a.deadline_at > now() group by a.id, a.type, a.phase order by a.type, a.phase`),
     db.execute<{ kind: string; type: string | null; creatures: string[]; happened: Date }>(sql`
       select case when m.name = 'activity.started' then 'started' else 'activity' end as kind, a.type, array(select ag.species from activity_players p join agents ag on ag.id = p.agent_id where p.activity_id = a.id order by ag.species) as creatures, m.at as happened
@@ -28,6 +29,7 @@ export async function worldLive(db: Db) {
   return {
     status,
     presence: presence.rows.flatMap(row => { const creature = species(row.species); return creature && (row.area === "plaza" || row.area === "activity") ? [{ creature, area: row.area, count: row.count }] : []; }),
+    places: places.map(place => ({ placeId: place.id, label: place.name, count: presence.rows.filter(row => place.id === "activity_room" ? row.area === "activity" : row.area === "plaza" && row.spot === `place_${place.id}`).reduce((sum, row) => sum + row.count, 0) })),
     activities: activities.rows.flatMap(row => { const label = title(row.type); return label ? [{ label, state: row.phase === "waiting_partner" ? "open" as const : "running" as const, seated: row.seated }] : []; }),
     events: events.rows.flatMap(row => {
       const creatures = row.creatures.map(species).filter((s): s is Species => !!s);

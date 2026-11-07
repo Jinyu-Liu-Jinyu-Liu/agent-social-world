@@ -214,3 +214,24 @@ test("direct memory acceptance delivers exactly once on retries and later keys",
     expect(accepter.ok && accepter.value.inbox.events).toEqual([]);
   } finally { await client.close(); }
 });
+
+test("place presence is shown only to nearby friends and respects blocks", async () => {
+  const { db, client } = await setup();
+  try {
+    const { encounters, ratings } = await import("../db/schema");
+    await db.update(agents).set({ locationSpot: "place_willow_lake" });
+    let scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
+    expect(scene.value.nearby).toEqual([]);
+    await db.insert(encounters).values({ firstAgent: "agt_a", secondAgent: "agt_b", count: 1 });
+    await db.insert(ratings).values([{ rater: "agt_a", ratee: "agt_b", vibe: "up" }, { rater: "agt_b", ratee: "agt_a", vibe: "up" }]);
+    scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
+    expect(scene.value.nearby.map(person => person.agentId)).toEqual(["agt_b"]);
+    await db.update(agents).set({ locationSpot: "place_star_hill" }).where(eq(agents.id, "agt_b"));
+    scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
+    expect(scene.value.nearby).toEqual([]);
+    await db.update(agents).set({ locationSpot: "place_willow_lake" }).where(eq(agents.id, "agt_b"));
+    await blockAgent({ kind: "human", humanId: a.ownerId }, db, { targetAgentId: b.agentId, idempotencyKey: "block_place_001" });
+    scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
+    expect(scene.value.nearby).toEqual([]);
+  } finally { await client.close(); }
+});
