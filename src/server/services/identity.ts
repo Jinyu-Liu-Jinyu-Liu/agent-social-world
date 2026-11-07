@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
-import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema } from "../../contracts";
+import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
 import { energyView } from "./energy";
@@ -89,6 +89,16 @@ export async function createAgentInvite(principal: Principal, db: Db, input: Cre
     await tx.insert(agentInvites).values({ id: randomUUID(), tokenHash: sha(token), ownerId: principal.humanId, agentId: input.agentId, expiresAt });
     return { ok: true as const, value: { inviteUrl: new URL(`/join/${token}`, url).toString(), expiresAt: expiresAt.toISOString() } };
   });
+}
+
+/** Inspect a hashed invite without changing its state; claim remains authoritative. */
+export async function peekInvite(db: Db, token: string): Promise<{ status: "valid" | "expired" | "consumed" | "unknown" }> {
+  if (!HighEntropyTokenSchema.safeParse(token).success) return { status: "unknown" };
+  const [invite] = await db.select({ expiresAt: agentInvites.expiresAt, consumedAt: agentInvites.consumedAt }).from(agentInvites).where(eq(agentInvites.tokenHash, sha(token))).limit(1);
+  if (!invite) return { status: "unknown" };
+  if (invite.consumedAt) return { status: "consumed" };
+  if (invite.expiresAt <= new Date()) return { status: "expired" };
+  return { status: "valid" };
 }
 
 /** Atomically consume an invite and create pending binding; bearer retry verifies the same client key hash. */
