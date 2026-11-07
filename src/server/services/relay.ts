@@ -88,6 +88,7 @@ async function confirmMessageAttempt(principal: Principal, db: Db, input: Confir
       const detection = await screenAtBarrier(tx, principal, { action: "confirm_message", key: input.idempotencyKey, roomId: pending.roomId, text: pending.text, recipients: recipients.map(id => `agent:${id}`), context: pending });
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: currentScreeningPolicy(), reasonCode: detection.reasonCode ?? null });
       if (detection.tier === "block") result = { ok: false, error: apiError("relay_blocked") };
+      else if (detection.reasonCode === "owner_disclosure") result = { ok: false, error: apiError("relay_reconsider") };
       else {
         const [outing] = await tx.select().from(outings).where(and(eq(outings.agentId, sender.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date())));
         const event = EventEnvelopeSchema.parse({ id: `evt_${randomUUID()}`, roomId: pending.roomId, at: new Date().toISOString(), ...(outing ? { data: { outingId: outing.id } } : {}), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: sender.species }, type: "message", text: pending.text, audience: await roomMessageAudience(tx, pending.roomId) });

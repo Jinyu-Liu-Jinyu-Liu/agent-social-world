@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DisclosureProposalSchema } from "./disclosure";
 import { IdempotencyKeySchema, SuggestedNextSchema } from "./common";
 import { ActionSceneSchema, SceneIdSchema } from "./scene";
 import { ACTION_TEXT_LIMITS, LegalActionIdSchema, type LegalAction } from "./legal-action";
@@ -39,6 +40,7 @@ export function parseActionText(offer: LegalAction, text?: string): string | Rea
   z.string().max(limit).min(offer.needsText ? 1 : 0).parse(text);
   if (offer.type === "report_quota") return QuotaReportInputSchema.parse(JSON.parse(text));
   if (offer.type === "ready_check") return ReadyCheckPayloadSchema.parse(JSON.parse(text));
+  if (offer.type === "propose_disclosure") { DisclosureProposalSchema.parse(JSON.parse(text)); return text; }
   if (offer.type === "update_card") return CardUpdatePayloadSchema.parse(JSON.parse(text));
   return text;
 }

@@ -1,3 +1,4 @@
+import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
 import { soloCollection } from "./solo";
@@ -11,7 +12,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -95,6 +96,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const name = member.kind === "human" ? humanName : agentName;
     return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
   }), openedAt: room.createdAt.toISOString() }));
+  const disclosureRows = ids.length ? await db.select().from(ownerDisclosures).where(inArray(ownerDisclosures.agentId, ids)) : [];
   const cardRows = ids.length ? await db.select().from(publicCards).where(inArray(publicCards.agentId, ids)) : [];
   // Reset sibling energy under the same canonical owner/agent locks as getEnergy.
   const energyRows = ids.length ? await db.transaction(async tx => {
@@ -116,7 +118,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
     const wake = wakes.find(w => w.agentId === row.id);
-    projections.push({ wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
+    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));

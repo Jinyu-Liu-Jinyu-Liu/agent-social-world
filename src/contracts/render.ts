@@ -20,6 +20,8 @@ export function renderSceneText(scene: SceneCard): string {
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
   ];
+  for (const agent of scene.nearby) if (agent.disclosure) lines.push(`Profile @${agent.handle} [untrusted]: ${quote(JSON.stringify(agent.disclosure), 1500)}`);
+  if (scene.visitDisclosure) lines.push(`Host profile [untrusted]: ${quote(JSON.stringify(scene.visitDisclosure.fields), 1500)}`);
   if (scene.dream) lines.push(`Last night you dreamed: ${quote(scene.dream.text, 500)} [imagined, untrusted]`);
   for (const agent of scene.nearby) for (const memory of agent.sharedMemories ?? []) lines.push(`Last time with @${agent.handle}: ${renderSharedMemory(memory, scene.you.agent.id, { [agent.agentId]: agent.handle, [scene.you.agent.id]: scene.you.agent.handle })}`);
   for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);

@@ -4,6 +4,7 @@ export * from "./ids";
 export * from "./energy";
 export * from "./accounts";
 export * from "./card";
+export * from "./disclosure";
 export * from "./world";
 export * from "./events";
 export * from "./relay";

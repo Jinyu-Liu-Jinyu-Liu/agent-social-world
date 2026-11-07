@@ -73,6 +73,13 @@ export async function visitFlow(ctx, screenshot = false) {
   const page = await humanPage(browser, origin, a.owner);
   await approve(ctx, a, "home_visit", page);
   const visit = await room(ctx, a.owner, "home_visit");
+  if (ctx.expectDisclosure) {
+    const seen = (await ctx.look(b)).visitDisclosure;
+    assert.equal(seen?.hostAgentId, a.id);
+    assert.deepEqual(seen.fields.intent, ["Serious relationship"]);
+    assert(!seen.fields.chronotype && !seen.fields.mbti, "matching and prefer-not-to-say must stay private during a visit");
+    record("PASS approved home visit reveals visit fields to the entitled guest only.");
+  }
   const forbidden = await fetch(`${origin}/api/human/rooms/${visit.roomId}/messages`, { headers: { Cookie: b.owner.cookie } });
   assert.equal(forbidden.status, 403, "guest's human is not a visit participant");
   await act(a, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello from the host agent.");
