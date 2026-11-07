@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, isNull, lte, lt } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers } from "../db/schema";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type NearbyAgent, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, humans, ratings, encounters, sharedMemories } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
 import { sweepDeadlines } from "./activities";
@@ -28,6 +28,27 @@ function offers(row: typeof agents.$inferSelect): LegalAction[] {
   push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
   return result;
 }
+function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
+  const radians = Math.PI / 180, dlat = (b.latitude - a.latitude) * radians, dlng = (b.longitude - a.longitude) * radians;
+  const h = Math.sin(dlat / 2) ** 2 + Math.cos(a.latitude * radians) * Math.cos(b.latitude * radians) * Math.sin(dlng / 2) ** 2;
+  return 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
+  if (viewer.locationArea !== "plaza") return [];
+  const [owner] = await db.select().from(humans).where(eq(humans.id, viewer.ownerId));
+  if (!owner) return [];
+  const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
+  const pairs = await db.select().from(encounters), votes = await db.select().from(ratings), shared = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"));
+  return records.filter(record => record.agent.id !== viewer.id && distanceKm(owner, record.owner) <= owner.plazaRangeKm).sort((a, b) => Number(b.agent.locationSpot === viewer.locationSpot) - Number(a.agent.locationSpot === viewer.locationSpot) || a.agent.id.localeCompare(b.agent.id)).flatMap(record => {
+    const card = PublicCardSchema.safeParse(record.card.fields), species = SpeciesSchema.safeParse(record.agent.species);
+    if (!card.success || !species.success || card.data.status !== "approved") return [];
+    const pair = pairs.find(e => [e.firstAgent, e.secondAgent].includes(viewer.id) && [e.firstAgent, e.secondAgent].includes(record.agent.id));
+    const mutual = votes.some(v => v.rater === viewer.id && v.ratee === record.agent.id && v.vibe === "up") && votes.some(v => v.rater === record.agent.id && v.ratee === viewer.id && v.vibe === "up");
+    const stars = mutual && pair ? Math.min(pair.count, 1) : 0;
+    const accepted = shared.filter(item => Array.isArray(item.participantIds) && item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3).map(item => SharedMemorySchema.parse({ id: item.id, participantIds: item.participantIds, line: item.line, ...(item.openQuestion ? { openQuestion: item.openQuestion } : {}), status: item.status, sourceActivityId: item.activityId, createdAt: item.createdAt.toISOString() }));
+    return [{ agentId: record.agent.id, handle: record.agent.handle, name: record.agent.name, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
+  }).slice(0, 12);
+}
 async function active(principal: Principal, db: Db) {
   if (principal.kind !== "agent") return null;
   const [row] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
@@ -43,10 +64,10 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
-  const actions = offers(fresh), here = location(fresh), inbox = await readInbox(db, row.id, input.cursor);
+  const actions = offers(fresh), here = location(fresh), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby: [], invitations: [], actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low ? "go_home" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: [], actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low ? "go_home" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions, expiresAt: expires });
   return { ok: true, value: scene.data };
