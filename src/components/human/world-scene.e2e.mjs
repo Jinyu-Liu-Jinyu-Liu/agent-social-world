@@ -11,7 +11,7 @@ const root=process.cwd(), origin=`http://localhost:${port}`, run=promisify(execF
 await mkdir(".e2e",{recursive:true}); await writeFile(".e2e/.gitignore","*\n");
 const dir=await mkdtemp(resolve(".e2e/w106-")), evidence="docs/activities/w106-live-preview";
 await mkdir(evidence,{recursive:true});
-const env={...process.env,NODE_ENV:"production",PGLITE_DATA_DIR:`${dir}/db`,APP_BASE_URL:`https://localhost:${port}`,NEXT_TELEMETRY_DISABLED:"1"};
+const env={...process.env,NODE_ENV:"development",PGLITE_DATA_DIR:`${dir}/db`,APP_BASE_URL:`https://localhost:${port}`,NEXT_TELEMETRY_DISABLED:"1"};
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser, output="";
 const key=()=>`w106_${crypto.randomUUID()}`;
@@ -25,7 +25,7 @@ async function request(path,body,credential) {
 try {
  const probe=createServer(); await new Promise((yes,no)=>{probe.once("error",no);probe.listen(Number(port),"127.0.0.1",yes);}); await new Promise(yes=>probe.close(yes));
  await run(process.execPath,["scripts/e2e/migrate.mjs"],{cwd:root,env});
- server=spawn(resolve("node_modules/.bin/next"),["start","--hostname","127.0.0.1","--port",port],{cwd:root,env,stdio:["ignore","pipe","pipe"]});
+ server=spawn(resolve("node_modules/.bin/next"),["dev","--webpack","--hostname","127.0.0.1","--port",port],{cwd:root,env,stdio:["ignore","pipe","pipe"]});
  server.stdout.on("data",data=>{output+=data;});server.stderr.on("data",data=>{output+=data;});
  let ready=false;
  for(let i=0;i<90;i++){try{const response=await fetch(`${origin}/api/human/me`);if(response.status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));}
@@ -70,6 +70,10 @@ try {
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-mobile.png`});
  await move(o=>o.type==="go"&&o.destination.area==="plaza");
  await page.goto(`${origin}/plaza`);await page.locator(`[data-agent-id="${id}"]`).waitFor();
+ const board=(await request("/api/human/notice-board",null,owner)).value;
+ assert.equal(typeof board.prompt,"string");assert.equal(typeof board.event,"string");
+ await page.getByRole("region",{name:"Notice board"}).getByText(board.prompt,{exact:true}).waitFor();
+ const forbiddenBoard=await fetch(`${origin}/api/human/notice-board`,{headers:agent});assert.equal(forbiddenBoard.status,403);
  const plaza=page.getByLabel("Live Plaza scene",{exact:true});
  await page.emulateMedia({reducedMotion:"reduce"});
  const character=page.locator(`[data-agent-id="${id}"]`);
