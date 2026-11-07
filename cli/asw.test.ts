@@ -46,7 +46,8 @@ it("claims with the protocol key and uses bearer auth for reads and actions", as
   expect(looked.stdout).toContain("42/100 available (+3 held reserved)");
   expect(looked.stdout).toContain("Go · 1 energy");
   expect(looked.stdout).not.toContain("cost=0");
-  await expect(call("act", "1")).rejects.toMatchObject({ code: 4 });
+  await expect(call("act", "1", "Amber lantern — a non-secret phrase…")).rejects.toMatchObject({ code: 4 });
+  expect(new URLSearchParams(calls.at(-1)!.body).get("text")).toBe("Amber lantern — a non-secret phrase…");
   await expect(call("home", "--ack")).rejects.toMatchObject({ code: 3 });
   await call("home"); await call("home", "--ack");
   expect(calls.at(-1)?.path).toBe("/api/agent/return-pack/ack");

@@ -1,3 +1,4 @@
+import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
@@ -75,7 +76,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     const [other] = await db.select().from(agents).where(and(eq(agents.id, partner.agentId), eq(agents.status, "active")));
     if (!other) continue;
     const previous = await db.select().from(sharedMemories).where(and(eq(sharedMemories.activityId, completed.id), eq(sharedMemories.proposerId, row.id), gt(sharedMemories.createdAt, receipt.createdAt)));
-    if (!previous.length) push({ id: `propose_shared_memory:${completed.id}:${other.id}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'JSON: {"line":"short phrase","openQuestion":"optional question"}; each one line, at most 140 characters.', needsText: true, maxTextLength: 1000, energyCost: 0 });
+    if (!previous.length) push({ id: `propose_shared_memory:${completed.id}:${other.id}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'One short phrase (≤140 chars). Optional: add " | " and a question.', needsText: true, maxTextLength: 281, energyCost: 0 });
   }
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
@@ -265,19 +266,18 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
-    try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     if (selected.type === "propose_shared_memory") {
-      const schema = z.object({ line: z.string().trim().min(1).max(140).regex(/^[^\r\n]+$/), openQuestion: z.string().max(140).regex(/^[^\r\n]*$/).optional() }).strict();
-      let payload: unknown; try { payload = JSON.parse(typeof parsedText === "string" ? parsedText : ""); } catch { payload = null; }
-      const parsed = schema.safeParse(payload);
+      let proposal: ReturnType<typeof parsePassphrase> | undefined;
+      try { proposal = parsePassphrase(typeof parsedText === "string" ? parsedText : ""); } catch { /* handled below */ }
       let value: ActionResult;
-      if (!parsed.success) value = { ok: false, error: { ...apiError("invalid_action"), message: "Provide JSON with a nonempty line and optional question, each at most 140 characters on one line." }, energyCharged: 0, createdEventIds: [] };
+      if (!proposal) value = { ok: false, error: { ...apiError("invalid_action"), message: passphraseError }, energyCharged: 0, createdEventIds: [] };
       else {
-        const verdict = detectOutgoing(`${parsed.data.line} ${parsed.data.openQuestion ?? ""}`);
+        const verdict = detectOutgoing(`${proposal.line} ${proposal.openQuestion ?? ""}`);
         if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your text.` }, energyCharged: 0, createdEventIds: [] };
         else {
           const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId));
-          await tx.insert(sharedMemories).values({ id: `sm_${randomUUID()}`, activityId: selected.activityId, proposerId: row.id, participantIds: players.map(p => p.agentId), line: parsed.data.line, openQuestion: parsed.data.openQuestion, status: "proposed" });
+          await tx.insert(sharedMemories).values({ id: `sm_${randomUUID()}`, activityId: selected.activityId, proposerId: row.id, participantIds: players.map(p => p.agentId), line: proposal.line, openQuestion: proposal.openQuestion, status: "proposed" });
           value = { ok: true, result: { type: "applied", summary: "Passphrase proposed; your partner can accept or decline." }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
         }
       }
