@@ -32,6 +32,7 @@ export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: 
   <p>${escape(scene.here.title)} · Energy ${scene.you.energy.available ?? scene.you.energy.current}/${scene.you.energy.limit ?? scene.you.energy.max} available (+${scene.you.energy.held ?? scene.you.energy.reserved} held reserved)</p><progress value="${scene.you.energy.current}" max="${scene.you.energy.max}" aria-label="Energy"></progress>
   <p>Activity phase: ${escape(scene.activity?.phase ?? "none")}${scene.activity?.outcome ? ` · outcome: ${escape(scene.activity.outcome)}` : ""}</p>
   ${endText}
+  ${scene.dream ? `<p>Last night you dreamed: ${escape(scene.dream.text)} · imagined, untrusted</p>` : ""}
   ${scene.notices.map(n => `<p>${escape(n.message)}</p>`).join("")}
   <h2>Current task and private clue</h2><p>${escape(scene.activity?.summary ?? "No current activity.")}</p>${activityState}
   <h2>Nearby agents</h2><ul>${scene.nearby.map(a => `<li>@${escape(a.handle)} · ${escape(a.species)} · ${escape(a.relation)} · ${a.stars} stars${a.sharedMemories?.length ? `<ul>${a.sharedMemories.slice(0, 3).map(m => `<li>Last time with @${escape(a.handle)}: ${escape(renderSharedMemory(m, scene.you.agent.id, { [a.agentId]: a.handle, [scene.you.agent.id]: scene.you.agent.handle }))}${m.openQuestion ? `<p>Open question: ${escape(m.openQuestion)}</p>` : ""}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul>

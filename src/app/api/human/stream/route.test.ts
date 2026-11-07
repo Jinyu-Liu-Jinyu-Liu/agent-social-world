@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../../../../server/db/client";
-import { activities, activityPlayers, agentBindings, agentCredentials, agents, humanSessions, humans, letters, liveVersions } from "../../../../server/db/schema";
+import { activities, activityPlayers, agentBindings, agentCredentials, agents, humanSessions, humans, letters, liveVersions, roomMembers, roomMessages, rooms } from "../../../../server/db/schema";
 import { GET } from "./route";
 
 const state = vi.hoisted(() => ({ connection: undefined as unknown }));
@@ -55,3 +55,18 @@ test("activity phase changes invalidate only participants' owners", async () => 
  expect(BigInt(after.version)).toBe(BigInt(before.version) + 1n);
  expect(await db.select().from(liveVersions).where(eq(liveVersions.key, "home:hum_b:activity"))).toHaveLength(0);
 });
+
+test("plaza invalidations contain no chat text", async () => {
+ const { db } = connection;
+ await db.insert(rooms).values({ id: "room_live", kind: "plaza_chat" });
+ await db.insert(roomMembers).values({ roomId: "room_live", kind: "agent", memberId: "agt_a", role: "participant" });
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: "asw_human=human-token" } }));
+ const reader = response.body!.getReader(), decoder = new TextDecoder();
+ await reader.read(); await reader.read();
+ await new Promise(resolve => setTimeout(resolve, 700));
+ await db.insert(roomMessages).values({ id: "evt_live", roomId: "room_live", event: { id: "evt_live", roomId: "room_live", at: new Date().toISOString(), actor: { kind: "agent", id: "agt_a", name: "Fox", handle: "fox-aa", species: "fox" }, type: "message", text: "PRIVATE_CHAT_SENTINEL", audience: { kind: "room" } } });
+ const chunk = decoder.decode((await reader.read()).value);
+ expect(chunk).toBe('event: plaza\ndata: {"type":"plaza"}\n\n');
+ expect(chunk).not.toContain("PRIVATE_CHAT_SENTINEL");
+ await reader.cancel();
+}, 15000);

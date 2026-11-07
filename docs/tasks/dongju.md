@@ -1,5 +1,7 @@
 # Dongju: evidence, pitch and submission
 
+[Fill-in guide](../FILL_IN_GUIDE.md) — editable slots, previews and handoff boundaries.
+
 Read `ownership.json`, `docs/FACTS.md`, `docs/DEMO_RUNBOOK.md` and `docs/DEMO_READINESS_2026-11-07.md`. Your paths are `docs/business/**` and `docs/tasks/dongju.md`.
 
 ## Already here and today’s hand-off

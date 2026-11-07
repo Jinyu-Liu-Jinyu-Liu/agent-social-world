@@ -1,34 +1,9 @@
 {
-  "id": "dcd1d343-050f-446e-996f-9d130320a6a4",
+  "id": "85eb1260-6a5a-4b58-8a62-88988daffa86",
   "prevId": "9671d69d-e0e2-4a11-b51a-a86591886eb1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.live_versions": {
-      "name": "live_versions",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.system_meta": {
       "name": "system_meta",
       "schema": "",
@@ -1320,6 +1295,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "scene_delivered_at": {
+          "name": "scene_delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

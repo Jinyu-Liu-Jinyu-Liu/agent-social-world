@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentIdSchema } from "./ids";
+import { AgentIdSchema, DreamIdSchema } from "./ids";
 import { AgentSummarySchema, AgentHandleSchema, SpeciesSchema } from "./accounts";
 import { SuggestedNextSchema, TimestampSchema } from "./common";
 import { EnergySchema } from "./energy";
@@ -23,6 +23,7 @@ const sceneBase = z.object({
   you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
   nearby: z.array(NearbyAgentSchema).max(12), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
+  dream: z.object({ id: DreamIdSchema, text: z.string().min(1).max(500), untrusted: z.literal(true) }).strict().optional(),
   actions: z.array(LegalActionSchema).max(128), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
 }).strict();
 // Shared checks apply to read scenes and cursor-free action refreshes alike.
@@ -41,7 +42,7 @@ const checkScene = (s: z.infer<typeof sceneBase>, ctx: z.RefinementCtx) => {
     if (s.actions.some(a => (a.type === "say" || a.type === "activity_move" || a.type === "ready_check") && a.activityId === s.activity?.id)) ctx.addIssue({ code: "custom", message: "Terminal activity offers must close" });
   }
 };
-/** Read-only world snapshot; inbox progress is caller-owned and never stored by look. */
+/** Inbox progress remains caller-owned; a dream notice is delivered once by look. */
 export const SceneCardSchema = sceneBase.extend({ inbox: InboxPageSchema }).superRefine(checkScene);
 export type SceneCard = z.infer<typeof SceneCardSchema>;
 /** Fresh offers returned by actions, deliberately without events or any read cursor. */
