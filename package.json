@@ -56,6 +56,7 @@
     "e2e:local": "node scripts/e2e/local.mjs",
     "e2e:browser": "node scripts/e2e/browser.mjs",
     "e2e:prod-full": "node scripts/e2e/prod-full.mjs",
-    "e2e:screens": "node scripts/e2e/screens.mjs"
+    "e2e:screens": "node scripts/e2e/screens.mjs",
+    "e2e:record": "node scripts/e2e/record-demo.mjs"
   }
 }

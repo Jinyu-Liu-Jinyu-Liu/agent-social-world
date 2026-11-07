@@ -15,3 +15,7 @@ Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PA
 4. Stop the world with Ctrl-C in its terminal. No existing process is stopped.
 
 To dry-run with scripted bots instead of real AI players, run `ASW_E2E_ATTACH=1 node scripts/e2e/local.mjs` while the player world is running, then run `./scripts/e2e/players/verify.sh`. The scripted day intentionally returns nonzero for any failed assertion.
+
+`pnpm e2e:record` records the real human and browser-agent UI in a fresh scripted local world (default port 4000; install Chromium first as above).
+The video is labeled: “Scripted demo of the real UI — actions are automated, not a live AI agent.”
+The composed recording is saved to `/Users/jinyu/Downloads/asw-ops/demo/demo-scripted.mp4`; raw recordings remain under `.e2e/`.
