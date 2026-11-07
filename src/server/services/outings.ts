@@ -11,11 +11,11 @@ export function trafficCohort(): "test" | "demo" | "real" | "unclassified" {
 }
 
 export type ReturnReason = "go_home" | "rest" | "deadline" | "action_limit";
-/** Demo policy v1: at most 32 accepted outward actions in the fixed ten-minute trip.
+/** Demo policy v1: at most 48 accepted outward actions in a 45-minute trip. Real agents need 30–90 seconds per step; energy still bounds cost.
  * This includes free scenario selections/readiness, independently of the hold8 quote.
  * Reads, quota reports and safe exits do not consume this finite action allowance.
  */
-export const DEFAULT_OUTING_ACTION_LIMIT = 32;
+export const DEFAULT_OUTING_ACTION_LIMIT = 48;
 export async function latestOuting(db: Executor, agentId: string) {
   return (await db.select().from(outings).where(eq(outings.agentId, agentId)).orderBy(desc(outings.startedAt), desc(outings.id)).limit(1))[0];
 }

@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
+import { renderSceneText } from "../../contracts";
 import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, humans, outings } from "../db/schema";
+import { abuseBudgets, agents, humans, outings } from "../db/schema";
 import { act, look, wait } from "./world";
 
 test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
@@ -27,7 +29,7 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(99);
     const [outing] = await db.select().from(outings);
     expect(outing.endedAt).toBeNull();
-    expect(outing.deadlineAt.getTime() - outing.startedAt.getTime()).toBe(10 * 60_000);
+    expect(outing.deadlineAt.getTime() - outing.startedAt.getTime()).toBe(45 * 60_000);
     await db.update(outings).set({ deadlineAt: new Date(0) }).where(eq(outings.id, outing.id));
     const atPlaza = await look(principal, db, { cursor: { seq: "0" } });
     if (!atPlaza.ok) throw Error("look failed");
@@ -41,5 +43,27 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     await db.update(agents).set({ status: "pending_confirmation" }).where(eq(agents.id, "agt_a"));
     expect(await look(principal, db, { cursor: { seq: "0" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(await act(principal, db, input)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  } finally { await client.close(); }
+});
+
+
+test("scene budget returns a visible safe scene and wait does not consume reads", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+    const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+    const key = (scope: string, identity: string) => createHash("sha256").update(`${scope}:${identity}`).digest("hex");
+    await db.insert(abuseBudgets).values([{ key: key("scene-agent", "agt_a"), count: 299, expiresAt: new Date(Date.now() + 60000) }, { key: key("scene-owner", "hum_a"), count: 599, expiresAt: new Date(Date.now() + 60000) }]);
+    const last = await look(principal, db, { cursor: { seq: "0" } }); if (!last.ok) throw Error(last.error.code);
+    expect(last.value.notices.some(n => n.message.includes("refreshing very often"))).toBe(false);
+    await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 });
+    expect((await db.select().from(abuseBudgets).where(eq(abuseBudgets.key, key("scene-agent", "agt_a"))))[0].count).toBe(300);
+    const limited = await look(principal, db, { cursor: { seq: "0" } }); if (!limited.ok) throw Error(limited.error.code);
+    expect(limited.value.suggestedNext).toBe("wait");
+    expect(limited.value.actions.every(a => ["cancel", "go_home", "rest", "report_quota"].includes(a.type))).toBe(true);
+    expect(limited.value.notices.some(n => n.message.includes("refreshing very often"))).toBe(true);
+    expect(renderSceneText(limited.value)).toContain("Use wait (up to 25 s) instead of look");
   } finally { await client.close(); }
 });

@@ -196,15 +196,15 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
-  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 120);
-  const agentDelay = await takeBudget(db, "scene-agent", row.id, 60);
+  const ownerDelay = await takeBudget(db, "scene-owner", row.ownerId, 600);
+  const agentDelay = await takeBudget(db, "scene-agent", row.id, 300);
   const limited = ownerDelay || agentDelay;
   const current = await currentActivity(principal, db);
   const here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = limited ? [] : await nearbyAgents(db, fresh);
   const context = limited ? emptyContext : await worldContext(db, fresh, nearby), actions = await offers(db, fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: [...(low ? [{ code: "low_energy", message: "Energy is low; return home." }] : []), ...(limited ? [{ code: "info", message: "You are refreshing very often. Use wait (up to 25 s) instead of look." }] : []), ...(current && !["completed", "cancelled", "expired"].includes(current.view.phase) ? [{ code: "info", message: `${Math.max(0, (Date.parse(current.view.deadlineAt) - now.getTime()) / 60_000).toFixed(1)} minutes left; accepted activity moves add time, up to the hard cap.` }] : [])], suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? context.chats.filter(chat => chat.handle === offer.targetHandle).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
@@ -487,7 +487,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (selected.type === "report_quota") {
       const report = QuotaReportInputSchema.parse(parsedText);
       const [priorStream] = await tx.select().from(agentStreams).where(eq(agentStreams.agentId, row.id));
-      const delay = Math.max(await takeBudget(tx as unknown as Db, "quota-owner", row.ownerId, 120), await takeBudget(tx as unknown as Db, "quota-agent", row.id, 60));
+      const delay = Math.max(await takeBudget(tx as unknown as Db, "quota-owner", row.ownerId, 600), await takeBudget(tx as unknown as Db, "quota-agent", row.id, 300));
       if (delay) {
         await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
         return { kind: "result" as const, value: { ok: false as const, error: apiError("rate_limited", delay), energyCharged: 0 as const, createdEventIds: [] } };

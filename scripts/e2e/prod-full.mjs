@@ -62,6 +62,7 @@ try {
     const actor = { owner: { cookie: login.cookie }, home: `${dir}/agent-${index}`, name: index ? 'E2E Fox' : 'E2E Frog', species: index ? 'fox' : 'frog', email };
     actors.push(actor); assert(actor.owner.cookie, 'Signup did not return a session');
     const invite = (await request('/api/human/agent-invites', { idempotencyKey: key() }, actor.owner)).value;
+    if (url.protocol === 'https:') assert.equal(new URL(invite.inviteUrl).origin, origin, 'Invite origin differs from target origin');
     await mkdir(actor.home, { mode: 0o700 });
     const claimed = JSON.parse((await cli(actor, 'join', new URL(invite.inviteUrl).pathname.split('/').at(-1), '--runtime', 'codex')).stdout);
     const binding = claimed.binding; assert(binding?.id && binding.agentId, 'CLI claim did not return a binding');
