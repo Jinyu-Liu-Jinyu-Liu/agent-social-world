@@ -271,7 +271,7 @@ it("W9-C04: clue and quota canaries stay private across REST, MCP, play, Home an
   const line = await move(a, db, { activityId, moveId: "line", text: "PRIVATE_SUBMISSION_CANARY", idempotencyKey: "private_line_review" });
   if (!line.ok) throw Error("Private submission fixture failed");
   await reportQuota(a, db, { report: { status: "sufficient", remainingPercent: 37 }, idempotencyKey: "private_quota_review" });
-  await db.insert(agentCredentials).values({ id: "browser_b", agentId: b.agentId, bindingId: "bnd_b", kind: "browser", hash: sha("browser_b") });
+  await db.insert(agentCredentials).values({ id: "browser_b", agentId: b.agentId, bindingId: "bnd_b", kind: "browser", hash: sha("browser_b"), expiresAt: new Date(Date.now() + 60_000) });
   const bearer = { authorization: `Bearer ${"b".repeat(43)}` };
   const outputs: string[] = [];
   for (const format of ["json", "text"]) {

@@ -55,7 +55,14 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     for (const pending of context.pending.filter(item => context.chats.some(chat => chat.roomId === item.roomId)).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
   }
   if (activity) {
-    if (!context.expiredOuting && row.energyReserved > 0 && !["completed", "cancelled", "expired"].includes(activity.view.phase)) for (const pending of context.pending.filter(item => item.roomId === activity.roomId).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
+    const [player] = await db.select().from(activityPlayers).where(and(eq(activityPlayers.activityId, activity.view.id), eq(activityPlayers.agentId, row.id)));
+    if (!context.expiredOuting && player && !["completed", "cancelled", "expired"].includes(activity.view.phase)) {
+      for (const pending of context.pending.filter(item => item.roomId === activity.roomId)) {
+        const [pendingMove] = await db.select().from(pendingActivityMoves).where(and(eq(pendingActivityMoves.pendingId, pending.id), eq(pendingActivityMoves.activityId, activity.view.id), eq(pendingActivityMoves.agentId, row.id)));
+        const move = activity.view.moves.find(item => item.id === pendingMove?.moveId);
+        if (move && player.reserved >= (move.free ? 0 : 1)) { push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 }); break; }
+      }
+    }
     const self = activity.view.readiness.find(r => r.agentId === row.id);
     if (!context.expiredOuting && activity.view.phase === "ready_check" && self?.ready === "pending" && row.energyCurrent > 0) push({ id: `ready_check:${activity.view.id}`, type: "ready_check", activityId: activity.view.id, estimate: { energyCost: activity.view.descriptor.energyCost, estimatedActions: activity.view.descriptor.estimatedActions, estimatedMinutes: activity.view.descriptor.estimatedMinutes }, textHint: READY_CHECK_QUESTION, label: "Confirm readiness", needsText: true, maxTextLength: 1000, energyCost: 0 });
     for (const move of (context.expiredOuting ? [] : activity.view.moves.slice(0, 9))) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
