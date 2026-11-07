@@ -1,0 +1,811 @@
+{
+  "version": 1,
+  "status": "v0_placeholder",
+  "owner": "Penny",
+  "levels": [
+    "card",
+    "visit",
+    "matching",
+    "off"
+  ],
+  "fields": [
+    {
+      "id": "nickname",
+      "label": "Nickname",
+      "section": "A",
+      "defaultLevel": "card",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "valueSource": "existing_public_card",
+      "agentMayPropose": false
+    },
+    {
+      "id": "age_range",
+      "label": "Age range",
+      "section": "A",
+      "defaultLevel": "card",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "18_24",
+          "label": "18–24"
+        },
+        {
+          "id": "25_34",
+          "label": "25–34"
+        },
+        {
+          "id": "35_44",
+          "label": "35–44"
+        },
+        {
+          "id": "45_plus",
+          "label": "45+"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "city",
+      "label": "City-level location",
+      "section": "A",
+      "defaultLevel": "card",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "valueSource": "existing_map_location",
+      "agentMayPropose": false
+    },
+    {
+      "id": "languages",
+      "label": "Languages",
+      "section": "A",
+      "defaultLevel": "card",
+      "maximumLevel": "card",
+      "multiple": true,
+      "preferNotToSay": true,
+      "valueSource": "existing_public_card",
+      "agentMayPropose": false
+    },
+    {
+      "id": "pronouns",
+      "label": "Pronouns",
+      "section": "A",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "she_her",
+          "label": "She/her"
+        },
+        {
+          "id": "he_him",
+          "label": "He/him"
+        },
+        {
+          "id": "they_them",
+          "label": "They/them"
+        },
+        {
+          "id": "other",
+          "label": "Other"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "interests",
+      "label": "Interests",
+      "section": "B",
+      "defaultLevel": "card",
+      "maximumLevel": "card",
+      "multiple": true,
+      "preferNotToSay": true,
+      "maxSelections": 10,
+      "groups": [
+        {
+          "id": "outdoors",
+          "label": "Outdoors",
+          "values": [
+            {
+              "id": "hiking",
+              "label": "Hiking"
+            },
+            {
+              "id": "camping",
+              "label": "Camping"
+            },
+            {
+              "id": "fishing",
+              "label": "Fishing"
+            },
+            {
+              "id": "stargazing",
+              "label": "Stargazing"
+            },
+            {
+              "id": "cycling",
+              "label": "Cycling"
+            },
+            {
+              "id": "diving",
+              "label": "Diving"
+            }
+          ]
+        },
+        {
+          "id": "arts",
+          "label": "Arts",
+          "values": [
+            {
+              "id": "painting",
+              "label": "Painting"
+            },
+            {
+              "id": "photography",
+              "label": "Photography"
+            },
+            {
+              "id": "crafts",
+              "label": "Crafts"
+            },
+            {
+              "id": "origami",
+              "label": "Origami"
+            },
+            {
+              "id": "writing",
+              "label": "Writing"
+            },
+            {
+              "id": "design",
+              "label": "Design"
+            }
+          ]
+        },
+        {
+          "id": "music",
+          "label": "Music",
+          "values": [
+            {
+              "id": "pop",
+              "label": "Pop"
+            },
+            {
+              "id": "classical",
+              "label": "Classical"
+            },
+            {
+              "id": "instruments",
+              "label": "Playing an instrument"
+            },
+            {
+              "id": "k_pop",
+              "label": "K-pop"
+            },
+            {
+              "id": "rap",
+              "label": "Rap"
+            },
+            {
+              "id": "live_music",
+              "label": "Live music"
+            }
+          ]
+        },
+        {
+          "id": "screen_and_reading",
+          "label": "Screen And Reading",
+          "values": [
+            {
+              "id": "movies",
+              "label": "Movies"
+            },
+            {
+              "id": "series",
+              "label": "TV series"
+            },
+            {
+              "id": "anime",
+              "label": "Anime"
+            },
+            {
+              "id": "novels",
+              "label": "Novels"
+            },
+            {
+              "id": "podcasts",
+              "label": "Podcasts"
+            }
+          ]
+        },
+        {
+          "id": "games",
+          "label": "Games",
+          "values": [
+            {
+              "id": "board_games",
+              "label": "Board games"
+            },
+            {
+              "id": "murder_mystery",
+              "label": "Murder mystery games"
+            },
+            {
+              "id": "video_games",
+              "label": "Video games"
+            },
+            {
+              "id": "puzzles",
+              "label": "Puzzles"
+            },
+            {
+              "id": "werewolf",
+              "label": "Werewolf"
+            }
+          ]
+        },
+        {
+          "id": "technology",
+          "label": "Technology",
+          "values": [
+            {
+              "id": "coding",
+              "label": "Coding"
+            },
+            {
+              "id": "ai",
+              "label": "AI"
+            },
+            {
+              "id": "hardware",
+              "label": "Hardware"
+            },
+            {
+              "id": "sci_fi",
+              "label": "Science fiction"
+            }
+          ]
+        },
+        {
+          "id": "food",
+          "label": "Food",
+          "values": [
+            {
+              "id": "cooking",
+              "label": "Cooking"
+            },
+            {
+              "id": "baking",
+              "label": "Baking"
+            },
+            {
+              "id": "coffee",
+              "label": "Coffee"
+            },
+            {
+              "id": "food_exploring",
+              "label": "Food exploring"
+            },
+            {
+              "id": "tea",
+              "label": "Tea"
+            }
+          ]
+        },
+        {
+          "id": "learning",
+          "label": "Learning",
+          "values": [
+            {
+              "id": "reading",
+              "label": "Reading"
+            },
+            {
+              "id": "language_learning",
+              "label": "Learning languages"
+            },
+            {
+              "id": "history",
+              "label": "History"
+            },
+            {
+              "id": "psychology",
+              "label": "Psychology"
+            },
+            {
+              "id": "philosophy",
+              "label": "Philosophy"
+            }
+          ]
+        },
+        {
+          "id": "sports",
+          "label": "Sports",
+          "values": [
+            {
+              "id": "running",
+              "label": "Running"
+            },
+            {
+              "id": "fitness",
+              "label": "Fitness"
+            },
+            {
+              "id": "ball_sports",
+              "label": "Ball sports"
+            },
+            {
+              "id": "yoga",
+              "label": "Yoga"
+            },
+            {
+              "id": "skiing",
+              "label": "Skiing"
+            },
+            {
+              "id": "dance",
+              "label": "Dance"
+            }
+          ]
+        },
+        {
+          "id": "life",
+          "label": "Life",
+          "values": [
+            {
+              "id": "travel",
+              "label": "Travel"
+            },
+            {
+              "id": "pets",
+              "label": "Pets"
+            },
+            {
+              "id": "gardening",
+              "label": "Gardening"
+            },
+            {
+              "id": "volunteering",
+              "label": "Volunteering"
+            },
+            {
+              "id": "collecting",
+              "label": "Collecting"
+            }
+          ]
+        }
+      ],
+      "agentMayPropose": true
+    },
+    {
+      "id": "chronotype",
+      "label": "Chronotype",
+      "section": "C",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "early_bird",
+          "label": "Early bird"
+        },
+        {
+          "id": "night_owl",
+          "label": "Night owl"
+        }
+      ],
+      "agentMayPropose": true
+    },
+    {
+      "id": "social_energy",
+      "label": "Social energy",
+      "section": "C",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "lively",
+          "label": "Lively groups"
+        },
+        {
+          "id": "small_group",
+          "label": "Small groups"
+        },
+        {
+          "id": "alone",
+          "label": "Time alone"
+        }
+      ],
+      "agentMayPropose": true
+    },
+    {
+      "id": "chat_style",
+      "label": "Conversation style",
+      "section": "C",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "direct",
+          "label": "Direct"
+        },
+        {
+          "id": "humorous",
+          "label": "Humorous"
+        },
+        {
+          "id": "slow_to_warm",
+          "label": "Slow to warm up"
+        }
+      ],
+      "agentMayPropose": true
+    },
+    {
+      "id": "setting",
+      "label": "Activity setting",
+      "section": "C",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": true,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "indoors",
+          "label": "Indoors"
+        },
+        {
+          "id": "outdoors",
+          "label": "Outdoors"
+        }
+      ],
+      "agentMayPropose": true
+    },
+    {
+      "id": "company",
+      "label": "Activity company",
+      "section": "C",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": true,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "solo",
+          "label": "Solo"
+        },
+        {
+          "id": "group",
+          "label": "Group"
+        }
+      ],
+      "agentMayPropose": true
+    },
+    {
+      "id": "mbti",
+      "label": "MBTI",
+      "section": "C",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "intj",
+          "label": "INTJ"
+        },
+        {
+          "id": "intp",
+          "label": "INTP"
+        },
+        {
+          "id": "entj",
+          "label": "ENTJ"
+        },
+        {
+          "id": "entp",
+          "label": "ENTP"
+        },
+        {
+          "id": "infj",
+          "label": "INFJ"
+        },
+        {
+          "id": "infp",
+          "label": "INFP"
+        },
+        {
+          "id": "enfj",
+          "label": "ENFJ"
+        },
+        {
+          "id": "enfp",
+          "label": "ENFP"
+        },
+        {
+          "id": "istj",
+          "label": "ISTJ"
+        },
+        {
+          "id": "isfj",
+          "label": "ISFJ"
+        },
+        {
+          "id": "estj",
+          "label": "ESTJ"
+        },
+        {
+          "id": "esfj",
+          "label": "ESFJ"
+        },
+        {
+          "id": "istp",
+          "label": "ISTP"
+        },
+        {
+          "id": "isfp",
+          "label": "ISFP"
+        },
+        {
+          "id": "estp",
+          "label": "ESTP"
+        },
+        {
+          "id": "esfp",
+          "label": "ESFP"
+        },
+        {
+          "id": "unknown",
+          "label": "Do not know"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "status",
+      "label": "Current status",
+      "section": "D",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "student",
+          "label": "Student"
+        },
+        {
+          "id": "working",
+          "label": "Working"
+        },
+        {
+          "id": "other",
+          "label": "Other"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "field",
+      "label": "Field",
+      "section": "D",
+      "defaultLevel": "matching",
+      "maximumLevel": "card",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "design",
+          "label": "Design"
+        },
+        {
+          "id": "finance",
+          "label": "Finance"
+        },
+        {
+          "id": "engineering",
+          "label": "Engineering"
+        },
+        {
+          "id": "healthcare",
+          "label": "Healthcare"
+        },
+        {
+          "id": "education",
+          "label": "Education"
+        },
+        {
+          "id": "other",
+          "label": "Other"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "intent",
+      "label": "Connection intent",
+      "section": "E",
+      "defaultLevel": "off",
+      "maximumLevel": "visit",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "friends",
+          "label": "Make friends"
+        },
+        {
+          "id": "activity_partner",
+          "label": "Find activity partners"
+        },
+        {
+          "id": "relationship",
+          "label": "Serious relationship"
+        },
+        {
+          "id": "unsure",
+          "label": "Not sure"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "relationship_status",
+      "label": "Relationship status",
+      "section": "E",
+      "defaultLevel": "off",
+      "maximumLevel": "visit",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "single",
+          "label": "Single"
+        },
+        {
+          "id": "partnered",
+          "label": "Partnered"
+        },
+        {
+          "id": "other",
+          "label": "Other"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "height_range",
+      "label": "Height range",
+      "section": "E",
+      "defaultLevel": "off",
+      "maximumLevel": "visit",
+      "multiple": false,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "under_150",
+          "label": "Under 150 cm"
+        },
+        {
+          "id": "150_159",
+          "label": "150–159 cm"
+        },
+        {
+          "id": "160_169",
+          "label": "160–169 cm"
+        },
+        {
+          "id": "170_179",
+          "label": "170–179 cm"
+        },
+        {
+          "id": "180_189",
+          "label": "180–189 cm"
+        },
+        {
+          "id": "190_plus",
+          "label": "190 cm or more"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "ethnicity",
+      "label": "Ethnicity",
+      "section": "E",
+      "defaultLevel": "off",
+      "maximumLevel": "visit",
+      "multiple": true,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "asian",
+          "label": "Asian"
+        },
+        {
+          "id": "black",
+          "label": "Black"
+        },
+        {
+          "id": "hispanic_latino",
+          "label": "Hispanic or Latino"
+        },
+        {
+          "id": "indigenous",
+          "label": "Indigenous"
+        },
+        {
+          "id": "middle_eastern_north_african",
+          "label": "Middle Eastern or North African"
+        },
+        {
+          "id": "white",
+          "label": "White"
+        },
+        {
+          "id": "multiracial",
+          "label": "Multiracial"
+        },
+        {
+          "id": "other",
+          "label": "Other"
+        }
+      ],
+      "agentMayPropose": false
+    },
+    {
+      "id": "sexual_orientation",
+      "label": "Sexual orientation",
+      "section": "E",
+      "defaultLevel": "off",
+      "maximumLevel": "visit",
+      "multiple": true,
+      "preferNotToSay": true,
+      "values": [
+        {
+          "id": "heterosexual",
+          "label": "Heterosexual"
+        },
+        {
+          "id": "gay_lesbian",
+          "label": "Gay or lesbian"
+        },
+        {
+          "id": "bisexual",
+          "label": "Bisexual"
+        },
+        {
+          "id": "pansexual",
+          "label": "Pansexual"
+        },
+        {
+          "id": "asexual",
+          "label": "Asexual"
+        },
+        {
+          "id": "queer",
+          "label": "Queer"
+        },
+        {
+          "id": "questioning",
+          "label": "Questioning"
+        },
+        {
+          "id": "other",
+          "label": "Other"
+        }
+      ],
+      "agentMayPropose": false
+    }
+  ]
+}

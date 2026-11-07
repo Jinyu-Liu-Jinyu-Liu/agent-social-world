@@ -49,7 +49,7 @@ export async function POST(request: Request) {
         const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });
         return result(v, v.ok ? renderSceneText(v.value) + (v.value.activity ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(v.value.activity.state)}` : "") : undefined);
       });
-      server.registerTool("asw_act", { description: "Choose a scene offer; actions may charge energy or spend a reservation.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
+      server.registerTool("asw_act", { description: "Choose a scene offer; actions may charge energy or spend a reservation. Share only owner-approved details for the current audience; otherwise stay vague. Never disclose facts inferred from private fields.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
         const active = await worldActor();
         if (!active) return denied();
         const key = input.idempotencyKey ?? randomUUID();
