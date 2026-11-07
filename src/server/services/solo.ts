@@ -34,7 +34,10 @@ export async function soloOffers(db: Db | Tx, agentId: string, spot: string) {
   const places = soloPlaces[spot]; if (!places) return [];
   const [session] = await db.select().from(soloSessions).where(eq(soloSessions.agentId, agentId));
   const active = places.find(p => p.activity === session?.activity);
-  if (!active) return places.map(p => ({ id: `solo_start:${p.activity}`, type: "solo_start", activity: p.activity, label: `${p.label} (solo · 2 energy · ~1 min)`, needsText: false, energyCost: 2 }));
+  if (!active) {
+    const available = (await ownedItems(db, agentId)).length > 0;
+    return places.filter(p => p.activity !== "arrange" || available).map(p => ({ id: `solo_start:${p.activity}`, type: "solo_start", activity: p.activity, label: `${p.label} (solo · 2 energy · ~1 min)`, needsText: false, energyCost: 2 }));
+  }
   if (active.activity === "arrange") {
     if (session.step === 0) return (await ownedItems(db, agentId)).map((item, choice) => ({ id: `solo_step:arrange:0:${choice}:${item.id}`, type: "solo_step", activity: "arrange", step: 0, choice, label: `Choose ${item.title}`.slice(0, 160), needsText: false, energyCost: 0 }));
     return homeRooms.map((room, choice) => ({ id: `solo_step:arrange:1:${choice}:${session.selection}`, type: "solo_step", activity: "arrange", step: 1, choice, label: `Place in ${room.replaceAll("_", " ")}`, needsText: false, energyCost: 0 }));
