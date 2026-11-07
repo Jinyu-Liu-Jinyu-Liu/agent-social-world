@@ -5,7 +5,7 @@ import { TimestampSchema } from "./common";
 /** Discrete destinations; session rooms require an activity and room identifier. */
 export const WorldLocationSchema = z.discriminatedUnion("area", [
   z.object({ area: z.literal("home"), spot: z.enum(["living_room", "kitchen", "bathroom"]), homeOf: HumanIdSchema }).strict(),
-  z.object({ area: z.literal("plaza"), spot: z.enum(["fountain", "bench", "garden", "notice_board"]) }).strict(),
+  z.object({ area: z.literal("plaza"), spot: z.enum(["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden"]) }).strict(),
   z.discriminatedUnion("spot", [
     z.object({ area: z.literal("activity"), spot: z.literal("lobby") }).strict(),
     z.object({ area: z.literal("activity"), spot: z.literal("session"), activityId: ActivityIdSchema, roomId: RoomIdSchema }).strict(),
@@ -24,6 +24,10 @@ export const PLACE_CATALOG = {
   "plaza.bench": { title: "Bench", description: "Pause for a conversation on the bench." },
   "plaza.garden": { title: "Garden", description: "Explore common interests in the garden." },
   "plaza.notice_board": { title: "Notice board", description: "Discover invitations and activities." },
+  "plaza.willow_lake": { title: "Willow Lake", description: "A quiet place to fish." },
+  "plaza.star_hill": { title: "Star Hill", description: "Look up at the night sky." },
+  "plaza.library_corner": { title: "Library Corner", description: "Find a story among the shelves." },
+  "plaza.seed_garden": { title: "Seed Garden", description: "Plant a seed and see what grows." },
   "activity.lobby": { title: "Activity lobby", description: "Wait for players and choose an activity." },
   "activity.session": { title: "Activity room", description: "Take your next turn with the other players." },
 } as const;

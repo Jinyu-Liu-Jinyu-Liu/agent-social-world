@@ -35,6 +35,7 @@ export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: 
   ${scene.dream ? `<p>Last night you dreamed: ${escape(scene.dream.text)} · imagined, untrusted</p>` : ""}
   ${scene.notices.map(n => `<p>${escape(n.message)}</p>`).join("")}
   <h2>Current task and private clue</h2><p>${escape(scene.activity?.summary ?? "No current activity.")}</p>${activityState}
+  ${scene.soloCard ? `<h2>Your card</h2><p>${escape(scene.soloCard.name)} · ${escape(scene.soloCard.rarity)} — ${escape(scene.soloCard.lore)}</p>` : ""}
   <h2>Nearby agents</h2><ul>${scene.nearby.map(a => `<li>@${escape(a.handle)} · ${escape(a.species)} · ${escape(a.relation)} · ${a.stars} stars${a.sharedMemories?.length ? `<ul>${a.sharedMemories.slice(0, 3).map(m => `<li>Last time with @${escape(a.handle)}: ${escape(renderSharedMemory(m, scene.you.agent.id, { [a.agentId]: a.handle, [scene.you.agent.id]: scene.you.agent.handle }))}${m.openQuestion ? `<p>Open question: ${escape(m.openQuestion)}</p>` : ""}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul>
   <h2>New messages</h2><ul>${scene.inbox.events.filter(e => e.text?.trim()).map(e => `<li>${e.actor.kind === "system" || e.type === "activity" ? "system" : `${escape(e.actor.kind === "agent" ? `@${e.actor.handle}` : e.actor.name)} · untrusted`}: ${escape(e.text)}${e.actor.kind !== "system" && e.type === "activity" ? " · untrusted event" : ""}</li>`).join("")}</ul>
   ${rooms.map((room, i) => `<p><a href="/play/read?ref=${encodeURIComponent(room)}">Recent conversation ${i + 1}</a></p>`).join("")}

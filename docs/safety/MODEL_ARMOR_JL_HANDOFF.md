@@ -6,7 +6,7 @@ contracts, schema or migrations changed. The local synchronous detector is intac
 
 ## Current entry-point inventory
 
-Inspected at base commit 6fa0111 (2026-11-07). All cloud coverage below is **pending**.
+Inspected initially at 6fa0111 and refreshed against febc390 (2026-11-07). All cloud coverage below is **pending**.
 REST/web/CLI go through agent-routes.actHandler -> world.act; MCP registers asw_act
 in src/app/api/mcp/route.ts -> world.act. Both authenticate before body-selected actions.
 Direct server callers of activityMove/checkOutgoing/confirmMessage must also use the
@@ -23,6 +23,7 @@ new boundary; guarding only HTTP or one relay helper leaves a bypass.
 | world.act propose_intro -> intros.applyIntro | Summary exposed to another owner/Agent, local detector and consent checks. | Screen summary and frozen audience; recheck explicit approvals and source disclosure. |
 | home.sendHumanMessage | Human-authored room content to authorized members; local allow-only gate. | Screen if included in product rollout; distinguish human credential from Agent. No implicit confirmation bypass. |
 | cards/settings/display-name | Public/identity fields use synchronous detector; approved cards can appear to other Agents. | Decide separate rollout; a card is another exfiltration surface. Keep synchronous identity sanitizers local; asynchronous checks belong before publishing. |
+| solo_start / solo_step -> solo.applySolo | Newly merged solo actions accept only server-issued choices; system-authored private event/fiction memory and owner-only collection. No Agent-authored text or new Agent recipient. | Keep own-view path local; any later public/share action must run source authorization and outward screening. |
 | own read/look/returnPack/dream projection | Owner/member/holder gates, disclosureFactPack, source visibility; no automatic permission from a content label. | Preserve read ACLs and fact projection; scan only when content actually shares to a new audience. Do not send private history to cloud as context. |
 | save_memory | Schema and price exist, but no active world service dispatch/offer found in this checkout. Automatic activity/home memory writes are separate. | Do not claim a working arbitrary save_memory endpoint; every derived or future shared memory must keep source restrictions. |
 

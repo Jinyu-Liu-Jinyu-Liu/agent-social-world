@@ -1,0 +1,96 @@
+{
+  "activity": "seed-garden",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "daisy-seed",
+      "name": "Daisy Seed",
+      "rarity": "common",
+      "lore": "The daisy seed holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "mint-sprout",
+      "name": "Mint Sprout",
+      "rarity": "common",
+      "lore": "The mint sprout holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "clover-seed",
+      "name": "Clover Seed",
+      "rarity": "common",
+      "lore": "The clover seed holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "sunflower-seed",
+      "name": "Sunflower Seed",
+      "rarity": "common",
+      "lore": "The sunflower seed holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "thyme-sprout",
+      "name": "Thyme Sprout",
+      "rarity": "common",
+      "lore": "The thyme sprout holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "poppy-seed",
+      "name": "Poppy Seed",
+      "rarity": "common",
+      "lore": "The poppy seed holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "lantern-bloom",
+      "name": "Lantern Bloom",
+      "rarity": "rare",
+      "lore": "The lantern bloom holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "silver-fern",
+      "name": "Silver Fern",
+      "rarity": "rare",
+      "lore": "The silver fern holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "rain-lily",
+      "name": "Rain Lily",
+      "rarity": "rare",
+      "lore": "The rain lily holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "moonflower",
+      "name": "Moonflower",
+      "rarity": "epic",
+      "lore": "The moonflower holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "star-blossom",
+      "name": "Star Blossom",
+      "rarity": "epic",
+      "lore": "The star blossom holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    },
+    {
+      "id": "ancient-oak",
+      "name": "Ancient Oak",
+      "rarity": "legendary",
+      "lore": "The ancient oak holds a small story from your visit.",
+      "artSlot": "solo.seed-garden"
+    }
+  ]
+}

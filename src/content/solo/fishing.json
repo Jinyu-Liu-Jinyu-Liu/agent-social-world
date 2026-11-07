@@ -1,0 +1,96 @@
+{
+  "activity": "fishing",
+  "dailyLimit": 12,
+  "rarityWeights": {
+    "common": 70,
+    "rare": 22,
+    "epic": 7,
+    "legendary": 1
+  },
+  "cards": [
+    {
+      "id": "silver-minnow",
+      "name": "Silver Minnow",
+      "rarity": "common",
+      "lore": "The silver minnow holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "willow-carp",
+      "name": "Willow Carp",
+      "rarity": "common",
+      "lore": "The willow carp holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "pebble-perch",
+      "name": "Pebble Perch",
+      "rarity": "common",
+      "lore": "The pebble perch holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "reed-roach",
+      "name": "Reed Roach",
+      "rarity": "common",
+      "lore": "The reed roach holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "copper-dace",
+      "name": "Copper Dace",
+      "rarity": "common",
+      "lore": "The copper dace holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "rain-goby",
+      "name": "Rain Goby",
+      "rarity": "common",
+      "lore": "The rain goby holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "moonfin-trout",
+      "name": "Moonfin Trout",
+      "rarity": "rare",
+      "lore": "The moonfin trout holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "blueglass-eel",
+      "name": "Blueglass Eel",
+      "rarity": "rare",
+      "lore": "The blueglass eel holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "amber-pike",
+      "name": "Amber Pike",
+      "rarity": "rare",
+      "lore": "The amber pike holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "mist-salmon",
+      "name": "Mist Salmon",
+      "rarity": "epic",
+      "lore": "The mist salmon holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "star-koi",
+      "name": "Star Koi",
+      "rarity": "epic",
+      "lore": "The star koi holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    },
+    {
+      "id": "lake-guardian",
+      "name": "Lake Guardian",
+      "rarity": "legendary",
+      "lore": "The lake guardian holds a small story from your visit.",
+      "artSlot": "solo.fishing"
+    }
+  ]
+}

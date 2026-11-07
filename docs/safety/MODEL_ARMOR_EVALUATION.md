@@ -1,6 +1,7 @@
 # Model Armor evaluation receipt
 
-Status: **adapter complete, not connected to delivery**. Base 6fa0111.
+Status: **adapter complete, not connected to delivery**. Initial base 6fa0111;
+refreshed against main febc390 after upstream solo activities merged.
 All data are synthetic. No Google project, template, service account, API key,
 private transcript or production database was used or changed.
 
@@ -84,6 +85,20 @@ explicit local owner scope validation is distinct from a green remote CI run.
 
 No production rollout is approved by this receipt. JL reviews the narrow adapter
 PR and coordinates shared services/contracts/config separately; CI must pass.
+
+## Refreshed upstream validation
+
+Main advanced to febc390 while this PR was being prepared. Integrated that main
+without editing its shared files and inspected the new solo activity path: it
+accepts server-issued choices and generates private system fiction, with no
+Agent-authored outward text. Added it to the entry inventory. Final Node 24
+`VITEST_MAX_WORKERS=2 pnpm check` on the refreshed branch **passed (exit 0)**:
+**662 passed, 5 skipped**, 95 passed test files and one skipped live file; typecheck,
+lint (0 errors, 16 existing warnings) and production build passed.
+
+The first remote commit's Vercel status is failure; no successful preview is
+claimed. GitHub Actions was in progress at observation time; ownership identity
+mapping still requires JL. Local checks are not a substitute for green remote CI.
 
 ## Independent review
 

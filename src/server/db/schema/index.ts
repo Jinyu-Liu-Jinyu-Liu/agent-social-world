@@ -6,3 +6,4 @@ export * from "./world";
 export * from "./activity-extra";
 export * from "./home-extra";
 export * from "./oauth";
+export * from "./solo";
