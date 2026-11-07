@@ -92,3 +92,17 @@ test("rest creates at most one dream from a non-fiction memory without adding me
     expect(await db.select().from(memories)).toHaveLength(1);
   } finally { await client.close(); }
 });
+
+test("the owner can pause an agent with zero available energy", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { humans, agents } = await import("../db/schema");
+  const { pauseAgent } = await import("./identity");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "owner@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_1", ownerId: "hum_1", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000), energyCurrent: 0 });
+    expect(await pauseAgent({ kind: "human", humanId: "hum_1" }, db, { agentId: "agt_1", idempotencyKey: "pause_zero_1" })).toMatchObject({ ok: true, value: { status: "paused" } });
+  } finally { await client.close(); }
+});
