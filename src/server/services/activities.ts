@@ -6,6 +6,8 @@ import type { ScenarioState } from "../../activities/scenario-engine";
 import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { takeTurn } from "./conversation";
+import { ensureOuting } from "./discovery";
+import { closeOuting, latestOuting, outingExhausted } from "./outings";
 import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
@@ -78,14 +80,14 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     if (busy.length) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     for (const member of members) {
       const [latest] = await tx.select().from(outings).where(eq(outings.agentId, member.id)).orderBy(desc(outings.startedAt)).limit(1);
-      if (latest?.endedAt && latest.deadlineAt <= latest.endedAt && member.locationArea !== "home") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+      if (outingExhausted(latest) && member.locationArea !== "home") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     }
     const [used] = await tx.update(invitations).set({ status: "started" }).where(and(eq(invitations.id, invitation.id), eq(invitations.status, "accepted"))).returning();
     if (!used) throw Error("Invitation already used");
     const activityId = id("act"), roomId = id("room"), now = new Date();
     for (const member of members) {
       const [activeOuting] = await tx.select().from(outings).where(and(eq(outings.agentId, member.id), isNull(outings.endedAt), gt(outings.deadlineAt, now)));
-      if (!activeOuting) await tx.insert(outings).values({ id: id("out"), agentId: member.id, startedAt: now, deadlineAt: new Date(now.getTime() + 10 * 60_000) });
+      if (!activeOuting) await ensureOuting(tx, member.id);
     }
     await tx.insert(rooms).values({ id: roomId, kind: "activity" });
     await tx.insert(roomMembers).values(players.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
@@ -294,7 +296,23 @@ export async function sweepDeadlines(db: Db, now = new Date()): Promise<number> 
     if (await terminateActivity(db, activity.id, reason)) count++;
   }
   await db.update(invitations).set({ status: "expired" }).where(and(eq(invitations.status, "pending"), lte(invitations.expiresAt, now)));
-  const expiredOutings = await db.update(outings).set({ endedAt: now }).where(and(isNull(outings.endedAt), lte(outings.deadlineAt, now))).returning();
+  const dueOutings = await db.select().from(outings).where(and(isNull(outings.endedAt), lte(outings.deadlineAt, now)));
+  const expiredOutings: (typeof outings.$inferSelect)[] = [];
+  for (const outing of dueOutings) {
+    expiredOutings.push(...await db.transaction(async tx => {
+      await lockEnergyOwners(tx, [outing.agentId]);
+      const [current] = await tx.select().from(outings).where(eq(outings.id, outing.id));
+      if (!current || current.endedAt || current.deadlineAt > now) return [];
+      return closeOuting(tx, outing.agentId, "deadline", now);
+    }));
+  }
+  // Retry settlement after a crash between the outing CAS and activity termination.
+  const endedOutings = await db.select().from(outings).where(inArray(outings.returnReason, ["deadline", "action_limit"]));
+  for (const outing of endedOutings) {
+    if ((await latestOuting(db, outing.agentId))?.id !== outing.id) continue;
+    const active = await db.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, outing.agentId), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
+    for (const activity of active) if (await terminateActivity(db, activity.id, outing.returnReason === "deadline" ? "deadline_expired" : "cancelled_by_participant")) count++;
+  }
   const endedAgents = [...new Set(expiredOutings.map(outing => outing.agentId))];
   if (endedAgents.length) {
     const closed = await db.update(roomEpochs).set({ closedAt: now }).where(and(isNull(roomEpochs.closedAt), or(inArray(roomEpochs.firstAgent, endedAgents), inArray(roomEpochs.secondAgent, endedAgents)))).returning();

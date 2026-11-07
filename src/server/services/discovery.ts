@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, isNull, lte } from "drizzle-orm";
 import { actionRequests, agents, humans, outings } from "../db/schema";
+import { closeOuting, trafficCohort, DEFAULT_OUTING_ACTION_LIMIT, recordOutingStarted } from "./outings";
 import type { Db } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -25,11 +26,13 @@ export function shuffleKey(viewerId: string, targetId: string): string {
 /** Persist the snapshot atomically with its outing, without changing the shared schema. */
 export async function ensureOuting(tx: Tx, agentId: string) {
   const now = new Date();
-  await tx.update(outings).set({ endedAt: now }).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt), lte(outings.deadlineAt, now)));
+  const [expired] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt), lte(outings.deadlineAt, now)));
+  if (expired) await closeOuting(tx, agentId, "deadline", now);
   const [existing] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt)));
-  const outing = existing ?? (await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + 10 * 60_000) }).returning())[0];
+  const outing = existing ?? (await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + 10 * 60_000), actionLimit: DEFAULT_OUTING_ACTION_LIMIT, cohort: trafficCohort(), origin: "agent_action" }).returning())[0];
   const [human] = await tx.select({ human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.id, agentId));
   if (!human) throw Error("Outing owner not found");
+  if (!existing) await recordOutingStarted(tx, outing, human.human.id);
   await tx.insert(actionRequests).values({ actorKind: "discovery_anchor", actorId: outing.id, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(human.human) }).onConflictDoNothing();
   return outing;
 }
@@ -38,19 +41,19 @@ export async function discoveryAnchors(db: Executor, candidates: (typeof agents.
   const result = new Map<string, DiscoveryAnchor>();
   for (const agent of candidates) {
     const [outing] = await db.select().from(outings).where(and(eq(outings.agentId, agent.id), isNull(outings.endedAt), gt(outings.deadlineAt, new Date()))).orderBy(desc(outings.startedAt)).limit(1);
-    if (!outing) continue;
+    if (!outing) {
+      const [prior] = await db.select().from(outings).where(eq(outings.agentId, agent.id)).limit(1);
+      const [human] = await db.select().from(humans).where(eq(humans.id, agent.ownerId));
+      if (!prior && human && agent.locationArea === "plaza") result.set(agent.id, anchorFor(human));
+      continue;
+    }
     const [snapshot] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.actorId, outing.id), eq(actionRequests.idempotencyKey, "snapshot")));
     const value = snapshot?.receipt as DiscoveryAnchor | undefined;
     if (value && Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && [0.5, 5, 50, 500].includes(value.rangeKm)) result.set(agent.id, value);
   }
   return result;
 }
-/** Bootstrap only legacy agents already in the plaza and without any outing history. */
-export async function bootstrapLegacyOutings(db: Db, candidates: (typeof agents.$inferSelect)[]) {
-  for (const candidate of candidates.filter(a => a.locationArea === "plaza")) await db.transaction(async tx => {
-    const [agent] = await tx.select().from(agents).where(eq(agents.id, candidate.id)).for("update");
-    if (!agent || agent.status !== "active" || agent.locationArea !== "plaza") return;
-    const [prior] = await tx.select().from(outings).where(eq(outings.agentId, agent.id)).limit(1);
-    if (!prior) await ensureOuting(tx, agent.id);
-  });
+/** Read compatibility hook intentionally does not create an outing. */
+export async function bootstrapLegacyOutings(_db: Db, _candidates: (typeof agents.$inferSelect)[]) {
+  void _db; void _candidates;
 }
