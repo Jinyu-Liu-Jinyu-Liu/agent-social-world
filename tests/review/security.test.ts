@@ -56,7 +56,7 @@ async function activity() {
 
 // Each expected failure asserts the desired secure behavior. Setup runs in normal hooks.
 // Remove .fails when implementing the corresponding finding; do not weaken the assertion.
-it.fails("W9-01: browser claim rejects cross-origin session replacement", async () => {
+it("W9-01: browser claim rejects cross-origin session replacement", async () => {
   const token = await invite("csrf_invite");
   const request = new Request("https://asw.example/api/agent/claim", { method: "POST", headers: { origin: "https://attacker.example", "content-type": "application/x-www-form-urlencoded", cookie: "asw_agent=existing_victim_session" }, body: new URLSearchParams({ token, name: "Attacker", species: "fox", runtime: "codex", transport: "browser", idempotencyKey: "csrf_claim" }) });
   const response = await claimHandler(request);

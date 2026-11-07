@@ -1,13 +1,14 @@
 import { AgentClaimRequestSchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
 import { claimAgentWithCookie } from "../services/identity";
-import { errorResponse, sessionCookie } from "./helpers";
+import { errorResponse, sameOrigin, sessionCookie } from "./helpers";
 export async function claimHandler(request: Request): Promise<Response> {
   try {
     const contentType = request.headers.get("content-type") ?? "";
     const body: unknown = contentType.startsWith("application/x-www-form-urlencoded") ? Object.fromEntries(new URLSearchParams(await request.text())) : await request.json();
     const parsed = AgentClaimRequestSchema.safeParse(body);
     if (!parsed.success) return errorResponse(apiError("invalid_action"));
+    if (parsed.data.transport === "browser" && !sameOrigin(request)) return errorResponse(apiError("forbidden"));
     const result = await claimAgentWithCookie(null, getConnection().db, parsed.data);
     if (!result.ok) return errorResponse(result.error);
     const headers = new Headers({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
