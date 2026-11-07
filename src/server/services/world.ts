@@ -6,7 +6,7 @@ import { applySolo, latestSoloCard, saveSoloReceipt, soloOffers } from "./solo";
 import { enqueueWake, wakeAvailable, wakeEnabledSummary, wakeOwnerVeto, wakeSecret } from "./wake";
 import { resolveWakeUrl } from "./wake-transport";
 import { roomCatalog } from "./activity-room";
-import { scenarios } from "../../activities/modules";
+import { activityModules, scenarios } from "../../activities/modules";
 import { visibleTables, tableOffers, applyTable } from "./tables";
 import { notifyMemoryDecision } from "./shared-memory";
 import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
@@ -65,7 +65,7 @@ const emptyContext: WorldContext = { tables: [], nearby: [], invitations: [], ch
 async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext): Promise<LegalAction[]> {
   const here = location(row, activity);
   const selectedPlace = here.area === "plaza" ? places.find(p => `place_${p.id}` === here.spot) : undefined;
-  const known = new Set([...scenarios.filter(s => s.meta.enabled).map(s => s.meta.id), ...Object.values(soloPlaces).flat().map(p => p.activity), ...quests.map(q => q.id), "activity-room"]);
+  const known = new Set([...activityModules.map(m => m.descriptor.type), ...Object.values(soloPlaces).flat().map(p => p.activity), ...quests.map(q => q.id), "activity-room"]);
   const available = selectedPlace ? knownActivities(selectedPlace, known) : [];
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
@@ -251,8 +251,8 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const here = location(fresh, current);
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context);
   const selectedPlace = here.area === "plaza" ? places.find(p => `place_${p.id}` === here.spot) : undefined;
-  const known = new Set([...scenarios.filter(s => s.meta.enabled).map(s => s.meta.id), ...Object.values(soloPlaces).flat().map(p => p.activity), ...quests.map(q => q.id), "activity-room"]);
-  const names = selectedPlace ? knownActivities(selectedPlace, known).map(id => scenarios.find(s => s.meta.id === id)?.meta.title ?? Object.values(soloPlaces).flat().find(p => p.activity === id)?.label ?? quests.find(q => q.id === id)?.name ?? "Activity Room") : [];
+  const known = new Set([...activityModules.map(m => m.descriptor.type), ...Object.values(soloPlaces).flat().map(p => p.activity), ...quests.map(q => q.id), "activity-room"]);
+  const names = selectedPlace ? knownActivities(selectedPlace, known).map(id => activityModules.find(m => m.descriptor.type === id)?.descriptor.title ?? Object.values(soloPlaces).flat().find(p => p.activity === id)?.label ?? quests.find(q => q.id === id)?.name ?? "Activity Room") : [];
   const place = selectedPlace ? { title: selectedPlace.name, description: `${selectedPlace.description} Activities: ${names.join(", ") || "none yet"}.`.slice(0, 280) } : here.area === "plaza" && here.spot.startsWith("gate_") ? { title: `${here.spot.slice(5)} gate`, description: "Choose a place to visit." } : PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
   const [ownCard] = ownCards;

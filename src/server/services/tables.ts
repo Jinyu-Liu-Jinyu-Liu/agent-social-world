@@ -9,7 +9,7 @@ import type { Db } from "./types";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type TableState = { table?: { hostId: string; area: string; spot: string }; createdAt: string; moduleState: null; summary: string };
-const groupModules = activityModules.filter(module => module.descriptor.minPlayers > 2);
+const groupModules = activityModules.filter(module => module.descriptor.maxPlayers > 2);
 export async function visibleTables(db: Executor, viewer: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<TableView[]> {
  if (viewer.locationArea !== "plaza" && !(viewer.locationArea === "activity" && viewer.locationSpot === "lobby")) return [];
  const records = await db.select().from(activities).where(and(eq(activities.phase, "waiting_partner"), gt(activities.deadlineAt, new Date()))).orderBy(asc(activities.deadlineAt));

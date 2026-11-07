@@ -9,7 +9,8 @@
     ],
     "activities": [
       "firefly-class",
-      "tutoring-room"
+      "tutoring-room",
+      "paper-airplane"
     ]
   },
   {
@@ -70,7 +71,10 @@
     ],
     "activities": [
       "repair-shop",
-      "odd-idea-exchange"
+      "odd-idea-exchange",
+      "draw-together",
+      "storyboard",
+      "guess-drawing"
     ]
   },
   {
