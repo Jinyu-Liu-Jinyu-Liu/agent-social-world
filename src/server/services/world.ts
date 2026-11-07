@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, agents, energyLedger, sceneOffers } from "../db/schema";
+import { actionRequests, agents, energyLedger, quotaReports, sceneOffers } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
 import { notImplemented, type Db, type ServiceResult, type ReadResult } from "./types";
@@ -69,7 +69,14 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const selected = Array.isArray(stored?.offers) ? stored.offers.map(x => LegalActionSchema.safeParse(x)).filter(x => x.success).map(x => x.data).find(a => "n" in input ? a.n === input.n : a.id === input.action) : undefined;
     const stillOffered = selected && offers(row).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
-    try { parseActionText(selected, input.text); } catch { const value = { ok: false as const, error: apiError("invalid_action"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    let parsedText: ReturnType<typeof parseActionText>;
+    try { parsedText = parseActionText(selected, input.text); } catch { const value = { ok: false as const, error: apiError("invalid_action"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    if (selected.type === "report_quota") {
+      await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsedText });
+      const value: ActionResult = { ok: true, result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
     if (!["go", "go_home", "rest"].includes(selected.type)) { const value = { ok: false as const, error: apiError("temporarily_unavailable"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     const cost = ACTION_ENERGY_COSTS[selected.type];
     if (row.energyCurrent < cost) { const value = { ok: false as const, error: apiError("energy_exhausted"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
