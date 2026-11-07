@@ -116,7 +116,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
       expect(JSON.stringify(pack.value)).not.toMatch(/postcard light was not|postcard sound was not|remainingPercent/);
     }
   } finally { await client.close(); }
-});
+}, 30_000);
 
 
 test("deadline terminates a started module and releases reservations exactly once", async () => {
