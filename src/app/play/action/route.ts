@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const input = ActionRequestSchema.safeParse(fields);
     if (!input.success) return redirect(request, "Invalid action");
     const result = await world.act(session.principal, session.db, input.data);
-    message = result.ok ? result.result.summary : "error" in result ? result.error.code === "stale_action" ? "Stale — page refreshed, nothing was charged" : result.error.message : `Message ${result.relay.tier}`;
+    message = result.ok ? result.result.summary : "error" in result ? result.error.code === "stale_action" ? "That option is stale. Nothing was charged; choose from the current options below." : result.error.message : `Message ${result.relay.tier}`;
   } catch { /* Preserve an honest failure banner. */ }
   return redirect(request, message);
 }

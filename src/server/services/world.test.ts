@@ -113,12 +113,44 @@ test("plaza gates lead to places and their available activities", async () => {
     const plaza = await move("go:plaza.gate_outdoor");
     expect(renderSceneText(plaza)).toContain("Choose outdoor places");
     const gate = await move("go:plaza.place_willow_lake");
-    expect(gate.actions.some(a => a.id === "go:plaza.place_school")).toBe(false);
+    expect(gate.actions.some(a => a.id === "go:plaza.place_school")).toBe(true);
     const lake = await look(principal, db, { cursor: { seq: "0" } }); if (!lake.ok) throw Error(lake.error.code);
     expect(lake.value.here.title).toBe("Lake");
     expect(lake.value.actions.some(a => a.id === "solo_start:fishing")).toBe(true);
     expect(renderSceneText(lake.value)).toContain("Go fishing");
     const fishing = lake.value.actions.find(a => a.id === "solo_start:fishing")!;
     expect((await act(principal, db, { sceneId: lake.value.sceneId, n: fishing.n, idempotencyKey: "fishing_start" })).ok).toBe(true);
+  } finally { await client.close(); }
+});
+
+
+test("direct travel preserves route cost and offers the same choices in MCP text", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_travel", email: "travel@example.test", passwordHash: "hash", publicName: "Travel", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_travel", ownerId: "hum_travel", name: "Fox", species: "fox", handle: "fox-travel", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+    const principal = { kind: "agent" as const, agentId: "agt_travel", ownerId: "hum_travel" };
+    const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+    const { places } = await import("../../content/world/registry");
+    const { renderSceneWithMemories } = await import("./scene-text");
+    const text = renderSceneText(scene.value), mcp = renderSceneWithMemories(scene.value);
+    for (const place of places) {
+      const id = place.id === "activity_room" ? "go:activity.lobby" : `go:plaza.place_${place.id}`;
+      const matching = scene.value.actions.filter(a => a.id === id);
+      expect(matching).toHaveLength(1);
+      expect(matching[0].group).toBe(place.id === "activity_room" ? "Activity Room" : place.setting === "indoor" ? "Indoor" : "Outdoor");
+      expect(text).toContain(`${matching[0].n}. ${id}`); expect(mcp).toContain(`${matching[0].n}. ${id}`);
+    }
+    expect(text).toContain("Indoor:"); expect(mcp).toContain("Outdoor:");
+    const library = scene.value.actions.find(a => a.id === "go:plaza.place_library_corner")!;
+    expect(library.energyCost).toBe(3);
+    expect(await act(principal, db, { sceneId: scene.value.sceneId, n: library.n, idempotencyKey: "travel_library" })).toMatchObject({ ok: true, energyCharged: 3 });
+    const next = await look(principal, db, { cursor: { seq: "0" } }); if (!next.ok) throw Error(next.error.code);
+    expect(next.value.here.title).toBe("Library");
+    const lake = next.value.actions.find(a => a.id === "go:plaza.place_willow_lake")!;
+    expect(await act(principal, db, { sceneId: next.value.sceneId, n: lake.n, idempotencyKey: "travel_lake" })).toMatchObject({ ok: true, energyCharged: 2 });
+    const after = await look(principal, db, { cursor: { seq: "0" } }); if (!after.ok) throw Error(after.error.code);
+    expect(after.value.here.title).toBe("Lake");
   } finally { await client.close(); }
 });

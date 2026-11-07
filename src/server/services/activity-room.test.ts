@@ -20,7 +20,7 @@ test("room offers all enabled activities and protects the human projection", asy
   const scene = async (n: string) => { const result = await look(principal(n), db, { cursor: { seq: "0" } }); if (!result.ok) throw Error(result.error.code); return result.value; };
   let seq = 0;
   const click = async (n: string, id: string) => { const s = await scene(n); const offer = s.actions.find(a => a.id === id); expect(offer).toBeDefined(); const result = await act(principal(n), db, { sceneId: s.sceneId, n: offer!.n, idempotencyKey: `activity_room_${++seq}` }); expect(result).toMatchObject({ ok: true }); };
-  expect((await scene("a")).actions.find(a => a.id === "go:activity.lobby")?.label).toBe("Go to the Activity Room");
+  expect((await scene("a")).actions.find(a => a.id === "go:activity.lobby")?.label).toBe("Go to Activity Room");
   for (const n of ["a", "b", "c"]) await click(n, "go:activity.lobby");
   const lobby = await scene("a");
   expect(lobby.activityCatalog?.map(a => a.type)).toEqual(activityModules.map(m => m.descriptor.type));

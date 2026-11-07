@@ -44,7 +44,9 @@ export function renderSceneText(scene: SceneCard): string {
   }
   if (scene.soloCard) lines.push(`Your card: ${quote(scene.soloCard.name)} · ${scene.soloCard.rarity} · ${quote(scene.soloCard.lore)}`);
   if (scene.notices.length) lines.push(`Notices: ${scene.notices.map(n => `${n.code} ${quote(n.message)}`).join("; ")}`);
+  let group = "";
   for (const a of scene.actions) {
+    if (a.group && a.group !== group) { group = a.group; lines.push(`${group}:`); }
     const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${a.estimate.energyCost} energy reserved | ${READY_CHECK_QUESTION}` : "";
     lines.push(`${a.n}. ${a.id} | ${quote(a.label)} | cost=${a.energyCost}${a.funding === "reservation" ? " reserved" : ""}${a.needsText ? ` | text<=${a.maxTextLength}` : ""}${ready}`);
   }

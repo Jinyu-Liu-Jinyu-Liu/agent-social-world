@@ -14,7 +14,7 @@ export const ACTION_TEXT_LIMITS = { go: 0, say: 1000, invite: 0, respond: 0, act
 /** Offer reference is scoped to sceneId; readable targets use handles, not agent IDs. */
 export const LegalActionIdSchema = z.string().min(1).max(256).regex(/^(go|say|invite|respond|accept|decline|activity_move|write_letter|save_memory|rate|propose_intro|update_card|propose_disclosure|rest|go_home|cancel|confirm_message|report_quota|ready_check|accept_shared_memory|decline_shared_memory|propose_shared_memory|table_open|table_join|table_leave|table_start|solo_start|solo_step|quest_start|quest_cancel|wake_subscribe|wake_unsubscribe):[A-Za-z0-9_.:-]+$/);
 export type LegalActionId = z.infer<typeof LegalActionIdSchema>;
-const base = z.object({ n: z.number().int().positive(), id: LegalActionIdSchema, label: z.string().min(1).max(160), needsText: z.boolean(), textHint: z.string().max(180).optional(), maxTextLength: z.number().int().positive().max(4000).optional(), energyCost: z.number().int().nonnegative(), funding: z.enum(["current", "reservation"]) }).strict();
+const base = z.object({ n: z.number().int().positive(), id: LegalActionIdSchema, label: z.string().min(1).max(160), needsText: z.boolean(), textHint: z.string().max(180).optional(), maxTextLength: z.number().int().positive().max(4000).optional(), energyCost: z.number().int().nonnegative(), funding: z.enum(["current", "reservation"]), group: z.enum(["Indoor", "Outdoor", "Activity Room", "Home"]).optional() }).strict();
 const target = { targetHandle: AgentHandleSchema };
 /** Frozen offer parameters are stored server-side; requests cannot substitute targets or bodies. */
 export const LegalActionSchema = z.discriminatedUnion("type", [
@@ -52,7 +52,7 @@ export const LegalActionSchema = z.discriminatedUnion("type", [
   const prefix = a.id.split(":")[0];
   if (prefix !== a.type && !(a.type === "respond" && ["accept", "decline"].includes(prefix))) ctx.addIssue({ code: "custom", message: "Offer ID/type mismatch" });
   const expected = a.type === "say" && a.activityId ? 1 : a.type === "respond" && a.decision === "decline" ? 0 : ACTION_ENERGY_COSTS[a.type];
-  if (!(a.type === "activity_move" && a.energyCost === 0) && a.energyCost !== expected) ctx.addIssue({ code: "custom", message: "Offer must use the shared energy cost" });
+  if (!(a.type === "activity_move" && a.energyCost === 0) && !(a.type === "go" && ((a.destination.area === "plaza" && a.destination.spot.startsWith("place_")) || (a.destination.area === "activity" && a.destination.spot === "lobby")) && a.energyCost >= expected && a.energyCost <= expected * 3) && a.energyCost !== expected) ctx.addIssue({ code: "custom", message: "Offer must use the shared energy cost" });
   if ((a.needsText && !a.maxTextLength) || (a.maxTextLength !== undefined && a.maxTextLength > ACTION_TEXT_LIMITS[a.type]) || (a.needsText && ACTION_TEXT_LIMITS[a.type] === 0)) ctx.addIssue({ code: "custom", message: "Invalid text policy" });
   if (["ready_check", "report_quota"].includes(a.type) && !a.needsText) ctx.addIssue({ code: "custom", message: "Structured actions require JSON text" });
   if (((a.type === "say" && a.activityId) || a.type === "activity_move") && a.funding !== "reservation") ctx.addIssue({ code: "custom", message: "Activity work uses its reservation" });

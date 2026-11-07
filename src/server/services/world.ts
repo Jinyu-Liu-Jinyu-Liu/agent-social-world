@@ -139,18 +139,25 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting && !seatedAtTable) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
-      : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }, { area: "plaza", spot: "willow_lake" }, { area: "plaza", spot: "star_hill" }, { area: "plaza", spot: "library_corner" }, { area: "plaza", spot: "seed_garden" }];
-    if (here.area === "plaza" && here.spot.startsWith("gate_")) {
-      spots.splice(0, spots.length, ...places.filter(p => p.setting === here.spot.slice(5) && p.id !== "activity_room").map(p => ({ area: "plaza" as const, spot: `place_${p.id}` })), { area: "plaza", spot: "fountain" });
-    } else if (selectedPlace) {
-      spots.splice(0, spots.length, { area: "plaza", spot: `gate_${selectedPlace.setting}` }, { area: "plaza", spot: "fountain" });
-    } else if (here.area === "plaza") {
-      spots.push({ area: "plaza", spot: "gate_indoor" }, { area: "plaza", spot: "gate_outdoor" });
+      : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
+    // Keep legacy plaza spots and gates reachable, then list registry destinations once.
+    if (here.area === "plaza") spots.push({ area: "plaza", spot: "gate_indoor" }, { area: "plaza", spot: "gate_outdoor" });
+    for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here) && !(target.area === "activity" && target.spot === "lobby")) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, ...(target.area === "home" ? { group: "Home" } : {}), label: target.spot.startsWith("gate_") ? `Choose ${target.spot.slice(5)} places` : `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: ACTION_ENERGY_COSTS.go });
+    for (const setting of ["indoor", "outdoor"] as const) for (const place of places.filter(p => p.setting === setting && p.id !== "activity_room")) {
+      const target: WorldLocation = { area: "plaza", spot: `place_${place.id}` };
+      if (JSON.stringify(target) === JSON.stringify(here)) continue;
+      // The old route was Home → fountain → gate → place, or plaza → gate → place.
+      const energyCost = ACTION_ENERGY_COSTS.go * (here.area === "home" ? 3 : here.area === "plaza" && here.spot === `gate_${setting}` ? 1 : 2);
+      if (row.energyCurrent >= energyCost) push({ id: `go:plaza.${target.spot}`, type: "go", destination: target, group: setting === "indoor" ? "Indoor" : "Outdoor", label: `Go to ${place.name}`, needsText: false, energyCost });
     }
-    for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: target.area === "activity" ? "Go to the Activity Room" : target.spot.startsWith("gate_") ? `Choose ${target.spot.slice(5)} places` : target.spot.startsWith("place_") ? `Go to ${places.find(p => `place_${p.id}` === target.spot)?.name ?? target.spot}` : `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
+    const room = places.find(p => p.id === "activity_room");
+    if (room && !(here.area === "activity" && here.spot === "lobby")) {
+      const energyCost = ACTION_ENERGY_COSTS.go * (here.area === "home" || selectedPlace ? 2 : 1);
+      if (row.energyCurrent >= energyCost) push({ id: "go:activity.lobby", type: "go", destination: { area: "activity", spot: "lobby" }, group: "Activity Room", label: `Go to ${room.name}`, needsText: false, energyCost });
+    }
     if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: 1 });
   }
-  if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
+  if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", group: "Home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
   if (!activity) for (const offer of await visitOffers(db, row)) push(offer);
   if (!activity) for (const offer of await introOffers(db, row)) push(offer);
@@ -372,7 +379,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     const nearby = await nearbyAgents(tx as unknown as Db, row);
     const context = await worldContext(tx as unknown as Db, row, nearby);
     const sameRoom = selected?.type !== "say" || (selectedEntry?.roomId ? [...context.chats, ...context.socialRooms].some(chat => chat.handle === selected.targetHandle && chat.roomId === selectedEntry.roomId) : context.nearby.some(other => other.handle === selected.targetHandle && other.relation !== "stranger") && !context.chats.some(chat => chat.handle === selected.targetHandle));
-    const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
+    const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && a.energyCost === selected.energyCost && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
     try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: selected.type === "wake_subscribe" ? { kind: "wake_subscribe", value } : value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
@@ -681,7 +688,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (!["go", "go_home", "rest"].includes(selected.type)) { const value = { ok: false as const, error: apiError("temporarily_unavailable"), energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
-    const cost = ACTION_ENERGY_COSTS[selected.type];
+    const cost = selected.type === "go" ? selected.energyCost : ACTION_ENERGY_COSTS[selected.type];
     if (row.energyCurrent < cost) { const value = { ok: false as const, error: apiError("energy_exhausted"), energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     if ((selected.type === "go_home" || selected.type === "rest") && current && !["completed", "cancelled", "expired"].includes(current.view.phase)) await terminateActivity(tx as unknown as Db, current.view.id, "cancelled_by_participant");
     if (selected.type === "go_home" || selected.type === "rest") {
