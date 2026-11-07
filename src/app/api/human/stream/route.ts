@@ -1,9 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { ActivityIdSchema, apiError } from "../../../../contracts";
 import { getConnection } from "../../../../server/db/client";
 import { humanPrincipal } from "../../../../server/http/human";
 import { cookieName, errorResponse, getCookie } from "../../../../server/http/helpers";
 import { getPlazaView } from "../../../../server/services/plaza";
+import { getActivityRoomView } from "../../../../server/services/activity-room";
+import { renewSpectating, startSpectating, stopSpectating } from "../../../../server/services/spectators";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +19,19 @@ export async function GET(request: Request): Promise<Response> {
   if (!auth.ok) return errorResponse(auth.error);
   const db = getConnection().db;
   const tokenHash = createHash("sha256").update(getCookie(request, cookieName("human"))!).digest("hex");
+  const watch = new URL(request.url).searchParams.get("watch");
+  const watchId = watch === null ? undefined : ActivityIdSchema.safeParse(watch);
+  if (watchId && !watchId.success) return errorResponse(apiError("not_found"));
+  let leaseId: string | undefined;
+  if (watchId?.success) {
+    try {
+      const visible = await getActivityRoomView(auth.principal, db);
+      if (!visible.ok) return errorResponse(visible.error);
+      if (!visible.value.sessions.some(session => session.id === watchId.data)) return errorResponse(apiError("not_found"));
+      leaseId = randomUUID();
+      await startSpectating(db, leaseId, watchId.data, auth.principal.humanId, tokenHash);
+    } catch { return errorResponse(apiError("temporarily_unavailable")); }
+  }
   const keys = kinds.map(kind => `home:${auth.principal.humanId}:${kind}`);
   keys.push("plaza");
   const encoder = new TextEncoder();
@@ -28,7 +44,8 @@ export async function GET(request: Request): Promise<Response> {
       let versions = new Map<string, string>();
       let plazaSnapshot: string | undefined;
       let initialized = false;
-      const close = () => { if (stopped) return; stopped = true; if (timer) clearTimeout(timer); request.signal.removeEventListener("abort", close); try { controller.close(); } catch { /* already closed */ } };
+      let lastLeaseRenewal = Date.now();
+      const close = () => { if (stopped) return; stopped = true; if (timer) clearTimeout(timer); request.signal.removeEventListener("abort", close); if (leaseId) void stopSpectating(db, leaseId).catch(() => {}); try { controller.close(); } catch { /* already closed */ } };
       finish = close;
       request.signal.addEventListener("abort", close, { once: true });
       if (request.signal.aborted) { close(); return; }
@@ -44,6 +61,13 @@ export async function GET(request: Request): Promise<Response> {
             coalesce((select json_object_agg(key, version) from live_versions where key in (${sql.join(keys.map(key => sql`${key}`), sql`, `)})), '{}'::json) as versions`);
           const row = result.rows[0] as { valid: boolean; versions: Record<string, string> };
           if (!row.valid) { close(); return; }
+          if (leaseId && watchId?.success && Date.now() - lastLeaseRenewal >= 5_000) {
+            const visible = await getActivityRoomView(auth.principal, db);
+            if (!visible.ok || !visible.value.sessions.some(session => session.id === watchId.data)) { close(); return; }
+            if (stopped) return;
+            await renewSpectating(db, leaseId);
+            lastLeaseRenewal = Date.now();
+          }
           const next = new Map(Object.entries(row.versions));
           if (!initialized) {
             // A full refresh after subscribing closes the initial fetch/subscribe race.
