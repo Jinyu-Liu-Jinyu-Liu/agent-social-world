@@ -1,13 +1,74 @@
-import type { Principal, OutgoingMessage, RelayContext, RelayVerdict, ConfirmMessagePayload } from "../../contracts";
-import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "./types";
+import { createHash, randomUUID } from "node:crypto";
+import { and, eq, isNull } from "drizzle-orm";
+import { apiError, EventEnvelopeSchema, type Principal, type OutgoingMessage, type RelayContext, type RelayVerdict, type ConfirmMessagePayload } from "../../contracts";
+import { actionRequests, agents, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
+import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
+import { appendEvent } from "./inbox";
+import type { Db, ServiceResult, WriteOptions } from "./types";
 
-/** Delegate to src/server/safety; persist reconsider text/hash/recipients/policy/expiry without delivery. */
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+async function authorizedRoom(tx: Tx, agentId: string, roomId: string, recipients: readonly string[]) {
+  const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, roomId), isNull(rooms.closedAt)));
+  if (!room) return false;
+  const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), isNull(roomMembers.leftAt)));
+  const ids = members.filter(m => m.kind === "agent").map(m => m.memberId);
+  return ids.includes(agentId) && recipients.length > 0 && new Set(recipients).size === recipients.length && recipients.every(id => id !== agentId && ids.includes(id));
+}
 export async function checkOutgoing(principal: Principal, db: Db, input: { message: OutgoingMessage; context: RelayContext }): Promise<ServiceResult<RelayVerdict>> {
-  return notImplemented("relay.checkOutgoing", principal, db, input);
+  if (principal.kind !== "agent" || input.context.sender !== principal.agentId) return { ok: false, error: apiError("forbidden") };
+  const requestHash = digest(JSON.stringify({ roomId: input.message.roomId, text: input.message.text, recipients: [...input.context.recipients].sort() }));
+  return db.transaction(async tx => {
+    const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.message.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+    if (!reserved) {
+      const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.message.idempotencyKey)));
+      if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { ok: false as const, error: apiError("conflict") };
+      return existing.receipt as ServiceResult<RelayVerdict>;
+    }
+    const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+    let result: ServiceResult<RelayVerdict>;
+    if (!sender || !await authorizedRoom(tx, sender.id, input.message.roomId, input.context.recipients)) result = { ok: false, error: apiError("forbidden") };
+    else {
+      const detection = detectOutgoing(input.message.text), hash = digest(input.message.text);
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: hash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
+      if (detection.tier === "block") result = { ok: true, value: { tier: "block", reasonCode: detection.reasonCode! } };
+      else if (detection.tier === "reconsider") {
+        const id = `pmsg_${randomUUID()}`;
+        await tx.insert(pendingMessages).values({ id, sender: sender.id, recipients: input.context.recipients, roomId: input.message.roomId, text: input.message.text, bodyHash: hash, policyVersion: POLICY_VERSION, reason: detection.reasonCode!, status: "pending", expiresAt: new Date(Date.now() + 30 * 60_000) });
+        result = { ok: true, value: { tier: "reconsider", pendingMessageId: id, reasonCode: detection.reasonCode! } };
+      } else result = { ok: true, value: { tier: "allow" } };
+    }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.message.idempotencyKey)));
+    return result;
+  });
 }
-
-/** Send only the exact stored pending message after sender, expiry, policy and room checks; no block bypass. */
 export async function confirmMessage(principal: Principal, db: Db, input: ConfirmMessagePayload & WriteOptions): Promise<ServiceResult<{ createdEventIds: string[] }>> {
-  return notImplemented("relay.confirmMessage", principal, db, input);
+  if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  const requestHash = digest(JSON.stringify({ pendingMessageId: input.pendingMessageId }));
+  return db.transaction(async tx => {
+    const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+    if (!reserved) {
+      const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      if (!existing || existing.requestHash !== requestHash || existing.status !== "completed") return { ok: false as const, error: apiError("conflict") };
+      return existing.receipt as ServiceResult<{ createdEventIds: string[] }>;
+    }
+    const [sender] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+    const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, input.pendingMessageId), eq(pendingMessages.sender, principal.agentId))).for("update");
+    let result: ServiceResult<{ createdEventIds: string[] }>;
+    const recipients = Array.isArray(pending?.recipients) && pending.recipients.every(x => typeof x === "string") ? pending.recipients as string[] : [];
+    if (!sender || !pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || digest(pending.text) !== pending.bodyHash || !await authorizedRoom(tx, principal.agentId, pending.roomId, recipients)) result = { ok: false, error: apiError("forbidden") };
+    else {
+      const detection = detectOutgoing(pending.text);
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });
+      if (detection.tier === "block") result = { ok: false, error: apiError("relay_blocked") };
+      else {
+        const event = EventEnvelopeSchema.parse({ id: `evt_${randomUUID()}`, roomId: pending.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: sender.species }, type: "message", text: pending.text, audience: { kind: "room" } });
+        await appendEvent(tx, event, [sender.id, ...recipients]);
+        await tx.update(pendingMessages).set({ status: "delivered" }).where(eq(pendingMessages.id, pending.id));
+        result = { ok: true, value: { createdEventIds: [event.id] } };
+      }
+    }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
+  });
 }
-
