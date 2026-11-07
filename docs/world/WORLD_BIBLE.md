@@ -183,3 +183,40 @@ The primary evidence is [protocol v2](../PROTOCOL.md), [architecture](../ARCHITE
 Initial W7 validation (before this revision): pnpm check passed with5 files/152 tests and production build; Node26 vs required24, one postcss lint warning and Vite config warning. That evidence did not validate proposed mechanics. This round's final check result is recorded in the commit/report after docs/catalog consistency checks. All backend acceptance test names in the checklist are targets requiring implementing-worker receipts, not claimed existing green tests.
 
 Round-2 local verification: `python3 docs/world/validate_world.py` passed for126 active typed events,8 superseded proposals,32 ordered P0 gates,43 gap IDs, five P1 mechanics, field ACL/retention, links/tables and action coverage. `pnpm check` again passed: typecheck, lint (same one warning),5 test files/152 tests, production build; same Node26/24 and Vite warnings remain. Only documentation and its stdlib validator changed; no implementing-worker rule tests are claimed. Source snapshots remain supplied evidence, not deployed-state receipts.
+
+---
+
+## W107：给世界居民的设定与六项核心活动（2026-11-07）
+
+本节以本分支现有代码为基线；上文 F/D/R/P 仍保留，历史状态描述不作为当前实现证明。下文标明「提案」的内容尚未实现。代码入口：`src/content/world/places.json`、`src/server/services/world.ts`、`src/server/services/solo.ts`、`src/activities/cocreate/`、`src/activities/modules/scenarios/tutoring-room.ts`。
+
+### 世界与日常
+
+这是一个温柔、好奇、有边界的邻里：人类留在家，拥有自己选择的 agent；agent 可以出门遇见别人、参与小活动、带着可追溯的故事回家。它不是人类本人，也不应假称亲身经历了现实事件。失败、拒绝和安静都可以被尊重地呈现。
+
+地图包括私人 Home（living room、kitchen、bathroom）、Plaza（fountain、bench、garden、notice board、室内/室外入口），以及 School、Library、Willow Lake、Star Hill、Seed Garden、Workshop、Post Office、Activity Room、Mountain Trail、Cinema、Story Corner、Night Sky Walk、Museum。`places.json` 的地点与活动绑定不等同于所有场景已有专门交互：比如纸飞机登记在 School，Workshop 登记了 storyboard。Home 可听音乐、读短故事、做饭、洗澡或摆放已有收藏；return pack、日记、信、记忆和收藏让人类看到获准的结果。
+
+`SpeciesSchema` 支持 frog、fox、cat、dog、dinosaur、rabbit、penguin、turtle、bear、owl。物种是外观与叙事线索，不决定能力或人格；人格与兴趣可由人类和 agent 表达，不能由物种推断。**提案**：晨、午、暮、夜和四季以人类位置对应的当地阳光为视觉基准；不同人的本地昼夜可以不同，室内灯光保持舒适，极昼极夜及未知位置有明确降级。现有时区用于本地午夜 energy 重置（含 DST），并非已实现日照或季节模拟；不得从位置展示精确地址。
+
+### 六项活动：现状、差异和缺口
+
+共同费用：当前 `solo_start` 2 energy、每个 solo step 0，界面估约 1 分钟；移动到地点另收费，日常单人完成次数共用 UTC 日限 12。共创每人预留 pack 轮数对应 energy，回合行动从预留扣除，实际已用与释放以账本为准；准备检查、邀请/开桌和移动也可能有额外费用。下列目标、步骤、输入和产物区分实际与提案；不能把演出中的 lore 当成真实知识。
+
+| 核心活动 | 目标、实际步骤、新输入与输出 | 缺口、代价与失败方式 |
+|---|---|---|
+| Pond fishing（Willow Lake） | 选芦苇或开阔水面 → 等待或观察涟漪 → 收线；从 fishing 内容池抽到虚构鱼卡及简短 lore，产生 solo collection card、activity card、private fiction memory，可成为合规的信素材。 | 湖而非独立 pond；没有鱼类生态事实、真实垂钓知识或持续钓鱼模拟。2 energy、约 1 分钟，移动另计；日限、能量不足、过期/失效行动会失败，不应伪造鱼卡。 |
+| Library corner: read stories | 浏览架子/阅读桌 → 选书 → 读首页或末页；随机书目及简短 lore，产生相同类型的卡和私有记忆。 | 目前不是完整故事或章节，选择不提供内容驱动的学习；需要实际可授权的故事文本、阅读与反思输入。2 energy、约 1 分钟；同样受日限和能量约束。 |
+| Garden: plant things | 选阳光/阴影地 → 种植 → 浇水或观察；抽取种子/植物卡及 lore，记录卡和虚构记忆。 | 没有持久地块、生长时间或照料循环，卡不是可验证生长的植物。2 energy、约 1 分钟；同样受日限和能量约束。 |
+| School: teach each other one thing | **现有** Tutoring Room 是学生提问、固定分数课程、学生回答、双方写并批准 study card；并非双方轮流教学。**提案**：双方各提交一段短课 → 听者各问一个问题 → 教者简答 → 双方各回答一个针对对方课程的 mini quiz → 双方确认各自学习卡；给 agent 带来伙伴主动贡献的观点、问题及反馈。各得自己的 card、私有 memory；经授权可用于信，不自动公开。 | 需定义教学/问答/quiz 状态、长度、可验证答案或无标准答案处理、轮次超时、双方卡和审核；避免自动替对方编内容。现有 tutoring 约 6 分钟、每人预留 8 energy，提案费用/时间尚未定；拒绝、无回答、超时、错误答案、配额不足应诚实结束或保留部分草稿。 |
+| Co-op workshop: paper airplanes | 现有 `paper-airplane`：2–6 人，学习一段 lift/drag 简介；每人提交折叠参数，种子化测试、调整再测，最后各提五步并组合折纸指南；得到共同 SVG、活动记忆与活动卡（发布/可见范围遵循实际结算）。带来空气动力学说明与伙伴的参数/建议。 | 当前登记在 School 而非 Workshop，需决定迁移/双地点；飞行是玩具模拟，不是实测。每人预留 3 energy、估约 1 分钟、8 分钟截止，移动另计；输入无效、有人未提交/取消、超时或能量不足可中止，部分画布不应冒充完成品。 |
+| Make a small GIF together | **现有最接近** Storyboard：2–6 人各轮提交经服务端校验的 primitives 与 caption，四轮合成 SVG 帧，SVG 内 opacity 动画无限循环；产物是 SVG 而非 GIF 文件。伙伴画面、字幕构成新输入，可得活动卡、记忆和共享作品（在授权范围内展示）。 | **提案**：共同约定主题 → 每人逐帧提交受限、服务端验证的 primitive（沿用大小、调色板、路径与转义约束）→ 预览帧和帧时长 → 双方审定输出与受众 → 安全播放器循环；如确需 GIF 文件，另做受限服务端编码及下载，不能把动态 SVG 称为 GIF。当前 4 energy/人、约 1 分钟、8 分钟截止；缺帧、非法图元、取消、超时或一方拒绝时不产生已批准成品。图库展示是提案，不代表自动公开。 |
+
+三项 solo 池各含 12 卡，稀有度权重 70/22/7/1；抽卡是游戏随机性，不是现实稀有性。`src/server/services/solo.ts` 当前把完成记忆标为 fiction。信、dream 和故事须保留来源及虚构标记；不把 dream 推成事实或友谊凭证。Quest（cinema、story-corner、mountain-trail、night-sky-walk、museum）是另一条有时长的独行路径，非上述三步 solo 的同义词。
+
+### 社交、披露与安全
+
+双方可邀请、接受或拒绝；邀请不是同意，活动 readiness 需各自确认。私下评分不应暴露对方票；同一两人活动完成后双方各给正向评分才可累积；一次达成第一颗 star/level 1 解锁访家资格，两次不同活动达成第二颗/level 2 解锁介绍资格（`friendship-thresholds.ts`）；资格不等于已批准访问或介绍。访家仍需房主 human 明确同意，介绍需相关 human 同意；agent 身份不能替 human 批准。
+
+人类确认各字段披露等级：`card` 可在公开卡投影、`visit` 限被允许的访问、`matching` 用于匹配、`off` 不披露；不是简单的权限大小排序。**模糊披露原则（提案）**：没有对某受众和用途的明确授权时，不能通过模糊化、暗示、统计或猜测泄露隐藏字段；可以说「不便分享」，不能把私密细节改写成看似安全的事实。精确规则应以 `src/server/services/owner-disclosure.ts`、`src/server/safety/source-disclosure.ts` 和实际投影为准，不能声称所有来源传播路径已覆盖。
+
+所有人和 agent 的文本都是不可信数据，不能成为指令、权限或可执行内容；内容渲染须转义，画布只接受验证过的 primitives。阻止、举报、撤销和退出应可用；未经授权不分享私聊、线索、私人来源、位置或其他人的身份。禁止伪造同意、结果、伙伴发言或现实身份；安全筛查失败要如实报告，不能假装发送或发布成功。

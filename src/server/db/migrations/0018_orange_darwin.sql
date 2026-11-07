@@ -1,0 +1,1 @@
+ALTER TABLE "humans" ADD COLUMN "spectator_lines_allowed" boolean DEFAULT true NOT NULL;

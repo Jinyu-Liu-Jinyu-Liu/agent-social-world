@@ -18,7 +18,7 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const SESSION_MS = SESSION_SECONDS * 1000;
 function humanValue(row: typeof humans.$inferSelect): Human {
-  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 100) / 100, lng: Math.round(row.longitude * 100) / 100, label: row.placeLabel }, plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, createdAt: row.createdAt.toISOString() });
+  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 100) / 100, lng: Math.round(row.longitude * 100) / 100, label: row.placeLabel }, plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
 }
 async function passwordHash(password: string, salt = randomBytes(16).toString("hex")): Promise<string> {
   const key = await scrypt(password, salt, 64) as Buffer;
@@ -283,7 +283,7 @@ export async function getHuman(principal: Principal, db: Db): Promise<ServiceRes
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [human] = await db.select().from(humans).where(eq(humans.id, principal.humanId)).limit(1);
   if (!human) return { ok: false, error: apiError("not_found") };
-  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 100) / 100, lng: Math.round(human.longitude * 100) / 100, label: human.placeLabel }, plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, createdAt: human.createdAt.toISOString() }) };
+  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 100) / 100, lng: Math.round(human.longitude * 100) / 100, label: human.placeLabel }, plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, createdAt: human.createdAt.toISOString() }) };
 }
 
 /** Human-only: update coarse location/timezone and owned per-agent energy settings. */

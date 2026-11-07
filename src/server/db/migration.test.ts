@@ -217,3 +217,19 @@ test("owner disclosure migration upgrades 0015 without changing adult attestatio
   expect((await db.execute(sql`select to_regclass('owner_disclosures') as name`)).rows[0].name).toBe("owner_disclosures");
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
+
+test("spectator setting upgrades 0017 with existing consent and data preserved", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises"); const { resolve } = await import("node:path"); const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true }); const folder = await mkdtemp(resolve(".data/spectator-upgrade-")); const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`); const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8")); const baseline = journal.entries.slice(0, 18); expect(baseline.at(-1).tag).toBe("0017_edit_card"); expect(journal.entries[18].tag).toBe("0018_orange_darwin");
+  for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`); await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline })); await migrate(db, { migrationsFolder: folder });
+  await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km, adult_attested_at) values ('hum_watch_upgrade', 'watch-upgrade@example.test', 'unused', 'Existing', 0, 0, 'Here', 5, '2026-11-07T00:00:00Z')`);
+  const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(after.slice(0, 18)).toEqual(before); expect(after).toHaveLength(journal.entries.length);
+  const [row] = (await db.execute(sql`select spectator_lines_allowed, adult_attested_at from humans where id = 'hum_watch_upgrade'`)).rows;
+  expect(row.spectator_lines_allowed).toBe(true); expect(row.adult_attested_at).toBeTruthy();
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
+});

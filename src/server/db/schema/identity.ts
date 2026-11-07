@@ -10,6 +10,7 @@ export const humans = pgTable("humans", {
   placeLabel: text("place_label").notNull(), timezone: text("timezone").notNull().default("America/New_York"),
   plazaRangeKm: real("plaza_range_km").notNull(), energyMax: integer("energy_max").notNull().default(10000),
   autoRestAtPercent: real("auto_rest_at_percent").default(20),
+  spectatorLinesAllowed: boolean("spectator_lines_allowed").notNull().default(true),
 }, t => [check("humans_coordinates", sql`${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180`)]);
 export const humanSessions = pgTable("human_sessions", {
   tokenHash: text("token_hash").primaryKey(), humanId: text("human_id").notNull().references(() => humans.id),
