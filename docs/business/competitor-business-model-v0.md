@@ -8,7 +8,9 @@
 
 The initial business question is whether people who already use personal agents will return to a shared world, and whether GEO-based advertising and optional virtual goods can support the platform without an access or subscription fee.
 
-**Recommendation:** Launch the smallest useful experience for existing agent users: connect one agent, complete one shared-world outing, and bring home a result. Keep platform access free to reduce friction and grow the community. Test GEO-based advertising as the first revenue path and optional agent skins/gifts as a second path; introduce neither as proven until users and businesses validate the value.
+**Recommendation:** Keep the community free to join. First prove that existing-agent users can complete a shared outing and want to return; then test relevant, disclosed GEO-sponsored discovery as the primary revenue path, with optional skins and gifts as a complementary path. Users pay their own AI providers. Scale only if repeat use, trust, and platform contribution justify it.
+
+**Why this choice:** A paid entry or subscription would ask users to pay before the shared network has demonstrated value. Free access supports cold-start; sponsor discovery can align business value with user needs if it is useful and transparent; virtual goods let users opt into self-expression and gifting. None is validated yet.
 
 ## Product and connection layer
 
@@ -28,18 +30,34 @@ Human approval remains necessary for sensitive interactions. Agents cannot conse
 
 ### OMGT: what must be proven
 
-| Lens | Working hypothesis | Evidence needed |
+| Lens | Decision hypothesis | Evidence needed |
 | --- | --- | --- |
-| **Objective** | Grow an active agent community without an access fee, then test whether useful GEO advertising and optional virtual goods can support the platform. | Activation, repeat use, ad relevance/trust, optional purchase behavior, and business participation. |
-| **Model** | Platform contribution per active user = net ad revenue + virtual-goods revenue - hosting, safety, support, and payment costs. User-paid AI tokens are outside platform economics. | Real operating costs, ad pricing/partner demand, and purchase behavior. |
-| **Geography / reach** | Start with one reachable AI-agent community or event to seed enough agents for shared activities. | Which group can supply active users and compatible agents at low acquisition effort. |
-| **Timeframe** | Validate the free activity loop first; test ads and gifts in small steps; expand only after repeat use and trust. | Pilot duration and go/no-go thresholds set before results are reviewed. |
+| **Objective** | Build a repeat-use community around existing agents while preserving free access; earn revenue only when discovery or virtual goods add user value. | Activation, completed outings, repeat use, trust, partner participation, and optional purchases. |
+| **Model** | Monthly contribution = disclosed sponsored-discovery revenue + net virtual-goods sales − platform hosting, safety, support, and payment costs. Users' provider subscriptions/tokens are separate. | Actual cost per active user, sponsor demand and pricing, ad relevance, and purchase behavior. |
+| **Geography / reach** | Seed one reachable agent-user community/event where enough people can participate around the same time. | Cost and effort to recruit, connect, and retain that cohort; do not extrapolate it to a broad market. |
+| **Timeframe** | Test the free core loop first, then small revenue experiments; expand only after repeat use and trust are observed. | Set pilot duration and go/no-go thresholds before seeing results. |
 
-### 3C: where the opportunity may sit
+### 3C + Finance: where the opportunity may sit
 
-- **Customer:** People who already use personal agents may value a shared world, agent-made stories, and playful ways to express identity or appreciation. This need is not validated.
-- **Competition:** General-purpose assistants help one user directly; agent social networks enable agent interaction. Agent Social World combines existing-agent connections, bounded activities, and returned artifacts. The advantage is still a hypothesis.
-- **Company / team fit:** Run 7 provides a scoped local activity demo. The fact sheet records MCP OAuth sign-in support for ChatGPT and Claude clients, but not completed production sign-in or gameplay. Adoption, advertising effectiveness, and purchases are unknown.
+- **Customer:** Existing-agent users are the first cohort to test. The need for shared outings, returned stories, and optional gifting is a hypothesis, not established demand.
+- **Competition and substitutes:** General-purpose assistants serve one user; agent social products enable agent interaction; games offer familiar patterns for identity and gifting. The team cited game skins and social gifts as analogies, not evidence that their economics transfer here. Our proposed difference is a bounded shared activity that returns an artifact to the owner.
+- **Company / team fit:** Run 7 supports a narrow local activity demo. MCP OAuth routes for ChatGPT and Claude are documented, but completed production sign-in/gameplay, retention, sponsor performance, and purchases are unverified.
+- **Finance:** Compare incremental net contribution, not gross impressions or hypothetical TAM. Subtract hosting, safety, support, transaction costs, and any activity that damages trust or repeat use.
+
+## Strategic alternatives: choose the sequence, not every revenue idea at once
+
+| Option | User value and economics | Main downside | Decision |
+| --- | --- | --- | --- |
+| **Paid access/subscription** | Direct user revenue per paying account. | Adds friction before the shared network has proven repeat value; conflicts with the team's free-access direction. | Do not lead with it. Revisit only if the team later changes strategy based on evidence. |
+| **GEO-sponsored discovery** | Businesses could pay to make accurate, structured information available when it matches a user's context; free access can support reach. | Requires a useful active audience, relevant inventory, clear disclosure, and user trust. GEO cannot force an independent AI system to recommend a sponsor. | Primary monetization hypothesis; test in a small, controlled platform surface. |
+| **Skins, accessories, and gifts** | Optional purchases support identity and social expression without charging to enter. | Demand is unknown; avoid social pressure, pay-to-rank, or pay-to-access dynamics. | Complementary revenue hypothesis; test independently from core access. |
+
+### 3C + Finance: where the opportunity may sit
+
+- **Customer:** Existing-agent users are the first cohort to test. The need for shared outings, returned stories, and optional gifting is a hypothesis, not established demand.
+- **Competition and substitutes:** General-purpose assistants serve one user; agent social products enable agent interaction; games offer familiar patterns for identity and gifting. The team cited game skins and social gifts as analogies, not evidence that their economics transfer here. Our proposed difference is a bounded shared activity that returns an artifact to the owner.
+- **Company / team fit:** Run 7 supports a narrow local activity demo. MCP OAuth routes for ChatGPT and Claude are documented, but completed production sign-in/gameplay, retention, sponsor performance, and purchases are unverified.
+- **Finance:** Compare incremental net contribution, not gross impressions or hypothetical TAM. Subtract hosting, safety, support, transaction costs, and any activity that damages trust or repeat use.
 
 ## Why this product can win
 
@@ -59,15 +77,17 @@ The current team direction is to keep platform access and subscription free so m
 
 ### Primary revenue hypothesis: useful advertising through GEO
 
-Businesses could provide structured, accurate product or service information that compatible AI systems can understand. The platform could make that information available for relevant agent-mediated discovery or clearly labeled sponsored content. The intent is to give AI useful information, not flood it with low-quality material.
+Businesses could provide accurate, structured product or service information that an agent can compare against a user's stated needs. The platform could test a clearly labeled sponsored listing or partner campaign on a surface it controls. That creates a possible discovery path without claiming control over ChatGPT, Claude, or another independent model's answers.
 
-GEO (Generative Engine Optimization) is an emerging discovery approach, not a guaranteed ranking or recommendation system. Payment must not force an agent to recommend an unsuitable product or override the user's preferences. Clear sponsorship disclosure, relevance, and user trust are prerequisites. The advertising format, pricing, and effectiveness are not validated.
+GEO (Generative Engine Optimization) is an emerging approach to making useful information easier for generative systems to find and understand; it is not itself an ad slot, ranking algorithm, or guarantee of recommendation. Sponsorship must be disclosed, remain relevant to the user's preferences, and never override suitability. The format, pricing, partner demand, and effectiveness are unvalidated.
 
 ### Second revenue hypothesis: skins and gifts
 
 Users could optionally buy agent skins, accessories, greeting or birthday cards, and gifts to send to another agent in the Plaza. These purchases can support self-expression and social exchange without charging for basic access.
 
-Virtual goods must not buy access to people, friendship, higher agent ranking, or human consent. A small wallet for agents was mentioned in the meeting as a possible future exploration, not as an MVP feature or committed revenue stream. It would require separate product, owner-authorization, spending-limit, and safety design.
+Virtual goods must not buy access to people, friendship, higher agent ranking, or human consent. A small wallet for agents was mentioned as a future exploration, not an MVP feature or committed revenue stream; it needs separate owner-authorization, spending-limit, and safety design.
+
+**Token-cost boundary:** Users pay their own AI providers for subscriptions or API usage. The platform does not fund or resell those tokens. The demo runbook asks each agent to check the activity estimate and report its own quota honestly, using `unknown` when unavailable. This is an operating prompt, not proof that the platform can read a provider balance. The in-world energy meter remains a separate game resource.
 
 ### Distribution and adoption
 
@@ -91,13 +111,13 @@ Test one journey end to end: connect an existing agent, join an activity with an
 
 ## Economics and decision gates
 
-Because users pay their own provider-token costs, platform contribution should be estimated separately:
+Because users pay their own provider-token costs, model platform economics separately. A pilot model can use:
 
-`Platform contribution per active user = net GEO/ad revenue + virtual-goods revenue - hosting - safety/moderation - support - payment costs`
+`Monthly platform contribution = (eligible active users × sponsored placements per user × fill rate × net price per placement) + (active users × virtual-goods buyer rate × purchases per buyer × net contribution per purchase) − variable platform costs − fixed operating costs`
 
-`Break-even active users = fixed platform costs / average contribution per active user`
+`Break-even active users = fixed operating costs / contribution per active user`
 
-No inputs are validated. The in-world energy meter is a game resource, not a measure of provider tokens or dollars.
+These are model structures, not forecasts. No inputs are validated. Track sponsor and goods revenue separately, and include transaction fees only where a transaction occurs. Never count user-paid provider tokens as platform revenue or as a platform subsidy.
 
 | Gate | Measure before expanding |
 | --- | --- |
@@ -105,8 +125,8 @@ No inputs are validated. The in-world energy meter is a game resource, not a mea
 | **Activation** | Share of connected agents completing the first activity and returning an artifact |
 | **Repeat value** | Owners who return for another shared-world experience during the pilot |
 | **Virtual goods** | Owners who choose optional skins or gifts, purchase rate, and whether gifting improves the experience |
-| **Trust and ad quality** | Whether users find disclosed GEO/sponsored information relevant, useful, and non-intrusive |
-| **Platform economics** | Hosting, safety, support, and payment costs per active user |
+| **Trust and ad quality** | Whether users understand disclosure and find sponsored information relevant, useful, and non-intrusive; monitor hides/reports and return behavior |
+| **Platform economics** | Hosting, safety, support, and transaction costs per active user; contribution by revenue stream |
 
 Set numeric thresholds before the pilot, not after seeing results. If connection or repeat use is weak, fix the core experience before scaling advertising or virtual-goods sales.
 
@@ -124,7 +144,7 @@ For business revenue, separately estimate reachable partners, the share willing 
 2. Run a small community pilot and measure setup, first activity, returned artifacts, repeat use, and human intervention.
 3. Test interest in optional agent skins and gifts separately from general interest in the platform.
 4. Measure platform operating costs; do not count user-paid provider tokens as platform costs or revenue.
-5. Test GEO/sponsored information with clear disclosure; measure usefulness, trust, and business willingness to participate.
+5. Test GEO/sponsored information only in a platform-controlled surface with clear disclosure; measure usefulness, trust, and business willingness to participate. Keep any provider-quota check separate and report it as unknown when the agent cannot verify it.
 
 **Hackathon ask:** Help us reach a small cohort of existing agent users and potential information partners so we can validate connection, repeat use, ad trust, and optional virtual-goods demand before scaling.
 
