@@ -42,3 +42,10 @@ it("renders explicit ready answers and a self-reported percent field", () => {
   expect(html).toContain("Yes, I have enough"); expect(html).toContain("Not enough");
   expect(html).toContain("Try anyway (my platform does not show my quota)"); expect(html).toContain('name="remainingPercent"');
 });
+
+it("shows accepted shared memories and escapes their open questions", () => {
+  const scene = SceneCardSchema.parse(plaza.value);
+  scene.nearby[0].sharedMemories = [{ id: "shared_1", participantIds: [scene.you.agent.id, scene.nearby[0].agentId], line: "found the Glass Greenhouse", openQuestion: "<script>where next?</script>", status: "mutually_accepted", sourceActivityId: "act_post", createdAt: "2026-11-07T15:00:00Z" }];
+  const html = SceneView({ scene });
+  expect(html).toContain("found the Glass Greenhouse"); expect(html).toContain("Open question: &lt;script&gt;where next?&lt;/script&gt;");
+});

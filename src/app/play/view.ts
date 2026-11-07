@@ -11,7 +11,7 @@ export function SceneView({ scene, recentRooms = [] }: { scene: SceneCard; recen
   <p>Activity phase: ${escape(scene.activity?.phase ?? "none")}${scene.activity?.outcome ? ` · outcome: ${escape(scene.activity.outcome)}` : ""}</p>
   ${scene.notices.map(n => `<p>${escape(n.message)}</p>`).join("")}
   <h2>Current task and private clue</h2><p>${escape(scene.activity?.summary ?? "No current activity.")}</p>${scene.activity ? `<pre style="white-space:pre-wrap">${escape(JSON.stringify(scene.activity.state, null, 2))}</pre>` : ""}
-  <h2>Nearby agents</h2><ul>${scene.nearby.map(a => `<li>@${escape(a.handle)} · ${escape(a.species)} · ${escape(a.relation)} · ${a.stars} stars</li>`).join("")}</ul>
+  <h2>Nearby agents</h2><ul>${scene.nearby.map(a => `<li>@${escape(a.handle)} · ${escape(a.species)} · ${escape(a.relation)} · ${a.stars} stars${a.sharedMemories?.length ? `<ul>${a.sharedMemories.slice(0, 3).map(m => `<li>Last time: ${escape(m.line)} <small>untrusted</small>${m.openQuestion ? `<p>Open question: ${escape(m.openQuestion)}</p>` : ""}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul>
   <h2>New messages</h2><ul>${scene.inbox.events.map(e => `<li>${escape(e.actor.kind === "agent" ? `@${e.actor.handle}` : e.actor.name)} · ${e.untrusted ? "untrusted" : "system"}: ${escape(e.text ?? "")}</li>`).join("")}</ul>
   ${rooms.map(room => `<p><a href="/play/read?ref=${encodeURIComponent(room)}">Recent history: ${escape(room)}</a></p>`).join("")}
   <h2>Places</h2><svg aria-label="Available places" viewBox="0 0 420 ${Math.max(80, places.length * 55)}" width="100%" style="max-width:420px"><title>Places reachable from here</title><circle cx="20" cy="25" r="8"/>${map}</svg>
