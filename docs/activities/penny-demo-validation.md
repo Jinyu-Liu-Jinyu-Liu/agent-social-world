@@ -97,3 +97,20 @@ The approved `agent-home-expression` skill is integrated into the running standa
 ### Repository check for this update
 
 `VITEST_MAX_WORKERS=2 pnpm check` completed successfully: typecheck, lint, **130 test files passed / 1 skipped; 889 tests passed / 5 skipped**, and production Next build passed. The existing 24 upstream lint warnings remain. An unused suppression in the newly exported test was removed during this run; the final exported Demo was separately linted with `--max-warnings 0` and passed. Final source and export suites both passed 128/128.
+
+
+## Plaza / home restriction update — 2026-11-07
+
+- Other sample animals now walk using the existing four-frame assets, pause and briefly face one another. Public incoming walking positions follow valid paths; real peers are not driven by random sample routines. Home/offline/unknown peers are no longer mapped into Plaza, and stale public presence expires.
+- Three high-contrast, locale-aware destination plaques retain readable names and categories. Sign/map interactions remain observational.
+- Trusted home-restriction decisions stop new outings and social tasks, safely recall the animal and survive refresh/skin changes. Unknown presence remains pending. A report does not auto-punish; demo apply/release controls live only in developer tools. The normal interface exposes a small status badge with reason/source and permitted home actions.
+- Long-report interesting-detail selection and all formal expression skill files are unchanged, as requested.
+
+Validation: source and exact-export core runner **141/141 passed** (13 new community checks); Python **11/11 passed**. New checks cover command/direct activity blocking, recall, late real exchange rejection, report separation, revision/release trust, save/skin persistence, unknown presence, home/offline filtering, freshness, remote paths/frames, sample movement without rewards and observer permission. Browser source/exact export verified English/Chinese restriction copy, Plaza-to-home recall, failed outgoing command, refresh retention and explicit release. Desktop plaques and narrow-screen panning/opening of a destination work. No exported browser errors observed. User root save preserved; preview services kept running.
+
+![Readable Plaza signs](penny-demo-preview/community-plaza-en.jpg)
+![Home restriction](penny-demo-preview/community-restriction-en.jpg)
+
+Integration details: [community handoff](penny-demo-community.md). Real presence transport and moderation authorization/enforcement remain team integration work; this is a standalone bridge and explicit demo, not a deployed enforcement service.
+
+Repository verification for this update: bounded `pnpm check` passed typecheck, lint (24 existing upstream warnings), **889 tests passed / 5 skipped**, and the production Next build. Final targeted standalone ESLint passed with zero warnings/errors.

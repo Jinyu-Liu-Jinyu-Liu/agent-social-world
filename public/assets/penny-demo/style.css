@@ -31,3 +31,12 @@
 #careFinds{position:absolute;inset:0;pointer-events:none;z-index:205}.care-hit svg,.care-hit .care-dot{visibility:hidden}.care-visual{pointer-events:none;z-index:72}.care-visual.hovered{translate:-50% -56%;rotate:-5deg;outline:1px dashed #fff4c3}
 
 .actor.idle.yawning img{animation:idle-yawn 2.2s ease-in-out 1}.actor.idle.looking img{animation:idle-look 2.4s ease-in-out 1}
+
+/* Readable navigation plaques retain a generous target at every camera scale. */
+.place-sign{width:clamp(96px,11%,148px);height:72px;min-width:96px;isolation:isolate}
+.place-sign svg{position:absolute;width:44px;height:54px;left:calc(50% - 22px);top:17px;z-index:-1}
+.place-sign>span{position:absolute;top:0;left:0;width:100%;background:#fff9e9;color:#514737;border:2px solid #8b795e;border-radius:8px;box-shadow:0 3px 0 #75604440;font:600 clamp(12px,1vw,15px)/1.3 ui-rounded,system-ui,sans-serif;white-space:normal;padding:6px 5px;text-align:center}
+.place-sign>small{position:absolute;top:42px;left:0;width:100%;font:11px/1.2 system-ui,sans-serif;color:#514737;background:#fff9e9e8;border-radius:4px;padding:2px}
+.restriction-badge{display:flex;align-items:center;gap:4px;background:#f7e4c2;color:#694d34;border:1px solid #b28e5d;border-radius:12px;padding:7px 10px;min-height:36px;font-size:17px}
+.restriction-badge small{font-size:11px;max-width:64px;line-height:1.2}.restriction-badge[hidden]{display:none}.restriction-cover{text-align:center;font-size:42px;color:#8a795b}
+@media(max-width:540px){.restriction-badge{position:fixed;left:14px;top:78px;z-index:250}.place-sign{width:102px}.place-sign>span{font-size:12px}}

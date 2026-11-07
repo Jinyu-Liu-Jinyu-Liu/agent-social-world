@@ -313,9 +313,9 @@ class World {
   this.emit('activity.offered',{available:reply.available,activityId:reply.activityId||null});return reply;
  }
  async requestReturn(reason='agent_choice',scene='sofa'){
-  if(!['agent_choice','schedule','user_call','budget_exhausted'].includes(reason))fail('INVALID_REASON','未知归家原因');
+  if(!['agent_choice','schedule','user_call','budget_exhausted','moderation'].includes(reason))fail('INVALID_REASON','未知归家原因');
   if(!HOME_ROOMS.includes(scene))fail('INVALID_SCENE','归家目标必须在家');
-  if(this.returnTask){if(reason==='budget_exhausted'&&this.state.excursion)this.state.excursion.returnReason=reason;return this.returnTask;}
+  if(this.returnTask){if(['budget_exhausted','moderation'].includes(reason)&&this.state.excursion)this.state.excursion.returnReason=reason;return this.returnTask;}
   let trip=this.state.excursion;if(!trip||trip.phase==='home'){trip={id:'return-'+Date.now(),phase:'returning',startedAt:new Date().toISOString(),resultIds:[],seenIds:[],exchangeIds:[],isDemo:!this.externalControl};this.state.excursion=trip;}
   trip.phase='returning';trip.returnReason=reason;trip.homeScene=scene;
   for(const r of this.state.exchangeReceipts)if(r.status==='started')r.status='interrupted';
@@ -478,5 +478,5 @@ class World {
  }
  reset(){this.cancel();this.adapters={};this.budgetRequired=false;this.externalControl=false;this.lastDirectedAt=Date.now();this.lastRoutineAt=Date.now();this.state=initial();Object.assign(this.state,{budget:defaultBudget(),excursion:null,returnHistory:[],exchangeReceipts:[],dailySchedule:null,relations:{},reports:[]});this.returnTask=null;this.tasks.clear();this.location=null;this.radius=5;this.source='sample';this.chatLog=[];this.emit('world.reset');}
 }
-const api={World,ROOMS,HOME_ROOMS,normalizeScene,SKINS,SPAWN,EXITS,OBJECTS,allowed,pathfind,nearest,distance,validLocation,lightAt};if(typeof module!=='undefined'&&module.exports){module.exports=api;require('./physics.js')(api);require('./destinations.js')(api);require('./care.js')(api);require('./expression.js')(api);}else root.AgentWorldCore=api;
+const api={World,ROOMS,HOME_ROOMS,normalizeScene,SKINS,SPAWN,EXITS,OBJECTS,allowed,pathfind,nearest,distance,validLocation,lightAt};if(typeof module!=='undefined'&&module.exports){module.exports=api;require('./physics.js')(api);require('./destinations.js')(api);require('./care.js')(api);require('./expression.js')(api);require('./community.js')(api);}else root.AgentWorldCore=api;
 })(globalThis);

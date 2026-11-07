@@ -5,10 +5,10 @@ const assert = require('node:assert/strict');
 const C = require('../world.js');
 (async () => {
  const results=[];
- for (const name of ['world','excursions','recall-report','physics-destinations','v6','v7','expression']) results.push(...(await require('./'+name+'.suite.cjs')(C,assert)).map(r=>({suite:name,...r})));
+ for (const name of ['world','excursions','recall-report','physics-destinations','v6','v7','expression','community']) results.push(...(await require('./'+name+'.suite.cjs')(C,assert)).map(r=>({suite:name,...r})));
  const failed=results.filter(r=>r.status!=='passed');
  const report={at:new Date().toISOString(),total:results.length,passed:results.length-failed.length,results};
- if(process.argv.includes('--save'))fs.writeFileSync(path.join(__dirname,'results-expression.json'),JSON.stringify(report,null,2));
+ if(process.argv.includes('--save'))fs.writeFileSync(path.join(__dirname,'results-community.json'),JSON.stringify(report,null,2));
  console.log(JSON.stringify({total:results.length,passed:results.length-failed.length,failed},null,2));
  if(failed.length)process.exitCode=1;
 })();

@@ -47,3 +47,8 @@ The action model is stylized 2D support geometry, not a general collision/rigid-
 ## Home expression integration
 
 The running demo now uses paired, source-bound authored EN/ZH expression for letters, previews, memories and homecoming continuation. Original facts and read/save/trip semantics are preserved. Fiction reading and sample replay stay explicitly labeled. See [portable skill and generator handoff](penny-demo-expression/INTEGRATION.md) and the latest [validation](penny-demo-validation.md). No live generator is connected by installing the skill.
+
+
+## Plaza presence and home restrictions
+
+Readable bilingual plaques, sample neighbor routines, fresh public peer positions and trusted home-restriction decisions are available. See [integration and limits](penny-demo-community.md). Human Plaza input remains observational. Expression skills are unchanged in this update.
