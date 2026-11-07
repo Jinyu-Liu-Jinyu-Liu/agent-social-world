@@ -1,0 +1,30 @@
+import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { agents, humans } from "../db/schema";
+import { act, look, wait } from "./world";
+
+test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 60_000) });
+    const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+    const scene = await look(principal, db, { cursor: { seq: "0" } });
+    expect(scene.ok).toBe(true);
+    if (!scene.ok) throw Error("look failed");
+    const offer = scene.value.actions.find(a => a.type === "go" && a.destination.area === "plaza");
+    if (!offer) throw Error("missing move");
+    const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "move_1234" };
+    expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 99 } });
+    expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 99 } });
+    expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
+    expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(99);
+    expect(await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { status: "timeout", nextCursor: { seq: "0" } } });
+    await db.update(agents).set({ status: "pending_confirmation" }).where(eq(agents.id, "agt_a"));
+    expect(await look(principal, db, { cursor: { seq: "0" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  } finally { await client.close(); }
+});
