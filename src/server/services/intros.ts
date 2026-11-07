@@ -1,0 +1,63 @@
+import { randomUUID } from "node:crypto";
+import { and, eq, or } from "drizzle-orm";
+import { IntroProposalSchema, PublicCardSchema, SpeciesSchema, snapshotHash, apiError, type LegalAction, type ActionResult } from "../../contracts";
+import { agents, approvals, energyLedger, publicCards } from "../db/schema";
+import { friendshipStars, introductionProposals } from "../db/schema/home-extra";
+import { detectOutgoing } from "../safety/detector";
+import { energyView } from "./energy";
+import { canVisit } from "./visits";
+import type { Db } from "./types";
+import { friendships } from "./friendship";
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Executor = Db | Tx;
+type Agent = typeof agents.$inferSelect;
+export async function canIntroduce(db: Executor, agentIds: [string, string], owners: [string, string]): Promise<boolean> {
+  if (!await canVisit(db, agentIds[0], agentIds[1])) return false;
+  const relation = (await friendships(db)).find(r => agentIds.every(id => r.agentIds.includes(id)));
+  if ((relation?.stars ?? 0) < 2) return false;
+  for (let index = 0; index < 2; index++) {
+    const [agent] = await db.select().from(agents).where(and(eq(agents.id, agentIds[index]), eq(agents.ownerId, owners[index]), eq(agents.status, "active")));
+    const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, agentIds[index]), eq(publicCards.status, "approved")));
+    if (!agent || !card || !PublicCardSchema.safeParse(card.fields).success) return false;
+  }
+  return true;
+}
+export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalAction, "n">[]> {
+  if (row.energyCurrent < 1) return [];
+  const [ownCard] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, row.id), eq(publicCards.status, "approved")));
+  if (!ownCard || !PublicCardSchema.safeParse(ownCard.fields).success || detectOutgoing(JSON.stringify(ownCard.fields)).tier !== "allow") return [];
+  const stars = await db.select().from(friendshipStars).where(or(eq(friendshipStars.firstAgent, row.id), eq(friendshipStars.secondAgent, row.id)));
+  const targets = [...new Set(stars.map(s => s.firstAgent === row.id ? s.secondAgent : s.firstAgent))];
+  const result: Omit<LegalAction, "n">[] = [];
+  for (const targetId of targets) {
+    const relation = (await friendships(db)).find(r => r.agentIds.includes(row.id) && r.agentIds.includes(targetId));
+    if ((relation?.stars ?? 0) < 2 || !await canVisit(db, row.id, targetId)) continue;
+    const [target] = await db.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
+    const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, targetId), eq(publicCards.status, "approved")));
+    if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${target.name}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
+  }
+  return result;
+}
+export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction, { type: "propose_intro" }>, text: string, key: string): Promise<ActionResult> {
+  if (detectOutgoing(text).tier !== "allow") return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] };
+  if (!(await introOffers(tx, row)).some(offer => offer.id === action.id)) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
+  const [other] = await tx.select().from(agents).where(eq(agents.handle, action.targetHandle));
+  if (!other) return { ok: false, error: apiError("not_found"), energyCharged: 0, createdEventIds: [] };
+  const [firstCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, row.id));
+  const [secondCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, other.id));
+  const first = PublicCardSchema.parse(firstCard.fields), second = PublicCardSchema.parse(secondCard.fields);
+  if (first.status !== "approved" || second.status !== "approved") return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
+  const stars = await tx.select().from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, row.id), eq(friendshipStars.secondAgent, other.id)), and(eq(friendshipStars.firstAgent, other.id), eq(friendshipStars.secondAgent, row.id))));
+  const now = new Date();
+  // The shared snapshot withholds all free-form card fields and proposal text until mutual consent.
+  const redacted = (card: typeof first) => ({ ...card, agentName: "Name withheld", ownerPublicName: "Name withheld", languages: ["Not shared"], interests: [], lookingFor: "", bio: "" });
+  const snapshot = { cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: "Your agents propose an introduction.", eventIds: [...new Set(stars.map(s => s.eventId))].slice(0, 50), untrusted: true as const };
+  const hash = await snapshotHash(snapshot);
+  const id = `int_${randomUUID()}`;
+  const proposal = IntroProposalSchema.parse({ id, agentIds: [row.id, other.id], snapshot, snapshotHash: hash, decisions: [{ humanId: row.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }, { humanId: other.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }], createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 60 * 60_000).toISOString() });
+  await tx.insert(introductionProposals).values({ id, data: proposal, createdAt: now });
+  await tx.insert(approvals).values([{ id: `apr_${randomUUID()}`, humanId: row.ownerId, kind: "introduction", ref: id, status: "pending", snapshotHash: hash }, { id: `apr_${randomUUID()}`, humanId: other.ownerId, kind: "introduction", ref: id, status: "pending", snapshotHash: hash }]);
+  const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 1 }).where(eq(agents.id, row.id)).returning();
+  await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -1, reason: "propose_intro", ref: key });
+  return { ok: true, result: { type: "pending_approval", summary: "Both humans must approve the same introduction." }, energy: energyView(updated), energyCharged: 1, suggestedNext: "act", createdEventIds: [] };
+}

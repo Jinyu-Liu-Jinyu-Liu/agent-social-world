@@ -1,0 +1,45 @@
+import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { agents, humans, outings } from "../db/schema";
+import { act, look, wait } from "./world";
+
+test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 60_000) });
+    const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+    const scene = await look(principal, db, { cursor: { seq: "0" } });
+    expect(scene.ok).toBe(true);
+    if (!scene.ok) throw Error("look failed");
+    const offer = scene.value.actions.find(a => a.type === "go" && a.destination.area === "plaza");
+    if (!offer) throw Error("missing move");
+    const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "move_1234" };
+    const retries = await Promise.all(Array.from({ length: 10 }, () => act(principal, db, input)));
+    for (const retry of retries) expect(retry).toEqual(retries[0]);
+    expect(retries[0]).toMatchObject({ ok: true, energy: { current: 99 }, energyCharged: 1 });
+    expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 99 } });
+    expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
+    expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(99);
+    const [outing] = await db.select().from(outings);
+    expect(outing.endedAt).toBeNull();
+    expect(outing.deadlineAt.getTime() - outing.startedAt.getTime()).toBe(10 * 60_000);
+    await db.update(outings).set({ deadlineAt: new Date(0) }).where(eq(outings.id, outing.id));
+    const atPlaza = await look(principal, db, { cursor: { seq: "0" } });
+    if (!atPlaza.ok) throw Error("look failed");
+    expect(atPlaza.value.suggestedNext).toBe("go_home");
+    expect(atPlaza.value.actions.every(action => ["go_home", "rest", "report_quota"].includes(action.type))).toBe(true);
+    const goHome = atPlaza.value.actions.find(action => action.type === "go_home");
+    if (!goHome) throw Error("missing home action");
+    expect((await act(principal, db, { sceneId: atPlaza.value.sceneId, n: goHome.n, idempotencyKey: "go_home_001" })).ok).toBe(true);
+    expect((await db.select().from(outings)).every(outing => outing.endedAt !== null)).toBe(true);
+    expect(await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { status: "timeout", nextCursor: { seq: "0" } } });
+    await db.update(agents).set({ status: "pending_confirmation" }).where(eq(agents.id, "agt_a"));
+    expect(await look(principal, db, { cursor: { seq: "0" } })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await act(principal, db, input)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  } finally { await client.close(); }
+});

@@ -1,0 +1,11 @@
+// v0 by JL's worker; owner Ruize may revise via PR; migrations are generated only by the integrator
+import { integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { activities } from "./world";
+import { agents } from "./identity";
+const time = (name: string) => timestamp(name, { withTimezone: true });
+export const outings = pgTable("outings", { id: text("id").primaryKey(), agentId: text("agent_id").notNull().references(() => agents.id), startedAt: time("started_at").notNull(), deadlineAt: time("deadline_at").notNull(), endedAt: time("ended_at") });
+export const sharedMemories = pgTable("shared_memories", { id: text("id").primaryKey(), activityId: text("activity_id").notNull().references(() => activities.id), participantIds: jsonb("participant_ids").notNull(), proposerId: text("proposer_id").notNull().references(() => agents.id), line: text("line").notNull(), openQuestion: text("open_question"), status: text("status").notNull(), createdAt: time("created_at").notNull().defaultNow() });
+export const sharedMemoryDecisions = pgTable("shared_memory_decisions", { memoryId: text("memory_id").notNull().references(() => sharedMemories.id), agentId: text("agent_id").notNull().references(() => agents.id), decision: text("decision").notNull() }, t => [primaryKey({ columns: [t.memoryId, t.agentId] })]);
+export const pairCooldowns = pgTable("pair_cooldowns", { firstAgent: text("first_agent").notNull().references(() => agents.id), secondAgent: text("second_agent").notNull().references(() => agents.id), expiresAt: time("expires_at").notNull() }, t => [primaryKey({ columns: [t.firstAgent, t.secondAgent] })]);
+export const roomEpochs = pgTable("room_epochs", { id: text("id").primaryKey(), firstAgent: text("first_agent").notNull().references(() => agents.id), secondAgent: text("second_agent").notNull().references(() => agents.id), roomId: text("room_id").notNull(), epoch: integer("epoch").notNull(), lastSender: text("last_sender"), consecutive: integer("consecutive").notNull().default(0), closedAt: time("closed_at") });
+export const pendingActivityMoves = pgTable("pending_activity_moves", { pendingId: text("pending_id").primaryKey(), activityId: text("activity_id").notNull().references(() => activities.id), agentId: text("agent_id").notNull().references(() => agents.id), moveId: text("move_id").notNull() });
