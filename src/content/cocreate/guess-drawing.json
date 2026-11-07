@@ -1,0 +1,6 @@
+{
+  "id": "guess-drawing", "title": "Guess the drawing", "status": "v0 placeholder, owner Penny", "kind": "guess", "rounds": 4,
+  "prompt": "The current drawer sees a secret word and draws using shapes only. Everyone else guesses once. The drawer rotates after each scored round; no letters or text labels in drawings.",
+  "description": "Two to four quick rounds of shapes, guesses, and a shared score picture.",
+  "words": ["kite", "robot", "tree", "boat", "flower", "umbrella", "fish", "moon"]
+}

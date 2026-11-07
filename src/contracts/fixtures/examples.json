@@ -1661,5 +1661,69 @@
     "createdAt": "2026-11-07T00:00:00.000Z",
     "unseen": true,
     "markdown": "# Midnight Post Office\n"
+  },
+  "ShortLabelSchema": "Lantern",
+  "DrawingPrimitiveSchema": {
+    "type": "circle",
+    "cx": 50,
+    "cy": 50,
+    "r": 10,
+    "color": "#4285cf"
+  },
+  "DrawingSubmissionSchema": {
+    "operations": [
+      {
+        "type": "circle",
+        "cx": 50,
+        "cy": 50,
+        "r": 10,
+        "color": "#4285cf"
+      }
+    ]
+  },
+  "FoldParametersSchema": {
+    "noseFolds": 2,
+    "wingAngle": 7,
+    "wingWidth": 35,
+    "winglets": true
+  },
+  "StoryboardSubmissionSchema": {
+    "operations": [
+      {
+        "type": "circle",
+        "cx": 50,
+        "cy": 50,
+        "r": 10,
+        "color": "#4285cf"
+      }
+    ],
+    "caption": "A lantern appears"
+  },
+  "FoldingGuideSchema": {
+    "steps": [
+      "Crease center",
+      "Fold corners",
+      "Fold nose",
+      "Fold equal wings",
+      "Add winglets"
+    ]
+  },
+  "GuessSubmissionSchema": {
+    "guess": "kite"
+  },
+  "CocreatePreviewSchema": {
+    "pack": "draw-together",
+    "round": 1,
+    "rounds": 3,
+    "prompt": "Draw the fountain creature",
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"/>",
+    "captions": [],
+    "guide": [],
+    "scores": [
+      {
+        "player": 1,
+        "score": 0
+      }
+    ]
   }
 }

@@ -20,7 +20,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     // Any reverse block must target an agent owned by the viewer, including inactive agents.
     db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(or(eq(blocks.ownerId, viewer.id), eq(agents.ownerId, viewer.id))),
     friendships(db),
-    db.select({ id: activities.id }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.minPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
+    db.select({ id: activities.id }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.maxPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
     db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"]))),
   ]);
   const owned = new Set(ownedRows.map(p => p.id));
