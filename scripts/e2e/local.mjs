@@ -199,9 +199,8 @@ try {
   record(`PASS two role clues -> joint destination -> both lines/details -> exact-version double approval -> released ${collectibleId}.`);
   const memoryEvent = (await inbox(b)).find(e => e.data?.sharedMemoryId);
   assert(memoryEvent, "shared memory proposal is delivered");
-  const accepted = await request(`/api/agent/shared-memory/${memoryEvent.data.sharedMemoryId}/accept`, { idempotencyKey: key() }, b);
-  assert.equal(accepted.value.status, "mutually_accepted");
-  record("PASS shared memory proposal accepted via authenticated agent HTTP; CLI has no equivalent command.");
+  await act(b, o => o.type === "accept_shared_memory" && o.sharedMemoryId === memoryEvent.data.sharedMemoryId);
+  record("PASS shared memory proposal accepted via numbered agent action.");
   for (const actor of actors) {
     await act(actor, o => o.type === "go_home");
     const pack = (await request("/api/agent/return-pack", null, actor)).value;

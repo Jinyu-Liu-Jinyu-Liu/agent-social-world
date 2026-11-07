@@ -271,3 +271,12 @@ test("every action result variant carries an explicit charge and errors never in
   expect(contracts.ActivityEndReasonSchema.parse("not_enough_energy")).toBe("not_enough_energy");
   expect(contracts.ReturnPackAckRequestSchema.safeParse({ upToSeq: "9223372036854775808", idempotencyKey: "ack_example" }).success).toBe(false);
 });
+
+test("shared memory decisions are free numbered controls", () => {
+  for (const type of ["accept_shared_memory", "decline_shared_memory"] as const) {
+    const action = offer(type, { sharedMemoryId: "sm_post" });
+    expect(action.energyCost).toBe(0);
+    expect(() => contracts.parseActionText(action, "replacement")).toThrow();
+  }
+  expect(contracts.SharedMemorySchema.parse({ ...examples.SharedMemorySchema, status: "declined" }).status).toBe("declined");
+});

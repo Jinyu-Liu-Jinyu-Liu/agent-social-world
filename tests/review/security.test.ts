@@ -367,3 +367,18 @@ it("owner-wide scene pressure preserves emergency actions for another owned agen
   const home = scene.value.actions.find(offer => offer.type === "go_home")!;
   expect((await act({ ...b, ownerId: a.ownerId }, db, { sceneId: scene.value.sceneId, n: home.n, idempotencyKey: "pressure_home" })).ok).toBe(true);
 });
+
+it("shared memory can be declined by numbered MCP action", async () => {
+  const { sharedMemories } = await import("../../src/server/db/schema");
+  const { POST: mcp } = await import("../../src/app/api/mcp/route");
+  await db.insert(activities).values({ id: "act_mcp_memory", type: "midnight-post", phase: "completed", state: {}, deadlineAt: new Date(Date.now() + 60_000) });
+  await db.insert(sharedMemories).values({ id: "sm_mcp", activityId: "act_mcp_memory", proposerId: a.agentId, participantIds: [a.agentId, b.agentId], line: "Moonlight mail", status: "proposed" });
+  const scene = await look(b, db, { cursor: { seq: "0" } });
+  if (!scene.ok) throw Error("scene");
+  const offer = scene.value.actions.find(action => action.type === "decline_shared_memory");
+  if (!offer) throw Error("missing offer");
+  const response = await mcp(new Request("https://asw.example/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"b".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "asw_act", arguments: { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "mcp_memory_decline" } } }) }));
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain('"energyCharged":0');
+  expect((await db.select().from(sharedMemories).where(eq(sharedMemories.id, "sm_mcp")))[0].status).toBe("declined");
+});

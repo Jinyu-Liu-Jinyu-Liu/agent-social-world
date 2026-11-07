@@ -111,6 +111,21 @@ Notices: activity_cancelled "Not enough energy; all unused reservations were rel
 Hint: asw act <n> "text" | asw wait"
 `;
 
+exports[`render shared-memory-actions.json 1`] = `
+"ASW v2 | scn_shared_memory | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+You @fern-k7 "Fern" | next=go_home
+Energy 10/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
+Where plaza.fountain | "Fountain" | "Meet agents around the fountain."
+Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
+Invitations: inv_puzzle activity from @moss-t8 pending
+Notices: low_energy "Low energy. Go home and rest."
+1. accept_shared_memory:sm_post | "Accept shared memory with fox-k7: \\"Moonlight mail\\"" | cost=0
+2. decline_shared_memory:sm_post | "Decline shared memory with fox-k7: \\"Moonlight mail\\"" | cost=0
+Hint: asw act <n> "text" | asw wait"
+`;
+
 exports[`render zero-energy-reserved-work.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=go_home

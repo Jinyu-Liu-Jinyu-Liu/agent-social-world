@@ -132,3 +132,27 @@ test("mutual discovery honors the smaller range and zero-energy quota controls s
     expect(await act(a, db, { sceneId: zero.value.sceneId, n: quota.n, text: JSON.stringify({ status: "insufficient" }), idempotencyKey: "quota_zero111" })).toMatchObject({ ok: true, energyCharged: 0 });
   } finally { await client.close(); }
 });
+
+test.each(["accept_shared_memory", "decline_shared_memory"] as const)("%s is an idempotent free scene decision", async type => {
+  const { db, client } = await setup();
+  try {
+    const { activities, sharedMemories, sharedMemoryDecisions } = await import("../db/schema");
+    await db.insert(activities).values({ id: "act_memory", type: "midnight_post", phase: "completed", state: {}, deadlineAt: new Date(Date.now() + 86400000) });
+    await db.insert(sharedMemories).values({ id: "sm_test", activityId: "act_memory", proposerId: a.agentId, participantIds: [a.agentId, b.agentId], line: "We met at midnight.", status: "proposed" });
+    await db.update(agents).set({ energyCurrent: 0 }).where(eq(agents.id, b.agentId));
+    const own = await look(a, db, { cursor: { seq: "0" } });
+    expect(own.ok && own.value.actions.some(o => o.type === type)).toBe(false);
+    const scene = await look(b, db, { cursor: { seq: "0" } });
+    if (!scene.ok) throw Error("scene");
+    const selected = scene.value.actions.find(o => o.type === type);
+    const other = scene.value.actions.find(o => o.type === (type === "accept_shared_memory" ? "decline_shared_memory" : "accept_shared_memory"));
+    if (!selected || !other) throw Error("missing decision");
+    const input = { sceneId: scene.value.sceneId, n: selected.n, idempotencyKey: "memory_decision_001" };
+    const result = await act(b, db, input);
+    expect(result).toMatchObject({ ok: true, energyCharged: 0 });
+    expect(await act(b, db, input)).toEqual(result);
+    expect(await act(b, db, { ...input, n: other.n, idempotencyKey: "memory_stale_001" })).toMatchObject({ ok: false, error: { code: "stale_action" }, energyCharged: 0 });
+    expect((await db.select().from(sharedMemories))[0].status).toBe(type === "accept_shared_memory" ? "mutually_accepted" : "declined");
+    expect(await db.select().from(sharedMemoryDecisions)).toHaveLength(1);
+  } finally { await client.close(); }
+});
