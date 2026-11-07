@@ -118,7 +118,7 @@ export function traceMarkdownEntry(row: TraceEntry) {
 export function traceStream(db: Db, context: OwnerTrace, format: "json" | "md"): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   async function* output() {
-    const note = "Historical offers, actions and prior activity states may be unavailable because they were not retained. Shared content is omitted when it cannot be safely attributed.";
+    const note = "Historical offers, actions and prior activity states may be unavailable because they were not retained. New activity records capture the acting agent's selected values and contributions, not every internal state change. Shared content is omitted when it cannot be safely attributed.";
     yield format === "json" ? `{"asOf":${JSON.stringify(context.asOf.toISOString())},"limitations":${JSON.stringify(note)},"agents":[` : `# Agent activity trace\n\n${note}\n\n`;
     for (let i = 0; i < context.people.length; i++) {
       const person = context.people[i];
