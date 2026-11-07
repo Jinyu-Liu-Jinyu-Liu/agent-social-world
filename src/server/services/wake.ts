@@ -120,8 +120,8 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
     const completedAt = options.now ?? new Date();
     await db.transaction(async tx => {
       const [current] = await tx.select().from(wakeSubscriptions).where(eq(wakeSubscriptions.agentId, agentId)).for("update");
-      await tx.insert(wakeAttempts).values({ id: `wat_${randomUUID()}`, agentId, subscriptionId: claim.subscription.id, eventId: claim.event.id, at: completedAt, outcome: ok ? "delivered" : "failed" });
       if (!current) return;
+      await tx.insert(wakeAttempts).values({ id: `wat_${randomUUID()}`, agentId, subscriptionId: claim.subscription.id, eventId: claim.event.id, at: completedAt, outcome: ok ? "delivered" : "failed" });
       if (current.id !== claim.subscription.id || current.disabledAt) {
         if (!current.lastAttemptAt || current.lastAttemptAt < completedAt) await tx.update(wakeSubscriptions).set({ lastAttemptAt: completedAt }).where(eq(wakeSubscriptions.agentId, agentId));
         await tx.update(wakeEvents).set({ claimId: null, claimUntil: null }).where(and(eq(wakeEvents.agentId, agentId), eq(wakeEvents.claimId, claim.claimId)));

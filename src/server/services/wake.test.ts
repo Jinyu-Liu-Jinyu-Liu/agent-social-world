@@ -124,3 +124,22 @@ test("concurrent sweeps claim an agent's coalesced events only once", async () =
     expect((await db.select().from(wakeAttempts))).toHaveLength(1);
   } finally { await client.close(); }
 });
+
+test("a delivery finishing after account deletion cannot recreate wake records", async () => {
+  const { createHash } = await import("node:crypto");
+  const { humanSessions } = await import("../db/schema");
+  const { deleteAccount } = await import("./account-delete");
+  const { db, client } = await setup();
+  try {
+    await db.insert(humanSessions).values({ humanId: owner.humanId, tokenHash: createHash("sha256").update("token").digest("hex"), expiresAt: new Date(Date.now() + 60000) });
+    await subscribe(principal, db, { url: "https://example.com/wake", idempotencyKey: "race-sub" }, validate);
+    await enqueueWake(db, principal.agentId, "chat_request", "race");
+    const transport = vi.fn(async () => {
+      expect(await deleteAccount(owner, db, "token", "race-delete")).toMatchObject({ ok: true });
+      return 200;
+    });
+    await dispatchWakes(db, { now: new Date(Date.now() + 1000), transport });
+    expect(transport).toHaveBeenCalledOnce();
+    for (const table of [wakeSubscriptions, wakeEvents, wakeAttempts]) expect(await db.select().from(table)).toHaveLength(0);
+  } finally { await client.close(); }
+});

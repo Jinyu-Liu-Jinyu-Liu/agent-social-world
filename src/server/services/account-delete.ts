@@ -3,7 +3,7 @@ import { and, eq, gt, inArray, or } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
 import { scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
-import { actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories } from "../db/schema";
+import { actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions } from "../db/schema";
 import { terminateActivity } from "./activities";
 import { redactShared, redactSvg } from "./account-redaction";
 import type { Db } from "./types";
@@ -38,6 +38,9 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
       await tx.insert(humans).values({ id: formerOwnerId, email: `${randomUUID()}@invalid.example`, passwordHash: "disabled", publicName: "a former agent", latitude: 0, longitude: 0, placeLabel: "Unavailable", plazaRangeKm: 5 }).onConflictDoNothing();
       const [formerOwner] = await tx.select({ id: humans.id }).from(humans).where(eq(humans.id, formerOwnerId));
       if (!formerOwner) throw new Error("Unable to create anonymous owner");
+      await tx.delete(wakeAttempts).where(inArray(wakeAttempts.agentId, ids));
+      await tx.delete(wakeEvents).where(inArray(wakeEvents.agentId, ids));
+      await tx.delete(wakeSubscriptions).where(inArray(wakeSubscriptions.agentId, ids));
       await tx.delete(agentCredentials).where(inArray(agentCredentials.agentId, ids));
       await tx.delete(agentBindings).where(inArray(agentBindings.agentId, ids));
       await tx.delete(letters).where(inArray(letters.agentId, ids));
