@@ -1,8 +1,9 @@
 "use client";
+import { useLanguage } from "./language";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
-export function Card({ title, children }: { title: string; children: ReactNode }) { return <section className="min-w-0 [overflow-wrap:anywhere] rounded-3xl border border-[#e5d2b7] bg-[#fffaf1] p-4 shadow-[0_5px_20px_rgba(100,70,44,0.06)] sm:p-6"><h2 className="mb-4 font-serif text-2xl font-semibold text-[#604331]">{title}</h2>{children}</section>; }
+export function Card({ title, children }: { title: string; children: ReactNode }) { const { t } = useLanguage(); return <section className="min-w-0 [overflow-wrap:anywhere] rounded-3xl border border-[#e5d2b7] bg-[#fffaf1] p-4 shadow-[0_5px_20px_rgba(100,70,44,0.06)] sm:p-6"><h2 className="mb-4 font-serif text-2xl font-semibold text-[#604331]">{t(title)}</h2>{children}</section>; }
 export function LoadingState() { return <div role="status" aria-label="Loading" className="space-y-3 rounded-3xl border border-[#e5d2b7] bg-[#fffaf1] p-6"><span className="sr-only">Loading…</span><div className="h-6 w-1/3 animate-pulse rounded bg-stone-200"/><div className="h-4 w-full animate-pulse rounded bg-stone-200"/><div className="h-4 w-2/3 animate-pulse rounded bg-stone-200"/></div>; }
 export function State({ loading, error, retry }: { loading: boolean; error?: string; retry: () => void }) { if (loading) return <LoadingState/>; if (error) return <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-800"><p>{error}</p><button type="button" className="mt-2 underline" onClick={retry}>Retry</button></div>; return null; }
 export function EmptyState({ children, href, action }: { children: ReactNode; href: string; action: string }) { return <div className="space-y-2 text-[#725b49]"><p>{children}</p><Link className="font-semibold underline" href={href}>{action}</Link></div>; }

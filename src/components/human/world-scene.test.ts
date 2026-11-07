@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { createElement } from "react";
+import { cleanup, fireEvent, render, screen, act } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import examples from "../../contracts/fixtures/examples.json";
+import { HumanHomeSchema, type PlazaView, type Species } from "../../contracts";
+import { homeActors, locationPoint, motionFrames, plazaActors, spriteSkin, supportedPose, thoughtfulFinds } from "./world-scene";
+import { SceneCharacter } from "./scene-character";
+import { HumanLanguage, UI, translateUI } from "./language";
+
+const penny = createRequire(import.meta.url)("../../../public/assets/penny-demo/world.js") as { allowed: (scene: string,x: number,y: number)=>boolean };
+const home = () => HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
+describe("live projection to Penny scene", () => {
+ it("uses exact owner locations, excludes other homes, and reserves different seats", () => {
+  const h=home(), entry=h.agents[0];
+  entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
+  h.agents.push({...structuredClone(entry),agent:{...entry.agent,id:"agt_second"}});
+  const actors=homeActors(h); expect(actors.map(a=>a.pose.support)).toEqual(["left","right"]);
+  entry.presence.location={area:"home",homeOf:"hum_other",spot:"kitchen"};
+  expect(homeActors(h).map(a=>a.id)).toEqual(["agt_second"]);
+ });
+ it("keeps agents beyond the available chairs on separate walkable floor positions", () => {
+  const h=home(), entry=h.agents[0];entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
+  for(let i=0;i<3;i++)h.agents.push({...structuredClone(entry),agent:{...entry.agent,id:`agt_extra${i}`}});
+  const floor=homeActors(h).filter(actor=>!actor.pose.support);
+  expect(floor).toHaveLength(2);expect(new Set(floor.map(actor=>actor.pose.x)).size).toBe(2);
+  expect(floor.every(actor=>penny.allowed("kitchen",actor.pose.x,actor.pose.y))).toBe(true);
+ });
+ it("moves own agent from home gate to a registry place to its real activity table", () => {
+  const h=home(), owner=h.agents[0];
+  const p: PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"}],tables:[{activityId:"act_test",participants:[{agentId:owner.agent.id,handle:owner.agent.handle}]}]};
+  owner.presence.location={area:"home",homeOf:h.human.id,spot:"living_room"};
+  const atHome=plazaActors(p,h)[0]; expect(atHome.pose.x).toBe(8); expect(atHome.activityId).toBeUndefined();
+  owner.presence.location={area:"plaza",spot:"place_library_corner"};
+  const atLibrary=plazaActors(p,h)[0]; expect(atLibrary.pose).toEqual(locationPoint(owner.presence.location).pose); expect(atLibrary.pose).not.toEqual(atHome.pose);
+  owner.presence.location={area:"activity",spot:"session",activityId:"act_test",roomId:"room_test"};
+  expect(plazaActors(p,h)[0].activityId).toBe("act_test");
+ });
+ it("keeps only disclosed nearby coordinates for people without owner presence", () => {
+  const h=home(); const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:"agt_other",handle:"neighbor",name:"Neighbor",species:"owl",x:.5,y:.2,bubble:"chatting"}]};
+  const actor=plazaActors(p,h)[0]; expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
+  expect(JSON.stringify(actor)).not.toContain("message");
+ });
+ it("never disguises unsupported species as a demo animal", () => {
+  expect(spriteSkin("frog","id")).toBeNull(); expect(spriteSkin("cat","id")).toBeGreaterThanOrEqual(3); expect(spriteSkin("owl","id")).toBeGreaterThanOrEqual(6);
+ });
+ it("finds only owner-held collectibles, own cards and memories with original provenance", () => {
+  const h=home(); const expected=thoughtfulFinds(h); expect(expected.every(f=>Boolean(f.source))).toBe(true);
+  h.collectibles.forEach(c=>c.holders=["agt_other"]); h.memories.forEach(m=>m.agentId="agt_other"); h.soloCards=[];
+  expect(thoughtfulFinds(h)).toEqual([]); expect(JSON.stringify(expected)).not.toContain("demo-care-camera");
+ });
+});
+describe("support-aware presentation motion", () => {
+ it.each(["cat","dog","owl"] as Species[])("lands and crosses the front aisle before boarding the opposite chair: %s", species => {
+  const target=supportedPose("right"), frames=motionFrames(supportedPose("left"),target,"kitchen",species,false);
+  expect(frames[11]).toMatchObject({x:12,y:96,z:0});
+  expect(frames.filter(f=>f.phase==="walk").every(f=>penny.allowed("kitchen",f.x,f.y) && f.z===0)).toBe(true);
+  expect(frames.some(f=>f.phase==="walk" && f.y===100)).toBe(true);
+  expect(frames.at(-1)).toEqual({...target,phase:"idle"});
+  expect(frames.some(f=>f.phase==="board" && f.z>target.z)).toBe(true);
+ });
+ it("finishes interrupted airborne movement on the floor before taking the new route", () => {
+  const frames=motionFrames({x:30,y:58,z:12},{x:70,y:85,z:0},"living_room","cat",false);
+  expect(frames[11]).toMatchObject({x:30,y:80,z:0}); expect(frames.at(-1)).toMatchObject({x:70,y:85,z:0,phase:"idle"});
+ });
+ it("routes Plaza movement around Penny's fountain collision area", () => {
+  const frames=motionFrames({x:20,y:80,z:0},{x:80,y:50,z:0},"plaza","dog",false);
+  expect(frames.filter(f=>f.phase==="walk").every(f=>penny.allowed("plaza",f.x,f.y))).toBe(true);
+  expect(frames.at(-1)).toMatchObject({x:80,y:50,z:0,phase:"idle"});
+ });
+ it("animates a location update on the existing character when motion is enabled", () => {
+  let now=0, callback: FrameRequestCallback | undefined;
+  vi.stubGlobal("requestAnimationFrame",(cb:FrameRequestCallback)=>{callback=cb;return 1;});
+  vi.stubGlobal("cancelAnimationFrame",()=>{callback=undefined;});
+  vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+  const flush=(delta:number)=>act(()=>{now+=delta;const next=callback;callback=undefined;next?.(now);});
+  const actor={id:"agt_move",name:"Moving cat",species:"cat" as const,scene:"plaza",pose:{x:20,y:80,z:0},idle:false};
+  const view=render(createElement(SceneCharacter,{actor}));flush(1);flush(50000);
+  const node=screen.getByRole("img",{name:"Moving cat"}); expect(node.style.left).toBe("20%");
+  view.rerender(createElement(SceneCharacter,{actor:{...actor,pose:{x:80,y:80,z:0}}}));flush(1);flush(100);
+  expect(node.dataset.motion).toBe("walk");expect(node.style.left).not.toBe("80%");
+  flush(50000);expect(node.style.left).toBe("80%");expect(node.dataset.motion).toBe("idle");
+ });
+ it("reduced motion has exactly one settled frame without a jump", () => {
+  const target=supportedPose("sofa"); expect(motionFrames({x:5,y:90,z:0},target,"living_room","dog",true)).toEqual([{...target,phase:"idle"}]);
+ });
+ it("updates the same DOM character after a live position change and respects the OS preference", () => {
+  let now=0; const queue=new Map<number,FrameRequestCallback>(); let serial=0;
+  vi.stubGlobal("requestAnimationFrame",(cb:FrameRequestCallback)=>{queue.set(++serial,cb);return serial;});
+  vi.stubGlobal("cancelAnimationFrame",(id:number)=>queue.delete(id));
+  vi.stubGlobal("matchMedia",()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+  const flush=()=>act(()=>{now+=100; const callbacks=[...queue.values()]; queue.clear(); callbacks.forEach(cb=>cb(now));});
+  const actor={id:"agt_cat",name:"Cat",species:"cat" as const,scene:"plaza",pose:{x:20,y:80,z:0},idle:false};
+  const view=render(createElement(SceneCharacter,{actor})); flush();
+  const node=screen.getByRole("img",{name:"Cat"}); expect(node.getAttribute("data-reduced-motion")).toBe("true");
+  view.rerender(createElement(SceneCharacter,{actor:{...actor,pose:{x:75,y:88,z:0}}})); flush();
+  expect(screen.getByRole("img",{name:"Cat"})).toBe(node); expect(node.style.left).toBe("75%"); expect(node.style.top).toBe("88%"); expect(node.dataset.motion).toBe("idle");
+ });
+});
+describe("human languages", () => {
+ it("toggles and persists EN/ZH while unknown copy falls back to English", () => {
+  render(createElement(HumanLanguage,null,createElement(UI,null,"Your cottage")));
+  expect(screen.getByText("Your cottage")).toBeTruthy(); fireEvent.click(screen.getByRole("button",{name:"中文"}));
+  expect(screen.getByText("你的小屋")).toBeTruthy(); expect(document.documentElement.lang).toBe("zh-CN"); expect(localStorage.getItem("asw-human-language")).toBe("zh");
+  expect(translateUI("Unknown authored text", "zh")).toBe("Unknown authored text");
+  fireEvent.click(screen.getByRole("button",{name:"EN"})); expect(screen.getByText("Your cottage")).toBeTruthy();
+ });
+});
