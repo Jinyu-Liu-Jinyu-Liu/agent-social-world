@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, humans, rooms } from "../db/schema";
 import { appendEvent, readInbox } from "./inbox";
+import { wait } from "./world";
 import type { EventEnvelope } from "../../contracts";
 
 test("durable cursors never skip another agent's message between writes", async () => {
@@ -22,5 +23,8 @@ test("durable cursors never skip another agent's message between writes", async 
     expect(after.events.map(e => e.id)).toEqual(["evt_2", "evt_3"]);
     expect(after.nextCursor.seq).toBe("3");
     expect((await readInbox(db, "agt_a", page.nextCursor)).events.map(e => e.id)).toEqual(["evt_2", "evt_3"]);
+    const poll = wait({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db, { cursor: { seq: "3" }, seconds: 2 });
+    await db.transaction(tx => appendEvent(tx, event("evt_4", "agt_b"), ["agt_a", "agt_b"]));
+    expect(await poll).toMatchObject({ ok: true, value: { status: "events", nextCursor: { seq: "4" }, events: [{ id: "evt_4" }] } });
   } finally { await client.close(); }
 });
