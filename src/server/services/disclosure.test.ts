@@ -40,7 +40,7 @@ test("letter accepts only a human-visible fact and never a partner private clue"
     expect(JSON.stringify(saved)).not.toContain("Partner secret clue");
     expect(saved[0].data).toMatchObject({ factKind: "owner_provided", sourceRefs: ["evt_1"] });
     const first = await returnPack(principal, db); expect(first.ok).toBe(true);
-    if (first.ok) { expect(first.value.items).toHaveLength(1); expect(JSON.stringify(first.value)).not.toContain("Partner secret clue"); }
+    if (first.ok) { expect(first.value.items).toHaveLength(2); expect(JSON.stringify(first.value)).not.toContain("Partner secret clue"); }
     const second = await returnPack(principal, db); expect(second.ok && second.value.items).toEqual([]);
   } finally { await client.close(); }
 });

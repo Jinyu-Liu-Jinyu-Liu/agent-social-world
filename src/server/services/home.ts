@@ -9,7 +9,7 @@ import { disclosureFactPack } from "./disclosure";
 import { canVisit } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
@@ -234,8 +234,18 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
     const [prior] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
     const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
     // Legacy memories/artifacts have no disclosure proof. Do not widen their audience.
-    const candidates = letterRows.map(row => ({ id: row.id, at: row.createdAt, kind: "letter" as const, parsed: LetterSchema.safeParse(row.data) })).filter(row => row.parsed.success && row.parsed.data.factKind === "owner_provided" && row.parsed.data.eventIds.every(id => allowed.has(id)) && facts.some(fact => fact.id === row.parsed.data?.eventIds[0] && fact.text === row.parsed.data?.text) && (!prior || row.at > prior.lastAt || (row.at.getTime() === prior.lastAt.getTime() && row.id > prior.lastId))).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 50);
-    const items = candidates.map(row => ({ kind: row.kind, item: row.parsed.data, eventIds: row.parsed.data!.eventIds }));
+    const factItems = facts.map(fact => {
+      const id = `mem_${fact.id.slice(4)}`;
+      const item = MemorySchema.parse({ id, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: "owner_provided", sourceRefs: [fact.id], untrusted: true });
+      return { id, at: new Date(fact.at), item: { kind: "memory" as const, item, eventIds: item.eventIds } };
+    });
+    const letterItems = letterRows.flatMap(row => {
+      const parsed = LetterSchema.safeParse(row.data);
+      if (!parsed.success || parsed.data.factKind !== "owner_provided" || !parsed.data.eventIds.every(id => allowed.has(id)) || !facts.some(fact => fact.id === parsed.data.eventIds[0] && fact.text === parsed.data.text)) return [];
+      return [{ id: row.id, at: row.createdAt, item: { kind: "letter" as const, item: parsed.data, eventIds: parsed.data.eventIds } }];
+    });
+    const candidates = [...factItems, ...letterItems].filter(row => !prior || row.at > prior.lastAt || (row.at.getTime() === prior.lastAt.getTime() && row.id > prior.lastId)).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 50);
+    const items = candidates.map(row => row.item);
     const now = new Date(), parsed = ReturnPackSchema.safeParse({ agentId: agent.id, generatedAt: now.toISOString(), items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." });
     if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
     const last = candidates.at(-1);
