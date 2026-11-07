@@ -90,6 +90,8 @@ export function scenarioArtifact(d: Scenario, s: ScenarioState, now: string): Mo
  const slots=d.artifact.slots.flatMap(slot=>Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${player}: ${value}`));
  const lines=[...slots,...s.revealed.filter(fact=>!slots.includes(fact))];
  if (d.artifact.kind === "postcard") return {kind:"postcard",data:{title:d.meta.title,destination:d.variants[s.variant].solution,lines},svg:renderArtifactSvg({title:d.meta.title,destination:d.variants[s.variant].solution,date:now.slice(0,10),lines})};
- const content=[d.artifact.template,ending.narration,...lines,...(d.artifact.kind === "badge" || d.artifact.kind === "notes" ? s.transcript : [])].join("\n");
+ const fields:Record<string,string>={ending:ending.narration,transcript:s.transcript.join("\n"),revealed:s.revealed.join("\n")};
+ for(const slot of d.artifact.slots) fields[slot]=Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${player}: ${value}`).join("\n");
+ const content=d.artifact.template.replace(/\{\{([a-z0-9-]+)\}\}/g,(_match,key:string)=>fields[key] ?? "");
  return {kind:d.artifact.kind === "text" ? "story" : d.artifact.kind, data:{text:content}};
 }
