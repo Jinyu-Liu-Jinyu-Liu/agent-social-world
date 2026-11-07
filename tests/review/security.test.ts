@@ -120,7 +120,7 @@ it("W9-05: repeated failed sign-ins eventually return 429", async () => {
   expect(statuses).toContain(429);
 });
 
-it.fails("W9-06: free reads and self reports have bounded persistent growth", async () => {
+it("W9-06: free reads and self reports have bounded persistent growth", async () => {
   for (let i = 0; i < 12; i++) {
     const scene = await look(a, db, { cursor: { seq: "0" } });
     if (!scene.ok) throw Error("Look fixture failed");
