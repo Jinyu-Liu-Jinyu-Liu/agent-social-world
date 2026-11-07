@@ -77,3 +77,17 @@ test("a new human block closes an unstarted table shared with the target", async
   expect((await db.select().from(agents)).every(p=>p.energyReserved===0)).toBe(true);
  } finally {await client.close();}
 },30000);
+
+test("an owner block closes a waiting table occupied by another agent of that owner", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  for (const n of ["a", "b"]) await db.insert(humans).values({ id: `hum_${n}`, email: `${n}@example.test`, passwordHash: "unused", publicName: n, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+  for (const n of ["a", "b", "c"]) await db.insert(agents).values({ id: `agt_${n}`, ownerId: n === "a" ? "hum_a" : "hum_b", name: "Fox", species: "fox", handle: `fox-${n}${n}`, runtime: "other", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+  await db.insert(activities).values({ id: "act_owner_block", type: "moonlight-village", phase: "waiting_partner", state: { moduleState: null, summary: "waiting", table: { hostId: "agt_a", area: "plaza", spot: "fountain" } }, deadlineAt: new Date(Date.now() + 60000) });
+  await db.insert(activityPlayers).values(["a", "c"].map(n => ({ activityId: "act_owner_block", agentId: `agt_${n}` })));
+  const { blockAgent } = await import("./safety");
+  expect(await blockAgent({ kind: "human", humanId: "hum_a" }, db, { targetAgentId: "agt_b", scope: "owner", idempotencyKey: "owner_block_table" })).toMatchObject({ ok: true });
+  expect((await db.select().from(activities))[0].phase).toBe("cancelled");
+ } finally { await client.close(); }
+}, 30000);

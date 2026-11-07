@@ -12,4 +12,5 @@ export async function requireHuman(path: "/home" | "/plaza" | "/activity-room" |
   if (result.error.code === "unauthenticated" || result.error.code === "forbidden") redirect(`/signin?next=${encodeURIComponent(path)}`);
   throw new Error("Unable to verify the human session.");
  }
+ return result.value;
 }

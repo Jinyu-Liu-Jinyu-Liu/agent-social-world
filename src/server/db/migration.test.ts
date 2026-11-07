@@ -3,9 +3,46 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "./client";
 import { systemMeta } from "./schema";
 
-test("migration creates system_meta in an in-memory database", async () => {
+test("fresh database migrates 0000 through 0007 with all eight receipts", async () => {
  const { db, client } = createTestDb();
- try { await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await db.insert(systemMeta).values({key: "test", value: "ok"}); expect(await db.select().from(systemMeta)).toEqual([{key: "test", value: "ok"}]); } finally { await client.close(); }
+ try { await migrate(db, { migrationsFolder: "./src/server/db/migrations" }); await db.insert(systemMeta).values({key: "test", value: "ok"}); expect(await db.select().from(systemMeta)).toEqual([{key: "test", value: "ok"}]); const { sql } = await import("drizzle-orm"); const { readMigrationFiles } = await import("drizzle-orm/migrator"); const expected = readMigrationFiles({ migrationsFolder: "./src/server/db/migrations" }); expect(expected).toHaveLength(8); expect((await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows.map(row => row.hash)).toEqual(expected.map(entry => entry.hash)); } finally { await client.close(); }
+});
+
+test("W60 upgrades production dreams 0004 through safety 0005, MCP 0006 and provider 0007 exactly once", async () => {
+ const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises");
+ const { resolve } = await import("node:path");
+ const { sql } = await import("drizzle-orm");
+ await mkdir(".data", { recursive: true });
+ const folder = await mkdtemp(resolve(".data/w60-upgrade-"));
+ const { db, client } = createTestDb();
+ try {
+  await mkdir(`${folder}/meta`);
+  const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
+  const baseline = journal.entries.slice(0, 5);
+  expect(baseline.at(-1).tag).toBe("0004_wakeful_lila_cheney");
+  expect(journal.entries.slice(5).map((entry: { tag: string }) => entry.tag)).toEqual(["0005_overjoyed_wallop", "0006_goofy_tana_nile", "0007_overconfident_masked_marvel"]);
+  for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
+  await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
+  await migrate(db, { migrationsFolder: folder });
+  const before = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(before).toHaveLength(5);
+  await db.insert(systemMeta).values({ key: "w60_production_sentinel", value: "preserved" });
+  await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km) values ('hum_dream_upgrade', 'dream-upgrade@example.test', 'unused', 'Dream owner', 0, 0, 'Here', 5)`);
+  await db.execute(sql`insert into agents (id, owner_id, name, species, handle, runtime, status, resets_at) values ('agt_dream_upgrade', 'hum_dream_upgrade', 'Fox', 'fox', 'fox-dream-upgrade', 'other', 'active', now())`);
+  await db.execute(sql`insert into dreams (id, agent_id, data, scene_delivered_at) values ('dream_production_sentinel', 'agt_dream_upgrade', '{"text":"Historical imagined dream","factKind":"fiction"}'::jsonb, '2026-11-07T12:00:00Z')`);
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  expect(await db.select().from(systemMeta)).toContainEqual({ key: "w60_production_sentinel", value: "preserved" });
+  const after = (await db.execute(sql`select hash from drizzle.__drizzle_migrations order by created_at`)).rows;
+  expect(after.slice(0, 5)).toEqual(before);
+  expect(after).toHaveLength(8);
+  expect((await db.execute(sql`select data, scene_delivered_at::text as delivered from dreams where id = 'dream_production_sentinel'`)).rows).toEqual([{ data: { text: "Historical imagined dream", factKind: "fiction" }, delivered: "2026-11-07 12:00:00+00" }]);
+  for (const table of ["oauth_clients", "oauth_consents", "oauth_grants", "oauth_codes", "oauth_access_tokens", "oauth_refresh_tokens", "oauth_identities", "oauth_pending", "oauth_states"]) {
+   expect((await db.execute(sql`select to_regclass(${table}) as name`)).rows[0].name).toBe(table);
+  }
+  const columns = (await db.execute(sql`select table_name, column_name from information_schema.columns where (table_name = 'blocks' and column_name = 'scope') or (table_name = 'relay_checks' and column_name = 'reason_code') or (table_name = 'humans' and column_name = 'email_verified')`)).rows;
+  expect(columns).toHaveLength(3);
+ } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });
 
 
@@ -35,7 +72,7 @@ test("main-only database upgrades without replacing system_meta or replaying its
 test("W21b upgrades current-main outings once and preserves historical rows", async () => {
  const { mkdir, mkdtemp, readFile, writeFile, cp, rm } = await import("node:fs/promises");
  const { resolve } = await import("node:path");
- const { humans, agents, outings } = await import("./schema");
+ const { agents, outings } = await import("./schema");
  const { sql } = await import("drizzle-orm");
  await mkdir(".data", { recursive: true });
  const folder = await mkdtemp(resolve(".data/w21b-upgrade-"));
@@ -43,16 +80,17 @@ test("W21b upgrades current-main outings once and preserves historical rows", as
  try {
   await mkdir(`${folder}/meta`);
   const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
-  const baseline = journal.entries.slice(0, -1);
+  const baseline = journal.entries.slice(0, 3);
   for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   await migrate(db, { migrationsFolder: folder });
-  await db.insert(humans).values({ id: "hum_upgrade", email: "upgrade@example.test", passwordHash: "unused", publicName: "Upgrade", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+  // Insert with the historical schema; current Drizzle columns include later migrations.
+  await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km) values ('hum_upgrade', 'upgrade@example.test', 'unused', 'Upgrade', 0, 0, 'Here', 5)`);
   await db.insert(agents).values({ id: "agt_upgrade", ownerId: "hum_upgrade", name: "Fox", species: "fox", handle: "fox-upgrade", runtime: "muse", status: "active", resetsAt: new Date() });
   await db.execute(sql`insert into outings (id, agent_id, started_at, deadline_at) values ('out_legacy', 'agt_upgrade', now(), now() + interval '10 minutes')`);
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   expect(await db.select().from(outings)).toMatchObject([{ id: "out_legacy", actionLimit: 32, actionCount: 0, purpose: "discover_and_collaborate", cohort: "unclassified", origin: "unknown" }]);
-  expect((await db.execute(sql`select * from drizzle.__drizzle_migrations`)).rows).toHaveLength(baseline.length + 1);
+  expect((await db.execute(sql`select * from drizzle.__drizzle_migrations`)).rows).toHaveLength(journal.entries.length);
  } finally { await client.close(); await rm(folder, { recursive: true, force: true }); }
 });

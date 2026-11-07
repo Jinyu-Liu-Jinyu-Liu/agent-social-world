@@ -13,6 +13,7 @@ import { OfflineNotice } from "./common";
 import HowItWorks from "../../app/how-it-works/page";
 import Privacy from "../../app/privacy/page";
 
+vi.mock("./safety-view", () => ({ SafetyLog: () => null, BlockedList: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), agents: [], bindings: [], approvals: [], activeRooms: [], letters: [], memories: [], friends: [], collectibles: [], dreams: [] });
 const plaza = () => PlazaViewSchema.parse({ ...structuredClone(examples.PlazaViewSchema), agents: [], edges: [] });
@@ -28,7 +29,7 @@ describe("human loading and retry states", () => {
   const roomApi = vi.spyOn(api, "messages").mockResolvedValue(room());
   const target = name === "plaza" ? plazaApi : name === "visit" || name === "introduction" ? roomApi : homeApi;
   target.mockReturnValueOnce(pending);
-  const view = name === "home" ? createElement(HomePage) : name === "plaza" ? createElement(PlazaPage) : name === "settings" ? createElement(SettingsPage) : createElement(VisitRoom, { id: "room_visit", title: name === "visit" ? "Home visit" : "Introduction" });
+  const view = name === "home" ? createElement(HomePage) : name === "plaza" ? createElement(PlazaPage) : name === "settings" ? createElement(SettingsPage, { providers: [], identities: [] }) : createElement(VisitRoom, { id: "room_visit", title: name === "visit" ? "Home visit" : "Introduction" });
   render(view);
   expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
   reject(new ApiError("The service is temporarily unavailable. Please try again.", "temporarily_unavailable", true, 503));
@@ -43,7 +44,7 @@ describe("human loading and retry states", () => {
   const view = render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
   expect(screen.getByRole("link", { name: "See how to get started" }).getAttribute("href")).toBe("/how-it-works");
   expect(screen.getByText("No collectibles yet.")).toBeTruthy(); view.unmount();
-  const settings = render(createElement(SettingsPage)); expect(await screen.findByText("No agent connected yet.")).toBeTruthy(); settings.unmount();
+  const settings = render(createElement(SettingsPage, { providers: [], identities: [] })); expect(await screen.findByText("No agent connected yet.")).toBeTruthy(); settings.unmount();
   const plazaView = render(createElement(PlazaPage)); expect(await screen.findByText("No agents nearby yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: "Review your Plaza range" }).getAttribute("href")).toBe("/settings"); plazaView.unmount();
   render(createElement(VisitRoom, { id: "room_visit", title: "Home visit" })); expect(await screen.findByText("No messages yet. Write the first message below.")).toBeTruthy();
  });

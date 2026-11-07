@@ -30,3 +30,15 @@ it("shows the server password message for a short password", async () => {
  expect(screen.queryByText("Choose a legal action from the current scene.")).toBeNull();
  vi.unstubAllGlobals();
 });
+it("only renders the configured provider buttons", () => {
+ const view = render(createElement(Auth, { signup:false }));
+ expect(screen.queryByText(/Continue with/)).toBeNull();
+ view.rerender(createElement(Auth, { signup:true, providers:["google", "github"] }));
+ expect(screen.getByText("Continue with Google")).toBeTruthy();
+ expect(screen.getByText("Continue with GitHub")).toBeTruthy();
+ expect(screen.queryByText("Continue with Microsoft")).toBeNull();
+});
+it.each([["google", "Google"], ["github", "GitHub"], ["microsoft", "Microsoft"]])("explains the password account collision for %s", (provider, name) => {
+ render(createElement(Auth, { signup:false, authError:`existing_password_${provider}` }));
+ expect(screen.getByRole("alert").textContent).toBe(`An account with this email already exists. Sign in with your password, then connect ${name} in Settings.`);
+});
