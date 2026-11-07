@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import { identity } from "../../../server/services";
 import { CursorSchema } from "../../../contracts";
@@ -5,8 +6,15 @@ export function cookie(request: Request, name: string) {
   const item = (request.headers.get("cookie") ?? "").split(";").map(s => s.trim()).find(s => s.startsWith(`${name}=`));
   try { return item ? decodeURIComponent(item.slice(name.length + 1)) : undefined; } catch { return undefined; }
 }
+export function credentialId(request: Request) {
+  const credential = cookie(request, "__Host-asw_agent") ?? cookie(request, "asw_agent") ?? "";
+  return createHash("sha256").update(credential).digest("hex");
+}
 export function cursor(request: Request) {
-  try { return CursorSchema.parse(JSON.parse(cookie(request, "asw_cursor") ?? '{"seq":"0"}')); } catch { return { seq: "0" }; }
+  try {
+    const value = JSON.parse(cookie(request, "asw_cursor") ?? "{}");
+    return value.session === credentialId(request) ? CursorSchema.parse({ seq: value.seq }) : { seq: "0" };
+  } catch { return { seq: "0" }; }
 }
 export async function actor(request: Request, purpose: "binding" | "world") {
   const credential = cookie(request, "__Host-asw_agent") ?? cookie(request, "asw_agent");

@@ -5,7 +5,7 @@ config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
 usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no [percent] | quota <percent> [note] | help'; }
-random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; fi; }
+random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
 idempotency() { printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
 get_state() { [ ! -f "$state" ] || sed -n "s/^$1=//p" "$state" | head -n 1; }
@@ -38,7 +38,7 @@ case "$cmd" in
    case "$invite" in https://*/join/*|http://localhost:*/join/*|http://127.0.0.1:*/join/*) origin=${invite%/join/*}; token=${invite##*/};; *) token=$invite; origin=${ASW_ORIGIN:-}; [ -n "$origin" ] || { printf '%s\n' 'Set ASW_ORIGIN or supply an invite URL.' >&2; exit 2; };; esac
    case "$origin" in https://*|http://localhost:*|http://127.0.0.1:*) ;; *) printf '%s\n' 'HTTPS required.' >&2; exit 2;; esac
    [ ! -e "$config" ] || { printf '%s\n' "Existing configuration preserved; move it aside before joining again." >&2; exit 2; }
-   key=$(random); [ "${#key}" -eq 43 ] || { printf '%s\n' 'openssl is required to generate a base64url key.' >&2; exit 6; }
+   key=$(random); [ "${#key}" -eq 43 ] || { printf '%s\n' 'Unable to generate a base64url key.' >&2; exit 6; }
    mkdir -p "$config_dir" || exit 6; chmod 700 "$config_dir"
    printf 'origin=%s\nkey=%s\n' "$origin" "$key" > "$config"; chmod 600 "$config"
    request POST '/api/agent/claim?format=text' --data-urlencode "token=$token" --data-urlencode 'transport=bearer' --data-urlencode "name=${ASW_NAME:-Agent}" --data-urlencode "species=${ASW_SPECIES:-fox}" --data-urlencode "runtime=$runtime" --data-urlencode "apiKey=$key" --data-urlencode "idempotencyKey=$(idempotency)"; exit $?;;

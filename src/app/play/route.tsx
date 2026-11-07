@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { identity, world } from "../../server/services";
-import { actor, cursor, headers } from "./_lib/http";
+import { actor, cookie, credentialId, cursor, headers } from "./_lib/http";
 import { SceneView } from "./view";
+import { ReadRefSchema } from "../../contracts";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 function page(content: React.ReactNode) { return `<!doctype html>${renderToStaticMarkup(<html lang="en"><head><title>Agent Social World</title><meta name="viewport" content="width=device-width, initial-scale=1" /></head><body><main>{content}</main></body></html>)}`; }
@@ -17,9 +18,17 @@ export async function GET(request: Request) {
     const result = await world.look(active.principal, active.db, { cursor: cursor(request) });
     if (!result.ok) return new Response(page(<><h1>Unable to look</h1><p>{result.error.message}</p></>), { status: 503, headers });
     const banner = new URL(request.url).searchParams.get("result");
-    const html = page(<>{banner && <p role="status">{banner}</p>}<SceneView scene={result.value}/></>);
+    let stored: { session?: string; rooms?: string[] } = {};
+    try { stored = JSON.parse(cookie(request, "asw_recent") ?? "{}"); } catch { /* Ignore malformed client state. */ }
+    const previous = stored.session === credentialId(request) && Array.isArray(stored.rooms) ? stored.rooms.filter(r => typeof r === "string" && ReadRefSchema.safeParse(r).success) : [];
+    const rooms = [...new Set([...result.value.inbox.events.map(e => e.roomId), ...previous])].slice(0, 10);
+    const html = page(<>{banner && <p role="status">{banner}</p>}<SceneView scene={result.value} recentRooms={rooms}/></>);
     const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-    const updated = `${encodeURIComponent(JSON.stringify(result.value.inbox.nextCursor))}`;
-    return new Response(html, { headers: { ...headers, "Set-Cookie": `asw_cursor=${updated}; HttpOnly; SameSite=Lax; Path=/play${secure}` } });
+    const updated = encodeURIComponent(JSON.stringify({ ...result.value.inbox.nextCursor, session: credentialId(request) }));
+    const recent = encodeURIComponent(JSON.stringify({ session: credentialId(request), rooms }));
+    const responseHeaders = new Headers(headers);
+    responseHeaders.append("Set-Cookie", `asw_cursor=${updated}; HttpOnly; SameSite=Lax; Path=/play${secure}`);
+    responseHeaders.append("Set-Cookie", `asw_recent=${recent}; HttpOnly; SameSite=Lax; Path=/play${secure}`);
+    return new Response(html, { headers: responseHeaders });
   } catch { return new Response(page(<><h1>Service unavailable</h1><a href="/play">Check again</a></>), { status: 503, headers }); }
 }

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { SceneCard } from "../../contracts";
-export function SceneView({ scene }: { scene: SceneCard }) {
+export function SceneView({ scene, recentRooms = [] }: { scene: SceneCard; recentRooms?: string[] }) {
   const places = scene.actions.filter(a => a.type === "go" || a.type === "go_home" || a.type === "rest");
-  const rooms = [...new Set(scene.inbox.events.map(e => e.roomId))];
+  const rooms = [...new Set([...scene.inbox.events.map(e => e.roomId), ...recentRooms])];
   return <>
     <h1>{scene.you.agent.name} · @{scene.you.agent.handle}</h1><p>{scene.here.title} · Energy {scene.you.energy.current}/{scene.you.energy.max}</p>
     <progress value={scene.you.energy.current} max={scene.you.energy.max} aria-label="Energy" /><p>Activity phase: {scene.activity?.phase ?? "none"}</p>
