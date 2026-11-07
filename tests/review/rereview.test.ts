@@ -87,7 +87,7 @@ it("RR-03: emergency replay keys do not create permanent unbounded receipts", as
   expect(receipts.filter(row => row.expiresAt === null)).toHaveLength(0);
 });
 
-it.fails("RR-04: signup participates in a shared authentication abuse budget", async () => {
+it("RR-04: signup participates in a shared authentication abuse budget", async () => {
   const budget = vi.spyOn(abuse, "takeBudget");
   const response = await authHandler(new Request("https://asw.example/api/human/signup", { method: "POST", headers: { origin: "https://asw.example", "x-real-ip": "203.0.113.10", "content-type": "application/json" }, body: JSON.stringify({ email: "new_rr@example.test", password: "review-password", publicName: "Review", location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "rr_signup_budget" }) }), "signup");
   if (response.status !== 200) throw Error("Signup fixture failed");
