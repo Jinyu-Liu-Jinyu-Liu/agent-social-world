@@ -16,3 +16,8 @@ export const reports = pgTable("reports", {
   targetAgentId: text("target_agent_id").notNull().references(() => agents.id), reason: text("reason").notNull(),
   evidenceRefs: jsonb("evidence_refs").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+export const returnPackProgress = pgTable("return_pack_progress", {
+  agentId: text("agent_id").primaryKey().references(() => agents.id),
+  lastAt: timestamp("last_at", { withTimezone: true }).notNull(),
+  lastId: text("last_id").notNull(),
+});

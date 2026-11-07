@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, ratings, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
-import { ownerFeedback } from "../db/schema/home-extra";
+import { ownerFeedback, returnPackProgress } from "../db/schema/home-extra";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
-import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "./types";
+import { disclosureFactPack } from "./disclosure";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, ReturnPackSchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
+import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
 export async function getHumanHome(principal: Principal, db: Db): Promise<ServiceResult<HumanHome>> {
@@ -141,7 +142,22 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
 /** Agent-only: return source-grounded stories for its human; never synthesize evidence. */
 export async function returnPack(principal: Principal, db: Db): Promise<ServiceResult<ReturnPack>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
-  return notImplemented("home.returnPack", principal, db);
+  return db.transaction(async tx => {
+    const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+    if (!agent) return { ok: false, error: apiError("forbidden") };
+    const facts = await disclosureFactPack(tx, agent.id, agent.ownerId);
+    const allowed = new Set(facts.map(fact => fact.id));
+    const [prior] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
+    const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
+    // Legacy memories/artifacts have no disclosure proof. Do not widen their audience.
+    const candidates = letterRows.map(row => ({ id: row.id, at: row.createdAt, kind: "letter" as const, parsed: LetterSchema.safeParse(row.data) })).filter(row => row.parsed.success && row.parsed.data.factKind === "owner_provided" && row.parsed.data.eventIds.every(id => allowed.has(id)) && facts.some(fact => fact.id === row.parsed.data?.eventIds[0] && fact.text === row.parsed.data?.text) && (!prior || row.at > prior.lastAt || (row.at.getTime() === prior.lastAt.getTime() && row.id > prior.lastId))).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 50);
+    const items = candidates.map(row => ({ kind: row.kind, item: row.parsed.data, eventIds: row.parsed.data!.eventIds }));
+    const now = new Date(), parsed = ReturnPackSchema.safeParse({ agentId: agent.id, generatedAt: now.toISOString(), items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." });
+    if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
+    const last = candidates.at(-1);
+    if (last) await tx.insert(returnPackProgress).values({ agentId: agent.id, lastAt: last.at, lastId: last.id }).onConflictDoUpdate({ target: returnPackProgress.agentId, set: { lastAt: last.at, lastId: last.id } });
+    return { ok: true, value: parsed.data };
+  });
 }
 
 
