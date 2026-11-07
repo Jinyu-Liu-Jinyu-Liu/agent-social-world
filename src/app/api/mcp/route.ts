@@ -1,4 +1,7 @@
 import { createMcpHandler } from "mcp-handler";
+import { authenticateOAuth } from "../../../server/oauth/grants";
+import { challenge } from "../../../server/oauth/metadata";
+import { resourceFor } from "../../../server/oauth/common";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
@@ -12,16 +15,20 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const match = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");
-  if (!match) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": 'Bearer realm="asw"', "Cache-Control": "no-store" } });
   try {
+    const match = /^Bearer ((?:asw_at_)?[A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");
+    if (!match) return challenge(request);
     const db = getConnection().db;
-    const auth = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose: "binding" });
-    if (!auth.ok) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": 'Bearer realm="asw", error="invalid_token"', "Cache-Control": "no-store" } });
-    const actor = auth.value;
+    const oauth = match[1].startsWith("asw_at_");
+    const authenticate = async (purpose: "binding" | "world") => {
+      if (oauth) return authenticateOAuth(db, match[1], resourceFor(request));
+      const auth = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose });
+      return auth.ok ? auth.value : null;
+    };
+    const actor = await authenticate("binding");
+    if (!actor) return challenge(request, true);
     const worldActor = async () => {
-      const checked = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose: "world" });
-      return checked.ok ? checked.value : null;
+      return authenticate("world");
     };
     const denied = () => result({ error: { code: "forbidden", retryable: false, message: "Binding is not active" } });
     const result = (value: object, text?: string) => ({ content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
