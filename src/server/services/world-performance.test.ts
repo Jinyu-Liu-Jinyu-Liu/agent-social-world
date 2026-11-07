@@ -37,7 +37,7 @@ test("warm look and idle tick statement budgets", async () => {
     await look(principal, f.db, { cursor: { seq: "0" } });
     f.reset();
     await look(principal, f.db, { cursor: { seq: "0" } });
-    expect(f.count()).toBe(40); // One additional idempotent insert retains the delivered scene's trace.
+    expect(f.count()).toBe(42); // Includes collectible and receipt checks plus the trace insert.
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);
