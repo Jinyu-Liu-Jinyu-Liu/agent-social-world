@@ -52,7 +52,7 @@ Contracts, dependencies, lockfile, configuration, `.github/**` and `ownership.js
 中文：从这里进入事实、操作、设计和各队友的工作指南。
 
 - [Facts and evidence](FACTS.md); [runbook](RUNBOOK.md); [staging](STAGING.md); [demo runbook](DEMO_RUNBOOK.md).
-- [Agent briefs](agent-briefs/README.md); [fill-in guide](FILL_IN_GUIDE.md).
+- [Penny start-here guide](agent-briefs/PENNY_START_HERE.md); [agent briefs](agent-briefs/README.md); [fill-in guide](FILL_IN_GUIDE.md).
 - [Schema map](world/SCHEMA_MAP.md); [database decision](db/DATABASE_DECISION.md); [safety rules](safety/RULES_HOWTO.md).
 - [Pitch](pitch/PITCH_V0.md); [scenario authoring](activities/SCENARIO_AUTHORING.md); [skin slots](activities/SKIN_SLOTS.md).
 
