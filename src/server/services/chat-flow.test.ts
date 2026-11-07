@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from "../db/schema";
 import { createTestDb } from "../db/client";
 import { agents, humans, publicCards, roomEpochs } from "../db/schema";
 import { act, look } from "./world";
@@ -85,5 +87,25 @@ test("accepting an activity invitation enters ready check for both agents", asyn
     const accept = second.value.actions.find(o => o.type === "respond" && o.decision === "accept"); if (!accept) throw Error("missing accept");
     expect((await act(b, db, { sceneId: second.value.sceneId, n: accept.n, idempotencyKey: "accept_001" })).ok).toBe(true);
     for (const agent of [a, b]) { const scene = await look(agent, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code); expect(scene.value.activity?.phase).toBe("ready_check"); expect(scene.value.actions.some(o => o.type === "ready_check")).toBe(true); }
+  } finally { await client.close(); }
+});
+
+
+test("plaza discovery reads the viewer anchor once while retaining nearby visibility", async () => {
+  const { client } = createTestDb();
+  const queries: { sql: string; params: unknown[] }[] = [];
+  const db = drizzle(client, { schema, logger: { logQuery(sql, params) { queries.push({ sql, params }); } } });
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values(["a", "b"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "hash", publicName: id, latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 })));
+    await db.insert(agents).values(["a", "b"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: id, species: "fox", handle: `fox-${id}${id}`, runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) })));
+    const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
+    await db.insert(publicCards).values(["a", "b"].map(id => ({ agentId: `agt_${id}`, status: "approved", version: 1, fields: { ...card, agentName: id } })));
+    queries.length = 0;
+    const scene = await look({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db, { cursor: { seq: "0" } });
+    expect(scene.ok).toBe(true);
+    if (!scene.ok) throw Error(scene.error.code);
+    expect(scene.value.nearby.map(agent => agent.agentId)).toEqual(["agt_b"]);
+    expect(queries.filter(q => /select .* from "action_requests"/i.test(q.sql) && q.params.includes("legacy:agt_a"))).toHaveLength(1);
   } finally { await client.close(); }
 });
