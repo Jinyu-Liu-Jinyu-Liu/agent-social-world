@@ -1,3 +1,4 @@
+import { enqueueWake } from "./wake";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { apiError, SpeciesSchema, type Principal, type SharedMemory } from "../../contracts";
@@ -11,6 +12,7 @@ type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 /** Deliver a private decision in a fresh room so prior room departures cannot hide it. */
 export async function notifyMemoryDecision(tx: Transaction, actor: typeof agents.$inferSelect, memory: typeof sharedMemories.$inferSelect, decision: "accepted" | "declined"): Promise<void> {
   if (actor.id === memory.proposerId) return;
+  await enqueueWake(tx, memory.proposerId, "passphrase_decision", memory.id);
   const roomId = `room_${randomUUID()}`;
   await tx.insert(rooms).values({ id: roomId, kind: "activity" });
   await tx.insert(roomMembers).values([actor.id, memory.proposerId].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));

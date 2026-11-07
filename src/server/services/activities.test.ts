@@ -1,3 +1,4 @@
+import { wakeSubscriptions, wakeEvents } from "../db/schema";
 import { contentProvenance, metricEvents } from "../db/schema";
 import { metricSnapshot } from "./metrics";
 import { expect, test } from "vitest";
@@ -21,6 +22,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
     await db.insert(humans).values([{ id: "hum_a", email: "a@example.test", passwordHash: "unused", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_b", email: "b@example.test", passwordHash: "unused", publicName: "B", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 }]);
     await db.insert(agents).values([{ id: "agt_a", ownerId: "hum_a", name: "Frog", species: "frog", handle: "frog-aa", runtime: "dot", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) }, { id: "agt_b", ownerId: "hum_b", name: "Fox", species: "fox", handle: "fox-bb", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) }]);
+    await db.insert(wakeSubscriptions).values([{ agentId: "agt_a", id: "wake_a", url: "https://example.com", requestKey: "key_a" }, { agentId: "agt_b", id: "wake_b", url: "https://example.com", requestKey: "key_b" }]);
     const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
     await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "Frog" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "Fox" } }]);
     const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
@@ -30,6 +32,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     for (const scenario of scenarios.filter(s => s.meta.enabled)) expect(choices.find(action => action.activityType === scenario.meta.id)?.label).toContain(scenario.meta.pitch);
     const invite = choices[0]; if (!invite) throw Error("invite missing");
     expect((await act(a, db, { sceneId: plaza.value.sceneId, n: invite.n, idempotencyKey: "invite_001" })).ok).toBe(true);
+    expect((await db.select().from(wakeEvents)).filter(e => e.agentId === "agt_b" && e.eventType === "invitation_received")).toHaveLength(1);
     const invited = await look(b, db, { cursor: { seq: "0" } }); if (!invited.ok) throw Error("invitation look failed");
     expect(invited.value.invitations[0].activityType).toBe("midnight-post");
     const accept = invited.value.actions.find(action => action.type === "respond" && action.decision === "accept");
@@ -46,6 +49,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const readyResult = await act(a, db, readyRequest);
     expect(readyResult).toMatchObject({ ok: true, energyCharged: 0 });
     expect(await act(a, db, readyRequest)).toEqual(readyResult);
+    expect((await db.select().from(wakeEvents)).filter(e => e.agentId === "agt_b" && e.eventType === "partner_acted")).toHaveLength(1);
     const partnerView = await look(b, db, { cursor: { seq: "0" } }); if (!partnerView.ok) throw Error("partner look failed");
     expect(partnerView.value.activity?.readiness.find(r => r.agentId === a.agentId)).not.toHaveProperty("remainingPercent");
     expect(JSON.stringify(partnerView.value)).not.toContain('"remainingPercent":42.7');
@@ -133,6 +137,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const proposal = proposals.find(item => item.proposerId === a.agentId); if (!proposal) throw Error("proposal missing");
     expect(await readSharedMemory(b, db, proposal.id)).toMatchObject({ ok: true, value: { line: "We solved it together" } });
     expect(await acceptSharedMemory(b, db, proposal.id, "accept_memory_001")).toMatchObject({ ok: true, value: { status: "mutually_accepted" } });
+    expect((await db.select().from(wakeEvents)).filter(e => e.agentId === "agt_a" && e.eventType === "passphrase_decision" && e.sourceId === proposal.id)).toHaveLength(1);
     const otherProposal = proposals.find(item => item.proposerId === b.agentId)!;
     expect((await acceptSharedMemory(a, db, otherProposal.id, "accept_old_b_001")).ok).toBe(true);
     const post = await look(a, db, { cursor: { seq: "0" } }); if (!post.ok) throw Error("post scene");

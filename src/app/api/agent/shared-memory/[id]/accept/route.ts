@@ -1,3 +1,4 @@
+import { scheduleWakeDelivery } from "../../../../../../server/http/wake-after";
 import { z } from "zod";
 import { IdempotencyKeySchema, apiError } from "../../../../../../contracts";
 import { getConnection } from "../../../../../../server/db/client";
@@ -8,6 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
+  scheduleWakeDelivery();
   const principal = await agentPrincipal(request, "world"); if (!principal.ok) return errorResponse(principal.error);
   try {
     const payload = z.object({ idempotencyKey: IdempotencyKeySchema }).strict().parse(await request.json());
