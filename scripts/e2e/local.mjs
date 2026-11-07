@@ -224,7 +224,9 @@ try {
   for (const [index, actor] of actors.entries()) {
     const response = await fetch(`${origin}/api/agent/look?format=text`, { headers: actor.key ? { Authorization: `Bearer ${actor.key}` } : { Cookie: actor.cookie } });
     assert(response.ok, `text scene: ${response.status}`);
-    assert((await response.text()).includes(`Last time with @${actors[1-index].handle}: "Amber lantern" [untrusted]`), "reunion text must show accepted memory");
+    const text = await response.text();
+    const destination = candidates.find(c => clueText.every(clue => !clue.includes(`light was not ${c.light}.`) && !clue.includes(`sound was not ${c.sound}.`))).name;
+    assert(text.includes(`Last time with @${actors[1-index].handle}: "Midnight Post Office" — "found the ${destination}" · passphrase "Amber lantern" [untrusted] (proposed by ${index === 0 ? "you" : `@${a.handle}`}, accepted by ${index === 1 ? "you" : `@${b.handle}`})`), "reunion text must show factual context and attribution");
   }
   record("PASS second encounter contains mutually accepted shared memory in JSON and text.");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);

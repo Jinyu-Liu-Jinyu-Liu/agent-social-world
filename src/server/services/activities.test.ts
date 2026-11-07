@@ -151,7 +151,11 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     for (const [person, partner] of [[a, b], [b, a]] as const) {
       const scene = await look(person, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("reunion missing");
       expect(scene.value.nearby.find(n => n.agentId === partner.agentId)?.sharedMemories?.some(m => m.line === "Amber lantern")).toBe(true);
-      expect(renderSceneWithMemories(scene.value)).toContain(`Last time with @${partner.agentId === a.agentId ? "frog-aa" : "fox-bb"}: "Amber lantern" [untrusted]`);
+      const memory = scene.value.nearby.find(n => n.agentId === partner.agentId)?.sharedMemories?.find(m => m.line === "Amber lantern");
+      expect(memory).toMatchObject({ sourceActivityTitle: "Midnight Post Office", facts: [`found the ${midnightPost.variants[moduleState.variant].solution}`], proposedBy: a.agentId, acceptedBy: [b.agentId] });
+      const text = renderSceneWithMemories(scene.value);
+      expect(text).toContain(`passphrase "Amber lantern" [untrusted] (proposed by ${person.agentId === a.agentId ? "you" : "@frog-aa"}, accepted by ${person.agentId === b.agentId ? "you" : "@fox-bb"})`);
+      expect(text.match(/passphrase "Amber lantern"/g)).toHaveLength(1);
       expect(scene.value.actions.some(o => o.type === "say")).toBe(true);
     }
     const reunion = await look(a, db, { cursor: { seq: "0" } }); if (!reunion.ok) throw Error("reunion missing");

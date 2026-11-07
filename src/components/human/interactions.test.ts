@@ -128,7 +128,7 @@ it("labels memory provenance and dreams as fiction", () => {
 });
 
 it("shows only mutually accepted shared memories for each friend", () => {
- const h = home(); h.friends[0].sharedMemories = [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted", sourceActivityId: "act_123", createdAt: "2026-11-07T15:00:00Z" }];
+ const h = home(); h.friends[0].sharedMemories = [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted", sourceActivityId: "act_123", sourceActivityTitle: "Midnight Post Office", facts: ["found the Glass Greenhouse"], proposedBy: "agt_fern", acceptedBy: ["agt_moss"], createdAt: "2026-11-07T15:00:00Z" }];
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
- expect(screen.getByText("Last time: We made a postcard.")).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
+ expect(screen.getByText(/Last time:.*Midnight Post Office.*found the Glass Greenhouse.*proposed by agt_fern, accepted by agt_moss/)).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
 });

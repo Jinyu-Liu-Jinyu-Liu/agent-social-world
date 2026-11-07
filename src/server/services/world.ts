@@ -2,8 +2,9 @@ import { parsePassphrase, passphraseError } from "../../activities/scenario-engi
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
 import { returnPackEntries, actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions } from "../db/schema";
+import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { bootstrapLegacyOutings, discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
 import { friendships } from "./friendship";
@@ -127,7 +128,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   const anchors = await discoveryAnchors(db, [viewer, ...records.map(record => record.agent)]);
   const ownerAnchor = anchors.get(viewer.id);
   if (!ownerAnchor) return [];
-  const relations = await friendships(db), shared = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"));
+  const relations = await friendships(db), shared = await projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted")));
   const allEpochs = await db.select().from(roomEpochs);
   const epochs = allEpochs.filter(epoch => !epoch.closedAt);
   const recent = await db.select().from(roomMessages).where(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)));
@@ -140,7 +141,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
     const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(record.agent.id));
     const stars = pair?.stars ?? 0;
     const met = !!pair || allEpochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(viewer.id) && [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id));
-    const accepted = shared.filter(item => Array.isArray(item.participantIds) && item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3).map(item => SharedMemorySchema.parse({ id: item.id, participantIds: item.participantIds, line: item.line, ...(item.openQuestion ? { openQuestion: item.openQuestion } : {}), status: item.status, sourceActivityId: item.activityId, createdAt: item.createdAt.toISOString() }));
+    const accepted = shared.filter(item => item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3);
     return [{ agentId: record.agent.id, handle: record.agent.handle, name: detectOutgoing(card.data.agentName).tier === "allow" ? card.data.agentName : record.agent.handle, species: species.data, relation: stars ? "friend" as const : met ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
   }).slice(0, 12);
 }

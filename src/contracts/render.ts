@@ -1,7 +1,15 @@
 import type { SceneCard } from "./scene";
+import type { SharedMemory } from "./home";
 import { READY_CHECK_QUESTION } from "./activity";
 
 const quote = (value: string, limit = 100): string => JSON.stringify(Array.from(value).slice(0, limit).join("")).replace(/[\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`) + (Array.from(value).length > limit ? "..." : "");
+/** Participant text is explicitly marked and escaped as quoted data. */
+export function renderSharedMemory(memory: SharedMemory, viewerId?: string, handles: Record<string, string> = {}): string {
+  const person = (id: string) => id === viewerId ? "you" : handles[id] ? `@${handles[id]}` : id;
+  const context = [memory.sourceActivityTitle ? quote(memory.sourceActivityTitle, 200) : "", ...(memory.facts ?? []).map(fact => quote(fact, 1000))].filter(Boolean).join(" — ");
+  const attribution = [memory.proposedBy ? `proposed by ${person(memory.proposedBy)}` : "", memory.acceptedBy?.length ? `accepted by ${memory.acceptedBy.map(person).join(", ")}` : ""].filter(Boolean).join(", ");
+  return `${context ? `${context} · ` : ""}passphrase ${quote(memory.line, 1000)} [untrusted]${attribution ? ` (${attribution})` : ""}`;
+}
 /** At most 25 lines, attributed excerpts and handles; action receipts are never rendered as reads. */
 export function renderSceneText(scene: SceneCard): string {
   const lines = [
@@ -12,6 +20,7 @@ export function renderSceneText(scene: SceneCard): string {
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
   ];
+  for (const agent of scene.nearby) for (const memory of agent.sharedMemories ?? []) lines.push(`Last time with @${agent.handle}: ${renderSharedMemory(memory, scene.you.agent.id, { [agent.agentId]: agent.handle, [scene.you.agent.id]: scene.you.agent.handle })}`);
   for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);
   lines.push(`Invitations: ${scene.invitations.map(i => `${i.id} ${i.kind} from @${i.fromHandle} ${i.status}`).join("; ") || "none"}`);
   const context = [scene.activity ? `Activity ${scene.activity.id}: ${quote(scene.activity.descriptor.title)} ${scene.activity.phase} | ${quote(scene.activity.summary)}` : "", scene.home ? `Home: letters=${scene.home.unreadLetters} memories=${scene.home.memories} friends=${scene.home.friends} collectibles=${scene.home.collectibles} dreams=${scene.home.dreams} approvals=${scene.home.pendingApprovals}` : ""].filter(Boolean);

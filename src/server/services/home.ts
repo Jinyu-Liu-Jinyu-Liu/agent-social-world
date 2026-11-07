@@ -1,3 +1,4 @@
+import { projectSharedMemories } from "./shared-memory-projection";
 import { safeDisplayName } from "./display-name";
 import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
@@ -13,7 +14,7 @@ import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./d
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
@@ -39,7 +40,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   ]);
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
   if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
-  const shared = (await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"))).map(row => SharedMemorySchema.parse({ id: row.id, participantIds: row.participantIds, line: row.line, ...(row.openQuestion ? { openQuestion: row.openQuestion } : {}), status: row.status, sourceActivityId: row.activityId, createdAt: row.createdAt.toISOString() }));
+  const shared = await projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted")));
   const friends = (await friendships(db)).filter(e => e.agentIds.some(id => ids.includes(id))).map(e => ({ ...e, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && e.agentIds.every(id => m.participantIds.includes(id))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) }));
   const activeRooms = [];
   for (const { room } of roomRows) {

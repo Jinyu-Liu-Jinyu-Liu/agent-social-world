@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { SharedMemorySchema, apiError, type Principal, type SharedMemory } from "../../contracts";
+import { apiError, type Principal, type SharedMemory } from "../../contracts";
 import { actionRequests, agents, sharedMemories, sharedMemoryDecisions } from "../db/schema";
+import { projectSharedMemories } from "./shared-memory-projection";
 import { sweepDeadlines } from "./activities";
 import type { Db, ServiceResult } from "./types";
 /** Idempotent per-person acceptance; only a participant may accept a proposal. */
@@ -28,7 +29,7 @@ export async function acceptSharedMemory(principal: Principal, db: Db, memoryId:
     const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
     const mutual = memory.participantIds.every(id => accepted.has(id));
     if (mutual && memory.status !== "mutually_accepted") await tx.update(sharedMemories).set({ status: "mutually_accepted" }).where(eq(sharedMemories.id, memoryId));
-    const value = SharedMemorySchema.parse({ id: memory.id, participantIds: memory.participantIds, line: memory.line, ...(memory.openQuestion ? { openQuestion: memory.openQuestion } : {}), status: mutual ? "mutually_accepted" : memory.status, sourceActivityId: memory.activityId, createdAt: memory.createdAt.toISOString() });
+    const value = (await projectSharedMemories(tx, [{ ...memory, status: mutual ? "mutually_accepted" : memory.status }]))[0];
     const result = { ok: true as const, value };
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
     return result;
@@ -42,5 +43,5 @@ export async function readSharedMemory(principal: Principal, db: Db, memoryId: s
   const [agent] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   const [memory] = await db.select().from(sharedMemories).where(eq(sharedMemories.id, memoryId));
   if (!agent || !memory || !Array.isArray(memory.participantIds) || !memory.participantIds.includes(agent.id)) return { ok: false, error: apiError("not_found") };
-  return { ok: true, value: SharedMemorySchema.parse({ id: memory.id, participantIds: memory.participantIds, line: memory.line, ...(memory.openQuestion ? { openQuestion: memory.openQuestion } : {}), status: memory.status, sourceActivityId: memory.activityId, createdAt: memory.createdAt.toISOString() }) };
+  return { ok: true, value: (await projectSharedMemories(db, [memory]))[0] };
 }

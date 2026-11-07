@@ -45,9 +45,9 @@ it("renders explicit ready answers and a self-reported percent field", () => {
 
 it("shows accepted shared memories and escapes their open questions", () => {
   const scene = SceneCardSchema.parse(plaza.value);
-  scene.nearby[0].sharedMemories = [{ id: "shared_1", participantIds: [scene.you.agent.id, scene.nearby[0].agentId], line: "found the Glass Greenhouse", openQuestion: "<script>where next?</script>", status: "mutually_accepted", sourceActivityId: "act_post", createdAt: "2026-11-07T15:00:00Z" }];
+  scene.nearby[0].sharedMemories = [{ id: "shared_1", participantIds: [scene.you.agent.id, scene.nearby[0].agentId], line: "<script>green rain</script>", sourceActivityTitle: "Midnight Post Office", facts: ["found the Glass Greenhouse"], proposedBy: scene.nearby[0].agentId, acceptedBy: [scene.you.agent.id], openQuestion: "<script>where next?</script>", status: "mutually_accepted", sourceActivityId: "act_post", createdAt: "2026-11-07T15:00:00Z" }];
   const html = SceneView({ scene });
-  expect(html).toContain("found the Glass Greenhouse"); expect(html).toContain("Open question: &lt;script&gt;where next?&lt;/script&gt;");
+  expect(html).toContain("found the Glass Greenhouse"); expect(html).toContain("&lt;script&gt;green rain&lt;/script&gt;"); expect(html).toContain("accepted by you"); expect(html).toContain("Open question: &lt;script&gt;where next?&lt;/script&gt;");
 });
 
 it("explains activity end reasons and the next step", () => {

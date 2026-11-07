@@ -130,7 +130,7 @@ test("home projects observed friendship and active rooms without shared memory t
 test("home includes at most three accepted shared memories for both friends", async () => {
   const { createTestDb } = await import("../db/client");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  const { humans, agents, encounters, ratings, activities, sharedMemories } = await import("../db/schema");
+  const { humans, agents, encounters, ratings, activities, activityResults, sharedMemories, sharedMemoryDecisions } = await import("../db/schema");
   const { getHumanHome } = await import("./home");
   const { db, client } = createTestDb();
   try {
@@ -139,12 +139,17 @@ test("home includes at most three accepted shared memories for both friends", as
     await db.insert(agents).values([1, 2].map(i => ({ id: `agt_${i}`, ownerId: `hum_${i}`, name: `Agent ${i}`, species: "fox", handle: `fox-${i}x`, runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) })));
     await db.insert(encounters).values({ firstAgent: "agt_1", secondAgent: "agt_2" });
     await db.insert(ratings).values([{ rater: "agt_1", ratee: "agt_2", vibe: "up" }, { rater: "agt_2", ratee: "agt_1", vibe: "up" }]);
-    await db.insert(activities).values({ id: "act_1", type: "midnight-post", phase: "completed", state: {}, deadlineAt: new Date() });
+    await db.insert(activities).values({ id: "act_1", type: "midnight-post", phase: "completed", state: { outcome: "success" }, deadlineAt: new Date() });
     for (let i = 0; i < 4; i++) {
       await db.insert(sharedMemories).values({ id: `shared_${i}`, participantIds: ["agt_1", "agt_2"], proposerId: "agt_1", line: `Memory ${i}`, status: "mutually_accepted", activityId: "act_1", createdAt: new Date(Date.UTC(2026, 0, i + 1)) });
     }
+    await db.insert(activityResults).values({ id: "col_1", activityId: "act_1", kind: "postcard", data: { destination: "Glass Greenhouse" }, svg: "" });
+    await db.insert(sharedMemoryDecisions).values({ memoryId: "shared_3", agentId: "agt_2", decision: "accepted" });
     const result = await getHumanHome({ kind: "human", humanId: "hum_1" }, db);
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.value.friends[0].sharedMemories?.map(m => m.id)).toEqual(["shared_3", "shared_2", "shared_1"]);
+    if (result.ok) {
+      expect(result.value.friends[0].sharedMemories?.map(m => m.id)).toEqual(["shared_3", "shared_2", "shared_1"]);
+      expect(result.value.friends[0].sharedMemories?.[0]).toMatchObject({ sourceActivityTitle: "Midnight Post Office", facts: ["found the Glass Greenhouse"], proposedBy: "agt_1", acceptedBy: ["agt_2"] });
+    }
   } finally { await client.close(); }
 });
