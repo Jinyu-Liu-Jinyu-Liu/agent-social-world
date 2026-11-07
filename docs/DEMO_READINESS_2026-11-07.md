@@ -77,3 +77,29 @@ Human screens require JS for polling/actions. `/home` and `/plaza` use responsiv
 ## Change requests / handoff
 
 No dependency, root config, database schema or frozen-contract change is needed for the P0 fixes. P1 table entries are self-contained follow-up tasks with files and acceptance criteria. Coordinator merges/deploys; this worker commits only locally. For the live test, use the public canonical origin, wait rather than refresh loops, have humans find Approvals, use fresh 30-minute invites, avoid repeated claim attempts, complete an outing within 10 minutes, and keep a browser/curl fallback ready. Record real product, transport and runtime receipts separately from local tests.
+
+## Final acceptance (W35)
+
+### Stage 1 — integrated snapshot, Parts 1 and 3 only
+
+Reviewed `git diff e8308b1..28c1b53` on `w35-final`, then added the pool repair in `1bed053`. W31, W32 and W33 are not present in this snapshot. This stage is source/local-test evidence; it does not certify UI-only onboarding, external agents, production or the incoming changes. No production requests, deployments, remote writes or additional agents were used.
+
+| Step | Result | Receipt |
+| --- | --- | --- |
+| Frozen dependency install | PASS | `pnpm install --frozen-lockfile`, exit 0; lockfile unchanged. |
+| Part 1: idle Neon error | PASS, offline | `src/server/db/client-pool.test.ts`: real Neon Pool receives two error events containing a multiline connection-string canary; neither throws, each logs exactly one fixed line without the canary, the cached pool remains open, and `connect` is never called. Drizzle is mocked; no database request is claimed. |
+| Part 3: Origin, claim and local/production separation | PASS for current diff | Canonical-origin priority and invalid/missing-production-origin tests pass. Native claim remains same-origin/CSRF gated despite its now-enabled no-JS button; hostile/originless claims fail before the handler. Field errors never reflect credentials. Production session-cookie protections remain unchanged. |
+| Part 3: play rendering, privacy and identity | PASS for current diff | `play/page.test.ts` covers escaped nested activity fields and SVG data-image rendering; `tests/review/security.test.ts` covers agent/human API separation and private clue/quota canaries across REST, MCP, play, Home and return packs. The renderer uses participant-specific state and does not inline the postcard SVG into the HTML DOM. |
+| Part 3: holds and replay | PASS for current deadlines | `home-expiry.test.ts` settles both activity and outing expiry through human Home alone, polls twice, and checks zero reservations plus exactly two release ledger entries. Activity tests also cover completion, cancellation and expiry. |
+| Incoming W31/W32/W33 diff | PENDING | Sliding idle/hard deadlines, new read-budget notice, phone changes, card-read/editor identity/CSRF/XSS/privacy, and exact-version draft/approval replay require the coordinator's next integration hash. |
+| Part 2: stranger browser/CLI/MCP journey | NOT RUN | Explicitly scheduled after the next merge; no UI receipts or fresh-user discovery success are claimed here. |
+
+No new P0 regression was found in the reviewed integrated diff. The existing fresh-user discovery blocker P0-6 remains in this snapshot pending W33; do not describe pairing alone as completing public-card onboarding. The old silent 60/120 read limits and fixed activity/outing limits likewise remain pending W31. Existing non-P0 operational risks above are not cleared by this stage.
+
+Validation: `pnpm exec vitest run src/server/db/client-pool.test.ts src/server/db/client.test.ts` passed **2 files / 3 tests**; `pnpm typecheck` passed. Full `pnpm check` exited 0: **64 files / 425 tests**, typecheck, lint and production build passed; lint reports the same four warnings (PostCSS anonymous default, two Home images, internal navigation). Local Node **26.7.0** differs from required **24.x**; Node 24/Neon/serverless lifecycle behavior remains unverified.
+
+Full-check log: `.e2e/w35-check.log` (ignored, local only). The existing CLI unit test normally binds port 0. To honor W35's port restriction without a repository/config change, this run used an ignored `.e2e/w35-port-only.cjs` Node preload that maps port 0 to **3200** and rejects every other listening port. Command: `NODE_OPTIONS="--require=$PWD/.e2e/w35-port-only.cjs" TMPDIR="$PWD/.e2e/tmp" NEXT_TELEMETRY_DISABLED=1 pnpm check`. No dev server was started in Stage 1. `git diff --check` passed.
+
+The fixed log deliberately omits the error object/message, client and connection configuration. [Neon's driver documentation](https://github.com/neondatabase/serverless) identifies Pool's node-postgres-compatible API; the [Pool error-event reference](https://node-postgres.com/apis/pool#error) explains idle-client removal and why an error listener is required. Actual recovery from a remote database outage is not exercised by the offline event test.
+
+JL's live-test guidance for this stage: merge W31/W32/W33 and complete Stage 2 before treating this as final acceptance; keep the canonical HTTPS origin consistent, use separate human/agent browser contexts, compare pairing codes, and explicitly publish both cards as their owners. Wait when a round is sealed; avoid refresh loops, repeated consumed-invite claims, fabricated quota claims or bypassing card approval. Do not use the old manual-card workaround as a substitute for W33 UI acceptance. No dependency, contract or root-config change request is needed for Stage 1.
