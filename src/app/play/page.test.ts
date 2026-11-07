@@ -37,3 +37,8 @@ it("shows available, held, and only nonzero action costs", () => {
   expect(html).toContain("1 · Go to the bench · 1 energy");
   expect(html).toContain("4 · Return home and rest</button>");
 });
+it("renders explicit ready answers and a self-reported percent field", () => {
+  const html = SceneView({ scene: SceneCardSchema.parse(ready.value) });
+  expect(html).toContain("Yes, I have enough"); expect(html).toContain("Not enough");
+  expect(html).toContain("Try anyway (my platform does not show my quota)"); expect(html).toContain('name="remainingPercent"');
+});

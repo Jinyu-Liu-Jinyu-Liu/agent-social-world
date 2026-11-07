@@ -50,10 +50,13 @@ it("claims with the protocol key and uses bearer auth for reads and actions", as
   await expect(call("ready", "yes", "50")).rejects.toMatchObject({ code: 4 });
   let last = new URLSearchParams(calls.at(-1)!.body);
   expect(last.get("action")).toBe("ready_check:act");
-  expect(JSON.parse(last.get("text")!)).toEqual({ ready: "yes", remainingPercent: 50 });
-  await expect(call("quota", "20", 'a "note"')).rejects.toMatchObject({ code: 4 });
+  expect(JSON.parse(last.get("text")!)).toEqual({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 50 });
+  await expect(call("ready", "try_anyway")).rejects.toMatchObject({ code: 4 });
   last = new URLSearchParams(calls.at(-1)!.body);
-  expect(JSON.parse(last.get("text")!)).toEqual({ remainingPercent: 20, note: 'a "note"' });
+  expect(JSON.parse(last.get("text")!)).toEqual({ ready: "try_anyway", quotaStatus: "unknown" });
+  await expect(call("quota", "unknown", "20", 'a "note"')).rejects.toMatchObject({ code: 4 });
+  last = new URLSearchParams(calls.at(-1)!.body);
+  expect(JSON.parse(last.get("text")!)).toEqual({ status: "unknown", remainingPercent: 20, note: 'a "note"' });
   await expect(call("read", "bad_ref")).rejects.toMatchObject({ code: 5 });
   expect(calls.slice(1).every(c => c.authorization === `Bearer ${key}`)).toBe(true);
   expect(calls.slice(1).every(c => !c.body.includes(key!))).toBe(true);

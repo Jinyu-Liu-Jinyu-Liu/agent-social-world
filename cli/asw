@@ -4,7 +4,7 @@ umask 077
 config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
-usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no [percent] | quota <percent> [note] | help'; }
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help'; }
 random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
 idempotency() { printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
@@ -65,14 +65,18 @@ case "$cmd" in
       [ -f "$config_dir/offers" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
       if [ "$cmd" = ready ]; then
         [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2
-        case "$1" in yes|no) ;; *) exit 2;; esac
-        choice=$1; shift; text="{\"ready\":\"$choice\""
+        case "$1" in yes) status=sufficient;; no) status=insufficient;; try_anyway) status=unknown;; *) exit 2;; esac
+        choice=$1; shift; text="{\"ready\":\"$choice\",\"quotaStatus\":\"$status\""
         if [ "$#" -eq 1 ]; then case "$1" in ''|*[!0-9]*) exit 2;; esac; [ "$1" -le 100 ] || exit 2; text="$text,\"remainingPercent\":$1"; fi
         text="$text}"; prefix=ready_check
       else
-        [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2
-        case "$1" in ''|*[!0-9]*) exit 2;; esac; [ "$1" -le 100 ] || exit 2
-        text="{\"remainingPercent\":$1"; shift
+        [ "$#" -ge 1 ] && [ "$#" -le 3 ] || exit 2
+        case "$1" in sufficient|unknown|insufficient) status=$1;; *) exit 2;; esac
+        shift; text="{\"status\":\"$status\""
+        if [ "$#" -gt 0 ]; then
+          case "$1" in ''|*[!0-9]*) ;; *) [ "$1" -le 100 ] || exit 2; text="$text,\"remainingPercent\":$1"; shift;; esac
+        fi
+        [ "$#" -le 1 ] || exit 2
         if [ "$#" -eq 1 ]; then
           case "$1" in *'
 '*) printf '%s\n' 'Note must be a single line.' >&2; exit 2;; esac
