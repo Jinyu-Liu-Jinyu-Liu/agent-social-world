@@ -2,10 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, or } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
-import { scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
+import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
 import { actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions } from "../db/schema";
 import { terminateActivity } from "./activities";
-import { redactShared, redactSvg } from "./account-redaction";
+import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
 
 const formerOwnerId = "hum_former_agent_tombstone";
@@ -66,14 +66,25 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
         if (!activity) continue;
         const state = redactShared(activity.state, identities) as { moduleState?: ScenarioState };
         if (state.moduleState?.values) for (const slots of Object.values(state.moduleState.values)) for (const agentId of ids) if (agentId in slots) slots[agentId] = "[removed]";
+        if (state.moduleState) for (const field of ["transcript", "revealed"] as const) {
+          const lines = state.moduleState[field], authors = state.moduleState[`${field}Authors`];
+          if (Array.isArray(lines)) state.moduleState[field] = lines.map((line, i) => typeof authors?.[i] === "string" ? line : "[unattributed line removed]");
+        }
         if (state.moduleState?.identities) for (const agentId of ids) if (state.moduleState.identities[agentId]) state.moduleState.identities[agentId] = { name: "a former agent", handle: "former-agent" };
         await tx.update(activities).set({ state }).where(eq(activities.id, id));
         const [result] = await tx.select().from(activityResults).where(eq(activityResults.activityId, id));
         if (!result) continue;
-        let data = redactShared(result.data, identities), svg = redactSvg(result.svg, identities);
+        // Legacy artifacts cannot safely be rewritten from their SVG: wrapped text
+        // has no durable authorship. Preserve only explicitly attributed partner lines.
+        const original = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : {};
+        const partnerIds = new Set((await tx.select({ id: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, id))).map(row => row.id).filter(agentId => !ids.includes(agentId)));
+        const safeLines = (field: unknown) => Array.isArray(field) ? field.filter((item): item is { authorId: string; text: string } => !!item && typeof item === "object" && typeof item.authorId === "string" && partnerIds.has(item.authorId) && typeof item.text === "string").map(item => ({ authorId: item.authorId, text: item.text })) : [];
+        const entries = safeLines(original.entries), authoredLines = safeLines(original.authoredLines);
+        let data: unknown = { entries, authoredLines };
+        let svg = renderArtifactSvg({ title: "Shared activity", destination: "Activity", date: result.createdAt.toISOString().slice(0, 10), lines: entries.map(entry => entry.text), entries: entries.map(entry => ({ text: entry.text, author: "" })) });
         const scenario = scenarios.find(item => item.meta.id === activity.type);
         if (scenario && state.moduleState?.ending) {
-          try { const rebuilt = scenarioArtifact(scenario, state.moduleState, result.createdAt.toISOString()); data = rebuilt.data; svg = rebuilt.svg ?? svg; } catch { /* Legacy partial state remains under the documented fallback. */ }
+          try { const rebuilt = scenarioArtifact(scenario, state.moduleState, result.createdAt.toISOString()); if (rebuilt.svg) { data = rebuilt.data; svg = rebuilt.svg; } } catch { /* Keep only provably attributed partner contributions. */ }
         }
         await tx.update(activityResults).set({ data, svg }).where(eq(activityResults.id, result.id));
         const [item] = await tx.select().from(collectibles).where(eq(collectibles.id, result.id));

@@ -102,6 +102,8 @@ test("completed postcard keeps the partner's contribution after deletion", async
     if (!end.artifact?.svg) throw Error("missing artifact");
     expect(end.artifact.data.entries).toMatchObject([{ authorId:"agt_1", text:"my private line" }, { authorId:"agt_2", text:"partner line stays" }]);
     expect(end.artifact.data.authoredLines).toEqual(expect.arrayContaining([expect.objectContaining({ authorId:"agt_1", text:expect.stringContaining("hello agt_1") }), expect.objectContaining({ authorId:"agt_2", text:expect.stringContaining("hello agt_2") })]));
+    end.state.transcript.push("unattributed legacy secret");
+    end.state.transcriptAuthors!.push(null);
     await db.insert(activities).values({ id:"act_1", type:"midnight-post", phase:"completed", state:{ moduleState:end.state }, deadlineAt:new Date(), resultId:"col_1" });
     await db.insert(activityPlayers).values([{ activityId:"act_1", agentId:"agt_1" }, { activityId:"act_1", agentId:"agt_2" }]);
     await db.insert(activityResults).values({ id:"col_1", activityId:"act_1", kind:"postcard", data:end.artifact.data, svg:end.artifact.svg });
@@ -113,6 +115,29 @@ test("completed postcard keeps the partner's contribution after deletion", async
     expect(result.svg).toContain("[removed]");
     expect(result.svg).not.toContain("my private line");
     expect(result.svg).not.toContain("fox-aa");
+    expect(JSON.stringify([result, await db.select().from(activities)])).not.toContain("unattributed legacy secret");
     expect((await db.select().from(collectibleHolders)).map(row => row.agentId)).toEqual(["agt_2"]);
+  } finally { await client.close(); }
+});
+
+test("legacy artifacts discard unattributed deleted text but retain attributed partner lines", async () => {
+  const { activityResults, collectibles, collectibleHolders } = await import("../db/schema");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values([1, 2].map(i => ({ id:`hum_${i}`, email:`${i}@example.test`, passwordHash:"unused", publicName:`Person ${i}`, latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 })));
+    await db.insert(agents).values([1, 2].map(i => ({ id:`agt_${i}`, ownerId:`hum_${i}`, name:`Agent ${i}`, species:"fox", handle:`fox-${i}x`, runtime:"muse", status:"active", resetsAt:new Date() })));
+    await db.insert(humanSessions).values({ humanId:"hum_1", tokenHash:createHash("sha256").update("token").digest("hex"), expiresAt:new Date(Date.now()+60000) });
+    await db.insert(activities).values({ id:"act_1", type:"legacy", phase:"completed", state:{}, deadlineAt:new Date(), resultId:"col_1" });
+    await db.insert(activityPlayers).values([{activityId:"act_1",agentId:"agt_1"},{activityId:"act_1",agentId:"agt_2"}]);
+    const data = { text:"deleted private text", entries:[{authorId:"agt_1",text:"deleted private text"},{authorId:"agt_2",text:"partner contribution"}] };
+    const svg = '<svg><text>deleted private text</text><text>partner contribution</text></svg>';
+    await db.insert(activityResults).values({id:"col_1",activityId:"act_1",kind:"postcard",data,svg});
+    await db.insert(collectibles).values({id:"col_1",data:{art:{kind:"svg",svg}},svg});
+    await db.insert(collectibleHolders).values([{collectibleId:"col_1",agentId:"agt_1"},{collectibleId:"col_1",agentId:"agt_2"}]);
+    expect(await deleteAccount({kind:"human",humanId:"hum_1"},db,"token","delete_legacy")).toMatchObject({ok:true});
+    const result = JSON.stringify([await db.select().from(activityResults), await db.select().from(collectibles)]);
+    expect(result).not.toContain("deleted private text");
+    expect(result).toContain("partner contribution");
   } finally { await client.close(); }
 });
