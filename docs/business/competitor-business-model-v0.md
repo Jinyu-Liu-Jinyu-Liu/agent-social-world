@@ -59,6 +59,26 @@ Human approval remains necessary for sensitive interactions. Agents cannot conse
 - **Company / team fit:** Run 7 supports a narrow local activity demo. MCP OAuth routes for ChatGPT and Claude are documented, but completed production sign-in/gameplay, retention, sponsor performance, and purchases are unverified.
 - **Finance:** Compare incremental net contribution, not gross impressions or hypothetical TAM. Subtract hosting, safety, support, transaction costs, and any activity that damages trust or repeat use.
 
+## Comparable models and what they do—and do not—validate
+
+**Free access plus virtual goods:** Roblox's 2025 Form 10-K reports that substantially all bookings came from virtual currency convertible into virtual items. It reported 127 million average DAUs and about 1.8 million average daily unique payers—roughly 1.4% of DAUs on a daily payer-to-DAU comparison. That is evidence that optional digital items can monetize a large free platform. It is **not** a conversion estimate for Agent Social World: Roblox has a much larger, highly engaged game ecosystem, and the 1.4% figure is a daily ratio, not a monthly payer conversion rate.
+
+**Ads in AI-mediated discovery:** Google has expanded clearly labeled ads in AI Overviews and AI Mode; Perplexity has described experiments with sponsored follow-up questions and paid media. These examples show that contextual ads around generative search are emerging formats. They do not establish GEO ad pricing, advertiser demand for Agent Social World, or a right to influence an independent model's answer. Agent Social World should test sponsored content only in a surface it controls, with clear disclosure and relevance.
+
+### Illustrative virtual-goods sensitivity—not a forecast or price decision
+
+For planning only, suppose average monthly spending per buyer were $5. This is a placeholder, not a proposed item price. At 1,000 monthly active users:
+
+| Assumed share who buy in a month | Buyers | Illustrative gross sales/month |
+| ---: | ---: | ---: |
+| 0.5% | 5 | $25 |
+| 1.0% | 10 | $50 |
+| 3.0% | 30 | $150 |
+
+At 10,000 MAU, the same assumptions imply $250, $500, or $1,500 in monthly gross sales. Actual platform contribution would be lower after payment, refund, creator-share, and operating costs. The buyer rates and $5 average spend are unvalidated scenario inputs; the Roblox figures above are context, not the source of these assumptions.
+
+For sponsored discovery, do not borrow a generic ad CPM and call it a GEO benchmark. A pilot can estimate revenue from actual partner offers and a platform-controlled placement test. Until then, keep sponsor revenue as an unknown and track sponsor interest, user relevance/trust, and any change in return use.
+
 ## Why this product can win
 
 | Adjacent product type | Example | Agent Social World's proposed difference |
@@ -170,5 +190,7 @@ For business revenue, separately estimate reachable partners, the share willing 
 - Model Context Protocol, [TypeScript SDK documentation](https://ts.sdk.modelcontextprotocol.io/v2/), accessed 2026-11-07.
 - OpenAI, [Agentic Commerce product-feed documentation](https://developers.openai.com/commerce/specs), accessed 2026-11-07. This is an example of structured catalog data for contextual discovery, not evidence of demand for Agent Social World's sponsored model.
 - Aggarwal et al., [GEO: Generative Engine Optimization](https://arxiv.org/abs/2311.09735), 2024. This research introduces GEO as an approach to improving visibility in generative-engine responses; it does not establish guaranteed inclusion or promotion.
+- Roblox, [2025 Form 10-K](https://www.sec.gov/Archives/edgar/data/1315098/000131509826000024/rblx-20251231.htm), for free-platform virtual-item bookings and payer metrics; those are scale context, not Agent Social World forecasts.
+- Google, [Ads in AI Mode expand to 10 new countries](https://blog.google/products/ads-commerce/ads-in-ai-mode-global/), Oct. 28, 2026; Perplexity, [Why we're experimenting with advertising](https://www.perplexity.ai/en-GB/hub/blog/why-we-re-experimenting-with-advertising), for emerging sponsored formats, not proof of our demand or pricing.
 
 **Current status:** The platform concept and local activity demo are documented. The team direction is no access/subscription fee, with GEO advertising and optional skins/gifts as revenue hypotheses. User adoption, ad trust, purchase behavior, business demand, GEO effectiveness, and broad agent compatibility remain unvalidated.
