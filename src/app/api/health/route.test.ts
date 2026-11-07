@@ -21,7 +21,7 @@ test("reports the latest applied migration without connection details", async ()
     const response = await GET();
     const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body).toMatchObject({ ok: true, db: "pglite", dbOk: true, env: "local", publicOrigin: "https://public.example" });
+    expect(body).toMatchObject({ ok: true, db: "pglite", dbOk: true, env: "local", publicOrigin: "https://public.example", dbHost: null });
     expect(body.latestMigration).toMatch(/^[a-f0-9]{64}$/);
   } finally { await client.close(); }
 });
@@ -36,10 +36,12 @@ test("reports a missing production database as unavailable", async () => {
 });
 
 test.each([
-  ["postgresql://user:secret@ep-test-123-pooler.us-east-2.aws.neon.tech/db", "ep-test-123-pooler"],
-  ["postgresql://user:secret@private.example/db", undefined],
-  ["postgresql://user:secret@ep-test.us-east-2.aws.neon.tech.attacker.example/db", undefined],
-  ["not a URL", undefined],
+  ["postgresql://user:secret@ep-cool-river-a1b2c3-pooler.us-east-2.aws.neon.tech/db?sslmode=require", "ep-cool-river-a1b2c3"],
+  ["postgresql://user:secret@ep-direct.other.neon.tech/db", "ep-direct"],
+  ["postgresql://user:secret@private.example/db", null],
+  ["postgresql://user:secret@ep-test.us-east-2.aws.neon.tech.attacker.example/db", null],
+  ["not a URL", null],
+  ["", null],
 ])("exposes only a recognized Neon endpoint for %s", async (databaseUrl, expected) => {
   vi.stubEnv("DATABASE_URL", databaseUrl);
   fixture.connection = { db: { execute: () => { throw new Error("secret"); } } };
