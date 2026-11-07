@@ -182,3 +182,16 @@ test("scene quote uses the self-reported budget and stale quotes cannot spend", 
     expect(await act(principal, db, request)).toEqual(result);
   } finally { await client.close(); }
 });
+
+test("the notice board exposes the current local world signal", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_board", email: "board@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5, timezone: "America/New_York" });
+    await db.insert(agents).values({ id: "agt_board", ownerId: "hum_board", name: "Fox", species: "fox", handle: "fox-board", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "notice_board", resetsAt: new Date(Date.now() + 86400000) });
+    const scene = await look({ kind: "agent", agentId: "agt_board", ownerId: "hum_board" }, db, { cursor: { seq: "0" } });
+    if (!scene.ok) throw Error(scene.error.message);
+    expect(scene.value.notices.some(n => n.message.startsWith("World notice: "))).toBe(true);
+    expect(renderSceneText(scene.value)).toContain("World notice:");
+  } finally { await client.close(); }
+});
