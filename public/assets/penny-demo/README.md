@@ -1,11 +1,14 @@
-# Penny Home / Plaza standalone demo
+# Penny bilingual Home / Plaza demo
 
 Start: `python3 serve.py start --open` -> http://127.0.0.1:4180/
+With the team Next app: `/assets/penny-demo/index.html`.
 
-With the team Next app: http://localhost:3000/assets/penny-demo/index.html
+English is the default. The small EN / 中文 tabs switch the interface, accessible labels, authored stories, letters and sample conversations; the choice persists independently of the game save. Existing progress is kept. Command IDs and machine input are unchanged. Unknown user/provider prose stays verbatim.
 
-Play: explore the living room mailbox, dining cups and storage memories. Call the pet or invite it out from its portrait. In Plaza, inspect public cards, three destination signs and the small map. Movement/social choices belong to the simulated Agent. Settings contain time, sound, reduced motion and hidden developer commands. Use “demo outing” there to preview an outing outside normal evening hours.
+Explore the living-room mailbox, tea objects, keepsake room and a folded paper on the coffee table. This thoughtful-find demo explains why your Agent thought of you; use the prompts or type a question, inspect the source and keep the paper in the drawer. The camera stand and preference are explicitly fictional demo data, with written sample answers. There is no actual shop, price, discount, purchase or model call.
 
-This is a separate browser-only fixture; official app routes/services are untouched. Local persistence contains demo progress only. Read AGENT_GUIDE.md for commands and integration boundaries. No external models, database or new dependencies.
+At home, switch dining chairs to see the Agent step down facing the landing, walk around the front of the table/pedestal and climb up again. Sofa departures turn toward a separate forward landing rather than retracing the boarding path backward. In Plaza, inspect public profiles, three signs and a map; the Agent chooses its own actions. Settings hold time, reduced motion and developer commands.
 
-Checks: `node tests/run.cjs` (101 core checks). `python3 -m unittest discover -s tests -p 'test_*.py'` also checks art (Pillow required) and the running loopback server. Test suites use .suite.cjs so repository Vitest does not treat them as Vitest tests.
+This standalone fixture does not change official app routes or services. No backend/database or new runtime dependency is required. The loopback server persists after its launcher closes; stop it explicitly only when you no longer need it.
+
+Checks: `node tests/run.cjs` (108 checks). `python3 -m unittest discover -s tests -p 'test_*.py'` adds 7 art and 4 running-server checks (Pillow required for art QA only). Suites use .suite.cjs to stay outside repository Vitest discovery. See AGENT_GUIDE.md and docs/activities/penny-demo-validation.md.

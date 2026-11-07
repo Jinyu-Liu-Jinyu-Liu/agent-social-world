@@ -43,3 +43,17 @@ Inspected the running source on port 4173 and the exact exported runtime/art on 
 | Return, invitation approval and report adapter UI | Local report storage unless an adapter acknowledges | Message/event persistence, permission and moderation services |
 
 Local services deliberately remain running after handoff. GitHub push/PR does not deploy the production app. Review [PR #10](https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/pull/10) for the final branch and CI state.
+
+
+## v6 validation — 2026-11-07
+
+- Final standalone runner: **108/108 passed**. New checks cover all nine skins changing dining seats in both directions through the front aisle, explicit turn-before-sofa-departure, one-time paper seeding, collection/reload, answer provenance, no social rewards, live-adapter budget enforcement and English coverage of the UI corpus without rewriting unknown provider text/IDs.
+- Exported Python art/server checks: **11/11 passed**, including HTTP loading of the new care and locale scripts. Targeted standalone ESLint with `--max-warnings 0`: passed.
+- Full repository `VITEST_MAX_WORKERS=2 pnpm check`: typecheck, lint, **889 passed / 5 skipped**, and Next production build passed. Existing upstream lint warnings remain. Final small presentation/hit-layer refinements were additionally browser-checked and linted.
+- Browser source and exact export: English default, EN -> 中文 -> EN, full translated card/questions and typed English question, saved paper removed after refresh, dining left -> right -> left through the front lane, sofa ArrowDown departure facing the landing. Final exported browser error log: empty.
+- 375/390 CSS px: all four English navigation buttons stayed inside the viewport after switching to compact icon/label columns; the paper remained explorable by panning. Article prompts and typed follow-up worked on the phone viewport. Temporary viewport override reset.
+- Paper visual and interaction hitbox were separated after QA found the existing sofa hotspot intercepted clicks; re-tested successful paper opening and collection on the exact export. Book, cup and paper were spaced to sit on the table surface. Its room art follows ambient light.
+
+![Thoughtful find in English](penny-demo-preview/v6-care-en.png)
+![Front dining route](penny-demo-preview/v6-dining-route.png)
+![English phone question](penny-demo-preview/v6-mobile-en.png)

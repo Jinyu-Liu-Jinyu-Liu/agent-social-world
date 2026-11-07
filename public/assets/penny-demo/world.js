@@ -17,8 +17,8 @@ const OBJECTS={
  sofa:[{id:'sofa',name:'柔软的沙发',x:50,y:41,w:32,h:25,stand:{x:25,y:81},seat:{x:51,y:48}},
  {id:'blanket',name:'一条软毯子',x:42.4,y:35.2,w:9,h:14,stand:{x:25,y:81}},
  {id:'mailbox',name:'信箱',x:13,y:32,w:12,h:17,stand:{x:18,y:78}},
- {id:'book',name:'一本小书',x:46,y:53,w:16,h:13,stand:{x:39,y:86}},
- {id:'tea',name:'一个茶杯',x:54.5,y:52,w:8,h:9,stand:{x:73,y:78}},
+ {id:'book',name:'一本小书',x:44,y:53,w:7.5,h:9,stand:{x:39,y:86}},
+ {id:'tea',name:'一个茶杯',x:50.7,y:52,w:6,h:9,stand:{x:73,y:78}},
  {id:'plant',name:'一盆绿植',x:23,y:30,w:12,h:18,stand:{x:18,y:77}},
  {id:'lamp',name:'一盏落地灯',x:85,y:35,w:9,h:31,stand:{x:82,y:78}},
  {id:'vase',name:'窗边的小花瓶',x:92,y:45,w:10,h:14,stand:{x:74,y:84}}],
@@ -34,16 +34,16 @@ const OBJECTS={
 };
 function allowed(scene,x,y){
  scene=normalizeScene(scene);
- if(!Number.isFinite(x)||!Number.isFinite(y)||x<5||x>95||y>96)return false;
+ if(!Number.isFinite(x)||!Number.isFinite(y)||x<5||x>95||y>(scene==='kitchen'?100:96))return false;
  if(scene==='plaza')return y>=36 && !(((x-51)/17)**2+((y-56)/17)**2<1) && !(x<32&&y<49) && !(x>72&&y<47);
- if(scene==='kitchen')return y>=69 && !(x>30&&x<82&&y<87);
+ if(scene==='kitchen')return y>=69 && !(x>28&&x<84&&y<94) && !(x>38&&x<68&&y<100) && !(x>12&&x<34&&y>73&&y<94) && !(x>74&&x<94&&y>73&&y<94);
  if(scene==='sofa')return y>=54 && !(x>36&&x<65&&y<67);
  if(scene==='storage')return y>=73;
  if(['library','outdoors','workshop'].includes(scene))return y>=65;return scene==='activity'&&y>=70;
 }
 function nearest(scene,p){
  let best=null,dist=Infinity;
- for(let y=2;y<=96;y+=2)for(let x=6;x<=94;x+=2)if(allowed(scene,x,y)){const d=(x-p.x)**2+(y-p.y)**2;if(d<dist){best={x,y};dist=d;}}
+ for(let y=2;y<=(scene==='kitchen'?100:96);y+=2)for(let x=6;x<=94;x+=2)if(allowed(scene,x,y)){const d=(x-p.x)**2+(y-p.y)**2;if(d<dist){best={x,y};dist=d;}}
  return best;
 }
 function pathfind(scene,from,to){
@@ -212,9 +212,9 @@ class World {
  }
  // Excursions use the same movement executor as commands; only their decisions are simulated.
  configureAdapters(adapters){
-  const keys=['chat','discovery','call','outing','exchange','activity','report'];for(const key of keys)if(adapters[key]!==undefined&&adapters[key]!==null&&typeof adapters[key]!=='function')fail('INVALID_ADAPTER',key+' 必须是函数或 null');
+  const keys=['chat','discovery','call','outing','exchange','activity','report','care'];for(const key of keys)if(adapters[key]!==undefined&&adapters[key]!==null&&typeof adapters[key]!=='function')fail('INVALID_ADAPTER',key+' 必须是函数或 null');
   for(const key of keys)if(adapters[key]!==undefined){if(adapters[key]===null)delete this.adapters[key];else this.adapters[key]=adapters[key];}
-  if(keys.some(key=>!['discovery','report'].includes(key)&&this.adapters[key])){this.externalControl=true;this.budgetRequired=true;}this.emit('adapters.changed');
+  if(keys.some(key=>!['discovery','report','care'].includes(key)&&this.adapters[key])){this.externalControl=true;this.budgetRequired=true;}this.emit('adapters.changed');
  }
  setControlMode(mode){if(!['local','remote'].includes(mode))fail('INVALID_MODE','mode 需为 local 或 remote');if(mode==='local'&&['chat','call','outing','exchange','activity'].some(key=>this.adapters[key]))fail('ADAPTERS_CONNECTED','先断开真实决策接口，再切回本地模拟');this.externalControl=mode==='remote';this.budgetRequired=mode==='remote';this.emit('control.changed',{mode});}
  budgetSummary(){const b=this.budgetState();return {day:b.day,limit:b.limit,spent:b.spent,remaining:b.remaining,status:b.status,isDemo:b.isDemo,...(b.resetAt?{resetAt:b.resetAt}:{})};}
@@ -478,5 +478,5 @@ class World {
  }
  reset(){this.cancel();this.adapters={};this.budgetRequired=false;this.externalControl=false;this.lastDirectedAt=Date.now();this.lastRoutineAt=Date.now();this.state=initial();Object.assign(this.state,{budget:defaultBudget(),excursion:null,returnHistory:[],exchangeReceipts:[],dailySchedule:null,relations:{},reports:[]});this.returnTask=null;this.tasks.clear();this.location=null;this.radius=5;this.source='sample';this.chatLog=[];this.emit('world.reset');}
 }
-const api={World,ROOMS,HOME_ROOMS,normalizeScene,SKINS,SPAWN,EXITS,OBJECTS,allowed,pathfind,nearest,distance,validLocation,lightAt};if(typeof module!=='undefined'&&module.exports){module.exports=api;require('./physics.js')(api);require('./destinations.js')(api);}else root.AgentWorldCore=api;
+const api={World,ROOMS,HOME_ROOMS,normalizeScene,SKINS,SPAWN,EXITS,OBJECTS,allowed,pathfind,nearest,distance,validLocation,lightAt};if(typeof module!=='undefined'&&module.exports){module.exports=api;require('./physics.js')(api);require('./destinations.js')(api);require('./care.js')(api);}else root.AgentWorldCore=api;
 })(globalThis);

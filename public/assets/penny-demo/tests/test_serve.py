@@ -33,7 +33,7 @@ class ServerTests(unittest.TestCase):
         self.assertIsNotNone(server.health())
 
     def test_page_scripts_and_art_are_available(self):
-        for path in ['', 'world.js', 'app.js', 'assets/sofa-v3-night.webp']:
+        for path in ['', 'world.js', 'physics.js', 'destinations.js', 'care.js', 'i18n.js', 'app.js', 'assets/sofa-v3-night.webp']:
             with self.subTest(path=path):
                 with urllib.request.urlopen(server.URL + path, timeout=3) as response:
                     self.assertEqual(response.status, 200)

@@ -74,3 +74,28 @@ The activity adapter is not a shared contract change. An external-control sessio
 ## Furniture and recovery
 
 Seats declare approach, floor, surface contact, foreground mask and occupancy. Sprite anchors use a fixed 128×96 canvas, visible baseline 91. Ground x/y and bodyZ are separate. Approach -> crouch/push -> arc/short flight -> surface -> seated. Leaving completes before subsequent walking. All commands/routines/recall share the same executor. New commands wait for safe landing; occupied seats return SEAT_OCCUPIED. Reduced motion preserves the same stable result. Saves are version 4; v1–v3 and bathroom aliases migrate. Transition snapshots resolve to stable support/ground; invalid old floating poses recover to legal ground. No real rigid-body solver is claimed.
+
+
+## v6: language, safe dining routes and thoughtful finds
+
+English defaults on first visit; EN / 中文 persists under a separate UI preference key. The translator covers approved UI/demo copy and accessible labels without modifying world data, structured commands, IDs or unknown provider prose. Language changes do not reset progress. No translation/model service is called.
+
+Dining navigation now reserves the chairs, tabletop and pedestal footprint. Traversal between chairs uses the outer/front aisle instead of the previous shortcut under the table. Each seat has a separate departure landing; the animal faces that direction before jumping, lands in a standing/walking frame and then follows the next route. Ground commands still use 0–100 coordinates; prefer named seat targets to avoid projecting geometry manually.
+
+Thoughtful finds are a separate shelf, not social achievements. The initial local fixture seeds one newspaper for discoverability, never one per visit; stable IDs and save state keep it from reappearing after collection. The current visual carrier is a small paper on the coffee table; sample/model formats are reserved inputs for later art.
+
+```js
+api.getFinds();
+api.ingestFind({id:'trusted-find-1',format:'newspaper',name:'A little find',
+  title:'An approved discovery',reason:'Why this may help the human',
+  preference:'Only an approved preference context',origin:'Verified source location',
+  source:'trusted-event-id',isDemo:false,facts:['An approved fact'],
+  considerations:['A limitation worth checking']});
+const answer = await api.askFind('trusted-find-1','Why might this suit me?');
+api.configureAdapters({care:async ({find,question}) => {
+  // Forward to the trusted Agent runtime; retain actual source and demo status.
+  return {text:'A sourced answer',source:'trusted-answer-id',isDemo:false};
+}});
+```
+
+A live care adapter checks the current budget before calling. Missing live adapters return unavailable, never canned model answers. Demo answers are marked as written examples; they explain relevance, verification points and origin, without claiming real prices/offers. These entries do not grant activity rewards or manufacture social experiences. The Home UI opens and keeps them; saved finds are reachable from the keepsake drawer. Exact geolocation and personal runtime data remain outside exported files.
