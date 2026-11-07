@@ -96,8 +96,9 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const name = member.kind === "human" ? humanName : agentName;
     return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
   }), openedAt: room.createdAt.toISOString() }));
-  const disclosureRows = ids.length ? await db.select().from(ownerDisclosures).where(inArray(ownerDisclosures.agentId, ids)) : [];
-  const cardRows = ids.length ? await db.select().from(publicCards).where(inArray(publicCards.agentId, ids)) : [];
+  const cardAndDisclosure = ids.length ? await db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(inArray(agents.id, ids)) : [];
+  const disclosureRows = cardAndDisclosure.flatMap(item => item.disclosure ? [item.disclosure] : []);
+  const cardRows = cardAndDisclosure.flatMap(item => item.card ? [item.card] : []);
   // Reset sibling energy under the same canonical owner/agent locks as getEnergy.
   const energyRows = ids.length ? await db.transaction(async tx => {
     const owned = await tx.select({ id: agents.id }).from(agents).where(and(inArray(agents.id, ids), eq(agents.ownerId, principal.humanId)));
