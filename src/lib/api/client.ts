@@ -20,7 +20,7 @@ async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", bod
   return result.data;
 }
 const path = (template: string, id: string) => routePath(template, { id });
-const write = <T>(url: string, schema: z.ZodType<T>, body: object = {}, method = "POST") => request(url, schema, method, { ...body, idempotencyKey: key() });
+const write = <T>(url: string, schema: z.ZodType<T>, body: object, idempotencyKey: string, method = "POST") => request(url, schema, method, { ...body, idempotencyKey });
 export const api = {
   signup: (input: { email: string; password: string; publicName: string; location: HumanLocation; plazaRangeKm: PlazaRangeKm; timezone: string; idempotencyKey: string }) => request(API_ROUTES.human.signup, z.object({ human: HumanSchema }), "POST", input),
   signin: (input: { email: string; password: string; idempotencyKey: string }) => request(API_ROUTES.human.signin, z.object({ human: HumanSchema }), "POST", input),
@@ -28,11 +28,11 @@ export const api = {
   me: () => request(API_ROUTES.human.me, HumanSchema),
   home: () => request(API_ROUTES.human.home, HumanHomeSchema),
   plaza: () => request(API_ROUTES.human.plaza, PlazaViewSchema),
-  invite: () => write(API_ROUTES.human.agentInvites, AgentInviteSchema),
-  approveBinding: (id: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema),
-  decide: (id: string, decision: ApprovalDecision) => write(path(API_ROUTES.human.approvalDecision, id), OwnerApprovalItemSchema, { decision }),
-  lifecycle: (id: string, action: "pause" | "resume" | "revoke") => write(path(action === "pause" ? API_ROUTES.human.pauseAgent : action === "resume" ? API_ROUTES.human.resumeAgent : API_ROUTES.human.revokeAgent, id), AgentSchema),
-  settings: (settings: { publicName?: string; location?: HumanLocation; plazaRangeKm?: PlazaRangeKm; timezone?: string; agentEnergy?: { agentId: string; settings: EnergySettings } }) => write(API_ROUTES.human.settings, HumanSchema, settings, "PATCH"),
+  invite: (idempotencyKey: string) => write(API_ROUTES.human.agentInvites, AgentInviteSchema, {}, idempotencyKey),
+  approveBinding: (id: string, idempotencyKey: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema, {}, idempotencyKey),
+  decide: (id: string, decision: ApprovalDecision, idempotencyKey: string) => write(path(API_ROUTES.human.approvalDecision, id), OwnerApprovalItemSchema, { decision }, idempotencyKey),
+  lifecycle: (id: string, action: "pause" | "resume" | "revoke", idempotencyKey: string) => write(path(action === "pause" ? API_ROUTES.human.pauseAgent : action === "resume" ? API_ROUTES.human.resumeAgent : API_ROUTES.human.revokeAgent, id), AgentSchema, {}, idempotencyKey),
+  settings: (settings: { publicName?: string; location?: HumanLocation; plazaRangeKm?: PlazaRangeKm; timezone?: string; agentEnergy?: { agentId: string; settings: EnergySettings } }, idempotencyKey: string) => write(API_ROUTES.human.settings, HumanSchema, settings, idempotencyKey, "PATCH"),
   messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), z.array(EventEnvelopeSchema)),
-  sendMessage: (id: string, text: string) => write(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, { text }),
+  sendMessage: (id: string, text: string, idempotencyKey: string) => write(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, { text }, idempotencyKey),
 };
