@@ -1,0 +1,51 @@
+# Database decision record
+
+## Decision now
+
+中文：决定长期使用 Neon，不迁移至 Cloud SQL。
+
+**Status: Decided: stay on Neon.** JL decided on 2026-11-07 to keep Neon permanently; the benefit of migrating to Cloud SQL is too small. Neon Postgres is on AWS us-east-1, the same region as Vercel `iad1`.
+
+## Evidence
+
+中文：迁移兼容性已有独立开发库验证，预览环境目前使用独立 Neon 分支。
+
+[Ruize's proposal](PROPOSAL_cloudsql_ruize.md) reports that all 13 migrations were applied unchanged to an isolated Cloud SQL development database. Against a PGlite replay, it reports 64 tables, 366 columns, 477 constraints, 79 indexes, 3 functions and 16 triggers, with matching migration hashes and timestamps. This is evidence that the schema is portable and may be used as a pitch point with that scope; it does not verify application behavior on Cloud SQL.
+
+Neon's Vercel integration gives each preview deployment its own branch. The 2026-11-07 verification distinguished production endpoint `ep-green-truth-…` from staging `ep-dawn-bird-…`; revisit this observation when environments change.
+
+## Why stay on Neon
+
+中文：迁移收益较小，还会引入延迟、配置、数据切换和预览隔离风险。
+
+- Cross-provider latency: Vercel on AWS us-east-1 to Cloud SQL us-east1 may add roughly 10 ms per query. At an estimated 25–50 queries per request, that could mean hundreds of milliseconds per action. These are estimates, not measurements; query concurrency and connection behavior may change the result.
+- The Cloud SQL connector and Postgres driver require new dependencies and build/migration changes. Vercel also needs appropriately scoped credentials and secrets.
+- A data cutover requires coordination and a write freeze, and preview isolation must be rebuilt with separate databases.
+- Compare Enterprise Plus pricing with the $100 credit and actual usage; prefer Enterprise edition if it meets requirements. Cost is an estimate to verify, not a budget guarantee.
+
+## Neon cost note
+
+中文：Neon 预计使用免费计划，需在 Vercel 核实并关注预览分支额度。
+
+Neon was created through the Vercel integration without a payment method, so a free plan is expected, not confirmed. Check the plan in Vercel → Storage/Integrations → Neon, and watch the branch limit as preview deployments create branches.
+
+## Open questions
+
+中文：Neon 计划和预览分支额度仍需核实。
+
+| Question | Owner | Status |
+| --- | --- | --- |
+| What Neon plan and branch limits apply to the Vercel integration? | JL | Open; verify in Vercel and Neon |
+| Who owns ongoing production database operations? | JL / team | Open |
+
+## How to propose changes
+
+中文：在 Ruize 的主题分支修改本文件并发起 PR。
+
+Edit this file on a `feat/ruize-<topic>` branch and open a PR for review by JL. Record new evidence, estimates and unresolved decisions here.
+
+## Appendix: if ever needed
+
+中文：以下仅供未来重新评估时参考，不是迁移承诺。
+
+If requirements change, first measure Cloud SQL latency from a Vercel function or evaluate Cloud Run alongside the database. JL would assess connector/driver dependencies, migration tooling, credentials, health checks and runbooks; Ruize would evaluate a feature-flagged driver in `src/server/db/client.ts` while retaining Neon and PGlite. A Cloud owner would provision isolated production and preview databases, least-privilege access, backups and recovery. Any cutover would require a tested dump/restore, write freeze, validation and rollback plan. See [Ruize's proposal](PROPOSAL_cloudsql_ruize.md) for the original work split.

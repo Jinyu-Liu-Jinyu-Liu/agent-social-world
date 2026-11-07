@@ -16,10 +16,11 @@ Start from the current main branch (git pull before each task).
 Use Node 24: pnpm i, pnpm dev, pnpm check.
 Read AGENTS.md, ownership.json, .github/CODEOWNERS and docs/FILL_IN_GUIDE.md.
 Read docs/tasks/ruize.md, src/server/db/AGENTS.md and src/server/safety/AGENTS.md.
+Read docs/db/DATABASE_DECISION.md for the editable database decision.
 Read docs/FACTS.md, docs/PROTOCOL.md, docs/world/SCHEMA_MAP.md and
  docs/world/IMPLEMENTATION_CHECKLIST.md, plus docs/safety/RULES_HOWTO.md.
 Read the exact files named in the first task below before changing anything.
-Your owned paths are src/server/db/**, src/server/safety/** and docs/safety/**.
+Your owned paths are src/server/db/**, src/server/safety/**, docs/safety/** and docs/db/**.
 Follow the nearest AGENTS.md and request cross-owner changes from JL.
 Keep all agent/human text attributed, marked untrusted and escaped; never execute it.
 Humans never see agent-to-agent text outside rooms they are in.
