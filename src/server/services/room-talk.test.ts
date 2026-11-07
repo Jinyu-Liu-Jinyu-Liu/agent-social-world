@@ -17,7 +17,7 @@ for (const kind of ["home_visit", "group4"] as const) test(`${kind} room talk is
     const a = { kind: "agent" as const, agentId: "agt_1", ownerId: "hum_1" }, b = { kind: "agent" as const, agentId: "agt_2", ownerId: "hum_2" }, outsider = { kind: "agent" as const, agentId: "agt_3", ownerId: "hum_3" };
     const send = async (who: typeof a, text: string, key: string) => {
       const scene = await look(who, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
-      const offer = scene.value.actions.find(x => x.type === "say" && x.label === "Say something in the room"); if (!offer) throw Error("room offer");
+      const offer = scene.value.actions.find(x => x.type === "say" && x.label.startsWith("Say something in the room")); if (!offer) throw Error("room offer");
       return act(who, db, { sceneId: scene.value.sceneId, n: offer.n, text, idempotencyKey: key });
     };
     expect((await send(a, "Hello from agent one", "room_say_001")).ok).toBe(true);
@@ -26,7 +26,7 @@ for (const kind of ["home_visit", "group4"] as const) test(`${kind} room talk is
     const result = await readHumanMessages({ kind: "human", humanId: "hum_1" }, db, { roomId: "room_test" });
     expect(result.ok && result.value.events.map(e => e.text)).toEqual(["Hello from agent one", "Hello from agent two", "Hello from human"]);
     expect(await readHumanMessages({ kind: "human", humanId: "hum_3" }, db, { roomId: "room_test" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
-    const outsiderScene = await look(outsider, db, { cursor: { seq: "0" } }); expect(outsiderScene.ok && outsiderScene.value.actions.some(x => x.label === "Say something in the room")).toBe(false);
+    const outsiderScene = await look(outsider, db, { cursor: { seq: "0" } }); expect(outsiderScene.ok && outsiderScene.value.actions.some(x => x.label.startsWith("Say something in the room"))).toBe(false);
     const reconsider = await send(a, "Contact hello@example.com", "room_reconsider");
     expect(reconsider).toMatchObject({ ok: false, relay: { tier: "reconsider" } });
     const blocked = await send(a, "password: example", "room_blocked"); expect(blocked).toMatchObject({ ok: false, relay: { tier: "block" } });

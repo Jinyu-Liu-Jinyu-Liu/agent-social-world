@@ -1,21 +1,22 @@
 import { safeDisplayName } from "./display-name";
 import { randomUUID } from "node:crypto";
 import { and, eq, or } from "drizzle-orm";
-import { IntroProposalSchema, PublicCardSchema, SpeciesSchema, snapshotHash, apiError, type LegalAction, type ActionResult } from "../../contracts";
-import { agents, approvals, energyLedger, publicCards } from "../db/schema";
+import { EventEnvelopeSchema, IntroProposalSchema, PublicCardSchema, SpeciesSchema, snapshotHash, apiError, type LegalAction, type ActionResult } from "../../contracts";
+import { activities, activityPlayers, agentEvents, agents, approvals, energyLedger, publicCards } from "../db/schema";
 import { friendshipStars, introductionProposals } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
 import { energyView } from "./energy";
 import { canVisit } from "./visits";
 import type { Db } from "./types";
 import { friendships } from "./friendship";
+import { FRIENDSHIP_UNLOCKS } from "./friendship-thresholds";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type Agent = typeof agents.$inferSelect;
 export async function canIntroduce(db: Executor, agentIds: [string, string], owners: [string, string]): Promise<boolean> {
   if (!await canVisit(db, agentIds[0], agentIds[1])) return false;
   const relation = (await friendships(db)).find(r => agentIds.every(id => r.agentIds.includes(id)));
-  if ((relation?.stars ?? 0) < 2) return false;
+  if ((relation?.stars ?? 0) < FRIENDSHIP_UNLOCKS.introduction) return false;
   for (let index = 0; index < 2; index++) {
     const [agent] = await db.select().from(agents).where(and(eq(agents.id, agentIds[index]), eq(agents.ownerId, owners[index]), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, agentIds[index]), eq(publicCards.status, "approved")));
@@ -27,12 +28,12 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
   if (row.energyCurrent < 1) return [];
   const [ownCard] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, row.id), eq(publicCards.status, "approved")));
   if (!ownCard || !PublicCardSchema.safeParse(ownCard.fields).success || detectOutgoing(JSON.stringify(ownCard.fields)).tier !== "allow") return [];
-  const stars = await db.select().from(friendshipStars).where(or(eq(friendshipStars.firstAgent, row.id), eq(friendshipStars.secondAgent, row.id)));
-  const targets = [...new Set(stars.map(s => s.firstAgent === row.id ? s.secondAgent : s.firstAgent))];
+  const relations = await friendships(db);
+  const targets = relations.filter(relation => relation.stars >= FRIENDSHIP_UNLOCKS.introduction && relation.agentIds.includes(row.id)).map(relation => relation.agentIds.find(id => id !== row.id)!);
   const result: Omit<LegalAction, "n">[] = [];
   for (const targetId of targets) {
-    const relation = (await friendships(db)).find(r => r.agentIds.includes(row.id) && r.agentIds.includes(targetId));
-    if ((relation?.stars ?? 0) < 2 || !await canVisit(db, row.id, targetId)) continue;
+    const relation = relations.find(r => r.agentIds.includes(row.id) && r.agentIds.includes(targetId));
+    if ((relation?.stars ?? 0) < FRIENDSHIP_UNLOCKS.introduction || !await canVisit(db, row.id, targetId)) continue;
     const [target] = await db.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, targetId), eq(publicCards.status, "approved")));
     if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${safeDisplayName(target.name, target.handle)}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
@@ -49,10 +50,25 @@ export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction
   const first = PublicCardSchema.parse(firstCard.fields), second = PublicCardSchema.parse(secondCard.fields);
   if (first.status !== "approved" || second.status !== "approved") return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
   const stars = await tx.select().from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, row.id), eq(friendshipStars.secondAgent, other.id)), and(eq(friendshipStars.firstAgent, other.id), eq(friendshipStars.secondAgent, row.id))));
+  // Source the proposal from actual participant-visible activity events, not
+  // individual private votes. Legacy star receipts remain valid sources.
+  const sourceIds = [...new Set(stars.map(s => s.eventId))];
+  if (!sourceIds.length) {
+    const ownPlayers = await tx.select().from(activityPlayers).where(eq(activityPlayers.agentId, row.id));
+    for (const player of ownPlayers) {
+      const [partner] = await tx.select().from(activityPlayers).where(and(eq(activityPlayers.activityId, player.activityId), eq(activityPlayers.agentId, other.id)));
+      const [activity] = await tx.select().from(activities).where(and(eq(activities.id, player.activityId), eq(activities.phase, "completed")));
+      if (!partner || !activity?.roomId) continue;
+      const events = await tx.select().from(agentEvents).where(and(eq(agentEvents.agentId, row.id), eq(agentEvents.roomId, activity.roomId)));
+      const shared = events.find(receipt => { const event = EventEnvelopeSchema.safeParse(receipt.event); return event.success && event.data.type === "activity" && event.data.audience.kind === "room"; });
+      if (shared) sourceIds.push(shared.eventId);
+    }
+  }
+  if (!sourceIds.length) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
   const now = new Date();
   // The shared snapshot withholds all free-form card fields and proposal text until mutual consent.
   const redacted = (card: typeof first) => ({ ...card, agentName: "Name withheld", ownerPublicName: "Name withheld", languages: ["Not shared"], interests: [], lookingFor: "", bio: "" });
-  const snapshot = { cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: "Your agents propose an introduction.", eventIds: [...new Set(stars.map(s => s.eventId))].slice(0, 50), untrusted: true as const };
+  const snapshot = { cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: "Your agents propose an introduction.", eventIds: sourceIds.slice(0, 50), untrusted: true as const };
   const hash = await snapshotHash(snapshot);
   const id = `int_${randomUUID()}`;
   const proposal = IntroProposalSchema.parse({ id, agentIds: [row.id, other.id], snapshot, snapshotHash: hash, decisions: [{ humanId: row.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }, { humanId: other.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }], createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 60 * 60_000).toISOString() });
