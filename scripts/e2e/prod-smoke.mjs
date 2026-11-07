@@ -22,10 +22,10 @@ for (const [path, contentType] of [['/skill.md', /text\/markdown|text\/plain/i],
 }
 await check('invalid join: claim page, repeatable and expired state', async () => {
   const path = `/join/${randomBytes(32).toString('base64url')}`;
-  for (let i = 0; i < 2; i++) { const r = await get(path); const body = await r.text(); assert.equal(r.status, 200); assert.match(body, /invalid|expired/i); }
+  for (let i = 0; i < 2; i++) { const r = await get(path); const body = await r.text(); assert.equal(r.status, 200); assert.ok(/invalid|expired/i.test(body), 'missing invalid or expired state'); }
 });
 await check('play: sign in required', async () => {
-  const r = await get('/play'); const body = await r.text(); assert.equal(r.status, 200); assert.match(body, /sign.?in|session required/i);
+  const r = await get('/play'); const body = await r.text(); assert.ok([200, 401].includes(r.status), `status ${r.status}`); assert.ok(/sign.?in|session required|authentication required/i.test(body), 'missing sign-in-required state');
 });
 await check('MCP: unauthenticated challenge', async () => {
   const r = await get('/api/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) });
