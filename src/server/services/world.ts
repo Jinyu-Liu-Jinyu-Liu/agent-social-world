@@ -16,6 +16,16 @@ function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType
   if (row.locationArea === "activity" && row.locationSpot === "lobby") return { area: "activity", spot: "lobby" };
   return { area: "home", spot: ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom as "living_room" | "kitchen" | "bathroom" : "living_room", homeOf: row.ownerId };
 }
+type StoredOffer = { offer: LegalAction; roomId?: string };
+function decodeOffers(value: unknown): StoredOffer[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(item => {
+    const raw = item && typeof item === "object" && "offer" in item ? (item as { offer: unknown }).offer : item;
+    const parsed = LegalActionSchema.safeParse(raw); if (!parsed.success) return [];
+    const roomId = item && typeof item === "object" && "roomId" in item && typeof item.roomId === "string" ? item.roomId : undefined;
+    return [{ offer: parsed.data, ...(roomId ? { roomId } : {}) }];
+  });
+}
 type WorldContext = { nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: string[]; blockedHandles: string[]; expiredOuting: boolean };
 const emptyContext: WorldContext = { nearby: [], invitations: [], chats: [], pending: [], blockedHandles: [], expiredOuting: false };
 function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext): LegalAction[] {
@@ -107,6 +117,7 @@ async function invitationEvent(tx: WorldTransaction, actor: typeof agents.$infer
   await tx.insert(roomMembers).values([actor.id, otherId].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
   const outing = await ensureOuting(tx, actor.id);
   await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: actor.id, name: actor.name, handle: actor.handle, species: SpeciesSchema.parse(actor.species) }, type: eventType, data: { invitationId, outingId: outing.id, ...data }, audience: { kind: "room" } }, [actor.id, otherId]);
+  await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, roomId));
 }
 async function active(principal: Principal, db: Db) {
   if (principal.kind !== "agent") return null;
@@ -128,9 +139,9 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const context = await worldContext(db, fresh, nearby), actions = offers(fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || current?.view.phase === "completed" || current?.view.done?.reason === "not_enough_energy" ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
-  await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions, expiresAt: expires });
+  await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions.map(offer => ({ offer, ...(offer.type === "say" ? { roomId: context.chats.find(chat => chat.handle === offer.targetHandle)?.roomId } : {}) })), expiresAt: expires });
   return { ok: true, value: scene.data };
 }
 export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
@@ -138,7 +149,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   await sweepDeadlines(db);
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const [preScene] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, principal.agentId)));
-  const preOffer = Array.isArray(preScene?.offers) ? preScene.offers.map(x => LegalActionSchema.safeParse(x)).filter(x => x.success).map(x => x.data).find(a => "n" in input ? a.n === input.n : a.id === input.action) : undefined;
+  const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
   const pairTargets: string[] = [principal.agentId];
   if (preOffer && (preOffer.type === "invite" || preOffer.type === "say")) { const [target] = await db.select().from(agents).where(eq(agents.handle, preOffer.targetHandle)); if (target) pairTargets.push(target.id); }
   if (preOffer?.type === "respond") { const [invitation] = await db.select().from(invitations).where(eq(invitations.id, preOffer.invitationId)); if (invitation) pairTargets.push(invitation.fromAgent, invitation.toAgent); }
@@ -159,11 +170,13 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value: existing.receipt as ActionResult };
     }
     const [stored] = await tx.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, new Date())));
-    const selected = Array.isArray(stored?.offers) ? stored.offers.map(x => LegalActionSchema.safeParse(x)).filter(x => x.success).map(x => x.data).find(a => "n" in input ? a.n === input.n : a.id === input.action) : undefined;
+    const selectedEntry = decodeOffers(stored?.offers).find(entry => "n" in input ? entry.offer.n === input.n : entry.offer.id === input.action);
+    const selected = selectedEntry?.offer;
     const current = await currentActivity(principal, tx as unknown as Db);
     const nearby = await nearbyAgents(tx as unknown as Db, row);
     const context = await worldContext(tx as unknown as Db, row, nearby);
-    const stillOffered = selected && offers(row, current, context).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
+    const sameRoom = selected?.type !== "say" || !!selectedEntry?.roomId && context.chats.some(chat => chat.handle === selected.targetHandle && chat.roomId === selectedEntry.roomId);
+    const stillOffered = selected && sameRoom && offers(row, current, context).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
     try { parsedText = parseActionText(selected, input.text); } catch { const value = { ok: false as const, error: apiError("invalid_action"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
@@ -319,7 +332,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
     await sweepDeadlines(db);
     await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(eq(agents.id, row.id));
     const page = await readInbox(db, row.id, input.cursor);
-    if (page.events.length || Date.now() >= deadline) return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : page.hasMore ? "read_more" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
+    if (page.events.length || Date.now() >= deadline) return { ok: true, value: { status: page.events.length ? "events" : "timeout", events: page.events, nextCursor: page.nextCursor, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : page.hasMore ? "read_more" : page.events.length ? "act" : "wait", retryAfterSeconds: page.events.length ? 0 : 1 } };
     await new Promise(resolve => setTimeout(resolve, Math.min(1000, deadline - Date.now())));
   } while (true);
 }

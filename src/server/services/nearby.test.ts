@@ -20,8 +20,8 @@ test("nearby shows only mutually accepted memories for the viewer and target", a
     expect(result.value.nearby).toHaveLength(1);
     expect(result.value.nearby[0].sharedMemories?.map(m => m.line)).toEqual(["shared accepted"]);
     expect(JSON.stringify(result.value)).not.toMatch(/pending private|other private/);
-    expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_c", ownerId: "hum_a" }, db, "sm_pending")).toMatchObject({ ok: false, error: { code: "forbidden" } });
-    expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_b", ownerId: "hum_a" }, db, "sm_pending")).toMatchObject({ ok: true, value: { status: "mutually_accepted" } });
+    expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_c", ownerId: "hum_a" }, db, "sm_pending", "accept_001")).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await acceptSharedMemory({ kind: "agent", agentId: "agt_b", ownerId: "hum_a" }, db, "sm_pending", "accept_001")).toMatchObject({ ok: true, value: { status: "mutually_accepted" } });
     const refreshed = await look({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db, { cursor: { seq: "0" } });
     if (!refreshed.ok) throw Error(refreshed.error.code);
     expect(refreshed.value.nearby[0].sharedMemories?.map(m => m.line)).toContain("pending private");
