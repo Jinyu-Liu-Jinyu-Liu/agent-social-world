@@ -50,6 +50,14 @@ async function lockPlayers(tx: Tx, activityId: string) {
   const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId)).for("update");
   return { players, agents: all };
 }
+async function hasBlockedPair(tx: Tx, players: (typeof activityPlayers.$inferSelect)[]) {
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      if (await isBlocked(tx, players[i].agentId, players[j].agentId)) return true;
+    }
+  }
+  return false;
+}
 async function release(tx: Tx, players: (typeof activityPlayers.$inferSelect)[], reason: string) {
   for (const p of players) if (p.reserved > 0) {
     await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} + ${p.reserved}`, energyReserved: sql`${agents.energyReserved} - ${p.reserved}` }).where(eq(agents.id, p.agentId));
@@ -120,7 +128,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
   return db.transaction(async tx => {
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
-    if (locked.players.length === 2 && await isBlocked(tx, locked.players[0].agentId, locked.players[1].agentId)) return { ok: false as const, error: apiError("forbidden") };
+    if (await hasBlockedPair(tx, locked.players)) return { ok: false as const, error: apiError("forbidden") };
     if (!caller || !locked.players.some(p => p.agentId === caller.id)) return { ok: false as const, error: apiError("forbidden") };
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity) return { ok: false as const, error: apiError("not_found") };
@@ -183,7 +191,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
     const player = locked.players.find(p => p.agentId === principal.agentId);
-    if (locked.players.length === 2 && await isBlocked(tx, locked.players[0].agentId, locked.players[1].agentId)) return { ok: false as const, error: apiError("forbidden") };
+    if (await hasBlockedPair(tx, locked.players)) return { ok: false as const, error: apiError("forbidden") };
     if (!caller || !player) return { ok: false as const, error: apiError("forbidden") };
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity || !activity.roomId) return { ok: false as const, error: apiError("not_found") };
