@@ -5,3 +5,6 @@ export * from "./identity";
 export * from "./world";
 export * from "./activity-extra";
 export * from "./home-extra";
+
+// Compact invalidation versions; keys contain an owner id and a fixed event kind.
+export const liveVersions = pgTable("live_versions", { key: text("key").primaryKey(), version: text("version").notNull() });

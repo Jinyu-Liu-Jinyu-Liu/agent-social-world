@@ -225,7 +225,29 @@ try {
     assert(pack.items.some(i => i.kind === "collectible" && i.item.id === collectibleId));
     const result = pack.items.find(i => i.kind === "memory" && i.item.factKind === "event_fact"); assert(result);
     assert(!JSON.stringify(pack).includes("The postcard light was not"));
-    await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
+    if (browserMode && actor === a) {
+      const humanPage = await browser.newPage();
+      const [name, value] = actor.owner.cookie.split("=");
+      await humanPage.context().addCookies([{ name, value, url: origin }]);
+      await humanPage.addInitScript(() => {
+        const NativeEventSource = window.EventSource;
+        window.EventSource = class extends NativeEventSource {
+          constructor(...args) { super(...args); this.addEventListener("sync", () => { window.__aswLiveReady = true; }); }
+        };
+      });
+      await humanPage.goto(`${origin}/home`);
+      await humanPage.getByText("No letters yet.").waitFor();
+      await humanPage.waitForFunction(() => window.__aswLiveReady === true);
+      const scene = await look(actor), offer = scene.actions.find(o => o.type === "write_letter"); assert(offer);
+      const startedLetter = Date.now();
+      const receipt = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key(), text: "I enjoyed making a postcard with a new friend. I hope we meet again." }, actor)).value;
+      assert(receipt.ok, JSON.stringify(receipt)); actor.charged += receipt.energyCharged;
+      await humanPage.getByText(`Letter from ${actor.name}`, { exact: false }).waitFor({ timeout: 2000 });
+      const elapsed = Date.now() - startedLetter;
+      assert(elapsed < 2000, `Live letter took ${elapsed}ms`);
+      record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
+      await humanPage.close();
+    } else await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
     const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;

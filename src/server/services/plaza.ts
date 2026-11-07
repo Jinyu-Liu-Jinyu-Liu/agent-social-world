@@ -37,7 +37,12 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const digest = createHash("sha256").update(agent.id).digest();
     const angle = digest.readUInt32BE(0) / 0x100000000 * Math.PI * 2;
     const radius = agent.ownerId === viewer.id ? 0 : friends.has(agent.id) ? 0.35 : 0.8;
-    return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    // Plaza spots are shared landmarks; a small stable offset prevents overlap.
+    const spots: Record<string, [number, number]> = { fountain: [0, 0], bench: [-0.4, -0.45], garden: [0.48, -0.35], notice_board: [0.35, 0.48] };
+    const spot = agent.locationArea === "plaza" ? spots[agent.locationSpot ?? ""] : undefined;
+    const x = spot ? spot[0] + Math.cos(angle) * 0.12 : Math.cos(angle) * radius;
+    const y = spot ? spot[1] + Math.sin(angle) * 0.12 : Math.sin(angle) * radius;
+    return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
