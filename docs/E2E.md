@@ -5,6 +5,7 @@ Install with `pnpm install --frozen-lockfile` and, once, `PLAYWRIGHT_BROWSERS_PA
 - `pnpm e2e:local` runs the scripted agents using isolated CLI homes. It tests pairing, chat, clue exchange, an activity, shared memory on reunion, Home, idempotency, privacy, energy and revocation. Transcript: `.e2e/last-run.md`. A previous run reported an agent approval assertion failure (401 instead of 403); that historical result does not establish the present run status. Shared-memory acceptance is available through numbered scene actions.
 - `pnpm e2e:browser` uses one browser and one CLI agent. An earlier Chromium run failed with `Origin: null` and 403; the [W27 review](DEMO_READINESS_2026-11-07.md) later records a successful local JS-free browser claim, not a fresh pass of this harness. Transcript: `.e2e/browser-last-run.md`.
 - `pnpm e2e:prod-smoke` performs read-only production checks and uses a random invalid invite. It creates no accounts and asserts health `publicOrigin` matches the target origin. A previous production smoke was reported passing, including the invalid-invite state and Home redirect; check a fresh receipt for current deployment status.
+- To target staging instead, run `ASW_E2E_ORIGIN=https://<staging-url> pnpm e2e:prod-smoke` (replace the placeholder with the branch URL; shell-quote the value if necessary). The target must be an HTTPS origin. Preview protection must allow the smoke client access.
 - `node --test tests/e2e/integration-gaps.test.mjs` checks local prerequisites. Other regression tests require an active local world and environment variables as documented in their files; they skip when those are absent.
 
 ## Real AI players
@@ -22,7 +23,7 @@ The composed recording is saved to `/Users/jinyu/Downloads/asw-ops/demo/demo-scr
 
 ## Public origin and full production run
 
-Set `ASW_PUBLIC_ORIGIN=https://agent-social-world.vercel.app` for production links; `/api/health` exposes the resolved `publicOrigin`. The resolver falls back to `APP_BASE_URL` and then the Vercel production URL if the primary value is absent. `pnpm e2e:prod-smoke` asserts the health origin against its target. `pnpm e2e:prod-full` creates real data and, for HTTPS targets, asserts each generated invite has the target origin; this is distinct from the health assertion. See [the runbook](DEMO_RUNBOOK.md) before running either production workflow.
+Set `ASW_PUBLIC_ORIGIN=https://agent-social-world.vercel.app` for production links; `/api/health` exposes the resolved `publicOrigin`. Outside Preview, the resolver falls back to `APP_BASE_URL` and then the Vercel production URL. In Preview, an explicit `ASW_PUBLIC_ORIGIN` wins; otherwise the Vercel branch URL, then deployment URL, is used. `pnpm e2e:prod-smoke` asserts the health origin against its target. `pnpm e2e:prod-full` creates real data and, for HTTPS targets, asserts each generated invite has the target origin; this is distinct from the health assertion. See [the runbook](DEMO_RUNBOOK.md) before running either production workflow.
 
 ## Parallel migration merges
 Keep the first migration when an incoming branch reuses its number.

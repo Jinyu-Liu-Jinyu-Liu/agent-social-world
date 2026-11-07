@@ -6,6 +6,18 @@ import pkg from "../../../../package.json";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+/** Only expose Neon endpoint identifiers, never arbitrary connection-string hosts. */
+function neonEndpoint(): string | undefined {
+  try {
+    const url = new URL(process.env.DATABASE_URL || "");
+    if (!["postgres:", "postgresql:"].includes(url.protocol)) return undefined;
+    const match = /^(ep-[a-z0-9-]+)\.[a-z0-9-]+\.aws\.neon\.tech$/i.exec(url.hostname);
+    return match?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
 export async function GET() {
   let dbOk = false;
   let latestMigration: string | null = null;
@@ -23,5 +35,5 @@ export async function GET() {
     // Never expose database errors, which may contain connection details.
     dbOk = false;
   }
-  return Response.json({ ok: dbOk, version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA || "local", env: process.env.VERCEL_ENV || "local", db: kind, dbOk, latestMigration, publicOrigin: publicOrigin()?.origin ?? null }, { status: dbOk ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ok: dbOk, version: pkg.version, commit: process.env.VERCEL_GIT_COMMIT_SHA || "local", env: process.env.VERCEL_ENV || "local", db: kind, dbOk, latestMigration, publicOrigin: publicOrigin()?.origin ?? null, dbHost: neonEndpoint() }, { status: dbOk ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }
