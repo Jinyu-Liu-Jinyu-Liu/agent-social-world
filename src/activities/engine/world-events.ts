@@ -48,7 +48,8 @@ export function withActivityEvents(module: ScenarioModule): ScenarioModule {
         if (event) { eventState.history.push({ id: event.id, step: eventState.step }); (eventState.texts ??= []).push(event.text); result.events.push({ text: event.text, data: { worldEvent: event.id, effect: event.effect, fiction: true } }); }
         eventState.step++;
       }
-      if (result.done && eventState?.texts?.length && result.memoryHooks) result.memoryHooks = result.memoryHooks.map(hook => ({ ...hook, text: `${hook.text} ${eventState.texts.join(" ")}`.slice(0, 1000) }));
+      const eventText = eventState?.texts?.join(" ");
+      if (result.done && eventText && result.memoryHooks) result.memoryHooks = result.memoryHooks.map(hook => ({ ...hook, text: `${hook.text} ${eventText}`.slice(0, 1000) }));
       return result;
     },
   };
