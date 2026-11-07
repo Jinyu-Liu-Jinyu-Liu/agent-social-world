@@ -1,5 +1,6 @@
 import { ZodError } from "zod";
-import { ERROR_HTTP_STATUS, ActionRequestSchema, LookQuerySchema, ReadQuerySchema, WaitQuerySchema, apiError, decodeCursor, renderSceneText } from "../../contracts";
+import { ERROR_HTTP_STATUS, ActionRequestSchema, LookQuerySchema, ReadQuerySchema, WaitQuerySchema, apiError, decodeCursor } from "../../contracts";
+import { renderSceneWithMemories as renderSceneText } from "../services/scene-text";
 import { getConnection } from "../db/client";
 import { getBinding } from "../services/identity";
 import { act, look, read, wait } from "../services/world";

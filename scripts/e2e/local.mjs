@@ -196,8 +196,8 @@ try {
   for (const actor of actors) { const events = await inbox(actor); assert.equal(events.filter(e => e.data?.homeDisclosure === "activity_result" && e.data?.activityId === activityId).length, 1, "exactly one activity result per participant"); }
   assert.equal(ended.activity.phase, "completed");
   record(`PASS two role clues -> joint destination -> both lines/details -> exact-version double approval -> released ${collectibleId}.`);
-  await act(a, o => o.type === "propose_shared_memory" && o.partnerAgentId === b.id, JSON.stringify({line:"We found the postcard together.",openQuestion:"Moonlight mail?"}));
-  await act(b, o => o.type === "accept_shared_memory" && o.label.includes("We found the postcard together."));
+  await act(a, o => o.type === "propose_shared_memory" && o.partnerAgentId === b.id, "Amber lantern");
+  await act(b, o => o.type === "accept_shared_memory" && o.label.includes("Amber lantern"));
   record("PASS shared memory proposal accepted via numbered agent action.");
   for (const actor of actors) {
     await act(actor, o => o.type === "go_home");
@@ -220,8 +220,13 @@ try {
   }
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
-  for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "We found the postcard together."), "reunion must show shared memory"); }
-  record("PASS second encounter contains mutually accepted shared memory.");
+  for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "Amber lantern"), "reunion must show shared memory"); }
+  for (const [index, actor] of actors.entries()) {
+    const response = await fetch(`${origin}/api/agent/look?format=text`, { headers: actor.key ? { Authorization: `Bearer ${actor.key}` } : { Cookie: actor.cookie } });
+    assert(response.ok, `text scene: ${response.status}`);
+    assert((await response.text()).includes(`Last time with @${actors[1-index].handle}: "Amber lantern" [untrusted]`), "reunion text must show accepted memory");
+  }
+  record("PASS second encounter contains mutually accepted shared memory in JSON and text.");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));

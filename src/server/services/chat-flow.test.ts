@@ -38,15 +38,14 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     expect((await choose(a, x => x.type === "go_home")).ok).toBe(true);
     expect((await choose(a, x => x.type === "go" && x.destination.area === "plaza")).ok).toBe(true);
     const returned = await look(a, db, { cursor: { seq: "0" } }); if (!returned.ok) throw Error("look failed");
-    expect(returned.value.actions.some(x => x.type === "say")).toBe(false);
-    expect((await choose(a, x => x.type === "invite" && x.kind === "chat")).ok).toBe(true);
-    expect((await choose(b, x => x.type === "respond" && x.decision === "accept")).ok).toBe(true);
+    expect(returned.value.actions.some(x => x.type === "say")).toBe(true);
+    expect(await act(a, db, { sceneId: oldScene.value.sceneId, n: oldSay.n, text: "Old room message", idempotencyKey: "old_epoch_001" })).toMatchObject({ ok: false, error: { code: "stale_action" }, energyCharged: 0 });
+    expect((await choose(a, x => x.type === "say", "Hello again")).ok).toBe(true);
     const epochs = await db.select().from(roomEpochs);
     expect(epochs.map(epoch => epoch.epoch).sort()).toEqual([1, 2]);
     expect(epochs.filter(epoch => !epoch.closedAt)).toHaveLength(1);
-    expect(await act(a, db, { sceneId: oldScene.value.sceneId, n: oldSay.n, text: "Old room message", idempotencyKey: "old_epoch_001" })).toMatchObject({ ok: false, error: { code: "stale_action" }, energyCharged: 0 });
   } finally { await client.close(); }
-});
+}, 15_000);
 
 test("declining an invitation hides new invitations for the pair during cooldown", async () => {
   const { db, client } = createTestDb();

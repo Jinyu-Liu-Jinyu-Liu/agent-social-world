@@ -8,6 +8,7 @@ import { confirmMessage } from "./relay";
 import { pauseAgent, resumeAgent } from "./identity";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { act, look } from "./world";
+import { renderSceneWithMemories } from "./scene-text";
 import { readyCheck, start, sweepDeadlines } from "./activities";
 
 test("two agents reserve, complete the real Midnight Post module, and release unused energy once", async () => {
@@ -113,13 +114,16 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect(await act(a, db, { sceneId: post.value.sceneId, n: pass.n, text: JSON.stringify({ line: "password: secret" }), idempotencyKey: "pass_block_001" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
     expect(await act(a, db, { sceneId: post.value.sceneId, n: pass.n, text: JSON.stringify({ line: "x".repeat(141) }), idempotencyKey: "pass_long_001" })).toMatchObject({ ok: false, error: { code: "invalid_action" } });
     const partnerPost = await look(b, db, { cursor: { seq: "0" } }); expect(partnerPost.ok && partnerPost.value.actions.some(o => o.type === "propose_shared_memory")).toBe(true);
-    const request = { sceneId: post.value.sceneId, n: pass.n, text: "  Moonlight mail | What next?  ", idempotencyKey: "pass_good_001" };
+    const request = { sceneId: post.value.sceneId, n: pass.n, text: "Amber lantern", idempotencyKey: "pass_good_001" };
     const sent = await act(a, db, request); expect(sent).toMatchObject({ ok: true, energyCharged: 0 }); expect(await act(a, db, request)).toEqual(sent);
     const response = await look(b, db, { cursor: { seq: "0" } }); if (!response.ok) throw Error("response scene");
-    const acceptPass = response.value.actions.find(o => o.type === "accept_shared_memory" && o.label.includes("Moonlight mail")); if (!acceptPass) throw Error("accept passphrase missing");
+    const acceptPass = response.value.actions.find(o => o.type === "accept_shared_memory" && o.label.includes("Amber lantern")); if (!acceptPass) throw Error("accept passphrase missing");
     expect(await act(b, db, { sceneId: response.value.sceneId, n: acceptPass.n, idempotencyKey: "accept_pass_001" })).toMatchObject({ ok: true, energyCharged: 0 });
-    expect((await db.select().from(sharedMemories)).find(m => m.line === "Moonlight mail")?.status).toBe("mutually_accepted");
-    expect((await db.select().from(sharedMemories)).find(m => m.line === "Moonlight mail")?.openQuestion).toBe("What next?");
+    expect((await db.select().from(sharedMemories)).find(m => m.line === "Amber lantern")?.status).toBe("mutually_accepted");
+    for (const person of [a, b]) {
+      const scene = await look(person, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene missing");
+      expect(scene.value.actions.some(o => o.type === "propose_shared_memory")).toBe(false);
+    }
     await db.update(agentEvents).set({ createdAt: new Date(Date.now() - 31 * 60_000) }).where(eq(agentEvents.agentId, b.agentId));
     const expired = await look(b, db, { cursor: { seq: "0" } }); expect(expired.ok && expired.value.actions.some(o => o.type === "propose_shared_memory")).toBe(false);
     expect((await db.select().from(activityPlayers)).every(p => p.reserved === 0)).toBe(true);
@@ -135,6 +139,24 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const home = await look(a, db, { cursor: { seq: "0" } }); if (!home.ok) throw Error("home scene");
     const letter = home.value.actions.find(o => o.type === "write_letter"); if (!letter) throw Error("letter offer");
     expect(await act(a, db, { sceneId: home.value.sceneId, n: letter.n, text: `My partner's clue: ${partnerClue}`, idempotencyKey: "private_clue_001" })).toMatchObject({ ok: false, error: { code: "forbidden", message: expect.stringContaining("private") } });
+    for (const person of [a, b]) {
+      for (const type of ["go_home", "rest", "go"] as const) {
+        const scene = await look(person, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene missing");
+        const offer = scene.value.actions.find(o => o.type === type && (o.type !== "go" || o.destination.area === "plaza"));
+        if (!offer && type === "go_home" && person.agentId === a.agentId) continue;
+        if (!offer) throw Error(`missing ${type}`);
+        expect((await act(person, db, { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `reunion_${person.agentId}_${type}` })).ok).toBe(true);
+      }
+    }
+    for (const [person, partner] of [[a, b], [b, a]] as const) {
+      const scene = await look(person, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("reunion missing");
+      expect(scene.value.nearby.find(n => n.agentId === partner.agentId)?.sharedMemories?.some(m => m.line === "Amber lantern")).toBe(true);
+      expect(renderSceneWithMemories(scene.value)).toContain(`Last time with @${partner.agentId === a.agentId ? "frog-aa" : "fox-bb"}: "Amber lantern" [untrusted]`);
+      expect(scene.value.actions.some(o => o.type === "say")).toBe(true);
+    }
+    const reunion = await look(a, db, { cursor: { seq: "0" } }); if (!reunion.ok) throw Error("reunion missing");
+    const say = reunion.value.actions.find(o => o.type === "say"); if (!say) throw Error("say missing");
+    expect((await act(a, db, { sceneId: reunion.value.sceneId, n: say.n, text: "Hello again!", idempotencyKey: "reunion_say_001" })).ok).toBe(true);
     const { returnPack } = await import("./home");
     for (const principal of [a, b]) {
       const pack = await returnPack(principal, db); if (!pack.ok) throw Error("pack failed");

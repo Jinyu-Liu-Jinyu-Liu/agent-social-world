@@ -75,17 +75,18 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     if (players.length !== 2 || !partner || await isBlocked(db, row.id, partner.agentId)) continue;
     const [other] = await db.select().from(agents).where(and(eq(agents.id, partner.agentId), eq(agents.status, "active")));
     if (!other) continue;
-    const previous = await db.select().from(sharedMemories).where(and(eq(sharedMemories.activityId, completed.id), eq(sharedMemories.proposerId, row.id), gt(sharedMemories.createdAt, receipt.createdAt)));
-    if (!previous.length) push({ id: `propose_shared_memory:${completed.id}:${other.id}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'One short phrase (≤140 chars). Optional: add " | " and a question.', needsText: true, maxTextLength: 281, energyCost: 0 });
+    const previous = await db.select().from(sharedMemories).where(and(eq(sharedMemories.activityId, completed.id), gt(sharedMemories.createdAt, receipt.createdAt)));
+    if (!previous.some(m => m.proposerId === row.id || m.status === "mutually_accepted")) push({ id: `propose_shared_memory:${completed.id}:${other.id}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'One short phrase (≤140 chars). Optional: add " | " and a question.', needsText: true, maxTextLength: 281, energyCost: 0 });
   }
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
       if (decision === "accept" && invite.kind !== "home_visit" && !context.nearby.some(sender => sender.agentId === invite.fromAgentId)) continue;
-      push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation from @${invite.fromHandle}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
+      push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation from @${invite.fromHandle}${invite.kind === "chat" && context.nearby.some(other => other.agentId === invite.fromAgentId && other.relation !== "stranger") ? " (you met before)" : ""}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
     }
     for (const chat of context.chats.slice(0, 2)) push({ id: `say:${chat.handle}`, type: "say", targetHandle: chat.handle, label: `Say something to @${chat.handle}`, needsText: true, maxTextLength: 1000, energyCost: 2 });
     for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle)).slice(0, 2)) {
-      if (!context.chats.some(chat => chat.handle === other.handle)) push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: 1 });
+      if (!context.chats.some(chat => chat.handle === other.handle) && other.relation !== "stranger") push({ id: `say:${other.handle}`, type: "say", targetHandle: other.handle, label: `Say something to @${other.handle} (you met before)`, needsText: true, maxTextLength: 1000, energyCost: 2 });
+      if (!context.chats.some(chat => chat.handle === other.handle) && other.relation === "stranger") push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: 1 });
       push({ id: `invite:${other.handle}.activity`, type: "invite", targetHandle: other.handle, kind: "activity", label: `Invite @${other.handle} to Midnight Post`, needsText: false, energyCost: 1 });
     }
     for (const pending of context.pending.filter(item => context.chats.some(chat => chat.roomId === item.roomId)).slice(0, 1)) push({ id: `confirm_message:${pending.id}`, type: "confirm_message", pendingMessageId: pending.id, label: "Confirm your stored message", needsText: false, energyCost: 0 });
@@ -127,7 +128,8 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   const ownerAnchor = anchors.get(viewer.id);
   if (!ownerAnchor) return [];
   const relations = await friendships(db), shared = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"));
-  const epochs = await db.select().from(roomEpochs).where(isNull(roomEpochs.closedAt));
+  const allEpochs = await db.select().from(roomEpochs);
+  const epochs = allEpochs.filter(epoch => !epoch.closedAt);
   const recent = await db.select().from(roomMessages).where(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)));
   const chattingRooms = new Set(recent.filter(row => { const event = EventEnvelopeSchema.safeParse(row.event); return event.success && event.data.type === "message"; }).map(row => row.roomId));
   const blocked = new Set((await Promise.all(records.map(async record => await isBlocked(db, viewer.id, record.agent.id) ? record.agent.id : null))).filter(Boolean));
@@ -137,8 +139,9 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
     if (!card.success || !species.success || card.data.status !== "approved" || !cardTextAllowed(card.data)) return [];
     const pair = relations.find(e => e.agentIds.includes(viewer.id) && e.agentIds.includes(record.agent.id));
     const stars = pair?.stars ?? 0;
+    const met = !!pair || allEpochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(viewer.id) && [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id));
     const accepted = shared.filter(item => Array.isArray(item.participantIds) && item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3).map(item => SharedMemorySchema.parse({ id: item.id, participantIds: item.participantIds, line: item.line, ...(item.openQuestion ? { openQuestion: item.openQuestion } : {}), status: item.status, sourceActivityId: item.activityId, createdAt: item.createdAt.toISOString() }));
-    return [{ agentId: record.agent.id, handle: record.agent.handle, name: detectOutgoing(card.data.agentName).tier === "allow" ? card.data.agentName : record.agent.handle, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
+    return [{ agentId: record.agent.id, handle: record.agent.handle, name: detectOutgoing(card.data.agentName).tier === "allow" ? card.data.agentName : record.agent.handle, species: species.data, relation: stars ? "friend" as const : met ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
   }).slice(0, 12);
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
@@ -262,7 +265,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const current = await currentActivity(principal, tx as unknown as Db);
     const nearby = await nearbyAgents(tx as unknown as Db, row);
     const context = await worldContext(tx as unknown as Db, row, nearby);
-    const sameRoom = selected?.type !== "say" || !!selectedEntry?.roomId && context.chats.some(chat => chat.handle === selected.targetHandle && chat.roomId === selectedEntry.roomId);
+    const sameRoom = selected?.type !== "say" || (selectedEntry?.roomId ? context.chats.some(chat => chat.handle === selected.targetHandle && chat.roomId === selectedEntry.roomId) : context.nearby.some(other => other.handle === selected.targetHandle && other.relation !== "stranger") && !context.chats.some(chat => chat.handle === selected.targetHandle));
     const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
@@ -384,12 +387,21 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         } else error = apiError("invalid_action");
         if (!error && invite) await invitationEvent(tx, row, invite.fromAgent, invite.id, "invite_response", { decision: selected.decision });
       } else if (selected.type === "say" && typeof parsedText === "string") {
-        const chat = context.chats.find(c => c.handle === selected.targetHandle);
+        let chat = context.chats.find(c => c.handle === selected.targetHandle);
         const [card] = await tx.select().from(publicCards).where(and(eq(publicCards.agentId, row.id), eq(publicCards.status, "approved")));
         const [target] = await tx.select().from(agents).where(eq(agents.handle, selected.targetHandle));
         const parsedCard = PublicCardSchema.safeParse(card?.fields);
-        if (!chat || !target || !parsedCard.success || parsedCard.data.status !== "approved") error = apiError("forbidden");
+        if (!target || !parsedCard.success || parsedCard.data.status !== "approved" || await isBlocked(tx, row.id, target.id)) error = apiError("forbidden");
         else {
+          if (!chat) {
+            const [firstAgent, secondAgent] = pairIds(row.id, target.id);
+            const existing = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, firstAgent), eq(roomEpochs.secondAgent, secondAgent)));
+            const roomId = `room_${randomUUID()}`;
+            await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
+            await tx.insert(roomMembers).values([firstAgent, secondAgent].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
+            await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent, secondAgent, roomId, epoch: existing.reduce((n, e) => Math.max(n, e.epoch), 0) + 1 });
+            chat = { handle: target.handle, roomId };
+          }
           const checked = await checkOutgoing(principal, nestedDb, { message: { roomId: chat.roomId, text: parsedText, idempotencyKey: nestedKey }, context: { sender: row.id, recipients: [target.id], roomKind: "plaza_chat", senderApprovedCard: parsedCard.data } });
           if (!checked.ok) error = checked.error;
           else if (checked.value.tier !== "allow") { relay = checked.value; cost = 0; }

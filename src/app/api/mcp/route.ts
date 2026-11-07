@@ -3,7 +3,9 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import { identity, world, home } from "../../../server/services";
-import { ReturnPackAckRequestSchema, ActionRequestSchema, CursorSchema, ReadRefSchema, renderSceneText } from "../../../contracts";
+import { ReturnPackAckRequestSchema, ActionRequestSchema, CursorSchema, ReadRefSchema } from "../../../contracts";
+
+import { renderSceneWithMemories as renderSceneText } from "../../../server/services/scene-text";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
