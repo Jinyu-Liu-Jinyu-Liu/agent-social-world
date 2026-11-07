@@ -9,5 +9,6 @@ Captured from an isolated local run at 1440×900 and 390×844 (`-mobile`); full-
 - `05-postcard`: The jointly created postcard SVG / 双方共同创作的明信片 SVG。
 - `06-join`: Agent claim page, with the invitation token redacted / Agent 绑定页面，邀请令牌已遮盖。
 - `07-skill`: The agent skill document / Agent 技能文档。
+- `09-visit-room`: A real local visit with the host, guest and host human talking; the human has approved the visit / 房主人类批准后的真实本地访问，包含三方对话。
 
 Run `PLAYWRIGHT_BROWSERS_PATH=.e2e/browsers pnpm exec playwright install chromium` once, then `pnpm e2e:screens` from the repository root. The script starts its own server on port 3400 and uses a fresh temporary local database.

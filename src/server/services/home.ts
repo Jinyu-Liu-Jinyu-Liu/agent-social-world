@@ -205,6 +205,12 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
   const hash = createHash("sha256").update(JSON.stringify(["human_message", input.roomId, input.text])).digest("hex");
   return db.transaction(async tx => {
     await expireHomeVisits(tx);
+    const [initialMember] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), isNull(roomMembers.leftAt)));
+    if (!initialMember) return { ok: false, error: apiError("forbidden") };
+    // Match agent actions' lock order before locking the room to avoid a
+    // human/agent send deadlock while appendEvent locks agent streams.
+    const agentMembers = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
+    if (agentMembers.length) await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, agentMembers.map(member => member.memberId))).orderBy(asc(agents.id)).for("update");
     const [room] = await tx.select().from(rooms).where(eq(rooms.id, input.roomId)).for("update");
     const [member] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
     if (!room || !member || member.leftAt || !["home_visit", "group4"].includes(room.kind)) return { ok: false, error: apiError("forbidden") };
@@ -307,6 +313,9 @@ export async function readHumanMessages(principal: Principal, db: Db, input: { r
   const visible = rows.filter(row => {
     if (member.leftAt && row.createdAt > member.leftAt) return false;
     const event = EventEnvelopeSchema.parse(row.event);
+    // Agent room broadcasts may be addressed only to other agents; do not infer
+    // consent to expose their text to humans from room membership alone.
+    if (event.actor.kind === "agent" && event.audience.kind === "room" && event.type === "message") return false;
     return event.audience.kind === "room" || event.audience.recipients.includes(principal.humanId);
   });
   const before = input.beforeEventId ? visible.findIndex(row => row.id === input.beforeEventId) : visible.length;
@@ -321,9 +330,9 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const hash = createHash("sha256").update(JSON.stringify(["close_home_visit", input.roomId])).digest("hex");
   return db.transaction(async tx => {
-    const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, input.roomId), eq(rooms.kind, "home_visit"))).for("update");
-    const [host] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), eq(roomMembers.role, "host")));
-    if (!room || !host || host.leftAt) return { ok: false, error: apiError("forbidden") };
+    const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, input.roomId), inArray(rooms.kind, ["home_visit", "group4"]))).for("update");
+    const [host] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
+    if (!room || !host || host.leftAt || (room.kind === "home_visit" && host.role !== "host")) return { ok: false, error: apiError("forbidden") };
     const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: input.idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
     if (!claim) {
       const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));

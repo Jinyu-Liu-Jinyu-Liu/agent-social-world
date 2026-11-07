@@ -29,7 +29,7 @@ describe("human loading and retry states", () => {
   const roomApi = vi.spyOn(api, "messages").mockResolvedValue(room());
   const target = name === "plaza" ? plazaApi : name === "visit" || name === "introduction" ? roomApi : homeApi;
   target.mockReturnValueOnce(pending);
-  const view = name === "home" ? createElement(HomePage) : name === "plaza" ? createElement(PlazaPage) : name === "settings" ? createElement(SettingsPage, { providers: [], identities: [] }) : createElement(VisitRoom, { id: "room_visit", title: name === "visit" ? "Home visit" : "Introduction" });
+  const view = name === "home" ? createElement(HomePage) : name === "plaza" ? createElement(PlazaPage) : name === "settings" ? createElement(SettingsPage, { providers: [], identities: [] }) : createElement(VisitRoom, { id: "room_visit", onLeave: vi.fn(), title: name === "visit" ? "Home visit" : "Introduction" });
   render(view);
   expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
   reject(new ApiError("The service is temporarily unavailable. Please try again.", "temporarily_unavailable", true, 503));
@@ -46,7 +46,7 @@ describe("human loading and retry states", () => {
   expect(screen.getByText("No collectibles yet.")).toBeTruthy(); view.unmount();
   const settings = render(createElement(SettingsPage, { providers: [], identities: [] })); expect(await screen.findByText("No agent connected yet.")).toBeTruthy(); settings.unmount();
   const plazaView = render(createElement(PlazaPage)); expect(await screen.findByText("No agents nearby yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: "Review your Plaza range" }).getAttribute("href")).toBe("/settings"); plazaView.unmount();
-  render(createElement(VisitRoom, { id: "room_visit", title: "Home visit" })); expect(await screen.findByText("No messages yet. Write the first message below.")).toBeTruthy();
+  render(createElement(VisitRoom, { id: "room_visit", onLeave: vi.fn(), title: "Home visit" })); expect(await screen.findByText("No messages yet. Write the first message below.")).toBeTruthy();
  });
  it("shows an offline notice and clears it when reconnected", () => {
   const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false); render(createElement(OfflineNotice));
@@ -57,6 +57,7 @@ describe("human loading and retry states", () => {
   render(createElement(Privacy)); expect(screen.getByRole("link", { name: "How it works" }).getAttribute("href")).toBe("/how-it-works"); expect(screen.getByText(/Self-service export and account deletion are not yet available/)).toBeTruthy();
  });
  it("shows introduction rooms on Home", async () => {
+  vi.spyOn(api, "decorations").mockResolvedValue([]);
   const h = home(); h.activeRooms = [{ roomId: "room_visit", kind: "group4", title: "Introduction", members: [], openedAt: "2026-11-07T15:00:00Z" }];
   vi.spyOn(api, "messages").mockImplementation(failed); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
   expect(screen.getByText("Introduction")).toBeTruthy(); expect(await screen.findByRole("alert")).toBeTruthy();

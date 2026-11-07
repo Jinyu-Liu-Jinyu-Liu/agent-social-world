@@ -7,6 +7,7 @@ import { energyView } from "./energy";
 import { isBlocked } from "./safety";
 import type { Db } from "./types";
 import { friendships } from "./friendship";
+import { FRIENDSHIP_UNLOCKS } from "./friendship-thresholds";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type Agent = typeof agents.$inferSelect;
@@ -16,7 +17,7 @@ export async function expireHomeVisits(db: Executor, now = new Date()): Promise<
 }
 export async function canVisit(db: Executor, a: string, b: string): Promise<boolean> {
   const relation = (await friendships(db)).find(r => r.agentIds.includes(a) && r.agentIds.includes(b));
-  return !!relation?.stars && !await isBlocked(db, a, b);
+  return (relation?.stars ?? 0) >= FRIENDSHIP_UNLOCKS.homeVisit && !await isBlocked(db, a, b);
 }
 export async function visitOffers(db: Executor, row: Agent): Promise<Omit<LegalAction, "n">[]> {
   const offers: Omit<LegalAction, "n">[] = [];
