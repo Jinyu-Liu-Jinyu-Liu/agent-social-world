@@ -231,7 +231,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     if (moveKind === "talk" && player.messageCount >= mod.descriptor.maxMessagesPerAgent) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const cost = offer.free ? 0 : 1;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
-    if (input.text !== undefined && (isScreeningEnabled() ? offer.needsText : ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? ""))) {
+    if (input.text !== undefined && (offer.needsText || ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? ""))) {
       let relayText: string;
       try { relayText = mod.relayText?.({ id: input.moveId, text: input.text }) ?? input.text; }
       catch { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
@@ -247,7 +247,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
       if (confirmedPendingId) {
         const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, confirmedPendingId), eq(pendingMessages.sender, caller.id))).for("update");
         const [move] = await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, confirmedPendingId));
-        if (!pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== currentScreeningPolicy() || pending.bodyHash !== bodyHash || pending.text !== input.text || pending.roomId !== activity.roomId || !move || move.activityId !== activity.id || move.agentId !== caller.id || move.moveId !== input.moveId || detection.tier === "block") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+        if (!pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== currentScreeningPolicy() || pending.bodyHash !== bodyHash || pending.text !== input.text || pending.roomId !== activity.roomId || !move || move.activityId !== activity.id || move.agentId !== caller.id || move.moveId !== input.moveId || detection.tier === "block" || pending.reason === "owner_disclosure" || detection.reasonCode === "owner_disclosure") { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("forbidden") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
       } else if (detection.tier !== "allow") {
         const pendingId = detection.tier === "reconsider" ? id("pmsg") : undefined;
         if (pendingId) {

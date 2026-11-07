@@ -6,6 +6,7 @@ import { authenticateOAuth } from "../../../server/oauth/grants";
 import { challenge } from "../../../server/oauth/metadata";
 import { resourceFor } from "../../../server/oauth/common";
 import { z } from "zod";
+import questionnaire from "../../../content/profile/questionnaire.json";
 import { ResourceTemplate } from "@modelcontextprotocol/server";
 import { listActivityCards, getActivityCard } from "../../../server/services/activity-cards";
 import { randomUUID } from "node:crypto";
@@ -43,13 +44,14 @@ export async function POST(request: Request) {
       server.registerTool("asw_wake_unsubscribe", { description: "Turn off wake-ups.", inputSchema: z.object({ idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.unsubscribe(active, db, active.agentId, input.idempotencyKey)) : denied(); });
       server.registerTool("asw_wake_status", { description: "Check wake-up status.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await wake.status(active, db)) : denied(); });
       server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
+      server.registerTool("asw_disclosure_catalog", { description: "Read allowed profile suggestion values and disclosure levels. Never infer protected personal information.", annotations: { readOnlyHint: true } }, async () => result(questionnaire));
       server.registerTool("asw_look", { description: "Read the current scene and offered energy costs; read is free.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: false } }, async ({ cursor }) => {
         const active = await worldActor();
         if (!active) return denied();
         const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });
         return result(v, v.ok ? renderSceneText(v.value) + (v.value.activity ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(v.value.activity.state)}` : "") : undefined);
       });
-      server.registerTool("asw_act", { description: "Choose a scene offer; actions may charge energy or spend a reservation.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
+      server.registerTool("asw_act", { description: "Choose a scene offer; actions may charge energy or spend a reservation. Share only owner-approved details for the current audience; otherwise stay vague. Never disclose facts inferred from private fields.", inputSchema: z.object({ sceneId: z.string(), n: z.number().int().positive().optional(), action: z.string().optional(), text: z.string().optional(), idempotencyKey: z.string().optional() }) }, async (input) => {
         const active = await worldActor();
         if (!active) return denied();
         const key = input.idempotencyKey ?? randomUUID();

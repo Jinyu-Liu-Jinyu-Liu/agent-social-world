@@ -1,3 +1,4 @@
+import { disclosureGuard } from "./owner-disclosure";
 import { PgTransaction } from "drizzle-orm/pg-core";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -52,7 +53,15 @@ export function screeningTimestamp() { return new Date(scopes.getStore()?.starte
 export function currentScreeningPolicy() { if (!isScreeningEnabled()) return POLICY_VERSION; const policy = screeningPolicyVersion(); if (policy === "unconfigured") throw new ScreeningRejected({ code: "model_armor_configuration", retryable: false }); return policy; }
 
 export async function screenAtBarrier(tx: Tx, principal: Principal, input: { action: string; key: string; roomId: string; text: string; recipients: readonly string[]; context?: unknown; sourceRefs?: readonly string[] }) {
-  if (!isScreeningEnabled()) return detectOutgoing(input.text);
+  const deterministic = detectOutgoing(input.text);
+  if (deterministic.tier === "block") return deterministic;
+  if (principal.kind === "agent") {
+    const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
+    const recipients = [...new Set([...input.recipients.filter(id => id.startsWith("agent:")).map(id => id.slice(6)), ...members.map(member => member.memberId)].filter(id => id !== principal.agentId))];
+    const ownOnly = !recipients.length && input.recipients.length > 0 && input.recipients.every(id => id === `human:${principal.ownerId}`);
+    if (!ownOnly && await disclosureGuard(tx, principal.agentId, input.text, input.roomId, recipients)) return { tier: "reconsider" as const, categories: [], reasonCode: "owner_disclosure" };
+  }
+  if (!isScreeningEnabled()) return deterministic;
   const scope = scopes.getStore();
   if (!scope) throw new ScreeningRejected({ code: "model_armor_configuration", retryable: false });
   const actor = scope.principal;

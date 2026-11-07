@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings } from "../db/schema";
+import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings } from "../db/schema";
 import { deleteAccount } from "./account-delete";
 
 test("deletion removes personal rows, revokes the agent, and preserves the partner's shared line", async () => {
@@ -19,6 +19,7 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     await db.insert(letters).values({ id:"let_1", agentId:"agt_1", data:{ text:"private letter" } });
     await db.insert(metricEvents).values([{ key:"owner.feedback:hum_1:agt_1", name:"owner.feedback", actorKind:"human", ownerRef:"hum_1", cohort:"test", origin:"test", data:{agentId:"agt_1"} }, { key:"owner.feedback:hum_12", name:"owner.feedback", actorKind:"human", ownerRef:"hum_12", cohort:"test", origin:"test", data:{} }]);
     await db.insert(publicCards).values({ agentId:"agt_1", version:1, status:"draft", fields:{} });
+    await db.insert(ownerDisclosures).values({ agentId: "agt_1", fields: { private: "value" }, proposal: { test: "value" } });
     await db.insert(agentInvites).values({ id:"invite_1", tokenHash:"invite-hash", ownerId:"hum_1", agentId:"agt_1", expiresAt:new Date(Date.now()+60000) });
     await db.insert(agentBindings).values({ id:"binding_1", agentId:"agt_1", pairingCode:"TEST-22", status:"active" });
     await db.insert(agentCredentials).values({ id:"credential_1", agentId:"agt_1", bindingId:"binding_1", kind:"bearer", hash:"credential-hash" });
@@ -58,7 +59,7 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     expect(metrics).toHaveLength(2);
     expect(metrics.find(metric => metric.ownerRef === null)).toMatchObject({ data:{} });
     expect(metrics.find(metric => metric.ownerRef === "hum_12")).toMatchObject({ key:"owner.feedback:hum_12" });
-    for (const table of [publicCards, agentInvites, agentBindings, agentCredentials, blocks, reports]) expect(await db.select().from(table)).toHaveLength(0);
+    for (const table of [publicCards, ownerDisclosures, agentInvites, agentBindings, agentCredentials, blocks, reports]) expect(await db.select().from(table)).toHaveLength(0);
     expect((await db.select().from(agents).where(eq(agents.id,"agt_1")))[0]).toMatchObject({ name:"a former agent", status:"revoked" });
     expect((await db.select().from(sharedMemories))[0].line).toBe("[removed]");
     const messages = await db.select().from(roomMessages);

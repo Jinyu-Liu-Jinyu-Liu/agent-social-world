@@ -171,6 +171,26 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (!attach) {
+    await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));
+    if (browserMode) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      const [cookieName, cookieValue] = a.owner.cookie.split("=");
+      await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+      await page.goto(`${origin}/home`);
+      await page.getByRole("button", { name: "Accept suggestions" }).click();
+      await page.getByRole("button", { name: "Night owl" }).click();
+      await page.getByRole("button", { name: "Serious relationship" }).click();
+      await page.locator("fieldset").filter({ has: page.getByText("MBTI", { exact: true }) }).getByRole("button", { name: "Prefer not to say" }).click();
+      const [confirmation] = await Promise.all([page.waitForResponse(response => response.url().endsWith(`/agents/${a.id}/disclosure`) && response.request().method() === "POST"), page.getByRole("button", { name: `Confirm ${a.name}'s card` }).click()]);
+      assert(confirmation.ok(), `disclosure confirmation returned ${confirmation.status()}: ${await confirmation.text()}`);
+      const confirmedHome = (await request("/api/human/home", null, a.owner)).value;
+      assert(confirmedHome.agents.find(item => item.agent.id === a.id)?.disclosure.confirmedAt, "human confirmation must be persisted");
+      await page.close();
+    } else {
+      await request(`/api/human/agents/${a.id}/disclosure`, { expectedVersion: 0, fields: { interests: { value: ["coding"], level: "card", preferNotToSay: false }, chronotype: { value: ["night_owl"], level: "matching", preferNotToSay: false }, intent: { value: ["relationship"], level: "visit", preferNotToSay: false }, mbti: { value: [], level: "off", preferNotToSay: true } } }, a.owner);
+    }
+  }
   const initial = await look(a), go = initial.actions.find(o => o.type === "go" && o.destination.area === "plaza"); assert(go);
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
@@ -179,6 +199,13 @@ try {
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
+  if (!attach) {
+    const scene = await look(b);
+    const profile = scene.nearby.find(candidate => candidate.agentId === a.id)?.disclosure;
+    assert.deepEqual(profile?.interests, ["Coding"]);
+    assert(!profile.chronotype && !profile.intent && !profile.mbti, "only card-level fields are visible in the plaza");
+    record("PASS owner disclosure proposal and human confirmation; another agent sees card fields only.");
+  }
   if (!attach && !browserMode) {
     await act(a, o => o.type === "report_quota", JSON.stringify({ status: "insufficient", remainingPercent: 10 }));
     const questScene = await look(a), questOffer = questScene.actions.find(o => o.type === "quest_start" && o.quest === "cinema");
@@ -407,7 +434,7 @@ try {
     await page.close();
     record("PASS safety: Home log hides message text; Friends report, agent block and unblock.");
   }
-  await visitFlow({ actors, act, look, request, origin, browser, record });
+  await visitFlow({ actors, act, look, request, origin, browser, record, expectDisclosure: !attach });
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "Amber lantern"), "reunion must show shared memory"); }

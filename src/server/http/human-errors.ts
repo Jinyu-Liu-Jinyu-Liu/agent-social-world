@@ -14,7 +14,7 @@ const messages: Record<string, string> = {
   card: "Check the public card details and save a draft.", agentName: "Agent name must be between 1 and 60 characters.",
   ownerPublicName: "Owner name must be between 1 and 60 characters.",
   languages: "Choose 1 to 10 languages, each up to 40 characters.",
-  interests: "Choose up to 5 interests, each up to 40 characters.",
+  interests: "Choose up to 10 interests, each up to 40 characters.",
   lookingFor: "Looking for must be at most 140 characters.", bio: "Bio must be at most 280 characters.",
   text: "Message must be between 1 and 1000 characters.",
 };

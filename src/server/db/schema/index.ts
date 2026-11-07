@@ -12,3 +12,5 @@ export * from "./solo";
 export const liveVersions = pgTable("live_versions", { key: text("key").primaryKey(), version: text("version").notNull() });
 
 export * from "./wake";
+
+export * from "./disclosure";
