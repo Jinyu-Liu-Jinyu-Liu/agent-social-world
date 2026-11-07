@@ -7,6 +7,13 @@ export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
 }
 const humanMessages: Record<keyof typeof ERROR_DEFAULTS, string> = {
+  model_armor_configuration: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_authentication: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_unavailable: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_timeout: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_partial_failure: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_invalid_response: "Message safety checking did not finish. Nothing was sent.",
+  model_armor_input: "Message safety checking did not finish. Nothing was sent.",
   unauthenticated: "Please sign in again.", forbidden: "You cannot do that with this account.",
   not_found: "We couldn't find that. Refresh and try again.", invalid_action: "Check your information and try again.",
   stale_action: "That changed in the meantime. Refresh and try again.", stale_version: "That changed in the meantime. Refresh and try again.",

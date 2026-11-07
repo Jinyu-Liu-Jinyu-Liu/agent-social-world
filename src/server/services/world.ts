@@ -1,3 +1,4 @@
+import { withMessageScreening, bindActionOffer, screenAtBarrier, screeningRoomId, screeningTimestamp, isScreeningEnabled } from "./message-screening";
 import { places, knownActivities } from "../../content/world/registry";
 import { quests } from "../../content/quests";
 import { soloPlaces } from "./solo";
@@ -8,7 +9,7 @@ import { resolveWakeUrl } from "./wake-transport";
 import { roomCatalog } from "./activity-room";
 import { activityModules, scenarios } from "../../activities/modules";
 import { visibleTables, tableOffers, applyTable } from "./tables";
-import { notifyMemoryDecision } from "./shared-memory";
+import { notifyMemoryDecision, SharedMemoryBlocked } from "./shared-memory";
 import { parsePassphrase, passphraseError } from "../../activities/scenario-engine/passphrase";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -292,7 +293,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: storedOffers, expiresAt: expires });
   return deliver(scene.data);
 }
-export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
+async function actAttempt(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] };
   await sweepDeadlines(db);
   await expireHomeVisits(db);
@@ -367,6 +368,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     let parsedText: ReturnType<typeof parseActionText>;
     try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: selected.type === "wake_subscribe" ? { kind: "wake_subscribe", value } : value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     acceptedOffer = selected;
+    bindActionOffer({ selectedEntry, expiresAt: stored.expiresAt });
     if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
       const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
@@ -412,7 +414,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       let value: ActionResult;
       if (!proposal) value = { ok: false, error: { ...apiError("invalid_action"), message: passphraseError }, energyCharged: 0, createdEventIds: [] };
       else {
-        const verdict = detectOutgoing(`${proposal.line} ${proposal.openQuestion ?? ""}`);
+        const verdict = await screenAtBarrier(tx, principal, { action: "propose_shared_memory", key: input.idempotencyKey, roomId: selected.activityId, text: `${proposal.line} ${proposal.openQuestion ?? ""}`, recipients: isScreeningEnabled() ? (await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId))).filter(p => p.agentId !== row.id).map(p => `agent:${p.agentId}`) : [], context: selected });
         if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your text.` }, energyCharged: 0, createdEventIds: [] };
         else {
           const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId));
@@ -433,7 +435,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       }
       const decision = selected.type === "accept_shared_memory" ? "accepted" : "declined";
       const [insertedDecision] = await tx.insert(sharedMemoryDecisions).values({ memoryId: memory.id, agentId: row.id, decision }).onConflictDoNothing().returning();
-      if (insertedDecision) await notifyMemoryDecision(tx, row, memory, decision);
+      if (insertedDecision) await notifyMemoryDecision(tx, row, memory, decision, input.idempotencyKey);
       const decisions = await tx.select().from(sharedMemoryDecisions).where(eq(sharedMemoryDecisions.memoryId, memory.id));
       const accepted = new Set([memory.proposerId, ...decisions.filter(d => d.decision === "accepted").map(d => d.agentId)]);
       const status = decision === "declined" ? "declined" : memory.participantIds.every(id => typeof id === "string" && accepted.has(id)) ? "mutually_accepted" : "proposed";
@@ -479,9 +481,10 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       try { const decoded: unknown = JSON.parse(raw); if (decoded && typeof decoded === "object" && !Array.isArray(decoded) && "text" in decoded) inputValue = decoded; } catch { /* Plain text is the default. */ }
       const inputLetter = letterInput.safeParse(inputValue);
       const text = inputLetter.success ? inputLetter.data.text : "";
-      const verdict = detectOutgoing(text);
       const visibleRefs = await visibleSourceIds(tx, row.id, row.ownerId);
       const refs = inputLetter.success ? inputLetter.data.sourceRefs ?? [] : [];
+      const mayScreen = isScreeningEnabled() && inputLetter.success && !!text.trim() && !inputLetter.data.factKinds?.some(kind => kind === "event_fact" || kind === "owner_provided") && refs.every(ref => visibleRefs.has(ref)) && !await containsPrivateText(tx, row.id, row.ownerId, text) && row.locationArea === "home" && selected.targetHandle === row.handle;
+      const verdict = mayScreen ? await screenAtBarrier(tx, principal, { action: "write_letter", key: input.idempotencyKey, roomId: `home_${row.id}`, text, recipients: [`human:${row.ownerId}`], sourceRefs: refs, context: selected }) : detectOutgoing(text);
       let value: ActionResult;
       if (!inputLetter.success || !text.trim()) value = { ok: false, error: { ...apiError("invalid_action"), message: "Write 1 to 2000 characters; optional sourceRefs and factKinds must be valid." }, energyCharged: 0, createdEventIds: [] };
       else if (inputLetter.data.factKinds?.some(kind => kind === "event_fact" || kind === "owner_provided")) value = { ok: false, error: { ...apiError("invalid_action"), message: "Agent-authored claims must remain self-report, inference or fiction; source references do not certify prose as fact." }, energyCharged: 0, createdEventIds: [] };
@@ -573,9 +576,9 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
           if (!chat) {
             const [firstAgent, secondAgent] = pairIds(row.id, target.id);
             const existing = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, firstAgent), eq(roomEpochs.secondAgent, secondAgent)));
-            const roomId = `room_${randomUUID()}`;
-            await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
-            await tx.insert(roomMembers).values([firstAgent, secondAgent].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
+            const roomId = isScreeningEnabled() ? screeningRoomId(row.id, target.id, input.idempotencyKey) : `room_${randomUUID()}`;
+            await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat", ...(isScreeningEnabled() ? { createdAt: screeningTimestamp() } : {}) });
+            await tx.insert(roomMembers).values([firstAgent, secondAgent].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant", ...(isScreeningEnabled() ? { joinedAt: screeningTimestamp() } : {}) })));
             await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent, secondAgent, roomId, epoch: existing.reduce((n, e) => Math.max(n, e.epoch), 0) + 1 });
             chat = { handle: target.handle, roomId };
           }
@@ -790,4 +793,9 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
     return parsed.success ? { ok: true, value: { kind: "collectible", value: parsed.data } } : { ok: false, error: apiError("not_found") };
   }
   return { ok: false, error: apiError("not_found") };
+}
+
+export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
+  try { return await withMessageScreening(principal, db, () => actAttempt(principal, db, input), error => ({ ok: false, error, energyCharged: 0, createdEventIds: [] })); }
+  catch (error) { if (error instanceof SharedMemoryBlocked) return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] }; throw error; }
 }

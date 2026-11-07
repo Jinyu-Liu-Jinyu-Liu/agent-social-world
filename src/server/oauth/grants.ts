@@ -1,3 +1,4 @@
+import { rememberPrincipal } from "../services/principal-proof";
 import { randomInt, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -122,5 +123,5 @@ export async function authenticateOAuth(db: Db, credential: string, resource: st
     .innerJoin(oauthGrants, eq(oauthAccessTokens.grantId, oauthGrants.id)).innerJoin(agents, eq(oauthGrants.agentId, agents.id)).innerJoin(agentBindings, eq(oauthGrants.bindingId, agentBindings.id))
     .where(and(eq(oauthAccessTokens.hash, hash(credential)), eq(oauthGrants.resource, resource), isNull(oauthGrants.revokedAt)));
   if (!row || row.token.expiresAt <= new Date() || row.grant.expiresAt <= new Date() || row.agent.status !== "active" || row.binding.status !== "active" || row.binding.agentId !== row.agent.id) return null;
-  return { kind: "agent", agentId: row.agent.id, ownerId: row.agent.ownerId };
+  return rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateOAuth(current, credential, resource); return !!checked && checked.agentId === row.agent.id && checked.ownerId === row.agent.ownerId; });
 }

@@ -1,3 +1,5 @@
+import { publicCardText } from "./cards";
+import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
 import { soloCollection } from "./solo";
 import { enqueueWake, wakeAvailable } from "./wake";
 import { recordMetric } from "./metrics";
@@ -153,7 +155,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
 }
 
 /** Human-only: check ownership, expiry, card version or introduction snapshot before consent. */
-export async function decideApproval(principal: Principal, db: Db, input: { approvalId: string; decision: ApprovalDecision } & WriteOptions): Promise<ServiceResult<OwnerApprovalItem>> {
+async function decideApprovalAttempt(principal: Principal, db: Db, input: { approvalId: string; decision: ApprovalDecision } & WriteOptions): Promise<ServiceResult<OwnerApprovalItem>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const hash = createHash("sha256").update(JSON.stringify(["approval", input.approvalId, input.decision])).digest("hex");
   return db.transaction(async tx => {
@@ -171,6 +173,10 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
       const card = PublicCardSchema.safeParse(row?.card.fields);
       if (!row || !card.success || card.data.status !== "draft" || input.decision.expectedVersion !== row.card.version || card.data.version !== row.card.version) result = { ok: false, error: apiError("conflict") };
       else {
+        if (isScreeningEnabled() && input.decision.decision === "accept") {
+          const verdict = await screenPublicAtBarrier(tx, principal, { action: "publish_public_card", key: input.idempotencyKey, text: publicCardText(card.data), context: { approval, card: row.card, expectedVersion: input.decision.expectedVersion } });
+          if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
+        }
         const value: OwnerApprovalItem = { kind: "approve_card", id: approval.id, agentId: row.card.agentId, card: card.data };
         if (input.decision.decision === "accept") await tx.update(publicCards).set({ status: "approved", fields: { ...card.data, status: "approved", approvedAt: new Date().toISOString() } }).where(eq(publicCards.agentId, row.card.agentId));
         await tx.update(approvals).set({ status: input.decision.decision === "accept" ? "accepted" : "declined" }).where(eq(approvals.id, approval.id));
@@ -252,7 +258,7 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
 }
 
 /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
-export async function sendHumanMessage(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
+async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   if (detectOutgoing(input.text).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
@@ -283,6 +289,12 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
         const blocked: ServiceResult<EventEnvelope> = { ok: false, error: apiError("forbidden") };
         await tx.update(actionRequests).set({ status: "completed", receipt: blocked }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
         return blocked;
+      }
+      const verdict = await screenAtBarrier(tx, principal, { action: "human_message", key: input.idempotencyKey, roomId: room.id, text: input.text, recipients: members.map(m => `agent:${m.memberId}`), context: { room, member } });
+      if (verdict.tier !== "allow") {
+        result = { ok: false, error: apiError("relay_blocked") };
+        await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+        return result;
       }
       const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: detectOutgoing(human.publicName).tier === "allow" ? human.publicName : "Human" }, type: "message", text: input.text, audience: { kind: "room" } };
       await appendEvent(tx, event, members.map(m => m.memberId));
@@ -398,4 +410,12 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;
   });
+}
+
+export async function sendHumanMessage(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
+  return withMessageScreening(principal, db, () => sendHumanMessageAttempt(principal, db, input), error => ({ ok: false, error }));
+}
+
+export async function decideApproval(principal: Principal, db: Db, input: { approvalId: string; decision: ApprovalDecision } & WriteOptions): Promise<ServiceResult<OwnerApprovalItem>> {
+  return withMessageScreening(principal, db, () => decideApprovalAttempt(principal, db, input), error => ({ ok: false, error }));
 }
