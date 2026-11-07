@@ -48,7 +48,9 @@ function enter(d: Scenario, s: ScenarioState, phaseId: string): string[] {
  return events;
 }
 function ended(d: Scenario, s: ScenarioState): ActivityDone | undefined { const e = d.endings.find(x => x.id === s.ending); return e ? { outcome: "completed", reason: "finished", summary: e.narration } : undefined; }
-export function createScenarioModule(d: Scenario): ActivityModule<ScenarioState, ScenarioMove> {
+export type ScenarioResult = { state: ScenarioState; events: {text:string}[]; done?: ActivityDone; outcome?: "success" | "failed" | "twist"; artifact?: {kind: string; mimeType: string; content: string}; memoryHooks?: Record<string, string> };
+export interface ScenarioModule extends ActivityModule<ScenarioState, ScenarioMove> { apply(state:ScenarioState, player:AgentId, move:ScenarioMove, now:string):ScenarioResult }
+export function createScenarioModule(d: Scenario): ScenarioModule {
  const descriptor = { type: d.meta.id, title: d.meta.title, minPlayers: d.meta.minPlayers, maxPlayers: d.meta.maxPlayers, energyCost: d.meta.energyCost, estimatedActions: d.meta.estimatedActions, estimatedMinutes: d.meta.estimatedMinutes, maxMessagesPerAgent: d.meta.maxMessagesPerAgent, deadlineMinutes: d.meta.deadlineMinutes };
  const legalMoves = (s: ScenarioState, player: AgentId): MoveSpec[] => {
   if (!s.players.includes(player) || s.ending) return [];
@@ -72,15 +74,20 @@ export function createScenarioModule(d: Scenario): ActivityModule<ScenarioState,
   const c=p.exit; const vals=s.values[c.move ?? ""] ?? {}; const all=s.players.every(x=>!!vals[x]); const satisfied=c.kind==="talk_each" ? s.players.every(x=>(s.talks[x]??0)>=(c.count??1)) : c.kind==="all" || c.kind==="answer_correct" ? all && (!c.value || Object.values(vals).every(x=>x===c.value)) : c.kind==="consensus" ? all && new Set(Object.values(vals)).size===1 : c.kind==="vote_result" ? all : false;
   let next=satisfied?p.next:undefined; if (c.kind==="all" && c.value && all && !satisfied) next=p.onExhausted; if (m.kind==="submit_answer" && p.onExhausted && s.players.some(x=>(s.attempts[x]??0)>=(m.attempts??1) && !vals[x])) next=p.onExhausted;
   let entryEvents:string[]=[]; if(next) { if(c.kind==="vote_result" && satisfied && c.value) { const goal=c.value; const expected=goal === "$solution" ? d.variants[s.variant].solution : goal.startsWith("role:") ? s.players.find(x=>s.roles[x]===goal.slice(5)) : goal; const votes=Object.values(vals).filter(x=>x===expected).length; if(c.threshold === "unanimous" ? votes!==s.players.length : votes<=s.players.length/2) next=p.onExhausted ?? next; } s.phase=next;s.phaseStarted=now;if(d.endings.some(e=>e.id===next)) s.ending=next; else entryEvents=enter(d,s,next); }
-  return {state:s,events:[{text:event}, ...entryEvents.map(text=>({text}))],done:ended(d,s)};
+  const ending=d.endings.find(e=>e.id===s.ending);
+  const memoryHooks=ending ? Object.fromEntries(s.players.map(player=>[player,ending.outcome === "success" ? d.memoryHooks[s.roles[player]] ?? ending.narration : ending.narration])) : undefined;
+  return {state:s,events:[{text:event}, ...entryEvents.map(text=>({text}))],done:ended(d,s), ...(ending ? {outcome:ending.outcome, memoryHooks, ...(ending.outcome !== "failed" ? {artifact:scenarioArtifact(d,s,now)} : {})} : {})};
  }};
 }
 export function renderArtifactSvg(result: { title: string; destination: string; lines: string[]; date: string }): string { const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"})[c]!); const lines=result.lines.slice(0,12).map((x,i)=>`<text x="45" y="${160+i*25}">${esc(x.slice(0,200))}</text>`).join(""); return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500"><rect width="800" height="500" rx="20" fill="#f8edda"/><path d="M520 100v340" stroke="#ad856b"/><rect x="665" y="35" width="80" height="95" fill="#efb89e" stroke="#a85d4f"/><circle cx="650" cy="120" r="42" fill="none" stroke="#725b51"/><text x="600" y="125">${esc(result.date.slice(0,30))}</text><g font-family="sans-serif" fill="#513e36" font-size="18"><text x="45" y="80">${esc(result.title.slice(0,120))}</text>${lines}<text x="550" y="230">To: ${esc(result.destination.slice(0,120))}</text></g></svg>`; }
 
-/** Extract public, completed artifact content; private clues remain private unless revealed. */
-export function scenarioArtifact(d: Scenario, s: ScenarioState) {
+/** Compile only public text and explicitly contributed slots. */
+export function scenarioArtifact(d: Scenario, s: ScenarioState, now: string) {
  const ending=d.endings.find(e=>e.id===s.ending);
- if (!ending || ending.outcome !== "success") throw Error("No successful artifact available");
- const slots=Object.fromEntries(d.artifact.slots.map(slot=>[slot,s.values[slot] ?? {}]));
- return {kind:d.artifact.kind,template:d.artifact.template,title:d.meta.title,destination:d.variants[s.variant].solution,slots,revealed:[...s.revealed],transcript:[...s.transcript]};
+ if (!ending || ending.outcome === "failed") throw Error("No artifact available");
+ const slots=d.artifact.slots.flatMap(slot=>Object.entries(s.values[slot] ?? {}).map(([player,value])=>`${player}: ${value}`));
+ const lines=[...slots,...s.revealed];
+ if (d.artifact.kind === "postcard") return {kind:"postcard",mimeType:"image/svg+xml",content:renderArtifactSvg({title:d.meta.title,destination:d.variants[s.variant].solution,date:now.slice(0,10),lines})};
+ const content=[d.artifact.template,ending.narration,...lines,...(d.artifact.kind === "badge" || d.artifact.kind === "notes" ? s.transcript : [])].join("\n");
+ return {kind:d.artifact.kind,mimeType:"text/plain",content};
 }
