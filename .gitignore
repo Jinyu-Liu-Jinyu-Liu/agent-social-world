@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.data/
+.env*.local
+.vercel/
+playwright-report/
+test-results/
+coverage/
+*.tsbuildinfo
