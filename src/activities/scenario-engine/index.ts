@@ -15,7 +15,7 @@ const schema = z.object({
 });
 export type Scenario = z.infer<typeof schema>;
 export type ScenarioMove = { id: string; text?: string };
-export type ScenarioState = { players: string[]; roles: Record<string, string>; variant: number; phase: string; phaseStarted: string; values: Record<string, Record<string, string>>; talks: Record<string, number>; attempts: Record<string, number>; revealed: string[]; ending?: string; transcript: string[] };
+export type ScenarioState = { players: string[]; roles: Record<string, string>; variant: number; phase: string; phaseStarted: string; values: Record<string, Record<string, string>>; talks: Record<string, number>; attempts: Record<string, number>; revealed: string[]; entryNarration: string[]; ending?: string; transcript: string[] };
 const norm = (s: string) => s.trim().toLocaleLowerCase();
 const unique = (a: string[]) => new Set(a).size === a.length;
 export function defineScenario(input: unknown): Scenario {
@@ -27,8 +27,9 @@ export function defineScenario(input: unknown): Scenario {
   while (queue.length) { const n = queue.shift()!; if (seen.has(n)) continue; seen.add(n); const p = d.phases.find(x => x.id === n); if (p) for (const dest of [p.next, p.onExhausted]) if (dest) { if (!nodes.has(dest)) throw Error(`Unknown destination ${dest}`); queue.push(dest); } }
   if ([...nodes].some(x => !seen.has(x)) || !d.endings.some(e => e.outcome === "success" && seen.has(e.id))) throw Error("Unreachable phase or ending");
   for (const p of d.phases) { if (!unique(p.moves.map(m => m.id))) throw Error("Duplicate move ids"); if (!p.moves.some(m => m.id === p.exit.move)) throw Error("Exit refers to missing move"); }
+  for (const p of d.phases) for (const effect of p.entry ?? []) if(effect.kind === "reveal") { const role=d.roles.find(r=>r.id===effect.role); if (!role || d.variants.some(v => effect.factIndex >= role.facts.length + (v.facts[role.id]?.length ?? 0))) throw Error("Invalid entry fact"); }
   for (const slot of d.artifact.slots) if (!d.phases.some(p => p.moves.some(m => m.id === slot))) throw Error(`Unfilled artifact slot ${slot}`);
-  const shared = JSON.stringify([d.setting, d.phases.map(p => p.narration), d.endings.map(e => e.narration), d.artifact.template]);
+  const shared = JSON.stringify([d.setting, d.phases.map(p => [p.narration, p.moves.map(m=>[m.label,m.options]), p.entry?.filter(e=>e.kind==="narration")]), d.endings.map(e => e.narration), d.artifact.template]);
   for (const v of d.variants) {
     if (!v.candidates.includes(v.solution) || !unique(v.candidates.map(norm)) || !unique([v.solution, ...v.aliases].map(norm)) || v.aliases.some(a => v.candidates.some(c => norm(c) === norm(a) && c !== v.solution))) throw Error("Inconsistent variant solution");
     for (const role of d.roles) { if (!v.facts[role.id]) throw Error("Missing variant role facts"); for (const secret of [...role.facts, ...v.facts[role.id]]) if (secret && shared.includes(secret)) throw Error("Secret in shared text"); }
@@ -45,7 +46,7 @@ function enter(d: Scenario, s: ScenarioState, phaseId: string): string[] {
   if(effect.kind === "narration") events.push(effect.text);
   else { const player=s.players.find(p=>s.roles[p]===effect.role); if (!player) continue; const role=d.roles.find(r=>r.id===effect.role)!; const fact=[...role.facts,...d.variants[s.variant].facts[role.id]][effect.factIndex]; if(fact===undefined) throw Error("Invalid entry fact"); const revealed=`${player}: ${fact}`; s.revealed.push(revealed); events.push(revealed); }
  }
- return events;
+ s.entryNarration=events.filter(x=>!s.revealed.includes(x)); return events;
 }
 function ended(d: Scenario, s: ScenarioState): ActivityDone | undefined { const e = d.endings.find(x => x.id === s.ending); return e ? { outcome: "completed", reason: "finished", summary: e.narration } : undefined; }
 export type ScenarioResult = { state: ScenarioState; events: {text:string}[]; done?: ActivityDone; outcome?: "success" | "failed" | "twist"; artifact?: {kind: string; mimeType: string; content: string}; memoryHooks?: Record<string, string> };
@@ -62,8 +63,8 @@ export function createScenarioModule(d: Scenario): ScenarioModule {
    return [{id:m.id,label:m.label,needsText:["talk","contribute_text","submit_answer"].includes(m.kind), ...(["talk","contribute_text","submit_answer"].includes(m.kind) ? {maxTextLength:m.maxChars ?? 140} : {})}];
   }).slice(0,12);
  };
- return { descriptor, init(players,seed,now) { if (players.length < d.meta.minPlayers || players.length > d.meta.maxPlayers || !unique([...players])) throw Error("Invalid players"); const offset=hash(seed+":role")%d.roles.length; const state:ScenarioState={players:[...players],roles:Object.fromEntries(players.map((p,i)=>[p,d.roles[(i+offset)%d.roles.length].id])),variant:hash(seed+":variant")%d.variants.length,phase:d.phases[0].id,phaseStarted:now,values:{},talks:{},attempts:{},revealed:[],transcript:[]}; enter(d,state,state.phase); return state; },
- view(s,player) { if (!s.players.includes(player)) throw Error("Not a participant"); const role=d.roles.find(r=>r.id===s.roles[player])!; const ending=d.endings.find(e=>e.id===s.ending); return {summary:ending?.narration ?? phaseOf(d,s)?.narration ?? "",state:{phase:s.phase,setting:d.setting,role:{title:role.title,briefing:role.briefing,facts:[...role.facts,...d.variants[s.variant].facts[role.id]],goal:role.goal ?? ""},revealed:s.revealed,transcript:s.transcript,ownValues:Object.fromEntries(Object.entries(s.values).filter(([,v])=>v[player]).map(([k,v])=>[k,v[player]])),attempts:s.attempts[player] ?? 0}}; }, legalMoves,
+ return { descriptor, init(players,seed,now) { if (players.length < d.meta.minPlayers || players.length > d.meta.maxPlayers || !unique([...players])) throw Error("Invalid players"); const offset=hash(seed+":role")%d.roles.length; const state:ScenarioState={players:[...players],roles:Object.fromEntries(players.map((p,i)=>[p,d.roles[(i+offset)%d.roles.length].id])),variant:hash(seed+":variant")%d.variants.length,phase:d.phases[0].id,phaseStarted:now,values:{},talks:{},attempts:{},revealed:[],entryNarration:[],transcript:[]}; enter(d,state,state.phase); return state; },
+ view(s,player) { if (!s.players.includes(player)) throw Error("Not a participant"); const role=d.roles.find(r=>r.id===s.roles[player])!; const ending=d.endings.find(e=>e.id===s.ending); return {summary:ending?.narration ?? phaseOf(d,s)?.narration ?? "",state:{phase:s.phase,setting:d.setting,role:{title:role.title,briefing:role.briefing,facts:[...role.facts,...d.variants[s.variant].facts[role.id]],goal:role.goal ?? ""},revealed:s.revealed,entryNarration:s.entryNarration,transcript:s.transcript,ownValues:Object.fromEntries(Object.entries(s.values).filter(([,v])=>v[player]).map(([k,v])=>[k,v[player]])),attempts:s.attempts[player] ?? 0}}; }, legalMoves,
  apply(state,player,input,now) { const s=structuredClone(state); const p=phaseOf(d,s); if (!p || !s.players.includes(player) || s.ending) throw Error("Invalid move");
   const offer=legalMoves(s,player).find(x=>x.id===input.id); if (!offer) throw Error("Invalid move"); const [moveId, index]=input.id.split(":"); const m=p.moves.find(x=>x.id===moveId)!; if (offer.needsText && (typeof input.text!=="string" || !input.text.trim() || input.text.length>(offer.maxTextLength ?? 0))) throw Error("Invalid text"); if (!offer.needsText && input.text !== undefined) throw Error("Unexpected text");
   let value=input.text?.trim() ?? (m.kind === "vote" && m.target === "players" ? s.players[Number(index)] : m.options ? m.options[Number(index)] : "yes"); let event="Move recorded.";
