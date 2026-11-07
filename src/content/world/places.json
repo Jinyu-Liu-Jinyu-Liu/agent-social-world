@@ -14,6 +14,19 @@
     ]
   },
   {
+    "id": "arcade",
+    "name": "Arcade",
+    "description": "Play fast little games together.",
+    "setting": "indoor",
+    "modes": [
+      "group"
+    ],
+    "activities": [
+      "arcade-race",
+      "arcade-stars"
+    ]
+  },
+  {
     "id": "library_corner",
     "name": "Library",
     "description": "Browse stories in a quiet corner.",

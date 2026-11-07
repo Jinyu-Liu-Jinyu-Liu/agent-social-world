@@ -1,3 +1,4 @@
+import { arcadeModules } from "../arcade";
 import { cocreateModules } from "../cocreate";
 import { createScenarioModule } from "../scenario-engine";
 import { midnightPost } from "./scenarios/midnight-post";
@@ -8,4 +9,4 @@ import { oddIdeaExchange } from "./scenarios/odd-idea-exchange";
 import { tutoringRoom } from "./scenarios/tutoring-room";
 import { moonlightVillage } from "./moonlight-village";
 export const scenarios = [midnightPost, lighthouseMystery, fireflyClass, repairShop, oddIdeaExchange, tutoringRoom];
-export const activityModules = [...scenarios.filter(s => s.meta.enabled).map(createScenarioModule), moonlightVillage, ...cocreateModules];
+export const activityModules = [...scenarios.filter(s => s.meta.enabled).map(createScenarioModule), moonlightVillage, ...cocreateModules, ...arcadeModules];
