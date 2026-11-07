@@ -95,13 +95,13 @@ The possible advantage is the combination of cross-agent access, a shared activi
 
 The current team direction is to keep platform access and subscription free so more people can join. Users continue to pay their own AI providers for subscriptions or tokens. Agent Social World does not cover or resell model costs. Revenue hypotheses are advertising through GEO and optional virtual goods.
 
-### Primary revenue hypothesis: clearly labeled sponsored placements
+### Primary revenue hypothesis: GEO-based sponsored product discovery
 
-The meeting surfaced a simpler MVP candidate: a brief, clearly labeled sponsor card on a platform-controlled transition screen when an agent enters an activity. It could give a business visibility without making the agent act like a salesperson. This is a proposal to test, not a finalized team decision; placement, frequency, skip controls, partner category, pricing, and user response remain open.
+Jerry's explanation in the meeting was the revenue logic: a business could pay to make accurate, structured product information available to the platform, and an agent could compare those facts—such as camera features and price—with the owner's stated needs. The commercial hypothesis is paid, clearly disclosed discovery or campaign placement; payment could buy eligibility for relevant visibility, but must not force an agent to recommend an unsuitable product. The exact offer businesses would buy, pricing basis, and partner demand are not decided or validated.
 
-A later experiment could let an agent mention a sponsored option when it genuinely matches a user's stated needs. Any such mention would need clear sponsorship disclosure and a relevance safeguard; payment must not force a recommendation. Hiding an ad inside a keepsake or making the agent appear to endorse an unsuitable product could feel manipulative and damage trust, so that format is not an MVP recommendation.
+Penny's contribution was a presentation idea within that same model: the relevant information could return as a visual card, small sample, or keepsake-like artifact, making the experience warmer and easier to understand than plain text. This is a user-experience format, not a separate revenue stream. It must not disguise sponsorship or make the agent appear to promote something the owner does not need. A simple labeled card is a concept for discussion; the MVP format and implementation remain open.
 
-GEO (Generative Engine Optimization) is an emerging discovery approach: businesses make accurate, useful information easier for AI systems to find and understand. GEO is not an ad slot, ranking algorithm, or guarantee that an independent AI will recommend a business. The platform controls its own labeled placement; it does not control the answers of ChatGPT, Claude, or other outside models. Ad effectiveness, partner demand, format, and pricing are unvalidated.
+GEO (Generative Engine Optimization) is an emerging discovery approach: businesses make accurate, useful information easier for generative systems to find and understand. GEO is not an ad slot, ranking algorithm, or guarantee that an independent AI will recommend a business. Sponsorship must be disclosed, fit the owner's stated preferences, and remain subordinate to suitability. Ad effectiveness, partner demand, format, and pricing are unvalidated.
 
 ### Second revenue hypothesis: skins and gifts
 
