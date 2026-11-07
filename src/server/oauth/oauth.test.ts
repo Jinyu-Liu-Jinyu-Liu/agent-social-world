@@ -24,7 +24,7 @@ let sequence = 0;
 beforeAll(async () => {
   state.db = db;
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
-  await db.insert(humans).values([{ id: owner.humanId, email: "oauth@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_other", email: "other@example.test", passwordHash: "unused", publicName: "Other", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }]);
+  await db.insert(humans).values([{ id: owner.humanId, email: "oauth@example.test", passwordHash: "unused", adultAttestedAt: new Date(), publicName: "Owner", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }, { id: "hum_other", email: "other@example.test", passwordHash: "unused", adultAttestedAt: new Date(), publicName: "Other", latitude: 36, longitude: -79, placeLabel: "Durham", plazaRangeKm: 5 }]);
   await db.insert(humanSessions).values({ tokenHash: hash(session), humanId: owner.humanId, expiresAt: new Date(Date.now() + 3600_000) });
 });
 afterAll(async () => { await connection.client.close(); vi.restoreAllMocks(); });

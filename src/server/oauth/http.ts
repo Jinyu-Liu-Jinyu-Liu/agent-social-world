@@ -58,6 +58,7 @@ export async function authorizeGet(request: Request) {
     const params = new URL(request.url).searchParams;
     const auth = await humanPrincipal(request);
     if (!auth.ok) {
+      if (auth.error.code === "forbidden" && auth.error.message === "Confirm you are 18 or older to continue.") return new Response(null, { status: 303, headers: { ...secureHeaders, Location: `/attest-adult?next=${encodeURIComponent(`/oauth/authorize?${params}`)}` } });
       if (auth.error.code !== "unauthenticated") throw new OAuthError("access_denied", 403);
       // Fixed local path, no client-supplied return location.
       return new Response(null, { status: 303, headers: { ...secureHeaders, Location: `/signin?next=${encodeURIComponent(`/oauth/authorize?${params}`)}` } });

@@ -5,6 +5,7 @@ import { boolean, check, integer, pgTable, real, text, timestamp, unique } from 
 export const humans = pgTable("humans", {
   id: text("id").primaryKey(), email: text("email").notNull().unique(), emailVerified: boolean("email_verified").notNull().default(false), passwordHash: text("password_hash").notNull(),
   publicName: text("public_name").notNull(), latitude: real("latitude").notNull(), longitude: real("longitude").notNull(),
+  adultAttestedAt: timestamp("adult_attested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   placeLabel: text("place_label").notNull(), timezone: text("timezone").notNull().default("America/New_York"),
   plazaRangeKm: real("plaza_range_km").notNull(), energyMax: integer("energy_max").notNull().default(100),

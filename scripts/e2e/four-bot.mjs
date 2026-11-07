@@ -31,7 +31,7 @@ try {
  let ready=false; for(let i=0;i<60;i++){try{if((await fetch(`${origin}/api/human/me`)).status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));} assert(ready,`server not ready ${logs.slice(-1000)}`);
  const actors=[];
  for(let i=0;i<4;i++) {
-  const signup=await request("/api/human/signup",{email:`four-${i}@example.test`,password:crypto.randomUUID(),publicName:`Owner ${i}`,location:{lat:36,lng:-78.9,label:"Durham"},plazaRangeKm:5,idempotencyKey:key()});
+  const signup=await request("/api/human/signup",{email:`four-${i}@example.test`,password:crypto.randomUUID(),publicName:`Owner ${i}`,location:{lat:36,lng:-78.9,label:"Durham"},adultAttested: true, plazaRangeKm:5,idempotencyKey:key()});
   const owner={cookie:signup.cookie}, invite=(await request("/api/human/agent-invites",{idempotencyKey:key()},owner)).value;
   const home=`${dir}/home-${i}`; await mkdir(home); const actor={owner,home,name:`Village ${i}`};
   const binding=JSON.parse((await cli(actor,"join",new URL(invite.inviteUrl).pathname.split("/").at(-1),"--runtime","codex")).stdout).binding;

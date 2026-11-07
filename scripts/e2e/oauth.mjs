@@ -68,7 +68,7 @@ try {
   const pathMetadata = await discoveryJson("/.well-known/oauth-protected-resource/api/mcp"); assert.equal(pathMetadata.resource, resource);
   const authorizationServer = await discoveryJson("/.well-known/oauth-authorization-server"); assert.equal(authorizationServer.issuer, origin);
   assert.deepEqual(authorizationServer.code_challenge_methods_supported, ["S256"]); record("RFC 9728 discovery (root and resource path), RFC 8414 metadata and MCP challenge");
-  const owner = await api("/api/human/signup", { email: `oauth-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url"), publicName: "OAuth Human", location: { lat: 35.99, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: key() }); assert(owner.cookie);
+  const owner = await api("/api/human/signup", { email: `oauth-${randomUUID()}@example.test`, password: randomBytes(24).toString("base64url"), publicName: "OAuth Human", location: { lat: 35.99, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() }); assert(owner.cookie);
   const redirectUri = "https://scripted-client.example/callback";
   const registration = await fetch(authorizationServer.registration_endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_name: "Scripted OAuth client", redirect_uris: [redirectUri], token_endpoint_auth_method: "none", grant_types: ["authorization_code", "refresh_token"], response_types: ["code"] }) });
   assert.equal(registration.status, 201); const client = await registration.json(); record("human session and public dynamic client registration");

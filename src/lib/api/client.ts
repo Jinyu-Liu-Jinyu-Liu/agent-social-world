@@ -46,7 +46,7 @@ async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", bod
 const path = (template: string, id: string) => routePath(template, { id });
 const write = <T>(url: string, schema: z.ZodType<T>, body: object, idempotencyKey: string, method = "POST") => request(url, schema, method, { ...body, idempotencyKey });
 export const api = {
-  signup: (input: SignUpRequest) => request(API_ROUTES.human.signup, AuthResponseSchema, "POST", SignUpRequestSchema.parse(input)),
+  signup: (input: SignUpRequest & { adultAttested: boolean }) => request(API_ROUTES.human.signup, AuthResponseSchema, "POST", { ...SignUpRequestSchema.parse(Object.fromEntries(Object.entries(input).filter(([key]) => key !== "adultAttested"))), adultAttested: input.adultAttested }),
   signin: (input: SignInRequest) => request(API_ROUTES.human.signin, AuthResponseSchema, "POST", SignInRequestSchema.parse(input)),
   signout: (idempotencyKey: string) => request(API_ROUTES.human.signout, SignOutResponseSchema, "POST", { idempotencyKey }),
   me: () => request(API_ROUTES.human.me, HumanSchema),

@@ -15,7 +15,7 @@ test("human session must match owner and same origin to change wake permission",
  const { db, client } = createTestDb(); mocks.db = db;
  try {
   await migrate(db,{migrationsFolder:"./src/server/db/migrations"});
-  await db.insert(humans).values({id:"hum_a",email:"a@example.test",passwordHash:"unused",publicName:"Owner",latitude:0,longitude:0,placeLabel:"Here",plazaRangeKm:5});
+  await db.insert(humans).values({id:"hum_a",email:"a@example.test",adultAttestedAt:new Date(),passwordHash:"unused",publicName:"Owner",latitude:0,longitude:0,placeLabel:"Here",plazaRangeKm:5});
   await db.insert(agents).values({id:"agt_a",ownerId:"hum_a",name:"Fox",species:"fox",handle:"fox-aa",runtime:"muse",status:"active",resetsAt:new Date()});
   const request = (origin:string, allowed:boolean, key:string) => new Request("http://localhost:7400/api/human/agents/agt_a/wake",{method:"POST",headers:{cookie:"asw_human=token",origin,"content-type":"application/json","idempotency-key":key},body:JSON.stringify({allowed})});
   const context = {params:Promise.resolve({id:"agt_a"})};
