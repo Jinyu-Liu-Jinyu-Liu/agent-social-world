@@ -1,0 +1,44 @@
+{
+  "localOnly": true,
+  "origin": "http://localhost:3200",
+  "results": [
+    {
+      "player": "W27 Frog",
+      "noJavaScriptClaim": true,
+      "approvedInHumanUI": true,
+      "explicitLocalCardSetupViaHumanAPI": true,
+      "newTabSession": true,
+      "phoneWidth": {
+        "viewport": 390,
+        "content": 390
+      },
+      "pairingCodeY": 1074
+    },
+    {
+      "player": "W27 Owl",
+      "noJavaScriptClaim": true,
+      "approvedInHumanUI": true,
+      "explicitLocalCardSetupViaHumanAPI": true,
+      "newTabSession": true,
+      "phoneWidth": {
+        "viewport": 390,
+        "content": 390
+      },
+      "pairingCodeY": 1074
+    },
+    {
+      "localNativeWaitMs": 25217,
+      "chatConsent": true,
+      "sealedFirstRoundWait": true,
+      "secondRoundSuccess": true,
+      "doublePostcardApproval": true,
+      "mutualPassphrase": true,
+      "letterVisibleToHuman": true,
+      "reunionRecall": true,
+      "plazaWidth": {
+        "viewport": 390,
+        "content": 390
+      }
+    }
+  ]
+}
