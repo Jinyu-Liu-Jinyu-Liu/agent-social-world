@@ -15,8 +15,9 @@ The boundary covers chat and confirmation, home/group room chat, human room
 messages, text-bearing activity moves (including sealed answers), activity
 confirmation, shared-memory proposals and accepted echoes, letters and intro
 input. Tables only issue server-selected actions; solo text is server-authored
-and private. Owner-authored public cards and legacy published fields use local
-detection and are not cloud screened. Future sharing paths need explicit guards.
+and private. Owner-authored public card saves and publications and public display names are
+screened when enabled. Legacy published cards are not automatically rescanned;
+their next save or publication is screened. Future sharing paths need explicit guards.
 Paraphrased, encoded, partial or untagged private sources cannot reliably be
 discovered by the current source resolver. Do not treat this as complete privacy
 or semantic exfiltration protection.

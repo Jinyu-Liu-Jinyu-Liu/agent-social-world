@@ -17,8 +17,9 @@ const scopes = new AsyncLocalStorage<Scope>();
 const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const preflights = new WeakMap<Error, DeliverySnapshot>();
 class ScreeningRequired extends Error { constructor(snapshot: DeliverySnapshot) { super("screening_required"); preflights.set(this, snapshot); } }
-class ScreeningRejected extends Error { constructor(readonly error: DeliveryError) { super("screening_rejected"); } }
-function publicError(error: DeliveryError): ApiError { return apiError(error.code === "stale_action" ? "stale_version" : error.code); }
+type ScreeningError = DeliveryError | { code: "relay_blocked" | "relay_reconsider"; retryable: false };
+class ScreeningRejected extends Error { constructor(readonly error: ScreeningError) { super("screening_rejected"); } }
+function publicError(error: ScreeningError): ApiError { return apiError(error.code === "stale_action" ? "stale_version" : error.code); }
 /** Only the outermost service wrapper catches the barrier. A nested relay must
  * unwind the enclosing world transaction before any network request starts.
  */
@@ -81,4 +82,33 @@ export async function screenAtBarrier(tx: Tx, principal: Principal, input: { act
   const checked = validateDeliveryAssessment(scope.assessment, snapshot);
   if (!checked.ok) throw new ScreeningRejected(checked.error);
   return checked.detection;
+}
+
+/** Public owner-authored text has no enumerable recipient list. The caller locks
+ * and binds its owned resource before this barrier; authentication is rechecked
+ * under the same transaction both before and after the cloud request. */
+export async function screenPublicAtBarrier(tx: Tx, principal: Principal, input: { action: string; key: string; text: string; context: unknown }) {
+  if (!isScreeningEnabled()) return detectOutgoing(input.text);
+  const scope = scopes.getStore();
+  if (!scope || principal.kind !== "human" || scope.principal.kind !== "human" || principal.humanId !== scope.principal.humanId) throw new ScreeningRejected({ code: "forbidden", retryable: false });
+  const sessions = await tx.select().from(humanSessions).where(eq(humanSessions.humanId, principal.humanId)).orderBy(humanSessions.tokenHash).for("share");
+  const authorized = await revalidatePrincipal(scope.principal, tx as unknown as Db);
+  if (!authorized) throw new ScreeningRejected({ code: "forbidden", retryable: false });
+  const snapshot: DeliverySnapshot = { sender: `human:${principal.humanId}`, owner: `human:${principal.humanId}`, credentialVersion: digest(sessions), action: input.action, actionRef: "", idempotencyKey: input.key, roomId: "public", text: input.text, recipients: [], publicAudience: true, policyVersion: currentScreeningPolicy(), stateVersion: digest(input.context), authorized, sourceIds: [], sources: [] };
+  if (!scope.assessment) throw new ScreeningRequired(snapshot);
+  const checked = validateDeliveryAssessment(scope.assessment, snapshot);
+  if (!checked.ok) throw new ScreeningRejected(checked.error);
+  if (checked.detection.tier !== "allow") throw new ScreeningRejected({ code: checked.detection.tier === "block" ? "relay_blocked" : "relay_reconsider", retryable: false });
+  return checked.detection;
+}
+/** Signup has no owner session yet; OAuth onboarding rechecks its pending token
+ * in the write transaction. Never pass a password or credential as text. */
+export async function screenPublicBootstrap(text: string): Promise<ApiError | undefined> {
+  if (!isScreeningEnabled()) return undefined;
+  const policy = screeningPolicyVersion();
+  if (policy === "unconfigured") return apiError("model_armor_configuration");
+  const result = await screenOutgoing(text);
+  if (!result.ok) return publicError(result.error);
+  if (screeningPolicyVersion() !== policy || !isScreeningEnabled()) return apiError("stale_version");
+  return result.detection.tier === "allow" ? undefined : apiError(result.detection.tier === "block" ? "relay_blocked" : "relay_reconsider");
 }

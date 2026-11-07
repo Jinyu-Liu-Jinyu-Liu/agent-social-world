@@ -1,5 +1,14 @@
 # JL coordination: connect Model Armor to delivery
 
+## JL decisions (2026-11-07)
+
+- With `MODEL_ARMOR_ENABLED=1`, screen owner-authored public card drafts and
+  publications, plus public display names, before writing. Legacy published cards
+  are not rescanned automatically: their next save or publication is screened.
+  With the switch off, existing local sanitizers and behavior remain unchanged.
+- The third-party transitive dependencies of `@vercel/oidc` 4.0.7 are accepted.
+
+
 **Adapter complete, not connected to delivery.** This PR intentionally edits only
 Ruize's safety module and docs/safety. No models, dependencies, shared configuration,
 contracts, schema or migrations changed. The local synchronous detector is intact.

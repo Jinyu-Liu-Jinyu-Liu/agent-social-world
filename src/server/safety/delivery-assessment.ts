@@ -19,6 +19,7 @@ export interface DeliverySnapshot {
   policyVersion: string;
   stateVersion: string;
   authorized: boolean;
+  publicAudience?: boolean;
   sourceIds: readonly string[];
   sources: readonly DisclosureSource[];
 }
@@ -31,10 +32,11 @@ const stale = () => ({ ok: false as const, error: { code: "stale_action" as cons
 const digest = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 function fingerprint(v: DeliverySnapshot) {
   return digest([v.sender, v.owner, v.credentialVersion, v.action, v.actionRef, v.idempotencyKey,
-    v.roomId, v.text, [...v.recipients].sort(), v.policyVersion, v.stateVersion,
+    v.roomId, v.text, [...v.recipients].sort(), v.publicAudience ?? false, v.policyVersion, v.stateVersion,
     [...v.sourceIds].sort(), v.sources.map(s => [s.id, [...s.readers].sort(), [...s.shareWith].sort(), [...s.ancestors].sort()]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]);
 }
 function permitted(v: DeliverySnapshot) {
+  if (v.publicAudience) return v.authorized && v.sender.startsWith("human:") && v.recipients.length === 0 && v.sourceIds.length === 0 && v.sources.length === 0;
   return v.authorized && authorizeDisclosure({ sender: v.sender, recipients: v.recipients, sourceIds: v.sourceIds, sources: v.sources }).allowed;
 }
 

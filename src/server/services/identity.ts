@@ -1,3 +1,4 @@
+import { screenPublicBootstrap } from "./message-screening";
 import { rememberPrincipal } from "./principal-proof";
 import { publicOrigin } from "../config/public-origin";
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
@@ -36,6 +37,8 @@ export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: 
   const email = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 8 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !HumanLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
   if (detectOutgoing(input.publicName).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
+  const screeningError = await screenPublicBootstrap(input.publicName);
+  if (screeningError) return { ok: false, error: screeningError };
   const token = randomBytes(32).toString("base64url"), expires = new Date(Date.now() + SESSION_MS);
   const hash = await passwordHash(input.password);
   const requestHash = sha(JSON.stringify([email, input.publicName, input.location, input.plazaRangeKm, input.timezone ?? "America/New_York"]));

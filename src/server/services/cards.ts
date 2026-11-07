@@ -1,3 +1,4 @@
+import { screenPublicAtBarrier, withMessageScreening, isScreeningEnabled } from "./message-screening";
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { apiError, PublicCardSchema, type CardUpdatePayload, type Principal, type PublicCard } from "../../contracts";
@@ -8,8 +9,9 @@ import type { Db, ServiceResult, WriteOptions } from "./types";
 export function cardTextAllowed(card: PublicCard): boolean {
   return [card.agentName, card.ownerPublicName, ...card.languages, ...card.interests, card.lookingFor, card.bio].every(text => detectOutgoing(text).tier === "allow");
 }
+export function publicCardText(card: PublicCard) { return [card.agentName, card.ownerPublicName, ...card.languages, ...card.interests, card.lookingFor, card.bio].filter(Boolean).join("\n"); }
 /** Explicit owner-supplied first draft; no fabricated language or automatic approval. */
-export async function saveCardDraft(principal: Principal, db: Db, input: CardUpdatePayload & WriteOptions & { agentId: string }): Promise<ServiceResult<PublicCard>> {
+async function saveCardDraftAttempt(principal: Principal, db: Db, input: CardUpdatePayload & WriteOptions & { agentId: string }): Promise<ServiceResult<PublicCard>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const hash = createHash("sha256").update(JSON.stringify(["card_draft", input.agentId, input.expectedVersion, input.card])).digest("hex");
   return db.transaction(async tx => {
@@ -20,12 +22,17 @@ export async function saveCardDraft(principal: Principal, db: Db, input: CardUpd
       const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return prior?.requestHash === hash && prior.status === "completed" ? prior.receipt as ServiceResult<PublicCard> : { ok: false, error: apiError("conflict") };
     }
-    const [existing] = await tx.select().from(publicCards).where(eq(publicCards.agentId, agent.id));
+    const cardQuery = tx.select().from(publicCards).where(eq(publicCards.agentId, agent.id));
+    const [existing] = isScreeningEnabled() ? await cardQuery.for("update") : await cardQuery;
     const card = PublicCardSchema.safeParse(input.card);
     let result: ServiceResult<PublicCard>;
     if (!card.success || card.data.status !== "draft" || input.expectedVersion !== (existing?.version ?? 1) || card.data.version !== (existing ? existing.version + 1 : 1)) result = { ok: false, error: apiError("conflict") };
     else if (!cardTextAllowed(card.data)) result = { ok: false, error: apiError("relay_blocked") };
     else {
+      if (isScreeningEnabled()) {
+        const verdict = await screenPublicAtBarrier(tx, principal, { action: "save_public_card", key: input.idempotencyKey, text: publicCardText(card.data), context: { agentId: agent.id, existing, expectedVersion: input.expectedVersion, card: card.data } });
+        if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
+      }
       await tx.insert(publicCards).values({ agentId: agent.id, version: card.data.version, status: "draft", fields: card.data }).onConflictDoUpdate({ target: publicCards.agentId, set: { version: card.data.version, status: "draft", fields: card.data } });
       await tx.update(approvals).set({ status: "expired" }).where(and(eq(approvals.kind, "approve_card"), eq(approvals.ref, agent.id), eq(approvals.status, "pending")));
       await tx.insert(approvals).values({ id: `apr_${randomUUID()}`, humanId: principal.humanId, kind: "approve_card", ref: agent.id, status: "pending" });
@@ -34,4 +41,8 @@ export async function saveCardDraft(principal: Principal, db: Db, input: CardUpd
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;
   });
+}
+
+export async function saveCardDraft(principal: Principal, db: Db, input: CardUpdatePayload & WriteOptions & { agentId: string }): Promise<ServiceResult<PublicCard>> {
+  return withMessageScreening(principal, db, () => saveCardDraftAttempt(principal, db, input), error => ({ ok: false, error }));
 }

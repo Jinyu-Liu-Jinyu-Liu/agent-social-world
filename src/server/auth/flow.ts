@@ -1,3 +1,4 @@
+import { screenPublicBootstrap, isScreeningEnabled } from "../services/message-screening";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { z } from "zod";
@@ -125,6 +126,9 @@ export async function onboard(request: Request) {
     const fields = await request.formData();
     const input = formSchema.parse({ publicName: fields.get("publicName"), location: JSON.parse(String(fields.get("location"))), plazaRangeKm: Number(fields.get("plazaRangeKm")), timezone: fields.get("timezone") });
     if (detectOutgoing(input.publicName).tier !== "allow") return errorResponse(apiError("relay_blocked"));
+    if (isScreeningEnabled() && !await pendingIdentity(pending)) return error(request, "state");
+    const screeningError = await screenPublicBootstrap(input.publicName);
+    if (screeningError) return errorResponse(screeningError);
     const db = getConnection().db, session = token();
     const result = await db.transaction(async tx => {
       const [row] = await tx.delete(oauthPending).where(and(eq(oauthPending.hash, digest(pending)), gt(oauthPending.expiresAt, new Date()))).returning();
