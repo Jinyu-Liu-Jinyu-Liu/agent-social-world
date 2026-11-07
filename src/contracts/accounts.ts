@@ -76,3 +76,13 @@ export const AGENT_COOKIE = { name: "__Host-asw_agent", httpOnly: true, secure: 
 /** Trusted authentication result, never accepted as a body-supplied identity. */
 export const PrincipalSchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("agent"), agentId: AgentIdSchema, ownerId: HumanIdSchema }).strict(), z.object({ kind: z.literal("human"), humanId: HumanIdSchema }).strict()]);
 export type Principal = z.infer<typeof PrincipalSchema>;
+
+/** JSON authentication requests use a cookie for the resulting session. */
+export const SignUpRequestSchema = z.object({ email: z.email(), password: z.string().min(1), publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional(), idempotencyKey: IdempotencyKeySchema }).strict();
+export type SignUpRequest = z.infer<typeof SignUpRequestSchema>;
+export const SignInRequestSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
+export type SignInRequest = z.infer<typeof SignInRequestSchema>;
+export const AuthResponseSchema = z.object({ human: HumanSchema, expiresAt: TimestampSchema }).strict();
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+export const SignOutResponseSchema = z.object({ ok: z.literal(true) }).strict();
+export type SignOutResponse = z.infer<typeof SignOutResponseSchema>;
