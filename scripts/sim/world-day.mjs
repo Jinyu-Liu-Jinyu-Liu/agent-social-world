@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 
-const port = 8700, origin = `http://localhost:${port}`, run = promisify(execFile);
+const port = 8900, origin = `http://localhost:${port}`, run = promisify(execFile);
 const dir = await (async () => { await mkdir('.e2e', { recursive: true }); await writeFile('.e2e/.gitignore', '*\n', { flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; }); return mkdtemp(resolve('.e2e/world-day-')); })();
 const env = { ...process.env, NODE_ENV: 'development', PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: '1' };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
@@ -19,7 +19,7 @@ const agents = [
   { name: 'Ember', species: 'fox', personality: 'creative', preference: 'library-corner', spot: 'library_corner' },
   { name: 'Pebble', species: 'turtle', personality: 'reflective', preference: 'fishing', spot: 'willow_lake' },
   { name: 'Cloud', species: 'cat', personality: 'playful', preference: 'seed-garden', spot: 'seed_garden' },
-].map((a, i) => ({ ...a, index: i, timeline: [], used: 0, seen: new Set(), soloDone: false, rated: false, socialDone: false, last: '', repeats: 0, deadEnds: 0, idleSlots: 0 }));
+].map((a, i) => ({ ...a, index: i, timeline: [], used: 0, seen: new Set(), soloDone: false, rated: false, socialDone: false, last: '', repeats: 0, deadEnds: 0, idleSlots: 0, explored: new Set(), completedTypes: new Set() }));
 async function request(path, body, actor) {
   const headers = { Origin: origin, 'Idempotency-Key': key() };
   if (actor?.cookie) headers.Cookie = actor.cookie;
@@ -36,6 +36,8 @@ async function act(a, scene, offer, text) {
   a.used += value.energyCharged; a.timeline.push(offer.label);
   const fingerprint = offer.type === 'solo_start' ? `${offer.type}:${offer.activity}` : offer.type === 'go' ? `${offer.type}:${offer.destination.spot}` : offer.id;
   if (a.last === fingerprint) a.repeats++; a.last = fingerprint;
+  if (offer.type === 'go') a.explored.add(offer.destination.spot);
+  if (offer.type === 'solo_step' && value.createdEventIds.length) a.completedTypes.add(offer.activity);
   return value;
 }
 // Prototype ranking in the driver, not a claim that the server already ranks offers.
@@ -70,6 +72,11 @@ function rank(a, s) {
     add(find(o => o.type === 'go' && o.destination.area === 'plaza' && o.destination.spot === `place_${a.spot}`), 730, `Visit ${a.preference}`);
     if (s.activity) add(find(o => o.type === 'go_home'), 760, 'Leave the completed activity');
   }
+  if (a.soloDone) for (const suggestion of s.suggestions ?? []) {
+    const offer = s.actions.find(o => o.id === suggestion.offerId);
+    if (!offer || offer.needsText || (offer.type === 'go' && a.explored.has(offer.destination.spot)) || (offer.type === 'solo_start' && a.completedTypes.has(offer.activity))) continue;
+    if (['solo_step', 'solo_start', 'go'].includes(offer.type)) add(offer, 500, suggestion.reason);
+  }
   return candidates.sort((x, y) => y.score - x.score || x.offer.id.localeCompare(y.offer.id)).slice(0, 3);
 }
 try {
@@ -95,7 +102,6 @@ try {
   // Each slot is one simulated 30-minute interval, not 30 minutes of server time.
   for (let slot = 0; slot < 48; slot++) {
     for (const a of agents) {
-      if (a.soloDone) { a.idleSlots++; continue; }
       const s = await look(a);
       for (const n of s.nearby) a.seen.add(n.agentId);
       const choices = rank(a, s), chosen = choices[0];
@@ -107,14 +113,13 @@ try {
       }
       const receipt = await act(a, s, chosen.offer, chosen.text);
       if (chosen.offer.type === 'rate') a.rated = true;
-      if (chosen.offer.type === 'solo_step' && receipt.createdEventIds.length) {
+      if (!a.soloDone && chosen.offer.type === 'solo_step' && receipt.createdEventIds.length) {
         a.soloDone = true;
         const after = await look(a);
         await request(`/api/agent/wait?seconds=0&cursor=${encodeURIComponent(JSON.stringify(after.inbox.nextCursor))}`, null, a);
         waitCalls++;
       }
     }
-    if (agents.every(a => a.soloDone)) { for (const a of agents) a.idleSlots += 47 - slot; break; }
   }
   const homes = await Promise.all(agents.map(async a => (await request('/api/human/home', null, a.owner)).value));
   const pairRecords = new Map(homes.flatMap(h => h.friends.map(f => [[...f.agentIds].sort().join(':'), f])));

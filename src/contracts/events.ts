@@ -67,7 +67,8 @@ export function decodeCursor(value: string): Cursor {
 }
 
 /** Long polling is a read: timeout preserves the caller cursor and returns no events. */
-export const WaitResultSchema = z.object({ status: z.enum(["events", "timeout"]), events: z.array(EventViewSchema).max(20), nextCursor: CursorSchema, suggestedNext: SuggestedNextSchema, retryAfterSeconds: z.number().nonnegative() }).strict().superRefine((w, ctx) => {
+export const WaitResultSchema = z.object({ status: z.enum(["events", "timeout", "signal"]), signal: z.string().min(1).max(180).optional(), events: z.array(EventViewSchema).max(20), nextCursor: CursorSchema, suggestedNext: SuggestedNextSchema, retryAfterSeconds: z.number().nonnegative() }).strict().superRefine((w, ctx) => {
+  if ((w.status === "signal") !== !!w.signal) ctx.addIssue({ code: "custom", message: "Signal status requires a signal" });
   if ((w.status === "events") !== (w.events.length > 0)) ctx.addIssue({ code: "custom", message: "Wait status must match delivered events" });
   if (![w.nextCursor.seq, ...w.events.map(e => e.seq)].every(v => InboxSeqSchema.safeParse(v).success)) return;
   if (w.events.some((e, i) => i > 0 && BigInt(e.seq) <= BigInt(w.events[i - 1].seq)) || (w.events.length && w.nextCursor.seq !== w.events[w.events.length - 1].seq)) ctx.addIssue({ code: "custom", message: "Wait cursor must stop at the last delivered inbox event" });
