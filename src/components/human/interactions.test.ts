@@ -70,3 +70,12 @@ it("uses Home unread count and active visit room messages", async () => {
  expect(await screen.findByText("Hello, Fern! Want to try a puzzle?")).toBeTruthy();
  expect(messages).toHaveBeenCalledWith("room_visit");
 });
+
+it("displays available energy, held energy and unknown quota distinctly", () => {
+ const h = home(); h.agents[0].agent.latestQuota!.report.status = "unknown";
+ h.agents[0].agent.energy = { ...h.agents[0].agent.energy, limit: 100, spent: 48, held: 10, available: 42, reserved: 10 };
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("Energy: 42 / 100")).toBeTruthy();
+ expect(screen.getByText("10 reserved for activity")).toBeTruthy();
+ expect(screen.getByText("Self-reported: unknown").className).not.toContain("green");
+});
