@@ -38,8 +38,9 @@ export function homeActors(home: HumanHome): SceneActor[] {
 export function placePoint(id: string): Point | undefined {
  const index = places.findIndex(place => place.id === id);
  if (index < 0) return undefined;
- // Registry order provides stable, responsive landmark positions; no new place IDs.
- return { x: 9 + index % 5 * 20, y: 12 + Math.floor(index / 5) * 19 };
+ // Places appear at their indoor/outdoor gate approaches in the Plaza overview.
+ // Their full room view uses a separate floor; registry order spaces arrivals along each gate.
+ return { x: (places[index].setting === "indoor" ? 78 : 14) + index % 3 * 5, y: 54 + Math.floor(index / 3) * 4 };
 }
 export function locationPoint(location: WorldLocation): { scene: string; pose: Pose } {
  if (location.area === "home") return { scene: "plaza", pose: { x: 8, y: 91, z: 0 } };
@@ -49,7 +50,7 @@ export function locationPoint(location: WorldLocation): { scene: string; pose: P
  const point = placePoint(spot) ?? ({ fountain: { x: 48, y: 78 }, garden: { x: 82, y: 76 }, notice_board: { x: 82, y: 50 }, gate_indoor: { x: 80, y: 24 }, gate_outdoor: { x: 20, y: 24 } } as Record<string, Point>)[spot];
  return { scene: "plaza", pose: { ...(point ?? { x: 48, y: 82 }), z: 0 } };
 }
-export function tablePoint(index: number): Point { return { x: 18 + index % 4 * 21, y: 72 + Math.floor(index / 4) * 10 }; }
+export function tablePoint(index: number): Point { return { x: 18 + index % 4 * 21, y: 80 + Math.floor(index / 4) * 6 }; }
 export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
  return plaza.agents.map(agent => {
   const owned = home.agents.find(entry => entry.agent.id === agent.agentId);
@@ -60,9 +61,45 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const point = tablePoint(tableIndex);
   // Exact own presence beats disk layout; other agents use only disclosed coordinates/table membership.
   const placement = owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
+  if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
   const atTable = table && (!owned || owned.presence.location.area === "activity" && owned.presence.location.spot === "session" && owned.presence.location.activityId === table.activityId);
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 5, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
+}
+// Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.
+export function walkable(scene: string, x: number, y: number) {
+ if (!Number.isFinite(x) || !Number.isFinite(y) || x < 5 || x > 95 || y > (scene === "kitchen" ? 100 : 96)) return false;
+ if (scene === "plaza") return y >= 36 && !(((x-51)/17)**2 + ((y-56)/17)**2 < 1) && !(x<32 && y<49) && !(x>72 && y<47);
+ if (scene === "kitchen") return y>=69 && !(x>28 && x<84 && y<94) && !(x>38 && x<68 && y<100) && !(x>12 && x<34 && y>73 && y<94) && !(x>74 && x<94 && y>73 && y<94);
+ if (scene === "living_room") return y>=54 && !(x>36 && x<65 && y<67);
+ if (scene === "bathroom") return y>=73;
+ return y>=65;
+}
+function nearestFloor(scene: string, point: Point): Point {
+ let best: Point = {x: 10,y: 90}, distance=Infinity;
+ for (let y=2; y<=(scene === "kitchen" ? 100 : 96); y+=2) for (let x=6; x<=94; x+=2) {
+  if (!walkable(scene,x,y)) continue;
+  const value=(x-point.x)**2+(y-point.y)**2;
+  if (value<distance) { best={x,y}; distance=value; }
+ }
+ return best;
+}
+function floorPath(scene: string, from: Point, to: Point): Point[] {
+ const start=nearestFloor(scene,from), end=nearestFloor(scene,to), key=(p: Point)=>`${p.x},${p.y}`;
+ const open=[start], previous=new Map<string, Point | null>([[key(start),null]]);
+ for (let i=0;i<open.length;i++) {
+  const point=open[i]; if (key(point)===key(end)) break;
+  for (const [dx,dy] of [[2,0],[-2,0],[0,2],[0,-2]]) {
+   const next={x:point.x+dx,y:point.y+dy};
+   if (walkable(scene,next.x,next.y) && !previous.has(key(next))) { previous.set(key(next),point); open.push(next); }
+  }
+ }
+ if (!previous.has(key(end))) return [start];
+ const route: Point[]=[]; let cursor: Point | null=end;
+ while (cursor) { route.push(cursor); cursor=previous.get(key(cursor)) ?? null; }
+ route.reverse();
+ // Keep corners, collapsing only collinear grid steps so easing cannot cut through furniture.
+ return route.filter((point,index)=>index===0 || index===route.length-1 || (point.x-route[index-1].x)!==(route[index+1].x-point.x) || (point.y-route[index-1].y)!==(route[index+1].y-point.y));
 }
 export type MotionFrame = Pose & { phase: "walk" | "board" | "idle" };
 /** Safe landing before a new route, front aisle around furniture, then board. No world writes. */
@@ -85,10 +122,8 @@ export function motionFrames(from: Pose, to: Pose, scene: string, species: Speci
  if (old) segment({ ...old.exit, z: 0 }, "board", arc);
  else if (from.z) segment({ x: from.x, y: Math.max(from.y, 80), z: 0 }, "board");
  const approach = next?.approach ?? to;
- const aisle = scene === "kitchen" ? 96 : scene === "living_room" ? 80 : scene === "plaza" ? 85 : 90;
- segment({ x: current.x, y: aisle, z: 0 }, "walk");
- segment({ x: approach.x, y: aisle, z: 0 }, "walk");
- segment({ ...approach, z: 0 }, "walk");
+ for (const point of floorPath(scene,current,approach)) segment({ ...point, z: 0 }, "walk");
+ if (walkable(scene,approach.x,approach.y)) segment({ ...approach, z: 0 }, "walk");
  if (next) segment(to, "board", arc);
  frames.push({ ...to, phase: "idle" }); return frames;
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createRequire } from "node:module";
 import { createElement } from "react";
 import { cleanup, fireEvent, render, screen, act } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +9,7 @@ import { homeActors, locationPoint, motionFrames, plazaActors, spriteSkin, suppo
 import { SceneCharacter } from "./scene-character";
 import { HumanLanguage, UI, translateUI } from "./language";
 
+const penny = createRequire(import.meta.url)("../../../public/assets/penny-demo/world.js") as { allowed: (scene: string,x: number,y: number)=>boolean };
 const home = () => HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 describe("live projection to Penny scene", () => {
@@ -47,13 +49,32 @@ describe("support-aware presentation motion", () => {
  it.each(["cat","dog","owl"] as Species[])("lands and crosses the front aisle before boarding the opposite chair: %s", species => {
   const target=supportedPose("right"), frames=motionFrames(supportedPose("left"),target,"kitchen",species,false);
   expect(frames[11]).toMatchObject({x:12,y:96,z:0});
-  expect(frames.slice(24,36).every(f=>f.y===96 && f.z===0)).toBe(true);
+  expect(frames.filter(f=>f.phase==="walk").every(f=>penny.allowed("kitchen",f.x,f.y) && f.z===0)).toBe(true);
+  expect(frames.some(f=>f.phase==="walk" && f.y===100)).toBe(true);
   expect(frames.at(-1)).toEqual({...target,phase:"idle"});
   expect(frames.some(f=>f.phase==="board" && f.z>target.z)).toBe(true);
  });
  it("finishes interrupted airborne movement on the floor before taking the new route", () => {
   const frames=motionFrames({x:30,y:58,z:12},{x:70,y:85,z:0},"living_room","cat",false);
   expect(frames[11]).toMatchObject({x:30,y:80,z:0}); expect(frames.at(-1)).toMatchObject({x:70,y:85,z:0,phase:"idle"});
+ });
+ it("routes Plaza movement around Penny's fountain collision area", () => {
+  const frames=motionFrames({x:20,y:80,z:0},{x:80,y:50,z:0},"plaza","dog",false);
+  expect(frames.filter(f=>f.phase==="walk").every(f=>penny.allowed("plaza",f.x,f.y))).toBe(true);
+  expect(frames.at(-1)).toMatchObject({x:80,y:50,z:0,phase:"idle"});
+ });
+ it("animates a location update on the existing character when motion is enabled", () => {
+  let now=0, callback: FrameRequestCallback | undefined;
+  vi.stubGlobal("requestAnimationFrame",(cb:FrameRequestCallback)=>{callback=cb;return 1;});
+  vi.stubGlobal("cancelAnimationFrame",()=>{callback=undefined;});
+  vi.stubGlobal("matchMedia",()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+  const flush=(delta:number)=>act(()=>{now+=delta;const next=callback;callback=undefined;next?.(now);});
+  const actor={id:"agt_move",name:"Moving cat",species:"cat" as const,scene:"plaza",pose:{x:20,y:80,z:0},idle:false};
+  const view=render(createElement(SceneCharacter,{actor}));flush(1);flush(50000);
+  const node=screen.getByRole("img",{name:"Moving cat"}); expect(node.style.left).toBe("20%");
+  view.rerender(createElement(SceneCharacter,{actor:{...actor,pose:{x:80,y:80,z:0}}}));flush(1);flush(100);
+  expect(node.dataset.motion).toBe("walk");expect(node.style.left).not.toBe("80%");
+  flush(50000);expect(node.style.left).toBe("80%");expect(node.dataset.motion).toBe("idle");
  });
  it("reduced motion has exactly one settled frame without a jump", () => {
   const target=supportedPose("sofa"); expect(motionFrames({x:5,y:90,z:0},target,"living_room","dog",true)).toEqual([{...target,phase:"idle"}]);
