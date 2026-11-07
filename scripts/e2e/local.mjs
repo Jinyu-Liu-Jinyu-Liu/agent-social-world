@@ -1,3 +1,4 @@
+import { arcadeFlow } from "./arcade.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
@@ -492,6 +493,7 @@ try {
   assert.equal(afterRevoke.activity?.endReason ?? afterRevoke.activity?.done?.endReason, "partner_unavailable");
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
+  if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance used authenticated HTTP because CLI lacks this operation.`);
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
