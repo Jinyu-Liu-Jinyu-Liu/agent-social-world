@@ -25,3 +25,25 @@ test("home returns only the authenticated human's agents and bindings", async ()
     expect((await getHumanHome({ kind: "agent", agentId: "agt_1", ownerId: "hum_1" }, db)).ok).toBe(false);
   } finally { await client.close(); }
 });
+
+test("card consent requires its owner and exact version", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { humans, agents, approvals, publicCards } = await import("../db/schema");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_1", email: "owner@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_1", ownerId: "hum_1", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+    await db.insert(publicCards).values({ agentId: "agt_1", version: 1, status: "draft", fields: { agentName: "Fox", ownerPublicName: "Owner", languages: ["English"], interests: [], lookingFor: "", bio: "", version: 1, status: "draft", approvedAt: null } });
+    await db.insert(approvals).values({ id: "apr_1", humanId: "hum_1", kind: "approve_card", ref: "agt_1", status: "pending" });
+    const owner = { kind: "human" as const, humanId: "hum_1" };
+    expect((await decideApproval(owner, db, { approvalId: "apr_1", decision: { decision: "accept", expectedVersion: 2 }, idempotencyKey: "card_wrong" })).ok).toBe(false);
+    expect((await decideApproval({ kind: "human", humanId: "hum_2" }, db, { approvalId: "apr_1", decision: { decision: "accept", expectedVersion: 1 }, idempotencyKey: "card_other" })).ok).toBe(false);
+    const request = { approvalId: "apr_1", decision: { decision: "accept" as const, expectedVersion: 1 }, idempotencyKey: "card_right" };
+    const result = await decideApproval(owner, db, request);
+    expect(result.ok).toBe(true);
+    expect(await decideApproval(owner, db, request)).toEqual(result);
+    const [card] = await db.select().from(publicCards); expect(card.status).toBe("approved");
+  } finally { await client.close(); }
+});
