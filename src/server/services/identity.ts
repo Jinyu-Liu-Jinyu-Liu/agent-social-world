@@ -134,10 +134,10 @@ export async function claimAgentWithCookie(principal: BootstrapPrincipal, db: Db
     let agent: typeof agents.$inferSelect | undefined;
     if (invite.agentId) {
       [agent] = await tx.select().from(agents).where(and(eq(agents.id, invite.agentId), eq(agents.ownerId, owner.id))).for("update");
-      if (!agent || agent.name !== safeName || agent.species !== input.species) return { ok: false as const, error: apiError("conflict") };
+      if (!agent || (detectOutgoing(agent.name).tier === "allow" ? agent.name : "Agent") !== safeName || agent.species !== input.species) return { ok: false as const, error: apiError("conflict") };
       await tx.update(agentCredentials).set({ revokedAt: new Date() }).where(and(eq(agentCredentials.agentId, agent.id), isNull(agentCredentials.revokedAt)));
       await tx.update(agentBindings).set({ status: "revoked" }).where(eq(agentBindings.agentId, agent.id));
-      [agent] = await tx.update(agents).set({ status: "pending_confirmation", runtime: input.runtime }).where(eq(agents.id, agent.id)).returning();
+      [agent] = await tx.update(agents).set({ status: "pending_confirmation", runtime: input.runtime, name: safeName }).where(eq(agents.id, agent.id)).returning();
     } else {
       for (let attempt = 0; attempt < 32 && !agent; attempt++) {
         const suffix = randomInt(36).toString(36) + randomInt(36).toString(36);

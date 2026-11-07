@@ -1,3 +1,4 @@
+import { safeDisplayName } from "./display-name";
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, isNull, lte, sql } from "drizzle-orm";
 import { apiError, type LegalAction, type ActionResult } from "../../contracts";
@@ -25,7 +26,7 @@ export async function visitOffers(db: Executor, row: Agent): Promise<Omit<LegalA
       const otherId = relation.firstAgent === row.id ? relation.secondAgent : relation.secondAgent === row.id ? relation.firstAgent : undefined;
       if (!otherId || !await canVisit(db, row.id, otherId)) continue;
       const [other] = await db.select().from(agents).where(and(eq(agents.id, otherId), eq(agents.status, "active")));
-      if (other && other.ownerId !== row.ownerId) offers.push({ id: `invite:home.${other.handle}`, type: "invite", targetHandle: other.handle, kind: "home_visit", label: `Invite ${other.name} home`, needsText: false, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
+      if (other && other.ownerId !== row.ownerId) offers.push({ id: `invite:home.${other.handle}`, type: "invite", targetHandle: other.handle, kind: "home_visit", label: `Invite ${safeDisplayName(other.name, other.handle)} home`, needsText: false, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
     }
   }
   const pending = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), eq(invitations.kind, "home_visit"), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));

@@ -59,7 +59,7 @@ it("RR-C01: real join form preserves Origin, issues cookie, and leaves binding p
   expect((await authenticateAgent(null, db, { credential, transport: "browser", purpose: "world" })).ok).toBe(false);
 });
 
-it.fails("RR-01: safe card does not allow legacy unsafe agent names in visit labels", async () => {
+it("RR-01: safe card does not allow legacy unsafe agent names in visit labels", async () => {
   const canary = "password: legacy_review_canary";
   await db.update(agents).set({ name: canary }).where(eq(agents.id, b.agentId));
   await db.update(agents).set({ locationArea: "home", locationSpot: "living_room" }).where(eq(agents.id, a.agentId));
@@ -110,7 +110,7 @@ it.fails("RR-05: a selected 0.5km range does not discover a human 1.11km away", 
   expect({ human: plaza.value.agents.some(row => row.agentId === b.agentId), agent: scene.value.nearby.some(row => row.agentId === b.agentId) }).toEqual({ human: false, agent: false });
 });
 
-it.fails("RR-06: a legacy moderated name does not make credential rotation impossible", async () => {
+it("RR-06: a legacy moderated name does not make credential rotation impossible", async () => {
   const oldName = "password: legacy_rotation_canary";
   await db.update(agents).set({ name: oldName }).where(eq(agents.id, a.agentId));
   const result = await claimAgent(null, db, { token: await invite("rr_rotation_invite", a.agentId), name: oldName, species: "fox", runtime: "codex", transport: "bearer", apiKey: "r".repeat(43), idempotencyKey: "rr_rotation_claim" });
