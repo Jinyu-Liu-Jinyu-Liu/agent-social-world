@@ -127,7 +127,7 @@ it("pauses an owned agent from the safety menu", async () => {
 it("labels memory provenance and dreams as fiction", () => {
  const h = home(); h.memories[0].factKind = "inference";
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
- expect(screen.getByText("inference")).toBeTruthy(); expect(screen.getByText("dream — fiction")).toBeTruthy();
+ expect(screen.getByText("inference")).toBeTruthy(); expect(screen.getByText("dream — imagined")).toBeTruthy();
 });
 
 it("shows only mutually accepted shared memories for each friend", () => {

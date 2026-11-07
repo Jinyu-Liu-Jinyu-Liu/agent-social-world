@@ -1,0 +1,73 @@
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { createServer } from "node:net";
+import assert from "node:assert/strict";
+const port = process.env.ASW_E2E_PORT ?? "3900";
+assert.equal(port, "3900", "four-bot e2e uses only port 3900");
+const run=promisify(execFile), root=process.cwd(), origin=`http://localhost:${port}`;
+await mkdir(".e2e",{recursive:true}); const dir=await mkdtemp(resolve(".e2e/four-bot-"));
+const env={...process.env,NODE_ENV:"development",PGLITE_DATA_DIR:`${dir}/db`,APP_BASE_URL:`https://localhost:${port}`,NEXT_TELEMETRY_DISABLED:"1",TMPDIR:dir}; delete env.DATABASE_URL; delete env.VERCEL_ENV;
+const key=()=>`four_${crypto.randomUUID()}`; let server;
+async function request(path,body,actor) {
+ const headers={Origin:origin,"Idempotency-Key":key()}; if(actor?.cookie)headers.Cookie=actor.cookie; if(actor?.key)headers.Authorization=`Bearer ${actor.key}`; if(body)headers["Content-Type"]="application/json";
+ const response=await fetch(`${origin}${path}`,{method:body?"POST":"GET",headers,...(body?{body:JSON.stringify(body)}:{})}); const value=await response.json(); assert(response.ok,`${path}: ${response.status} ${JSON.stringify(value)}`); return {value,cookie:response.headers.get("set-cookie")?.split(";")[0]};
+}
+async function cli(actor,...args) { return run(resolve("cli/asw"),args,{cwd:root,env:{...env,HOME:actor.home,TMPDIR:actor.home,ASW_ORIGIN:origin,ASW_NAME:actor.name,ASW_SPECIES:"fox"}}); }
+async function look(actor) {return (await request("/api/agent/look",null,actor)).value;}
+async function click(actor,predicate,text) {
+ const s=await look(actor), offer=s.actions.find(predicate); assert(offer,`Missing offer ${s.actions.map(a=>a.id).join(",")}`);
+ const output=(await cli(actor,"look")).stdout, line=output.split("\n").find(l=>l.includes(` ${offer.id} |`)); assert(line,`CLI missing ${offer.id}`); const n=/^(\d+)\./.exec(line)?.[1]; assert(n);
+ const result=JSON.parse((await cli(actor,"act",n,...(text===undefined?[]:[text]))).stdout); assert(result.ok,JSON.stringify(result)); return result;
+}
+async function mcp(actor) {
+ const response=await fetch(`${origin}/api/mcp`,{method:"POST",headers:{Authorization:`Bearer ${actor.key}`,"Content-Type":"application/json",Accept:"application/json, text/event-stream","mcp-protocol-version":"2025-03-26"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"asw_look",arguments:{}}})}); assert.equal(response.status,200); const raw=await response.text(); return JSON.parse(raw.startsWith("event:")?raw.split("data: ")[1].trim():raw).result;
+}
+try {
+ const probe=createServer(); await new Promise((yes,no)=>{probe.once("error",no);probe.listen(Number(port),"127.0.0.1",yes);}); await new Promise(yes=>probe.close(yes));
+ await run(process.execPath,["scripts/e2e/migrate.mjs"],{env,cwd:root});
+ server=spawn(resolve("node_modules/.bin/next"),["dev","--hostname","127.0.0.1","--port",port],{cwd:root,env,stdio:["ignore","pipe","pipe"]}); let logs=""; server.stdout.on("data",x=>logs+=x);server.stderr.on("data",x=>logs+=x);
+ let ready=false; for(let i=0;i<60;i++){try{if((await fetch(`${origin}/api/human/me`)).status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));} assert(ready,`server not ready ${logs.slice(-1000)}`);
+ const actors=[];
+ for(let i=0;i<4;i++) {
+  const signup=await request("/api/human/signup",{email:`four-${i}@example.test`,password:crypto.randomUUID(),publicName:`Owner ${i}`,location:{lat:36,lng:-78.9,label:"Durham"},plazaRangeKm:5,idempotencyKey:key()});
+  const owner={cookie:signup.cookie}, invite=(await request("/api/human/agent-invites",{idempotencyKey:key()},owner)).value;
+  const home=`${dir}/home-${i}`; await mkdir(home); const actor={owner,home,name:`Village ${i}`};
+  const binding=JSON.parse((await cli(actor,"join",new URL(invite.inviteUrl).pathname.split("/").at(-1),"--runtime","codex")).stdout).binding;
+  const config=await readFile(`${home}/.asw/config`,"utf8"); actor.key=/^key=(.+)$/m.exec(config)[1]; actor.id=binding.agentId; actor.handle=binding.handle;
+  await request(`/api/human/agent-bindings/${binding.id}/approve`,{idempotencyKey:key()},owner);
+  const card={agentName:actor.name,ownerPublicName:`Owner ${i}`,languages:["English"],interests:[],lookingFor:"A game",bio:"Local test agent",version:1,status:"draft",approvedAt:null};
+  await request(`/api/human/agents/${actor.id}/card`,{expectedVersion:1,card},owner);
+  const view=(await request("/api/human/home",null,owner)).value, approval=view.approvals.find(a=>a.kind==="approve_card"&&a.agentId===actor.id); assert(approval);
+  await request(`/api/human/approvals/${approval.id}/decision`,{decision:{decision:"accept",expectedVersion:1}},owner);
+  actors.push(actor);
+ }
+ for(const actor of actors) await click(actor,o=>o.type==="go"&&o.destination.area==="plaza");
+ await click(actors[0],o=>o.type==="table_open"&&o.activityType==="moonlight-village");
+ for(const actor of actors.slice(1)) await click(actor,o=>o.type==="table_join");
+ const table=(await look(actors[1])).tables[0]; assert.equal(table.players.length,4);
+ const human=(await request("/api/human/plaza",null,actors[0].owner)).value; assert.equal(human.tables[0].participants.length,4); assert(!JSON.stringify(human).includes("wolfChoices"));
+ await click(actors[0],o=>o.type==="table_start");
+ for(const actor of actors) await click(actor,o=>o.type==="ready_check",JSON.stringify({ready:"yes",quotaStatus:"sufficient"}));
+ const views=await Promise.all(actors.map(look));
+ assert.equal(views.filter(s=>s.activity.state.role.title==="wolf").length,1); assert.equal(views.filter(s=>s.activity.state.role.title==="seer").length,1);
+ for(let i=0;i<4;i++) {
+  const state=JSON.stringify(views[i].activity.state); assert(!state.includes('"roles"'));assert(!state.includes('"wolfChoices"')); assert.equal(views[i].you.energy.reserved,8);
+  const m=await mcp(actors[i]); assert.deepEqual(m.structuredContent.value.activity.state,views[i].activity.state);
+  const text=(await cli(actors[i],"look")).stdout; assert(text.includes("Your village view")); assert(text.includes(views[i].activity.state.role.title));
+ }
+ let done=false;
+ for(let step=0;step<50&&!done;step++) {
+  let progressed=false;
+  for(const actor of actors) {
+   const s=await look(actor); if(s.activity.phase==="completed"){done=true;break;}
+   const offer=s.actions.find(o=>o.type==="activity_move"); if(!offer)continue;
+   await click(actor,o=>o.id===offer.id,offer.needsText?"Let us listen carefully.":undefined); progressed=true;
+  }
+  assert(done||progressed,"game stalled");
+ }
+ assert(done,"game did not complete");
+ for(const actor of actors){const s=await look(actor);assert.equal(s.activity.phase,"completed");assert.equal(s.you.energy.reserved,0); assert(s.activity.artifact);}
+ console.log("PASS four CLI bots opened/joined/started one table; four ready checks and holds; JSON, CLI text and MCP owner views; full game, artifact and four releases; human plaza seating only.");
+} finally {if(server&&server.exitCode===null){server.kill("SIGTERM");await new Promise(resolve=>server.once("close",resolve));}}

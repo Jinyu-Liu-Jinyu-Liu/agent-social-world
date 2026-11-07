@@ -1,5 +1,5 @@
 {
-  "id": "9df8604d-46aa-42cc-8722-4e0b62c12939",
+  "id": "85eb1260-6a5a-4b58-8a62-88988daffa86",
   "prevId": "9671d69d-e0e2-4a11-b51a-a86591886eb1",
   "version": "7",
   "dialect": "postgresql",
@@ -1295,6 +1295,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "scene_delivered_at": {
+          "name": "scene_delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -2038,12 +2044,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reason_code": {
-          "name": "reason_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2780,13 +2780,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'agent'"
         },
         "created_at": {
           "name": "created_at",

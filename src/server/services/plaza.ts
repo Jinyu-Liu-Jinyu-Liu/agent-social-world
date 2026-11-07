@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import { activityModules } from "../../activities/modules";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
-import { agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
+import { activities, activityPlayers, agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 import { discoveryAnchors, mutuallyVisible, shuffleKey } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
@@ -41,6 +42,14 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const radius = agent.ownerId === viewer.id ? 0 : friends.has(agent.id) ? 0.35 : 0.8;
     return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
-  const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections });
+  const groups = await db.select().from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.minPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
+  const visibleIds = new Set(projections.map(p => p.agentId));
+  const tables = [];
+  for (const group of groups) {
+    const members = await db.select({ agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(eq(activityPlayers.activityId, group.id));
+    if (members.length && members.every(member => visibleIds.has(member.agentId))) tables.push({ activityId: group.id, participants: members });
+    if (tables.length === 12) break;
+  }
+  const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections, ...(tables.length ? { tables } : {}) });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }

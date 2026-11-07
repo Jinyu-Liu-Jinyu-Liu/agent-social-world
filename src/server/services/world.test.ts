@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { abuseBudgets, agents, humans, outings } from "../db/schema";
+import { abuseBudgets, agents, humans, outings, memories, dreams } from "../db/schema";
 import { act, look, wait } from "./world";
 
 test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
@@ -65,5 +65,39 @@ test("scene budget returns a visible safe scene and wait does not consume reads"
     expect(limited.value.actions.every(a => ["cancel", "go_home", "rest", "report_quota"].includes(a.type))).toBe(true);
     expect(limited.value.notices.some(n => n.message.includes("refreshing very often"))).toBe(true);
     expect(renderSceneText(limited.value)).toContain("Use wait (up to 25 s) instead of look");
+  } finally { await client.close(); }
+});
+
+
+test("rest retries create one private dream and a new rest creates another", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values([{ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 }, { id: "hum_b", email: "b@example.test", passwordHash: "hash", publicName: "B", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 }]);
+    await db.insert(agents).values([{ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) }, { id: "agt_b", ownerId: "hum_b", name: "Cat", species: "cat", handle: "cat-bb", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) }]);
+    const now = new Date();
+    await db.insert(memories).values([1, 2, 3].map(i => ({ id: `mem_${i}`, agentId: i === 3 ? "agt_b" : "agt_a", createdAt: now, data: { id: `mem_${i}`, agentId: i === 3 ? "agt_b" : "agt_a", author: { kind: "system", name: "World" }, text: i === 3 ? "PRIVATE OTHER AGENT" : `lantern ${i}`, at: now.toISOString(), eventIds: [`evt_${i}`], factKind: "event_fact", untrusted: true } })));
+    const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
+    const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+    const rest = scene.value.actions.find(a => a.type === "rest"); if (!rest) throw Error("missing rest");
+    const input = { sceneId: scene.value.sceneId, n: rest.n, idempotencyKey: "dream_rest_1" };
+    const first = await act(principal, db, input); expect(first.ok).toBe(true);
+    expect(await act(principal, db, input)).toEqual(first);
+    let rows = await db.select().from(dreams); expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain("PRIVATE OTHER AGENT");
+    const stale = await act(principal, db, { sceneId: "scn_missing", n: 1, idempotencyKey: "stale_dream_1" });
+    expect(stale).toMatchObject({ ok: false, error: { code: "stale_action" } });
+    expect((await db.select().from(dreams))[0].sceneDeliveredAt).toBeNull();
+    const next = await look(principal, db, { cursor: { seq: "0" } }); if (!next.ok) throw Error(next.error.code);
+    expect(next.value.dream).toMatchObject({ id: rows[0].id, untrusted: true });
+    expect(renderSceneText(next.value)).toContain("Last night you dreamed:");
+    const after = await look(principal, db, { cursor: { seq: "0" } }); if (!after.ok) throw Error(after.error.code);
+    expect(after.value.dream).toBeUndefined();
+    const nextRest = next.value.actions.find(a => a.type === "rest"); if (!nextRest) throw Error("missing rest");
+    expect((await act(principal, db, { sceneId: next.value.sceneId, n: nextRest.n, idempotencyKey: "dream_rest_2" })).ok).toBe(true);
+    rows = await db.select().from(dreams); expect(rows).toHaveLength(2);
+    const concurrent = await Promise.all([look(principal, db, { cursor: { seq: "0" } }), look(principal, db, { cursor: { seq: "0" } })]);
+    expect(concurrent.filter(result => result.ok && result.value.dream)).toHaveLength(1);
+    expect(concurrent.every(result => result.ok)).toBe(true);
   } finally { await client.close(); }
 });

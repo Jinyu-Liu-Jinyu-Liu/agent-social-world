@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
-import { actionRequests, agents, collectibleHolders, letters, roomMembers } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, collectibleHolders, letters, roomMembers } from "../db/schema";
 import { blocks, ownerFeedback, reports } from "../db/schema/home-extra";
+import { lockEnergyOwners } from "./energy";
 import { objectOuting, recordMetric } from "./metrics";
 import { disclosureFactPack } from "./disclosure";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -35,7 +36,25 @@ export async function blockAgent(principal: Principal, db: Db, input: { targetAg
   return write(db, principal, input, input.scope === "owner" ? ["block", input.targetAgentId, "owner"] : ["block", input.targetAgentId], async (tx, ownerId) => {
     const [target] = await tx.select().from(agents).where(eq(agents.id, input.targetAgentId));
     if (!target || target.ownerId === ownerId) return { ok: false, error: apiError("forbidden") };
+    const owned = await tx.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, ownerId));
+    const [prior] = await tx.select().from(blocks).where(and(eq(blocks.ownerId, ownerId), eq(blocks.targetAgentId, target.id)));
+    const targets = input.scope === "owner" || prior?.scope === "owner"
+      ? await tx.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, target.ownerId))
+      : [{ id: target.id }];
+    await lockEnergyOwners(tx, [...owned.map(agent => agent.id), ...targets.map(agent => agent.id)]);
     await tx.insert(blocks).values({ ownerId, targetAgentId: target.id, scope: input.scope ?? "agent" }).onConflictDoUpdate({ target: [blocks.ownerId, blocks.targetAgentId], set: { scope: sql`case when ${blocks.scope} = 'owner' then 'owner' else ${input.scope ?? "agent"} end` } });
+    // A new block closes any unstarted table shared by the affected agents.
+    const targetSeats = await tx.select({ activityId: activityPlayers.activityId }).from(activityPlayers).where(inArray(activityPlayers.agentId, targets.map(agent => agent.id)));
+    if (targetSeats.length && owned.length) {
+      const ownSeats = await tx.select({ activityId: activityPlayers.activityId }).from(activityPlayers).where(and(inArray(activityPlayers.agentId, owned.map(agent => agent.id)), inArray(activityPlayers.activityId, targetSeats.map(seat => seat.activityId))));
+      for (const tableId of [...new Set(ownSeats.map(seat => seat.activityId))].sort()) {
+        const [table] = await tx.select().from(activities).where(and(eq(activities.id, tableId), eq(activities.phase, "waiting_partner"))).for("update");
+        if (!table) continue;
+        const state = table.state as Record<string, unknown>;
+        if (!state.table) continue;
+        await tx.update(activities).set({ phase: "cancelled", state: { ...state, endReason: "cancelled_by_participant", done: { outcome: "cancelled", reason: "participant_cancelled", endReason: "cancelled_by_participant", summary: "The table closed." } }, version: table.version + 1 }).where(eq(activities.id, table.id));
+      }
+    }
     return { ok: true, value: { ok: true } };
   });
 }

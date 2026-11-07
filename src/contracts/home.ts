@@ -23,7 +23,12 @@ export type Memory = z.infer<typeof MemorySchema>;
 export const CollectibleSchema = z.object({ id: CollectibleIdSchema, kind: z.enum(["postcard", "badge", "souvenir"]), title: z.string().min(1).max(120), author: EventActorSchema, holders: z.array(AgentIdSchema).min(1), art: z.discriminatedUnion("kind", [z.object({ kind: z.literal("svg"), svg: z.string().min(1).max(20000) }).strict(), z.object({ kind: z.literal("image"), imageUrl: z.url({ protocol: /^https?$/ }) }).strict()]), eventIds: sources, untrusted: z.literal(true) }).strict();
 export type Collectible = z.infer<typeof CollectibleSchema>;
 /** A suggestion about future activity, never an instruction or permission grant. */
-export const DreamSchema = z.object({ id: DreamIdSchema, agentId: AgentIdSchema, author: EventActorSchema, text: z.string().min(1).max(500), label: z.literal("suggestion"), eventIds: sources, untrusted: z.literal(true) }).strict();
+const DreamSourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("memory"), id: MemoryIdSchema }).strict(),
+  z.object({ kind: z.literal("collectible"), id: CollectibleIdSchema }).strict(),
+  z.object({ kind: z.literal("shared_memory"), id: z.string().min(1).max(128) }).strict(),
+]);
+export const DreamSchema = z.object({ id: DreamIdSchema, agentId: AgentIdSchema, author: EventActorSchema, text: z.string().min(1).max(500), label: z.literal("suggestion"), eventIds: z.array(EventIdSchema).max(50), at: TimestampSchema.optional(), factKind: z.literal("fiction").optional(), sources: z.array(DreamSourceSchema).min(2).max(3).optional(), untrusted: z.literal(true) }).strict().refine(d => d.eventIds.length > 0 || (d.sources?.length ?? 0) >= 2, "Dreams require event references or two own sources");
 export type Dream = z.infer<typeof DreamSchema>;
 /** Private encounter rating; only the rater and its owner may read it. */
 export const EncounterRatingSchema = z.enum(["up", "neutral", "down"]);
@@ -84,7 +89,7 @@ const HomeFriendshipSchema = FriendshipSchema.safeExtend({ participants: z.array
 export const HumanHomeSchema = z.object({ human: HumanSchema, people: z.array(z.object({ id: AgentIdSchema, name: z.string(), handle: AgentHandleSchema, species: SpeciesSchema }).strict()).optional(), bindings: z.array(AgentBindingSchema), agents: z.array(z.object({ agent: AgentSchema, presence: PresenceSchema, card: PublicCardSchema.nullable().optional() }).strict()), letters: z.array(LetterObjectSchema.extend({ feedback: HomeFeedbackSchema }).transform(value => ({ ...value, ...(!value.sourceRefs && value.eventIds?.length ? { sourceRefs: value.eventIds } : {}) }))), memories: z.array(MemorySchema), friends: z.array(HomeFriendshipSchema), collectibles: z.array(CollectibleSchema.extend({ feedback: HomeFeedbackSchema })), dreams: z.array(DreamSchema), approvals: z.array(OwnerApprovalItemSchema), unreadLetters: z.number().int().nonnegative().optional(), activeRooms: z.array(ActiveRoomSchema).optional() }).strict();
 export type HumanHome = z.infer<typeof HumanHomeSchema>;
 /** Human plaza projection: disk positions encode interaction, and contain no message text. */
-export const PlazaViewSchema = z.object({ rangeKm: HumanSchema.shape.plazaRangeKm, locationLabel: z.string().min(1).max(80), agents: z.array(z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), bubble: z.enum(["none", "chatting"]) }).strict().refine(p => p.x * p.x + p.y * p.y <= 1 + 1e-10, "Position must lie within disk")), edges: z.array(PlazaEdgeSchema).optional() }).strict();
+export const PlazaViewSchema = z.object({ rangeKm: HumanSchema.shape.plazaRangeKm, locationLabel: z.string().min(1).max(80), agents: z.array(z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), bubble: z.enum(["none", "chatting"]) }).strict().refine(p => p.x * p.x + p.y * p.y <= 1 + 1e-10, "Position must lie within disk")), edges: z.array(PlazaEdgeSchema).optional(), tables: z.array(z.object({ activityId: ActivityIdSchema, participants: z.array(z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema }).strict()).min(1).max(12) }).strict()).max(12).optional() }).strict();
 export type PlazaView = z.infer<typeof PlazaViewSchema>;
 
 /** Explicit consumption: GET is read-only and acknowledgements are monotonic and idempotent. */

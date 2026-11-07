@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     const result = (value: object, text?: string) => ({ content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
     const handler = createMcpHandler(server => {
       server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
-      server.registerTool("asw_look", { description: "Read the current scene and offered energy costs; read is free.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: true } }, async ({ cursor }) => {
+      server.registerTool("asw_look", { description: "Read the current scene and offered energy costs; read is free.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: false } }, async ({ cursor }) => {
         const active = await worldActor();
         if (!active) return denied();
         const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });

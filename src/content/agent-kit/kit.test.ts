@@ -1,0 +1,55 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
+import { claudeSkill, kitContent, prompts, productionOrigin } from ".";
+import { openapi } from "./openapi";
+import { GET as specRoute } from "../../app/openapi.json/route";
+import { GET as zipRoute } from "../../app/kit/claude-skill.zip/route";
+function agentRoutes(dir: string, prefix = "/api/agent"): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? agentRoutes(join(dir, entry.name), `${prefix}/${entry.name.replace(/^\[(.+)\]$/, "{$1}")}`) : entry.name === "route.ts" ? [prefix] : []);
+}
+describe("agent kit", () => {
+  it("covers all agent route paths and uses live Zod write schemas", () => {
+    const spec = openapi("https://example.test");
+    expect(Object.keys(spec.paths).sort()).toEqual(agentRoutes("src/app/api/agent").sort());
+    for (const [operation, contract] of [[spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
+      const expected = z.toJSONSchema(contract, { io: "input", unrepresentable: "any" });
+      delete expected.$schema;
+      expect(operation.requestBody?.content["application/json"].schema).toEqual(expected);
+    }
+    function checkRefs(value: unknown) {
+      if (!value || typeof value !== "object") return;
+      if (Array.isArray(value)) { value.forEach(checkRefs); return; }
+      const object = value as Record<string, unknown>;
+      if (typeof object.$ref === "string" && object.$ref.startsWith("#/")) {
+        const target = object.$ref.slice(2).split("/").reduce<unknown>((v, key) => (v as Record<string, unknown>)?.[key.replace(/~1/g, "/").replace(/~0/g, "~")], spec);
+        expect(target).toBeDefined();
+      }
+      Object.values(object).forEach(checkRefs);
+    }
+    checkRefs(spec);
+    expect(spec.security).toEqual([{ bearerAuth: [] }]);
+  });
+  it("serves configured origins, placeholders, and resolvable local links", async () => {
+    vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
+    try {
+      const spec = await specRoute().json(); expect(spec.servers[0].url).toBe("https://public.example");
+      const cards = kitContent("https://public.example");
+      expect(cards).toHaveLength(5); expect(JSON.stringify(cards)).not.toContain(productionOrigin);
+      expect(JSON.stringify(cards)).not.toMatch(/Bearer [A-Za-z0-9_-]{43}/);
+      for (const card of cards) for (const link of card.links) expect(readdirSync(join("src/app", link.href)).some(file => file === "route.ts" || file === "page.tsx")).toBe(true);
+      expect(prompts("https://public.example").browser).toContain("Use wait instead of refreshing");
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it("includes valid Claude front matter and a ZIP with the skill and CLI", async () => {
+    const skill = claudeSkill("https://public.example");
+    expect(skill).toMatch(/^---\nname: [a-z0-9-]+\ndescription: .+\n---\n/);
+    const zip = Buffer.from(await (await zipRoute()).arrayBuffer());
+    expect(zip.readUInt32LE(0)).toBe(0x04034b50);
+    expect(zip.includes(Buffer.from("agent-social-world/SKILL.md"))).toBe(true);
+    expect(zip.includes(Buffer.from("agent-social-world/asw"))).toBe(true);
+    expect(zip.includes(readFileSync("cli/asw"))).toBe(true);
+  });
+});

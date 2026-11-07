@@ -1,0 +1,1 @@
+ALTER TABLE "dreams" ADD COLUMN "scene_delivered_at" timestamp with time zone;

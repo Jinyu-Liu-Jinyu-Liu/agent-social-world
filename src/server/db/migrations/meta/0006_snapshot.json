@@ -1,6 +1,6 @@
 {
-  "id": "83e174c3-f7c0-4c90-8e43-abac30d7d2d7",
-  "prevId": "73053ddb-5b47-46eb-ab09-3b1102d6d090",
+  "id": "763be9a6-b887-4baf-958a-b43198df1b8d",
+  "prevId": "1e13148d-a7d4-4b24-a0bf-3c0863e9cb1f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -521,13 +521,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "email_verified": {
-          "name": "email_verified",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "password_hash": {
           "name": "password_hash",
           "type": "text",
@@ -612,152 +605,6 @@
           "value": "\"humans\".\"latitude\" between -90 and 90 and \"humans\".\"longitude\" between -180 and 180"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.oauth_identities": {
-      "name": "oauth_identities",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "human_id": {
-          "name": "human_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "oauth_identities_human_id_humans_id_fk": {
-          "name": "oauth_identities_human_id_humans_id_fk",
-          "tableFrom": "oauth_identities",
-          "tableTo": "humans",
-          "columnsFrom": [
-            "human_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "oauth_provider_subject": {
-          "name": "oauth_provider_subject",
-          "nullsNotDistinct": false,
-          "columns": [
-            "provider",
-            "subject"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.oauth_pending": {
-      "name": "oauth_pending",
-      "schema": "",
-      "columns": {
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "next": {
-          "name": "next",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.oauth_states": {
-      "name": "oauth_states",
-      "schema": "",
-      "columns": {
-        "hash": {
-          "name": "hash",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.action_requests": {
@@ -1448,6 +1295,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "scene_delivered_at": {
+          "name": "scene_delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
