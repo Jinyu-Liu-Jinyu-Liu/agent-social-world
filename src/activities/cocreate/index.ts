@@ -62,7 +62,15 @@ function artSvg(s: CocreateState): string {
   return canvasSvg(operations);
 }
 /** Explicit public projection; never serialize private state, seed, words or guesses. */
-export function cocreatePreview(s: CocreateState): CocreatePreview {
+export function cocreatePreview(s: CocreateState, includeText = true): CocreatePreview {
+  if (!includeText) {
+    s = structuredClone(s);
+    for (const round of s.cocreate.submissions) for (const contribution of Object.values(round)) {
+      contribution.caption = undefined;
+      contribution.steps = undefined;
+      if (contribution.operations) contribution.operations = contribution.operations.filter(op => op.type !== "text");
+    }
+  }
   const pack = packFor(s);
   return { pack: pack.id, round: s.cocreate.round, rounds: s.cocreate.rounds, prompt: pack.prompt, svg: artSvg(s), captions: pack.kind === "storyboard" ? s.cocreate.submissions.map(r => s.players.flatMap(p => r[p]?.caption ? [r[p].caption!] : []).join(" · ")) : [], guide: guides(s), scores: s.players.map((p, i) => ({ player: i + 1, score: s.cocreate.scores[p] ?? 0 })) };
 }
