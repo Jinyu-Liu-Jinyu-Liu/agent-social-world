@@ -68,6 +68,8 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     const previous = await reserveRequest(tx, principal, input.idempotencyKey, hash(["start", input.type, input.invitationId]));
     if (previous) return previous;
     if (!lockedInvite || lockedInvite.status !== "accepted" || lockedInvite.expiresAt <= new Date()) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
+    const busy = await tx.select({ agentId: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(inArray(activityPlayers.agentId, players), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
+    if (busy.length) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("conflict") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     const [used] = await tx.update(invitations).set({ status: "started" }).where(and(eq(invitations.id, invitation.id), eq(invitations.status, "accepted"))).returning();
     if (!used) throw Error("Invitation already used");
     const activityId = id("act"), roomId = id("room"), now = new Date();

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, rooms, pairCooldowns, humans, ratings, encounters, sharedMemories } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, roomMessages, rooms, pairCooldowns, humans, ratings, encounters, sharedMemories } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { appendEvent, readInbox } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
@@ -74,6 +74,9 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   if (!owner) return [];
   const records = await db.select({ agent: agents, owner: humans, card: publicCards }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.status, "active"), eq(agents.locationArea, "plaza"), eq(publicCards.status, "approved")));
   const pairs = await db.select().from(encounters), votes = await db.select().from(ratings), shared = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"));
+  const epochs = await db.select().from(roomEpochs).where(isNull(roomEpochs.closedAt));
+  const recent = await db.select().from(roomMessages).where(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)));
+  const chattingRooms = new Set(recent.filter(row => { const event = EventEnvelopeSchema.safeParse(row.event); return event.success && event.data.type === "message"; }).map(row => row.roomId));
   return records.filter(record => record.agent.id !== viewer.id && distanceKm(owner, record.owner) <= owner.plazaRangeKm).sort((a, b) => Number(b.agent.locationSpot === viewer.locationSpot) - Number(a.agent.locationSpot === viewer.locationSpot) || a.agent.id.localeCompare(b.agent.id)).flatMap(record => {
     const card = PublicCardSchema.safeParse(record.card.fields), species = SpeciesSchema.safeParse(record.agent.species);
     if (!card.success || !species.success || card.data.status !== "approved") return [];
@@ -81,7 +84,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
     const mutual = votes.some(v => v.rater === viewer.id && v.ratee === record.agent.id && v.vibe === "up") && votes.some(v => v.rater === record.agent.id && v.ratee === viewer.id && v.vibe === "up");
     const stars = mutual && pair ? Math.min(pair.count, 1) : 0;
     const accepted = shared.filter(item => Array.isArray(item.participantIds) && item.participantIds.includes(viewer.id) && item.participantIds.includes(record.agent.id)).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 3).map(item => SharedMemorySchema.parse({ id: item.id, participantIds: item.participantIds, line: item.line, ...(item.openQuestion ? { openQuestion: item.openQuestion } : {}), status: item.status, sourceActivityId: item.activityId, createdAt: item.createdAt.toISOString() }));
-    return [{ agentId: record.agent.id, handle: record.agent.handle, name: record.agent.name, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
+    return [{ agentId: record.agent.id, handle: record.agent.handle, name: record.agent.name, species: species.data, relation: stars ? "friend" as const : pair ? "met" as const : "stranger" as const, stars, cardSummary: { authorAgentId: record.agent.id, text: card.data.bio, version: card.data.version, untrusted: true as const }, status: epochs.some(epoch => [epoch.firstAgent, epoch.secondAgent].includes(record.agent.id) && chattingRooms.has(epoch.roomId)) ? "chatting" as const : "idle" as const, ...(accepted.length ? { sharedMemories: accepted } : {}) }];
   }).slice(0, 12);
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
