@@ -568,6 +568,15 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
     await sweepDeadlines(db);
   await expireHomeVisits(db);
     await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(eq(agents.id, row.id));
+    // appendEvent advances the stream atomically with its events. Avoid the
+    // membership join while there is no new sequence and time remains.
+    if (Date.now() < deadline) {
+      const [stream] = await db.select({ nextSeq: agentStreams.nextSeq }).from(agentStreams).where(eq(agentStreams.agentId, row.id));
+      if ((stream?.nextSeq ?? 1n) - 1n <= BigInt(input.cursor.seq) && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, Math.min(1000, deadline - Date.now())));
+        continue;
+      }
+    }
     const page = await readInbox(db, row.id, input.cursor);
     if (page.events.length || Date.now() >= deadline) {
       const current = await currentActivity(principal, db);

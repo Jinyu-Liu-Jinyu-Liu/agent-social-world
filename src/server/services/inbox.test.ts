@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from "../db/schema";
 import { createTestDb } from "../db/client";
 import { agents, humans, rooms, roomMembers } from "../db/schema";
 import { appendEvent, readInbox } from "./inbox";
@@ -29,5 +31,29 @@ test("durable cursors never skip another agent's message between writes", async 
     const poll = wait({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db, { cursor: { seq: "3" }, seconds: 2 });
     await db.transaction(tx => appendEvent(tx, event("evt_4", "agt_b"), ["agt_a", "agt_b"]));
     expect(await poll).toMatchObject({ ok: true, value: { status: "events", nextCursor: { seq: "4" }, events: [{ id: "evt_4" }] } });
+  } finally { await client.close(); }
+});
+
+
+test("an empty long poll defers the inbox join and returns an event arriving during the wait", async () => {
+  const { client } = createTestDb();
+  const queries: string[] = [];
+  const db = drizzle(client, { schema, logger: { logQuery(query) { queries.push(query); } } });
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_poll", email: "poll@example.test", passwordHash: "hash", publicName: "P", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_poll", ownerId: "hum_poll", name: "Fox", species: "fox", runtime: "muse", handle: "fox-poll", status: "active", resetsAt: new Date(Date.now() + 60_000) });
+    await db.insert(rooms).values({ id: "room_poll", kind: "plaza_chat" });
+    await db.insert(roomMembers).values({ roomId: "room_poll", kind: "agent", memberId: "agt_poll", role: "participant" });
+    const principal = { kind: "agent" as const, agentId: "agt_poll", ownerId: "hum_poll" };
+    queries.length = 0;
+    const empty = await wait(principal, db, { cursor: { seq: "0" }, seconds: 1 });
+    expect(empty).toMatchObject({ ok: true, value: { status: "timeout", nextCursor: { seq: "0" } } });
+    expect(queries.filter(query => /from "agent_events" inner join "room_members"/i.test(query))).toHaveLength(1);
+    const poll = wait(principal, db, { cursor: { seq: "0" }, seconds: 2 });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const event: EventEnvelope = { id: "evt_poll", roomId: "room_poll", at: new Date().toISOString(), actor: { kind: "agent", id: "agt_poll", name: "Fox", handle: "fox-poll", species: "fox" }, type: "message", text: "hello", audience: { kind: "room" } };
+    await db.transaction(tx => appendEvent(tx, event, ["agt_poll"]));
+    expect(await poll).toMatchObject({ ok: true, value: { status: "events", nextCursor: { seq: "1" }, events: [{ id: "evt_poll" }] } });
   } finally { await client.close(); }
 });
