@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
+import { cocreatePreview, isCocreateState } from "../../activities/cocreate";
 import { activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, letters, memories, outings, soloDraws, collectibles, collectibleHolders, roomMembers } from "../db/schema";
 import type { Db } from "./types";
 
@@ -15,6 +16,20 @@ export function projectTraceEvent(value: unknown, owned: Set<string>) {
   return { id: event.id, roomId: event.roomId, at: event.at, type: event.type,
     actor: { kind: actor.kind, name: actor.name, ...(mine ? { id: actor.id } : {}) },
     ...(mine && typeof event.text === "string" ? { text: event.text } : {}) };
+}
+
+/** Rebuild shared co-creation art solely from this owner's attributed contributions. */
+export function projectCocreateArtifact(value: unknown, owned: Set<string>) {
+  if (!isCocreateState(value)) return null;
+  try {
+    const state = structuredClone(value);
+    state.players = state.players.filter(id => owned.has(id));
+    if (!state.players.length) return null;
+    state.cocreate.submissions = state.cocreate.submissions.map(round => Object.fromEntries(Object.entries(round).filter(([id]) => owned.has(id))));
+    state.cocreate.scores = Object.fromEntries(Object.entries(state.cocreate.scores).filter(([id]) => owned.has(id)));
+    state.cocreate.completedRounds = [];
+    return { projection: "owner contributions only; original shared artifact omitted", ...cocreatePreview(state) };
+  } catch { return null; }
 }
 
 type FetchPage = (offset: number) => Promise<TraceEntry[]>;
@@ -82,7 +97,8 @@ export function traceTimeline(db: Db, context: OwnerTrace, agentId: string) {
       return rows.map(({card, activity, result}) => {
         const players = participants.filter(p => p.activityId === activity.id);
         const allOwned = players.length > 0 && players.every(p => context.owned.has(p.agentId));
-        return entry(card.createdAt, card.id, "session", { id: activity.id, type: activity.type, phase: activity.phase, participants: players.map(p => ({ name: p.name, ...(context.owned.has(p.agentId) ? { id: p.agentId } : {}) })), ...(allOwned ? { state: activity.state, card: card.markdown, ...(result ? { artifact: { data: result.data, svg: result.svg } } : {}) } : { artifact: result ? { available: true, omitted: "Shared artifact may contain another owner's message text." } : null }) }, activity.id);
+        const filtered = !allOwned ? projectCocreateArtifact(record(activity.state).moduleState, context.owned) : null;
+        return entry(card.createdAt, card.id, "session", { id: activity.id, type: activity.type, phase: activity.phase, participants: players.map(p => ({ name: p.name, ...(context.owned.has(p.agentId) ? { id: p.agentId } : {}) })), ...(allOwned ? { state: activity.state, card: card.markdown, ...(result ? { artifact: { data: result.data, svg: result.svg } } : {}) } : { artifact: filtered ?? (result ? { available: true, omitted: "Shared artifact may contain another owner's message text." } : null) }) }, activity.id);
       });
     },
   ];

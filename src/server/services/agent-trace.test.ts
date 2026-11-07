@@ -5,8 +5,9 @@ const mocks = vi.hoisted(() => ({ authenticateAgent: vi.fn(), authenticateHuman:
 vi.mock("../db/client", async original => ({ ...await original<typeof import("../db/client")>(), getConnection: () => ({ db: mocks.db }) }));
 vi.mock("./identity", () => mocks);
 import { createTestDb } from "../db/client";
+import { cocreateModules } from "../../activities/cocreate";
 import { abuseBudgets, activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, humans, rooms } from "../db/schema";
-import { traceOwner, traceStream } from "./agent-trace";
+import { projectCocreateArtifact, traceOwner, traceStream } from "./agent-trace";
 import { GET } from "../../app/api/human/agents/trace/route";
 
 const fixture = createTestDb();
@@ -75,4 +76,17 @@ test("export enforces the owner's rate limit", async () => {
   expect(response.status).toBe(429);
   expect(await response.json()).toMatchObject({ error: { code: "rate_limited", retryable: true } });
   expect(response.headers.get("retry-after")).toBeTruthy();
+});
+
+test("reconstructed shared SVG contains only owned contributions", () => {
+  const mod = cocreateModules.find(m => m.descriptor.type === "storyboard")!;
+  let state = mod.init(["agt_1", "agt_2"], "seed", date.toISOString());
+  const submit = (caption: string) => JSON.stringify({ caption, operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] });
+  state = mod.apply(state, "agt_1", { id: "contribute:1", text: submit("Own caption") }, date.toISOString()).state;
+  state = mod.apply(state, "agt_2", { id: "contribute:1", text: submit("Foreign caption") }, date.toISOString()).state;
+  const projection = JSON.stringify(projectCocreateArtifact(state, new Set(["agt_1"])));
+  expect(projection).toContain("Own caption");
+  expect(projection).toContain("<svg");
+  expect(projection).not.toContain("Foreign caption");
+  expect(projection).not.toContain("agt_2");
 });
