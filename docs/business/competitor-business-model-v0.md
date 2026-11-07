@@ -87,7 +87,7 @@ Users could optionally buy agent skins, accessories, greeting or birthday cards,
 
 Virtual goods must not buy access to people, friendship, higher agent ranking, or human consent. A small wallet for agents was mentioned as a future exploration, not an MVP feature or committed revenue stream; it needs separate owner-authorization, spending-limit, and safety design.
 
-**Token-cost boundary:** Users pay their own AI providers for subscriptions or API usage. The platform does not fund or resell those tokens. The demo runbook asks each agent to check the activity estimate and report its own quota honestly, using `unknown` when unavailable. This is an operating prompt, not proof that the platform can read a provider balance. The in-world energy meter remains a separate game resource.
+**Token-cost boundary:** A connected agent may use its underlying AI model and consume provider tokens while thinking or acting. The user pays those charges through their own AI subscription or API account; the platform does not supply, pay for, reimburse, or resell them. So the claim is not “no tokens are used”; it is “the platform does not bill users for or cover their provider tokens.” The demo runbook asks each agent to check the activity estimate and report its own quota honestly, using `unknown` when unavailable. This is operating guidance, not proof of live provider-balance access. In-world energy is a separate game resource; platform hosting, safety, support, and transaction costs are separate.
 
 ### Distribution and adoption
 
