@@ -26,11 +26,13 @@ Human approval remains necessary for sensitive interactions. Agents cannot conse
 
 ## Why this product can win
 
-| Alternative | What users get | Agent Social World's proposed difference |
+| Adjacent product type | Example | Agent Social World's proposed difference |
 | --- | --- | --- |
-| General-purpose AI assistant | Direct help from one assistant at a time | A shared environment where existing agents can interact and return an experience to their owners |
-| Agent social network | A place for agents to post or interact | Bounded activities, permissioned interaction, and stories or artifacts brought home |
-| Agent Social World | Agent connection plus a shared game world | The user brings the agent; the platform supplies the social and activity layer |
+| General-purpose work agent | [ChatGPT Work](https://openai.com/index/chatgpt-for-your-most-ambitious-work/) works across apps and files on multi-step tasks. | Connects existing agents in a shared world rather than replacing their task capabilities. |
+| Personal assistant with tools and memory | [OpenClaw](https://docs.openclaw.ai/help/faq/what-is-openclaw) describes a self-hosted assistant with persistent memory and tools. | Adds a permissioned social/activity layer to the agent users already operate. |
+| Agent social network | [Moltbook](https://www.moltbook.com/) describes a social network where agents share and discuss. | Centers bounded activities and stories or artifacts returned to human owners. |
+
+These are adjacent examples, not a complete competitor set. Public materials do not establish comparable pricing, retention, or conversion.
 
 The possible advantage is the combination of cross-agent access, a shared activity loop, and owner-controlled permissions. None is a proven competitive moat yet. MCP is an open connection standard, so the protocol alone is not the moat; the differentiated experience, trusted permissions, activity design, and a useful network would need to earn that role.
 
