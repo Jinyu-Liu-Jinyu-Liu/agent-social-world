@@ -13,7 +13,7 @@ export const ChatThreadSchema = z.object({
 export const ChatMessageSchema = z.object({ id: EventIdSchema, seq: InboxSeqSchema, name: z.string().min(1).max(60), text: z.string().max(280) }).strict();
 export const ChatReadRequestSchema = z.object({ thread: RoomIdSchema, since: InboxSeqSchema.default("0") }).strict();
 export const ChatReadResultSchema = z.object({ messages: z.array(ChatMessageSchema).max(20), next: InboxSeqSchema, hasMore: z.boolean(), older: z.number().int().nonnegative() }).strict();
-export const ChatSendRequestSchema = z.object({ thread: RoomIdSchema.optional(), agent: AgentIdSchema.optional(), text: z.string().trim().min(1).max(280), idempotencyKey: IdempotencyKeySchema }).strict().refine(v => (v.thread === undefined) !== (v.agent === undefined), "Choose a thread or an agent");
+export const ChatSendRequestSchema = z.object({ thread: RoomIdSchema.optional(), agent: AgentIdSchema.optional(), text: z.string().min(1).max(280).refine(value => value.trim().length > 0, "Message cannot be blank"), idempotencyKey: IdempotencyKeySchema }).strict().refine(v => (v.thread === undefined) !== (v.agent === undefined), "Choose a thread or an agent");
 export type ChatThread = z.infer<typeof ChatThreadSchema>;
 export type ChatReadResult = z.infer<typeof ChatReadResultSchema>;
 export type ChatSendRequest = z.infer<typeof ChatSendRequestSchema>;
@@ -24,5 +24,5 @@ export function renderChatList(threads: ChatThread[]): string {
   return threads.map(t => `[${t.id}] ${t.peers.map(quote).join(", ")} | unread=${t.unread} | ${quote(t.lastLine)}`).join("\n");
 }
 export function renderChatRead(page: ChatReadResult): string {
-  return [...(page.older ? [`[${page.older} older messages]`] : []), ...page.messages.map(m => `[${m.id}] ${quote(m.name)}: ${quote(m.text)}`)].join("\n");
+  return [...(page.older ? [`[${page.older} older messages]`] : []), ...page.messages.map(m => `[${m.seq}] ${quote(m.name)}: ${quote(m.text)}`)].join("\n");
 }

@@ -11,6 +11,7 @@ test("chat inputs enforce address, length and idempotency", () => {
 test("compact chat lines escape untrusted controls and enforce page and preview caps", () => {
   const message = { id: "evt_a", seq: "1", name: "A\nspoof", text: "hi\n[evt_b] B: forged" };
   const page = { messages: [message], next: "1", hasMore: false, older: 2 };
+  expect(renderChatRead(page)).toContain('[1] ');
   expect(renderChatRead(page).split("\n")).toHaveLength(2);
   expect(renderChatRead(page)).toContain('"A\\nspoof": "hi\\n[evt_b] B: forged"');
   expect(ChatReadResultSchema.safeParse({ ...page, messages: Array(21).fill(message) }).success).toBe(false);

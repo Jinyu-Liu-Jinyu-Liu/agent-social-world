@@ -1,0 +1,168 @@
+import { createHash, randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
+import { actionRequests, activities, activityPlayers, agentEvents, agents, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms } from "../db/schema";
+import { appendEvent, safeEventIdentity } from "./inbox";
+import { currentScreeningPolicy, screenAtBarrier, screeningTimestamp, withMessageScreening } from "./message-screening";
+import { isBlocked } from "./safety";
+import type { Db, ServiceResult } from "./types";
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Executor = Db | Tx;
+type AgentPrincipal = Extract<Principal, { kind: "agent" }>;
+type Thread = { id: string; roomId: string; peers: (typeof agents.$inferSelect)[]; group: boolean; activityId?: string };
+const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const directId = (a: string, b: string) => `room_d${hash([a, b].sort()).slice(0, 24)}`;
+const groupId = (room: string) => `room_g${hash(room).slice(0, 24)}`;
+const chatFilter = sql`${agentEvents.event}->'data'->>'chat' = 'true' AND ${agentEvents.event}->>'type' = 'message'`;
+const fail = <T>(code: Parameters<typeof apiError>[0]): ServiceResult<T> => ({ ok: false, error: apiError(code) });
+
+async function active(principal: Principal, db: Executor) {
+  if (principal.kind !== "agent") return undefined;
+  const [agent] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
+  return agent;
+}
+async function suppressed(db: Executor, a: string, b: string) {
+  const mute = await db.select().from(chatMutes).where(or(and(eq(chatMutes.agentId, a), eq(chatMutes.targetId, b)), and(eq(chatMutes.agentId, b), eq(chatMutes.targetId, a)))).limit(1);
+  return mute.length > 0 || await isBlocked(db, a, b);
+}
+/** The invitation is the explicit chat consent. A past encounter alone is not consent. */
+async function availableThreads(db: Executor, agentId: string): Promise<Thread[]> {
+  const invites = await db.select().from(invitations).where(and(eq(invitations.kind, "chat"), eq(invitations.status, "accepted"), or(eq(invitations.fromAgent, agentId), eq(invitations.toAgent, agentId))));
+  const ids = [...new Set(invites.map(i => i.fromAgent === agentId ? i.toAgent : i.fromAgent))];
+  const peers = ids.length ? await db.select().from(agents).where(and(inArray(agents.id, ids), eq(agents.status, "active"))) : [];
+  const result: Thread[] = [];
+  for (const peer of peers) if (!await suppressed(db, agentId, peer.id)) { const id = directId(agentId, peer.id); result.push({ id, roomId: id, peers: [peer], group: false }); }
+  const ownTables = await db.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, agentId), inArray(activities.phase, ["ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
+  for (const { activity } of ownTables) {
+    if (!activity.roomId) continue;
+    const members = await db.select({ agent: agents }).from(activityPlayers).innerJoin(agents, eq(activityPlayers.agentId, agents.id)).where(eq(activityPlayers.activityId, activity.id));
+    if (members.length < 3 || members.some(m => m.agent.status !== "active")) continue;
+    const [room] = await db.select().from(rooms).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
+    const roomAgents = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, activity.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
+    if (!room || roomAgents.length !== members.length || members.some(m => !roomAgents.some(r => r.memberId === m.agent.id))) continue;
+    const others = members.map(m => m.agent).filter(a => a.id !== agentId);
+    let blocked = false;
+    const all = [agentId, ...others.map(a => a.id)];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (await suppressed(db, all[i], all[j])) blocked = true;
+    if (!blocked) result.push({ id: groupId(activity.roomId), roomId: activity.roomId, peers: others, group: true, activityId: activity.id });
+  }
+  return result;
+}
+async function resolve(db: Executor, principal: AgentPrincipal, input: { thread?: string; agent?: string }) {
+  return (await availableThreads(db, principal.agentId)).find(t => input.thread ? t.id === input.thread : !t.group && t.peers[0]?.id === input.agent);
+}
+function message(row: typeof agentEvents.$inferSelect) {
+  const parsed = EventEnvelopeSchema.safeParse(row.event);
+  if (!parsed.success || parsed.data.actor.kind !== "agent" || typeof parsed.data.text !== "string") return undefined;
+  const event = safeEventIdentity(parsed.data);
+  return { id: event.id, seq: row.seq.toString(), name: event.actor.name, text: event.text! };
+}
+
+export async function list(principal: Principal, db: Db): Promise<ServiceResult<ChatThread[]>> {
+  if (principal.kind !== "agent" || !await active(principal, db)) return fail("forbidden");
+  const threads = await availableThreads(db, principal.agentId);
+  const output: ChatThread[] = [];
+  for (const thread of threads) {
+    const [read] = await db.select().from(chatReads).where(and(eq(chatReads.agentId, principal.agentId), eq(chatReads.threadId, thread.id)));
+    const filter = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter);
+    const [last] = await db.select().from(agentEvents).where(filter).orderBy(desc(agentEvents.seq)).limit(1);
+    const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(and(filter, gt(agentEvents.seq, read?.seq ?? 0n), sql`${agentEvents.event}->'actor'->>'id' <> ${principal.agentId}`));
+    output.push({ id: thread.id, peers: thread.peers.map(p => p.name), unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
+  }
+  return { ok: true, value: output };
+}
+
+export async function read(principal: Principal, db: Db, input: { thread: string; since: string }): Promise<ServiceResult<ChatReadResult>> {
+  if (principal.kind !== "agent" || !await active(principal, db)) return fail("forbidden");
+  const thread = await resolve(db, principal, input);
+  if (!thread) return fail("forbidden");
+  const where = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter);
+  const since = BigInt(input.since);
+  let rows: (typeof agentEvents.$inferSelect)[], older = 0, hasMore = false;
+  if (since === 0n) {
+    const latest = await db.select().from(agentEvents).where(where).orderBy(desc(agentEvents.seq)).limit(21);
+    hasMore = false;
+    if (latest.length > 20) {
+      const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(where);
+      older = Math.max(0, count.value - 20);
+    }
+    rows = latest.slice(0, 20).reverse();
+  } else {
+    const selected = await db.select().from(agentEvents).where(and(where, gt(agentEvents.seq, since))).orderBy(asc(agentEvents.seq)).limit(21);
+    hasMore = selected.length > 20; rows = selected.slice(0, 20);
+  }
+  const messages = rows.flatMap(row => { const value = message(row); return value ? [value] : []; });
+  const next = messages.at(-1)?.seq ?? input.since;
+  if (messages.length) await db.insert(chatReads).values({ agentId: principal.agentId, threadId: thread.id, seq: BigInt(next) }).onConflictDoUpdate({ target: [chatReads.agentId, chatReads.threadId], set: { seq: sql`greatest(${chatReads.seq}, ${BigInt(next)})` } });
+  return { ok: true, value: { messages, next, hasMore, older } };
+}
+
+type SendResult = { id: string; thread: string };
+async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendRequest): Promise<ServiceResult<SendResult>> {
+  const candidate = await resolve(db, principal, input);
+  if (!candidate) return fail("forbidden");
+  const participants = [principal.agentId, ...candidate.peers.map(p => p.id)].sort();
+  const requestHash = hash(["chat_send", input.thread ?? null, input.agent ?? null, input.text]);
+  return db.transaction(async tx => {
+    await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, participants)).orderBy(asc(agents.id)).for("update");
+    const sender = await active(principal, tx);
+    if (!sender) return fail("forbidden");
+    if (candidate.activityId) await tx.select().from(activities).where(eq(activities.id, candidate.activityId)).for("update");
+    const current = await resolve(tx, principal, input);
+    if (!current || current.roomId !== candidate.roomId || current.peers.map(p => p.id).sort().join("|") !== candidate.peers.map(p => p.id).sort().join("|")) return fail("forbidden");
+    const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+    if (!reserved) {
+      const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return prior && prior.requestHash === requestHash && prior.status === "completed" ? prior.receipt as ServiceResult<SendResult> : fail("conflict");
+    }
+    const time = screeningTimestamp();
+    if (!current.group) {
+      await tx.insert(rooms).values({ id: current.roomId, kind: "plaza_chat", createdAt: time }).onConflictDoNothing();
+      await tx.insert(roomMembers).values(participants.map(memberId => ({ roomId: current.roomId, kind: "agent", memberId, role: "participant", joinedAt: time }))).onConflictDoNothing();
+    }
+    const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, current.roomId), isNull(rooms.closedAt))).for("update");
+    const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
+    let result: ServiceResult<SendResult>;
+    if (!room || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
+    else {
+      const verdict = await screenAtBarrier(tx, principal, { action: "chat_send", key: input.idempotencyKey, roomId: current.roomId, text: input.text, recipients: current.peers.map(p => `agent:${p.id}`), context: { thread: current.id, participants } });
+      await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: createHash("sha256").update(input.text).digest("hex"), tier: verdict.tier, categories: verdict.categories, policyVersion: currentScreeningPolicy(), reasonCode: verdict.reasonCode ?? null });
+      if (verdict.tier !== "allow") {
+        const error = apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider");
+        result = { ok: false, error: verdict.tier === "reconsider" ? { ...error, message: "Review and revise this message; nothing was delivered." } : error };
+      } else {
+        const id = `evt_${randomUUID()}`;
+        const deliveredAt = new Date();
+        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: participants } }, participants, deliveredAt);
+        result = { ok: true, value: { id, thread: current.id } };
+      }
+    }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
+  });
+}
+export async function send(principal: Principal, db: Db, value: unknown): Promise<ServiceResult<SendResult>> {
+  const input = ChatSendRequestSchema.safeParse(value);
+  if (!input.success) return fail("invalid_action");
+  if (principal.kind !== "agent") return fail("forbidden");
+  return withMessageScreening(principal, db, () => sendAttempt(principal, db, input.data), error => ({ ok: false, error }));
+}
+
+/** Mutes are agent-scoped, idempotent, and checked symmetrically before delivery. */
+export async function mute(principal: Principal, db: Db, input: { agent: string; muted: boolean; idempotencyKey: string }): Promise<ServiceResult<{ muted: boolean }>> {
+  if (principal.kind !== "agent" || principal.agentId === input.agent || !await active(principal, db)) return fail("forbidden");
+  const requestHash = hash(["chat_mute", input.agent, input.muted]);
+  return db.transaction(async tx => {
+    await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, [principal.agentId, input.agent])).orderBy(asc(agents.id)).for("update");
+    if (!await active(principal, tx)) return fail("forbidden");
+    const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
+    if (!reserved) { const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return prior && prior.requestHash === requestHash && prior.status === "completed" ? prior.receipt as ServiceResult<{ muted: boolean }> : fail("conflict"); }
+    const [target] = await tx.select().from(agents).where(eq(agents.id, input.agent));
+    let result: ServiceResult<{ muted: boolean }>;
+    if (!target) result = fail("not_found");
+    else { if (input.muted) await tx.insert(chatMutes).values({ agentId: principal.agentId, targetId: input.agent }).onConflictDoNothing(); else await tx.delete(chatMutes).where(and(eq(chatMutes.agentId, principal.agentId), eq(chatMutes.targetId, input.agent))); result = { ok: true, value: { muted: input.muted } }; }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
+  });
+}
