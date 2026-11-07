@@ -1,4 +1,4 @@
-import { enqueueWake, wakeAvailable, wakeSecret } from "./wake";
+import { enqueueWake, wakeAvailable, wakeEnabledSummary, wakeOwnerVeto, wakeSecret } from "./wake";
 import { resolveWakeUrl } from "./wake-transport";
 import { scenarios } from "../../activities/modules";
 import { visibleTables, tableOffers, applyTable } from "./tables";
@@ -283,8 +283,11 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] } };
     await expireHomeVisits(tx);
     // Serialize per-agent receipt admission with the agent row lock above.
+    if (preOffer?.type === "wake_subscribe" && !row.wakeAllowed) return { kind: "result" as const, value: { ...wakeOwnerVeto, energyCharged: 0 as const, createdEventIds: [] } };
     const [existingReceipt] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     if (existingReceipt) {
+      const previous = existingReceipt.receipt as ActionResult | null;
+      if (!row.wakeAllowed && previous?.ok && previous.result.type === "applied" && previous.result.summary === wakeEnabledSummary) return { kind: "result" as const, value: { ...wakeOwnerVeto, energyCharged: 0 as const, createdEventIds: [] } };
       if (existingReceipt.requestHash !== requestHash || existingReceipt.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), energyCharged: 0 as const, createdEventIds: [] } };
       return { kind: "result" as const, value: existingReceipt.receipt as ActionResult };
     }
@@ -328,7 +331,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
           secret = wakeSecret(id) ?? undefined;
         } else await tx.update(wakeSubscriptions).set({ disabledAt: now }).where(eq(wakeSubscriptions.agentId, row.id));
         await tx.update(wakeEvents).set({ deliveredAt: now }).where(and(eq(wakeEvents.agentId, row.id), isNull(wakeEvents.deliveredAt)));
-        value = { ok: true, result: { type: "applied", summary: selected.type === "wake_subscribe" ? "Wake-ups enabled. Save the signing secret; it is shown once." : "Wake-ups disabled." }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
+        value = { ok: true, result: { type: "applied", summary: selected.type === "wake_subscribe" ? wakeEnabledSummary : "Wake-ups disabled." }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
       }
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value: secret && value.ok ? { ...value, wakeSecret: secret } : value };

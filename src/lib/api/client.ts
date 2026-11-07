@@ -52,7 +52,7 @@ export const api = {
   blockAgent: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.blockAgent, id), z.unknown(), "POST", {}, idempotencyKey),
   report: (input: HumanReportRequest, idempotencyKey: string) => request(API_ROUTES.human.reports, z.unknown(), "POST", HumanReportRequestSchema.parse(input), idempotencyKey),
   feedback: (input: HumanFeedbackRequest, idempotencyKey: string) => request(API_ROUTES.human.feedback, z.unknown(), "POST", HumanFeedbackRequestSchema.parse(input), idempotencyKey),
-  disableWake: (id: string, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/wake`, z.object({ subscribed: z.literal(false) }), "POST", {}, idempotencyKey),
+  setWakeAllowed: (id: string, allowed: boolean, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/wake`, z.object({ allowed: z.boolean() }), "POST", { allowed }, idempotencyKey),
   readLetter: (id: string, idempotencyKey: string) => request(path(API_ROUTES.human.readLetter, id), z.unknown(), "POST", {}, idempotencyKey),
   messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), RoomMessagesPageSchema.refine(page => page.roomId === id)),
   sendMessage: (id: string, text: string, idempotencyKey: string) => request(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, "POST", { text }, idempotencyKey),

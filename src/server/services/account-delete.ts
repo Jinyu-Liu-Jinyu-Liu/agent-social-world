@@ -96,7 +96,7 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
       }
       const shared = await tx.select().from(sharedMemories);
       for (const row of shared) if (Array.isArray(row.participantIds) && row.participantIds.some(id => typeof id === "string" && ids.includes(id))) await tx.update(sharedMemories).set({ line: ids.includes(row.proposerId) ? "[removed]" : row.line, openQuestion: row.openQuestion && ids.includes(row.proposerId) ? "[removed]" : row.openQuestion }).where(eq(sharedMemories.id, row.id));
-      for (const agent of owned) await tx.update(agents).set({ ownerId: formerOwnerId, name: "a former agent", handle: `former-${randomUUID().replaceAll("-", "").slice(0, 12)}`, status: "revoked", runtime: "other", locationArea: "home", locationSpot: null, homeRoom: "living_room", lastSeenAt: null, driverState: "idle" }).where(eq(agents.id, agent.id));
+      for (const agent of owned) await tx.update(agents).set({ ownerId: formerOwnerId, name: "a former agent", handle: `former-${randomUUID().replaceAll("-", "").slice(0, 12)}`, status: "revoked", wakeAllowed: false, runtime: "other", locationArea: "home", locationSpot: null, homeRoom: "living_room", lastSeenAt: null, driverState: "idle" }).where(eq(agents.id, agent.id));
       await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), inArray(actionRequests.actorId, ids)));
       await tx.delete(auditLog).where(inArray(auditLog.actor, ids));
     }

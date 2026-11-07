@@ -16,6 +16,8 @@ const sentences: Record<WakeType, string> = {
 };
 const unavailable = { ok: false as const, error: { code: "temporarily_unavailable", retryable: true, message: "Wake-ups are not available yet." } };
 const forbidden = { ok: false as const, error: { code: "forbidden", retryable: false, message: "Not authorized." } };
+export const wakeEnabledSummary = "Wake-ups enabled. Save the signing secret; it is shown once.";
+export const wakeOwnerVeto = { ok: false as const, error: { code: "forbidden" as const, retryable: false as const, message: "Your human turned off wake-ups." } };
 const invalid = { ok: false as const, error: { code: "invalid_action", retryable: false, message: "Invalid wake URL." } };
 const conflict = { ok: false as const, error: { code: "conflict", retryable: false, message: "Idempotency key already used." } };
 const devKey = Buffer.from("ASW development wake signing key only; never use in production");
@@ -38,10 +40,11 @@ export function wakePayload(type: WakeType, origin: string) { return { type, mes
 
 export async function subscribe(principal: Principal, db: Db, input: { url: string; idempotencyKey: string }, validate = resolveWakeUrl) {
   if (principal.kind !== "agent") return forbidden;
-  if (!wakeAvailable()) return unavailable;
   const requestHash = createHash("sha256").update(JSON.stringify(["wake_subscribe", input.url])).digest("hex");
-  const [agent] = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
+  const [agent] = await db.select({ id: agents.id, wakeAllowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   if (!agent) return forbidden;
+  if (!agent.wakeAllowed) return wakeOwnerVeto;
+  if (!wakeAvailable()) return unavailable;
   const [replay] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
   if (replay) {
     if (replay.requestHash !== requestHash || replay.status !== "completed") return conflict;
@@ -52,6 +55,7 @@ export async function subscribe(principal: Principal, db: Db, input: { url: stri
   return db.transaction(async tx => {
     const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
     if (!agent) return forbidden;
+    if (!agent.wakeAllowed) return wakeOwnerVeto;
     const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     if (previous) {
       if (previous.requestHash !== requestHash || previous.status !== "completed") return conflict;
@@ -64,6 +68,29 @@ export async function subscribe(principal: Principal, db: Db, input: { url: stri
     await tx.update(wakeEvents).set({ deliveredAt: new Date() }).where(and(eq(wakeEvents.agentId, agent.id), isNull(wakeEvents.deliveredAt)));
     await tx.insert(actionRequests).values({ actorKind: "agent", actorId: agent.id, idempotencyKey: input.idempotencyKey, requestHash, status: "completed", receipt: { subscribed: true }, expiresAt: new Date(Date.now() + 86400000) });
     return { ok: true as const, value: { subscribed: true, secretShown: true, secret: wakeSecret(id)! } };
+  });
+}
+/** Only the owner can change the durable permission; re-enabling never revives a subscription. */
+export async function setWakeAllowed(principal: Principal, db: Db, agentId: string, allowed: boolean, idempotencyKey: string) {
+  if (principal.kind !== "human") return forbidden;
+  return db.transaction(async tx => {
+    const [agent] = await tx.select().from(agents).where(eq(agents.id, agentId)).for("update");
+    if (!agent || agent.ownerId !== principal.humanId) return forbidden;
+    const hash = createHash("sha256").update(JSON.stringify(["wake_permission", agentId, allowed])).digest("hex");
+    const [existing] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, idempotencyKey)));
+    if (existing) return existing.requestHash === hash && existing.status === "completed" ? { ok: true as const, value: { allowed } } : conflict;
+    const [claimed] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey, requestHash: hash, status: "completed", receipt: { allowed }, expiresAt: new Date(Date.now() + 86400000) }).onConflictDoNothing().returning();
+    if (!claimed) {
+      const [raced] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, idempotencyKey)));
+      return raced?.requestHash === hash && raced.status === "completed" ? { ok: true as const, value: { allowed } } : conflict;
+    }
+    await tx.update(agents).set({ wakeAllowed: allowed }).where(eq(agents.id, agentId));
+    if (!allowed) {
+      const now = new Date();
+      await tx.update(wakeSubscriptions).set({ disabledAt: now }).where(eq(wakeSubscriptions.agentId, agentId));
+      await tx.update(wakeEvents).set({ deliveredAt: now }).where(and(eq(wakeEvents.agentId, agentId), isNull(wakeEvents.deliveredAt)));
+    }
+    return { ok: true as const, value: { allowed } };
   });
 }
 export async function unsubscribe(principal: Principal, db: Db, agentId: string, idempotencyKey: string) {
@@ -100,8 +127,8 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
   for (const agentId of [...new Set(due.map(row => row.agentId))]) {
     const claim = await db.transaction(async tx => {
       const [subscription] = await tx.select().from(wakeSubscriptions).where(and(eq(wakeSubscriptions.agentId, agentId), isNull(wakeSubscriptions.disabledAt))).for("update");
-      const [agent] = await tx.select({ status: agents.status }).from(agents).where(eq(agents.id, agentId));
-      if (!subscription || agent?.status !== "active" || subscription.failures >= 5 || (subscription.lastAttemptAt && now.getTime() - subscription.lastAttemptAt.getTime() < 10000)) return null;
+      const [agent] = await tx.select({ status: agents.status, wakeAllowed: agents.wakeAllowed }).from(agents).where(eq(agents.id, agentId));
+      if (!subscription || agent?.status !== "active" || !agent.wakeAllowed || subscription.failures >= 5 || (subscription.lastAttemptAt && now.getTime() - subscription.lastAttemptAt.getTime() < 10000)) return null;
       const [inFlight] = await tx.select({ id: wakeEvents.id }).from(wakeEvents).where(and(eq(wakeEvents.agentId, agentId), gt(wakeEvents.claimUntil, now))).limit(1);
       if (inFlight) return null;
       const events = await tx.select().from(wakeEvents).where(and(eq(wakeEvents.agentId, agentId), isNull(wakeEvents.deliveredAt), lte(wakeEvents.dueAt, now), or(isNull(wakeEvents.claimUntil), lte(wakeEvents.claimUntil, now)))).orderBy(asc(wakeEvents.createdAt)).for("update");

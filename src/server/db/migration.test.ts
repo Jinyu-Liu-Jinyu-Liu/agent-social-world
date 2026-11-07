@@ -49,10 +49,11 @@ test("W21b upgrades current-main outings once and preserves historical rows", as
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   await migrate(db, { migrationsFolder: folder });
   await db.insert(humans).values({ id: "hum_upgrade", email: "upgrade@example.test", passwordHash: "unused", publicName: "Upgrade", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
-  await db.insert(agents).values({ id: "agt_upgrade", ownerId: "hum_upgrade", name: "Fox", species: "fox", handle: "fox-upgrade", runtime: "muse", status: "active", resetsAt: new Date() });
+  await db.execute(sql`insert into agents (id, owner_id, name, species, handle, runtime, status, resets_at) values ('agt_upgrade', 'hum_upgrade', 'Fox', 'fox', 'fox-upgrade', 'muse', 'active', now())`);
   await db.execute(sql`insert into outings (id, agent_id, started_at, deadline_at) values ('out_legacy', 'agt_upgrade', now(), now() + interval '10 minutes')`);
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  expect((await db.select().from(agents))[0].wakeAllowed).toBe(true);
   expect(await db.select().from(outings)).toMatchObject([{ id: "out_legacy", actionLimit: 32, actionCount: 0, purpose: "discover_and_collaborate", cohort: "unclassified", origin: "unknown" }]);
   expect((await db.execute(sql`select * from drizzle.__drizzle_migrations`)).rows).toHaveLength(journal.entries.length);
   for (const table of ["wake_subscriptions", "wake_events", "wake_attempts"]) expect((await db.execute(sql`select to_regclass(${table}) as name`)).rows[0].name).toBe(table);

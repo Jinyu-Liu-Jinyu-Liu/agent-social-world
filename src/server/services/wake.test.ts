@@ -145,3 +145,74 @@ test("a delivery finishing after account deletion cannot recreate wake records",
     for (const table of [wakeSubscriptions, wakeEvents, wakeAttempts]) expect(await db.select().from(table)).toHaveLength(0);
   } finally { await client.close(); }
 });
+
+test("only the owner controls persistent permission; replay and new subscriptions cannot override a veto", async () => {
+  const { setWakeAllowed } = await import("./wake");
+  const { db, client } = await setup();
+  try {
+    expect((await db.select().from(agents))[0].wakeAllowed).toBe(true);
+    const input = { url:"https://example.com/wake", idempotencyKey:"permission-sub" };
+    expect(await subscribe(principal, db, input, validate)).toMatchObject({ok:true});
+    await enqueueWake(db, principal.agentId, "chat_request", "veto-event");
+    expect(await setWakeAllowed(principal, db, principal.agentId, false, "agent-forbidden")).toMatchObject({ok:false,error:{code:"forbidden"}});
+    expect(await setWakeAllowed({kind:"human",humanId:"hum_other"}, db, principal.agentId, false, "other-forbidden")).toMatchObject({ok:false,error:{code:"forbidden"}});
+    expect(await setWakeAllowed(owner, db, principal.agentId, false, "owner-off")).toEqual({ok:true,value:{allowed:false}});
+    expect(await setWakeAllowed(owner, db, principal.agentId, false, "owner-off")).toEqual({ok:true,value:{allowed:false}});
+    expect(await setWakeAllowed(owner, db, principal.agentId, true, "owner-off")).toMatchObject({ok:false,error:{code:"conflict"}});
+    expect((await db.select().from(wakeSubscriptions))[0].disabledAt).not.toBeNull();
+    expect((await db.select().from(wakeEvents))[0].deliveredAt).not.toBeNull();
+    const denied = {ok:false,error:{code:"forbidden",message:"Your human turned off wake-ups.",retryable:false}};
+    expect(await subscribe(principal, db, input, validate)).toEqual(denied);
+    const resolve = vi.fn(validate);
+    expect(await subscribe(principal, db, {...input,idempotencyKey:"new-sub"}, resolve)).toEqual(denied);
+    expect(resolve).not.toHaveBeenCalled();
+    const transport = vi.fn(async () => 200);
+    await dispatchWakes(db, {transport});
+    expect(transport).not.toHaveBeenCalled();
+    expect(await setWakeAllowed(owner, db, principal.agentId, true, "owner-on")).toEqual({ok:true,value:{allowed:true}});
+    expect((await status(principal, db))).toMatchObject({ok:true,value:{subscribed:false}});
+    expect(await subscribe(principal, db, {...input,idempotencyKey:"after-on"}, validate)).toMatchObject({ok:true,value:{subscribed:true}});
+  } finally { await client.close(); }
+});
+
+test("veto also blocks scene actions and replay even if the original scene expires", async () => {
+  const transport = await import("./wake-transport");
+  const resolver = vi.spyOn(transport, "resolveWakeUrl").mockImplementation(validate);
+  const { setWakeAllowed } = await import("./wake");
+  const { look, act } = await import("./world");
+  const { sceneOffers } = await import("../db/schema");
+  const { db, client } = await setup();
+  try {
+    const scene = await look(principal, db, {cursor:{seq:"0"}});
+    if (!scene.ok) throw Error("look failed");
+    const offer = scene.value.actions.find(a => a.type === "wake_subscribe");
+    if (!offer) throw Error("wake offer missing");
+    const input = {sceneId:scene.value.sceneId,n:offer.n,text:"https://example.com/wake",idempotencyKey:"scene-veto"};
+    expect(await act(principal,db,input)).toMatchObject({ok:true});
+    await setWakeAllowed(owner,db,principal.agentId,false,"scene-owner-off");
+    const denied = {ok:false,error:{code:"forbidden",message:"Your human turned off wake-ups."}};
+    expect(await act(principal,db,input)).toMatchObject(denied);
+    await db.delete(sceneOffers);
+    expect(await act(principal,db,input)).toMatchObject(denied);
+    const fresh = await look(principal,db,{cursor:{seq:"0"}});
+    if (!fresh.ok) throw Error("look failed");
+    const retry = fresh.value.actions.find(a => a.type === "wake_subscribe");
+    if (!retry) throw Error("wake offer missing");
+    expect(await act(principal,db,{sceneId:fresh.value.sceneId,n:retry.n,text:input.text,idempotencyKey:"scene-new-veto"})).toMatchObject(denied);
+    await setWakeAllowed(owner,db,principal.agentId,true,"scene-owner-on");
+    expect(await act(principal,db,{sceneId:fresh.value.sceneId,n:retry.n,text:input.text,idempotencyKey:"scene-after-on"})).toMatchObject({ok:true});
+  } finally { resolver.mockRestore(); await client.close(); }
+});
+
+test("permission is rechecked under lock after DNS validation", async () => {
+  const { setWakeAllowed } = await import("./wake");
+  const { db, client } = await setup();
+  try {
+    const result = await subscribe(principal,db,{url:"https://example.com",idempotencyKey:"race-permission"},async () => {
+      await setWakeAllowed(owner,db,principal.agentId,false,"race-owner-off");
+      return validate();
+    });
+    expect(result).toMatchObject({ok:false,error:{message:"Your human turned off wake-ups."}});
+    expect(await db.select().from(wakeSubscriptions)).toHaveLength(0);
+  } finally { await client.close(); }
+});

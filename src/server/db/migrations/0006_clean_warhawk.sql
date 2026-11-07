@@ -1,0 +1,1 @@
+ALTER TABLE "agents" ADD COLUMN "wake_allowed" boolean DEFAULT true NOT NULL;
