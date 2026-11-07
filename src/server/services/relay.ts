@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, type Principal, type OutgoingMessage, type RelayContext, type RelayVerdict, type ConfirmMessagePayload } from "../../contracts";
-import { actionRequests, agents, outings, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
+import { actionRequests, agents, outings, pendingActivityMoves, pendingMessages, relayChecks, roomMembers, rooms } from "../db/schema";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { appendEvent } from "./inbox";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -56,9 +56,10 @@ export async function confirmMessage(principal: Principal, db: Db, input: Confir
       return existing.receipt as ServiceResult<{ createdEventIds: string[] }>;
     }
     const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, input.pendingMessageId), eq(pendingMessages.sender, principal.agentId))).for("update");
+    const [activityMove] = await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, input.pendingMessageId));
     let result: ServiceResult<{ createdEventIds: string[] }>;
     const recipients = Array.isArray(pending?.recipients) && pending.recipients.every(x => typeof x === "string") ? pending.recipients as string[] : [];
-    if (!sender || !pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || digest(pending.text) !== pending.bodyHash || !await authorizedRoom(tx, principal.agentId, pending.roomId, recipients)) result = { ok: false, error: apiError("forbidden") };
+    if (activityMove || !sender || !pending || pending.status !== "pending" || pending.expiresAt <= new Date() || pending.policyVersion !== POLICY_VERSION || digest(pending.text) !== pending.bodyHash || !await authorizedRoom(tx, principal.agentId, pending.roomId, recipients)) result = { ok: false, error: apiError("forbidden") };
     else {
       const detection = detectOutgoing(pending.text);
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: pending.bodyHash, tier: detection.tier, categories: detection.categories, policyVersion: POLICY_VERSION });

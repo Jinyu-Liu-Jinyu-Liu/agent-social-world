@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, rooms, pairCooldowns, humans, ratings, encounters, sharedMemories } from "../db/schema";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, rooms, pairCooldowns, humans, ratings, encounters, sharedMemories } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { appendEvent, readInbox } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
@@ -16,13 +16,13 @@ function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType
   if (row.locationArea === "activity" && row.locationSpot === "lobby") return { area: "activity", spot: "lobby" };
   return { area: "home", spot: ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom as "living_room" | "kitchen" | "bathroom" : "living_room", homeOf: row.ownerId };
 }
-type WorldContext = { nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: string[]; blockedHandles: string[] };
-const emptyContext: WorldContext = { nearby: [], invitations: [], chats: [], pending: [], blockedHandles: [] };
+type WorldContext = { nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; pending: string[]; blockedHandles: string[]; expiredOuting: boolean };
+const emptyContext: WorldContext = { nearby: [], invitations: [], chats: [], pending: [], blockedHandles: [], expiredOuting: false };
 function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext): LegalAction[] {
   const here = location(row, activity);
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
-  if (!activity && row.energyCurrent > 0) {
+  if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.slice(0, 2)) for (const decision of ["accept", "decline"] as const) push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${decision === "accept" ? "Accept" : "Decline"} invitation from @${invite.fromHandle}`, needsText: false, energyCost: decision === "accept" ? 1 : 0 });
     for (const chat of context.chats.slice(0, 2)) push({ id: `say:${chat.handle}`, type: "say", targetHandle: chat.handle, label: `Say something to @${chat.handle}`, needsText: true, maxTextLength: 1000, energyCost: 2 });
     for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle)).slice(0, 2)) {
@@ -32,12 +32,13 @@ function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<t
     for (const pendingId of context.pending.slice(0, 1)) push({ id: `confirm_message:${pendingId}`, type: "confirm_message", pendingMessageId: pendingId, label: "Confirm your stored message", needsText: false, energyCost: 0 });
   }
   if (activity) {
+    if (row.energyCurrent > 0) for (const pendingId of context.pending.slice(0, 1)) push({ id: `confirm_message:${pendingId}`, type: "confirm_message", pendingMessageId: pendingId, label: "Confirm your stored message", needsText: false, energyCost: 0 });
     const self = activity.view.readiness.find(r => r.agentId === row.id);
     if (activity.view.phase === "ready_check" && self?.ready === "pending" && row.energyCurrent > 0) push({ id: `ready_check:${activity.view.id}`, type: "ready_check", activityId: activity.view.id, estimate: { energyCost: activity.view.descriptor.energyCost, estimatedActions: activity.view.descriptor.estimatedActions, estimatedMinutes: activity.view.descriptor.estimatedMinutes }, textHint: READY_CHECK_QUESTION, label: "Confirm readiness", needsText: true, maxTextLength: 1000, energyCost: 0 });
     for (const move of activity.view.moves.slice(0, 9)) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
     if (!["completed", "expired", "cancelled"].includes(activity.view.phase)) push({ id: `cancel:${activity.view.id}`, type: "cancel", activityId: activity.view.id, label: "Cancel activity", needsText: false, energyCost: 0 });
   }
-  if (row.energyCurrent > 0 && !activity) {
+  if (row.energyCurrent > 0 && !activity && !context.expiredOuting) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
@@ -87,7 +88,9 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const cooldowns = await db.select().from(pairCooldowns).where(gt(pairCooldowns.expiresAt, new Date()));
   const pendingInvites = await db.select().from(invitations).where(and(eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const blockedHandles = nearby.filter(other => cooldowns.some(c => [c.firstAgent, c.secondAgent].includes(row.id) && [c.firstAgent, c.secondAgent].includes(other.agentId)) || pendingInvites.some(i => [i.fromAgent, i.toAgent].includes(row.id) && [i.fromAgent, i.toAgent].includes(other.agentId))).map(other => other.handle);
-  return { nearby, invitations: invitationViews, chats, pending: pending.map(p => p.id), blockedHandles };
+  const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
+  const expiredOuting = row.locationArea !== "home" && !!latestOuting?.endedAt && latestOuting.deadlineAt <= latestOuting.endedAt;
+  return { nearby, invitations: invitationViews, chats, pending: pending.map(p => p.id), blockedHandles, expiredOuting };
 }
 type WorldTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 async function ensureOuting(tx: WorldTransaction, agentId: string) {
@@ -125,7 +128,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const context = await worldContext(db, fresh, nearby), actions = offers(fresh, current, context);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || current?.view.phase === "completed" || current?.view.done?.reason === "not_enough_energy" ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || context.expiredOuting || current?.view.phase === "completed" || current?.view.done?.reason === "not_enough_energy" ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions, expiresAt: expires });
   return { ok: true, value: scene.data };
@@ -229,12 +232,18 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         }
       } else if (selected.type === "confirm_message") {
         const [pending] = await tx.select().from(pendingMessages).where(and(eq(pendingMessages.id, selected.pendingMessageId), eq(pendingMessages.sender, row.id))).for("update");
-        const [epoch] = pending ? await tx.select().from(roomEpochs).where(and(eq(roomEpochs.roomId, pending.roomId), isNull(roomEpochs.closedAt))).for("update") : [];
-        if (!pending || !epoch || (epoch.lastSender === row.id && epoch.consecutive >= 2)) error = apiError("invalid_action");
-        else {
-          const confirmed = await confirmMessage(principal, nestedDb, { pendingMessageId: selected.pendingMessageId, idempotencyKey: nestedKey });
+        const [activityPending] = pending ? await tx.select().from(pendingActivityMoves).where(eq(pendingActivityMoves.pendingId, pending.id)) : [];
+        if (pending && activityPending && current?.view.id === activityPending.activityId) {
+          const confirmed = await activityMove(principal, nestedDb, { activityId: activityPending.activityId, moveId: activityPending.moveId, text: pending.text, idempotencyKey: nestedKey }, true, pending.id);
           if (!confirmed.ok) error = confirmed.error;
-          else { const turn = await takeTurn(tx, pending.roomId, row.id); if (!turn.ok) throw Error("Turn changed during confirmation"); }
+        } else {
+          const [epoch] = pending ? await tx.select().from(roomEpochs).where(and(eq(roomEpochs.roomId, pending.roomId), isNull(roomEpochs.closedAt))).for("update") : [];
+          if (!pending || activityPending || !epoch || (epoch.lastSender === row.id && epoch.consecutive >= 2)) error = apiError("invalid_action");
+          else {
+            const confirmed = await confirmMessage(principal, nestedDb, { pendingMessageId: selected.pendingMessageId, idempotencyKey: nestedKey });
+            if (!confirmed.ok) error = confirmed.error;
+            else { const turn = await takeTurn(tx, pending.roomId, row.id); if (!turn.ok) throw Error("Turn changed during confirmation"); }
+          }
         }
       } else error = apiError("invalid_action");
       if (relay) { const value: ActionResult = { ok: false, relay, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
@@ -255,7 +264,12 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       const nestedKey = `nested_${createHash("sha256").update(input.idempotencyKey).digest("hex")}`;
       const changed = selected.type === "ready_check" ? await readyCheck(principal, nestedDb, { activityId: selected.activityId, answer: parsedText as ReadyCheckPayload, idempotencyKey: nestedKey }, true) : selected.type === "activity_move" ? await activityMove(principal, nestedDb, { activityId: selected.activityId, moveId: selected.moveId, ...(typeof parsedText === "string" ? { text: parsedText } : {}), idempotencyKey: nestedKey }, true) : null;
       if (selected.type === "cancel") await terminateActivity(nestedDb, selected.activityId, "cancelled_by_participant");
-      if (changed && !changed.ok) { const value = { ok: false as const, error: changed.error.code === "stale_action" ? apiError("invalid_action") : changed.error, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+      if (changed && !changed.ok) {
+        const parsedRelay = RelayVerdictSchema.safeParse("relay" in changed ? changed.relay : undefined);
+        const relay = parsedRelay.success && parsedRelay.data.tier !== "allow" ? parsedRelay.data : undefined;
+        const value: ActionResult = relay ? { ok: false, relay, createdEventIds: [] } : { ok: false, error: changed.error.code === "stale_action" ? apiError("invalid_action") : changed.error, createdEventIds: [] };
+        await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value };
+      }
       const [updatedAgent] = await tx.select().from(agents).where(eq(agents.id, row.id));
       const energy = energyView(updatedAgent), cost = selected.type === "activity_move" ? selected.energyCost : 0;
       const created = await tx.select({ id: agentEvents.eventId }).from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gte(agentEvents.seq, nextSeq))).orderBy(asc(agentEvents.seq)).limit(50);

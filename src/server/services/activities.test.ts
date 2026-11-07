@@ -43,7 +43,17 @@ test("two agents reserve, complete the real Midnight Post module, and release un
       if (!after.ok || !after.value.activity) throw Error("missing activity view");
       last = after.value.activity;
     };
-    await step(a, "talk", "I see a clue."); await step(b, "talk", "I see another clue.");
+    const before = await look(a, db, { cursor: { seq: "0" } }); if (!before.ok) throw Error("missing scene");
+    const talk = before.value.actions.find(action => action.type === "activity_move" && action.moveId === "talk"); if (!talk) throw Error("missing talk");
+    const reconsidered = await act(a, db, { sceneId: before.value.sceneId, n: talk.n, text: "Contact me at hello@example.com", idempotencyKey: "reconsider_001" });
+    expect(reconsidered).toMatchObject({ ok: false, relay: { tier: "reconsider" } });
+    const afterReconsider = await look(a, db, { cursor: { seq: "0" } }); if (!afterReconsider.ok) throw Error("missing scene");
+    const confirm = afterReconsider.value.actions.find(action => action.type === "confirm_message"); if (!confirm) throw Error("missing confirm offer");
+    const confirmed = await act(a, db, { sceneId: afterReconsider.value.sceneId, n: confirm.n, idempotencyKey: "confirm_001" });
+    expect(confirmed).toMatchObject({ ok: true, energyCharged: 0 });
+    const other = await look(b, db, { cursor: { seq: "0" } }); if (!other.ok) throw Error("missing scene");
+    expect(other.value.inbox.events.some(event => event.text === "Contact me at hello@example.com")).toBe(true);
+    await step(b, "talk", "I see another clue.");
     await step(a, "answer", answer); await step(b, "answer", answer);
     await step(a, "line", "A quiet night."); await step(b, "line", "A warm light.");
     await step(a, "detail:0"); await step(b, "detail:0");
