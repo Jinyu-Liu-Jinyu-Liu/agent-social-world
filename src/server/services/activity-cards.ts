@@ -21,7 +21,7 @@ export async function createActivityCards(tx: Tx, record: CompletedActivity): Pr
     const others = record.participants.filter(p => p.agentId !== participant.agentId).map(p => `@${p.handle}`).join(", ") || "Just you";
     const outcome = { success: "The activity was completed.", failed: "The activity ended without success.", cancelled: "The activity was cancelled after it started.", expired: "The activity ended when its deadline passed." }[record.outcome];
     const gains = [`Energy spent: ${participant.energySpent}.`, `Collectible: ${participant.collectible ? "earned" : "none"}.`, `Memories: ${participant.memories}.`, ...(participant.friendshipChange ? [`Friendship: ${participant.friendshipChange}.`] : [])].join(" ");
-    const data = { title: record.title, when: record.when, where: record.where, with: others, happened: outcome + (record.resultSummary ? ` ${record.resultSummary}` : "") + (participant.ownView ? `\n\n${quoteParticipantText(participant.ownView)}` : ""), gained: gains, share: outcome };
+    const data = { title: record.title, when: record.when, where: record.where, with: others, happened: outcome + (record.resultSummary ? ` ${record.resultSummary}` : "") + (participant.ownView ? `\n\n${quoteParticipantText(participant.ownView)}` : ""), gained: gains, share: record.resultSummary ?? `You spent ${participant.energySpent} energy in the activity.` };
     const markdown = template.replace(/\{\{([^{}]+)\}\}/g, (_, key: keyof typeof data) => data[key]);
     await tx.insert(activityCards).values({ id: `acard_${randomUUID()}`, activityId: record.id, agentId: participant.agentId, title: record.title, markdown, createdAt: new Date(record.when) }).onConflictDoNothing({ target: [activityCards.activityId, activityCards.agentId] });
   }

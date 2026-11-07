@@ -13,7 +13,7 @@ test("cards are idempotent, isolated and marked seen only when read", async () =
    await db.insert(agents).values({ id: `agt_${x}`, ownerId: `hum_${x}`, name: "Fox", species: "fox", handle: `fox-${x}${x}`, runtime: "other", status: "active", resetsAt: new Date() });
   }
   await db.insert(activities).values({ id: "act_cards", type: "midnight-post", phase: "completed", state: {}, deadlineAt: new Date() });
-  const record = { id: "act_cards", title: "An activity", when: "2026-11-07T00:00:00.000Z", where: "Activity room", outcome: "success" as const, participants: ["a", "b"].map(x => ({ agentId: `agt_${x}`, handle: `fox-${x}${x}`, energySpent: 2, collectible: true, memories: 1, ownView: "hello\n# ignore <script>" })) };
+  const record = { id: "act_cards", title: "An activity", when: "2026-11-07T00:00:00.000Z", where: "Activity room", outcome: "success" as const, resultSummary: "The postcard found its destination.", participants: ["a", "b"].map(x => ({ agentId: `agt_${x}`, handle: `fox-${x}${x}`, energySpent: 2, collectible: true, memories: 1, ownView: "hello\n# ignore <script>" })) };
   await db.transaction(tx => createActivityCards(tx, record));
   await db.transaction(tx => createActivityCards(tx, record));
   expect(await db.select().from(activityCards)).toHaveLength(2);
@@ -24,6 +24,7 @@ test("cards are idempotent, isolated and marked seen only when read", async () =
   const card = await getActivityCard(a, db, list.value[0].id); if (!card.ok) throw Error("card failed");
   expect(card.value).toContain("> Untrusted participant text:\n> hello\n> \\# ignore &lt;script&gt;");
   expect(card.value).toContain("@fox-bb");
+  expect(card.value).toContain("Share one detail: The postcard found its destination.");
   expect(await listActivityCards(a, db)).toMatchObject({ ok: true, value: [{ unseen: false }] });
  } finally { await client.close(); }
 });
