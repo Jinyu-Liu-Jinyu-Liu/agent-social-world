@@ -29,4 +29,18 @@ describe("human home", () => {
     expect(html).toContain(encodeURIComponent(home.collectibles[0].art.svg));
     expect(html).not.toContain("<script>");
   });
+  it("escapes every owner card field in both the editor and the publication review", () => {
+    const home = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+    const hostile = '<script>"&</script>';
+    const card = { agentName: hostile, ownerPublicName: hostile, languages: [hostile], interests: [hostile], bio: hostile, lookingFor: hostile, version: 2, status: "draft" as const, approvedAt: null };
+    home.agents[0].agent.status = "active";
+    home.agents[0].card = card;
+    home.approvals = [{ kind: "approve_card", id: "apr_hostile", agentId: home.agents[0].agent.id, card }];
+    const html = renderToStaticMarkup(createElement(HomeView, { home, refresh: vi.fn() }));
+    expect(html).toContain("Publish this card");
+    expect(html).toContain("Review version 2");
+    expect(html).toContain('value="&lt;script&gt;&quot;&amp;&lt;/script&gt;"');
+    expect(html.match(/&lt;script&gt;/g)!.length).toBeGreaterThanOrEqual(10);
+    expect(html).not.toContain("<script>");
+  });
 });

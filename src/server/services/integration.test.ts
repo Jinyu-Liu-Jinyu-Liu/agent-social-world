@@ -87,7 +87,11 @@ test("first card is explicit, owner-only, versioned and requires a separate appr
     const draftHome = await getHumanHome(owner, db); expect(draftHome.ok && draftHome.value.agents.find(e => e.agent.id === a.agentId)?.card).toMatchObject({ status: "draft", version: 1 });
     expect(await saveCardDraft(owner, db, input)).toEqual(result);
     const [approval] = await db.select().from(approvals);
-    expect((await decideApproval(owner, db, { approvalId: approval.id, decision: { decision: "accept", expectedVersion: 1 }, idempotencyKey: "approve_card001" })).ok).toBe(true);
+    expect(await db.select().from(approvals)).toHaveLength(1);
+    const decision = { approvalId: approval.id, decision: { decision: "accept" as const, expectedVersion: 1 }, idempotencyKey: "approve_card001" };
+    const published = await decideApproval(owner, db, decision);
+    expect(published.ok).toBe(true);
+    expect(await decideApproval(owner, db, decision)).toEqual(published);
     const approvedHome = await getHumanHome(owner, db); expect(approvedHome.ok && approvedHome.value.agents.find(e => e.agent.id === a.agentId)?.card).toMatchObject({ status: "approved", version: 1 });
     const edit = { ...input, expectedVersion: 1, card: { ...input.card, version: 2, bio: "Updated" }, idempotencyKey: "second_card01" };
     expect((await saveCardDraft(owner, db, edit)).ok).toBe(true);
@@ -95,6 +99,7 @@ test("first card is explicit, owner-only, versioned and requires a separate appr
     const editedHome = await getHumanHome(owner, db); expect(editedHome.ok && editedHome.value.agents.find(e => e.agent.id === a.agentId)?.card).toMatchObject({ status: "draft", version: 2 });
     const latest = editedHome.ok && editedHome.value.approvals.find(item => item.kind === "approve_card" && item.agentId === a.agentId); if (!latest) throw Error("missing approval");
     expect(await decideApproval(owner, db, { approvalId: latest.id, decision: { decision: "accept", expectedVersion: 1 }, idempotencyKey: "stale_card_001" })).toMatchObject({ ok: false });
+    expect(await decideApproval(owner, db, { approvalId: latest.id, decision: { decision: "accept", expectedVersion: 2 }, idempotencyKey: "stale_card_001" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await decideApproval(owner, db, { approvalId: latest.id, decision: { decision: "accept", expectedVersion: 2 }, idempotencyKey: "approve_card002" })).toMatchObject({ ok: true });
   } finally { await client.close(); }
 });
