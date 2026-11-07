@@ -1,23 +1,30 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, gt, isNull, lte, lt } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type NearbyAgent, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, humans, ratings, encounters, sharedMemories } from "../db/schema";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt } from "drizzle-orm";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, humans, ratings, encounters, sharedMemories } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
-import { sweepDeadlines } from "./activities";
+import { currentActivity, move as activityMove, readyCheck, sweepDeadlines, terminateActivity } from "./activities";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
 const sceneTTL = 5 * 60_000;
-function location(row: typeof agents.$inferSelect): WorldLocation {
+function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): WorldLocation {
+  if (activity) return { area: "activity", spot: "session", activityId: activity.view.id, roomId: activity.roomId };
   if (row.locationArea === "plaza" && ["fountain", "bench", "garden", "notice_board"].includes(row.locationSpot ?? "")) return { area: "plaza", spot: row.locationSpot as "fountain" | "bench" | "garden" | "notice_board" };
   if (row.locationArea === "activity" && row.locationSpot === "lobby") return { area: "activity", spot: "lobby" };
   return { area: "home", spot: ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom as "living_room" | "kitchen" | "bathroom" : "living_room", homeOf: row.ownerId };
 }
-function offers(row: typeof agents.$inferSelect): LegalAction[] {
-  const here = location(row);
+function offers(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): LegalAction[] {
+  const here = location(row, activity);
   const result: LegalAction[] = [];
   const push = (value: unknown) => result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object }));
-  if (row.energyCurrent > 0) {
+  if (activity) {
+    const self = activity.view.readiness.find(r => r.agentId === row.id);
+    if (activity.view.phase === "ready_check" && self?.ready === "pending" && row.energyCurrent > 0) push({ id: `ready_check:${activity.view.id}`, type: "ready_check", activityId: activity.view.id, estimate: { energyCost: activity.view.descriptor.energyCost, estimatedActions: activity.view.descriptor.estimatedActions, estimatedMinutes: activity.view.descriptor.estimatedMinutes }, textHint: READY_CHECK_QUESTION, label: "Confirm readiness", needsText: true, maxTextLength: 1000, energyCost: 0 });
+    for (const move of activity.view.moves.slice(0, 9)) if (row.energyReserved >= (move.free ? 0 : 1)) push({ id: `activity_move:${activity.view.id}:${move.id}`, type: "activity_move", activityId: activity.view.id, moveId: move.id, label: move.label, needsText: move.needsText, ...(move.needsText ? { maxTextLength: move.maxTextLength, ...(move.textHint ? { textHint: move.textHint } : {}) } : {}), energyCost: move.free ? 0 : 1, funding: "reservation" });
+    if (!["completed", "expired", "cancelled"].includes(activity.view.phase)) push({ id: `cancel:${activity.view.id}`, type: "cancel", activityId: activity.view.id, label: "Cancel activity", needsText: false, energyCost: 0 });
+  }
+  if (row.energyCurrent > 0 && !activity) {
     const spots: WorldLocation[] = here.area === "home"
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
@@ -64,10 +71,11 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [fresh] = await db.update(agents).set({ lastSeenAt: new Date(), driverState: "active" }).where(and(eq(agents.id, row.id), eq(agents.status, "active"))).returning();
   if (!fresh) return { ok: false, error: apiError("forbidden") };
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
-  const actions = offers(fresh), here = location(fresh), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
+  const current = await currentActivity(principal, db);
+  const actions = offers(fresh, current), here = location(fresh, current), inbox = await readInbox(db, row.id, input.cursor), nearby = await nearbyAgents(db, fresh);
   const place = PLACE_CATALOG[`${here.area}.${here.spot}` as keyof typeof PLACE_CATALOG];
   const low = energy.value.current <= energy.value.lowThreshold;
-  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: [], actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low ? "go_home" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, nearby, invitations: [], ...(current ? { activity: current.view } : {}), actions, notices: low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [], suggestedNext: low || current?.view.phase === "completed" || current?.view.done?.reason === "not_enough_energy" ? "go_home" : current?.view.phase === "ready_check" && current.view.readiness.find(r => r.agentId === fresh.id)?.ready !== "pending" ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.insert(sceneOffers).values({ sceneId, agentId: row.id, offers: actions, expiresAt: expires });
   return { ok: true, value: scene.data };
@@ -77,6 +85,11 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
   await sweepDeadlines(db);
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const outcome = await db.transaction(async tx => {
+    const participation = await tx.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, principal.agentId), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));
+    if (participation.length) {
+      const participants = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, participation[0].activity.id)).orderBy(asc(activityPlayers.agentId));
+      if (participants.length) await tx.select().from(agents).where(inArray(agents.id, participants.map(p => p.agentId))).orderBy(asc(agents.id)).for("update");
+    }
     const row = await lockEnergy(tx, principal.agentId);
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), createdEventIds: [] } };
     const [inserted] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
@@ -87,10 +100,26 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     }
     const [stored] = await tx.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, row.id), gt(sceneOffers.expiresAt, new Date())));
     const selected = Array.isArray(stored?.offers) ? stored.offers.map(x => LegalActionSchema.safeParse(x)).filter(x => x.success).map(x => x.data).find(a => "n" in input ? a.n === input.n : a.id === input.action) : undefined;
-    const stillOffered = selected && offers(row).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
+    const current = await currentActivity(principal, tx as unknown as Db);
+    const stillOffered = selected && offers(row, current).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
     try { parsedText = parseActionText(selected, input.text); } catch { const value = { ok: false as const, error: apiError("invalid_action"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    if (selected.type === "ready_check" || selected.type === "activity_move" || selected.type === "cancel") {
+      const nestedDb = tx as unknown as Db;
+      const [priorStream] = await tx.select().from(agentStreams).where(eq(agentStreams.agentId, row.id));
+      const nextSeq = priorStream?.nextSeq ?? 1n;
+      const nestedKey = `nested_${createHash("sha256").update(input.idempotencyKey).digest("hex")}`;
+      const changed = selected.type === "ready_check" ? await readyCheck(principal, nestedDb, { activityId: selected.activityId, answer: parsedText as ReadyCheckPayload, idempotencyKey: nestedKey }, true) : selected.type === "activity_move" ? await activityMove(principal, nestedDb, { activityId: selected.activityId, moveId: selected.moveId, ...(typeof parsedText === "string" ? { text: parsedText } : {}), idempotencyKey: nestedKey }, true) : null;
+      if (selected.type === "cancel") await terminateActivity(nestedDb, selected.activityId, "cancelled_by_participant");
+      if (changed && !changed.ok) { const value = { ok: false as const, error: changed.error.code === "stale_action" ? apiError("invalid_action") : changed.error, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+      const [updatedAgent] = await tx.select().from(agents).where(eq(agents.id, row.id));
+      const energy = energyView(updatedAgent), cost = selected.type === "activity_move" ? selected.energyCost : 0;
+      const created = await tx.select({ id: agentEvents.eventId }).from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gte(agentEvents.seq, nextSeq))).orderBy(asc(agentEvents.seq)).limit(50);
+      const value: ActionResult = { ok: true, result: { type: "applied", summary: selected.label }, energy, energyCharged: cost, suggestedNext: energy.current <= energy.lowThreshold || selected.type === "cancel" || (changed?.ok && ["completed", "cancelled", "expired"].includes(changed.value.phase)) ? "go_home" : "act", createdEventIds: created.map(event => event.id) };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
     if (selected.type === "report_quota") {
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsedText });
       const value: ActionResult = { ok: true, result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), energyCharged: 0, suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
@@ -100,6 +129,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (!["go", "go_home", "rest"].includes(selected.type)) { const value = { ok: false as const, error: apiError("temporarily_unavailable"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     const cost = ACTION_ENERGY_COSTS[selected.type];
     if (row.energyCurrent < cost) { const value = { ok: false as const, error: apiError("energy_exhausted"), createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    if ((selected.type === "go_home" || selected.type === "rest") && current && !["completed", "cancelled", "expired"].includes(current.view.phase)) await terminateActivity(tx as unknown as Db, current.view.id, "cancelled_by_participant");
     await tx.update(outings).set({ endedAt: new Date() }).where(and(eq(outings.agentId, row.id), isNull(outings.endedAt), lte(outings.deadlineAt, new Date())));
     if (selected.type === "go_home" || selected.type === "rest") await tx.update(outings).set({ endedAt: new Date() }).where(and(eq(outings.agentId, row.id), isNull(outings.endedAt)));
     else if (selected.type === "go") {

@@ -73,13 +73,14 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     await tx.insert(roomMembers).values(players.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
     const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + mod.descriptor.deadlineMinutes * 60_000) }).returning();
     await tx.insert(activityPlayers).values(players.map(agentId => ({ activityId, agentId })));
+    await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, players));
     const result: ServiceResult<ActivityView> = { ok: true, value: await view(tx, activity, principal.agentId) };
     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
   });
 }
-export async function readyCheck(principal: Principal, db: Db, input: { activityId: string; answer: ReadyCheckPayload } & WriteOptions): Promise<ServiceResult<ActivityView>> {
+export async function readyCheck(principal: Principal, db: Db, input: { activityId: string; answer: ReadyCheckPayload } & WriteOptions, skipSweep = false): Promise<ServiceResult<ActivityView>> {
   if (principal.kind !== "agent" || !ReadyCheckPayloadSchema.safeParse(input.answer).success) return { ok: false, error: apiError("forbidden") };
-  await sweepDeadlines(db);
+  if (!skipSweep) await sweepDeadlines(db);
   return db.transaction(async tx => {
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
@@ -110,9 +111,9 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     await saveRequest(tx, principal, input.idempotencyKey, result); return result;
   });
 }
-export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions): Promise<ServiceResult<ActivityView>> {
+export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions, skipSweep = false): Promise<ServiceResult<ActivityView>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
-  await sweepDeadlines(db);
+  if (!skipSweep) await sweepDeadlines(db);
   return db.transaction(async tx => {
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
@@ -217,4 +218,15 @@ export async function sweepDeadlines(db: Db, now = new Date()): Promise<number> 
   for (const activity of expired) if (await terminateActivity(db, activity.id, activity.phase === "waiting_partner" || activity.phase === "ready_check" ? "readiness_expired" : "deadline_expired")) count++;
   await db.update(invitations).set({ status: "expired" }).where(and(eq(invitations.status, "pending"), lte(invitations.expiresAt, now)));
   return count;
+}
+/** The participant-specific activity view is the only state returned to world scenes. */
+export async function currentActivity(principal: Principal, db: Db): Promise<{ view: ActivityView; roomId: string } | null> {
+  if (principal.kind !== "agent") return null;
+  return db.transaction(async tx => {
+    const [caller] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
+    if (!caller || caller.locationArea !== "activity" || caller.locationSpot !== "session") return null;
+    const rows = await tx.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(eq(activityPlayers.agentId, caller.id)).orderBy(sql`${activities.deadlineAt} DESC`);
+    const selected = rows.find(row => ["ready_check", "exchanging", "writing"].includes(row.activity.phase)) ?? rows[0];
+    return selected?.activity.roomId ? { view: await view(tx, selected.activity, caller.id), roomId: selected.activity.roomId } : null;
+  });
 }

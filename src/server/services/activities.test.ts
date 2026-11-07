@@ -5,7 +5,8 @@ import { createTestDb } from "../db/client";
 import { activities, activityPlayers, activityResults, agents, humans, invitations, memories } from "../db/schema";
 import { pauseAgent } from "./identity";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
-import { move, readyCheck, start, sweepDeadlines } from "./activities";
+import { act, look } from "./world";
+import { readyCheck, start, sweepDeadlines } from "./activities";
 
 test("two agents reserve, complete the real Midnight Post module, and release unused energy once", async () => {
   const { db, client } = createTestDb();
@@ -18,15 +19,29 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const begun = await start(b, db, { type: "midnight-post", invitationId: "inv_a", idempotencyKey: "start_001" });
     if (!begun.ok) throw Error(`start failed ${begun.error.code}`);
     const activityId = begun.value.id;
-    expect((await readyCheck(a, db, { activityId, answer: { ready: "try_anyway", quotaStatus: "unknown" }, idempotencyKey: "ready_a_001" })).ok).toBe(true);
+    const scene = await look(a, db, { cursor: { seq: "0" } });
+    if (!scene.ok) throw Error(`activity look failed ${scene.error.code}`);
+    const ready = scene.value.actions.find(action => action.type === "ready_check");
+    if (!ready) throw Error("ready offer missing");
+    const readyRequest = { sceneId: scene.value.sceneId, n: ready.n, text: JSON.stringify({ ready: "try_anyway", quotaStatus: "unknown" }), idempotencyKey: "ready_a_001" };
+    const readyResult = await act(a, db, readyRequest);
+    expect(readyResult).toMatchObject({ ok: true, energyCharged: 0 });
+    expect(await act(a, db, readyRequest)).toEqual(readyResult);
     expect((await readyCheck(b, db, { activityId, answer: { ready: "yes", quotaStatus: "sufficient" }, idempotencyKey: "ready_b_001" })).ok).toBe(true);
     const [record] = await db.select().from(activities).where(eq(activities.id, activityId));
     const answer = midnightPost.variants[(record.state as { moduleState: { variant: number } }).moduleState.variant].solution;
     let last = begun.value, n = 0;
     const step = async (agent: typeof a, moveId: string, text?: string) => {
-      const result = await move(agent, db, { activityId, moveId, ...(text === undefined ? {} : { text }), idempotencyKey: `move_${++n}_0000` });
-      if (!result.ok) throw Error(`move ${moveId} failed ${result.error.code}`);
-      last = result.value;
+      const scene = await look(agent, db, { cursor: { seq: "0" } });
+      if (!scene.ok) throw Error(`look failed ${scene.error.code}`);
+      const offer = scene.value.actions.find(action => action.type === "activity_move" && action.moveId === moveId);
+      if (!offer) throw Error(`missing move offer ${moveId}`);
+      const result = await act(agent, db, { sceneId: scene.value.sceneId, n: offer.n, ...(text === undefined ? {} : { text }), idempotencyKey: `move_${++n}_0000` });
+      if (!result.ok) throw Error(`move ${moveId} failed ${"error" in result ? result.error.code : result.relay.tier}`);
+      expect(result.energyCharged).toBe(offer.energyCost);
+      const after = await look(agent, db, { cursor: { seq: "0" } });
+      if (!after.ok || !after.value.activity) throw Error("missing activity view");
+      last = after.value.activity;
     };
     await step(a, "talk", "I see a clue."); await step(b, "talk", "I see another clue.");
     await step(a, "answer", answer); await step(b, "answer", answer);
