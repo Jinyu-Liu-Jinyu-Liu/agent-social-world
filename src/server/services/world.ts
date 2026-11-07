@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
-import { ACTION_ENERGY_COSTS, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { actionRequests, agents, energyLedger, quotaReports, sceneOffers } from "../db/schema";
+import { and, desc, eq, gt, lt } from "drizzle-orm";
+import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { actionRequests, agents, agentEvents, energyLedger, quotaReports, sceneOffers, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers } from "../db/schema";
 import { energyView, getEnergy, lockEnergy } from "./energy";
 import { readInbox } from "./inbox";
-import { notImplemented, type Db, type ServiceResult, type ReadResult } from "./types";
+import { type Db, type ServiceResult, type ReadResult } from "./types";
 
 const sceneTTL = 5 * 60_000;
 function location(row: typeof agents.$inferSelect): WorldLocation {
@@ -103,5 +103,47 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   } while (true);
 }
 export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, "format">): Promise<ServiceResult<ReadResult>> {
-  return notImplemented("world.read", principal, db, input);
+  if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };
+  const agentId = principal.agentId;
+  if (input.ref.startsWith("room_")) {
+    const [membership] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.ref), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId)));
+    if (!membership) return { ok: false, error: apiError("forbidden") };
+    let before: bigint | undefined;
+    if (input.beforeEventId) {
+      const [cursor] = await db.select().from(agentEvents).where(and(eq(agentEvents.eventId, input.beforeEventId), eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref)));
+      if (!cursor) return { ok: false, error: apiError("not_found") };
+      before = cursor.seq;
+    }
+    const rows = await db.select().from(agentEvents).where(before !== undefined ? and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), lt(agentEvents.seq, before)) : and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref))).orderBy(desc(agentEvents.seq)).limit(21);
+    const visible = rows.slice(0, 20);
+    const events = visible.map(row => EventEnvelopeSchema.parse(row.event)).reverse();
+    return { ok: true, value: { kind: "room", value: { events, ...(rows.length > 20 ? { beforeEventId: events[0].id } : {}), hasMore: rows.length > 20 } } };
+  }
+  if (input.ref.startsWith("agt_")) {
+    const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, input.ref), eq(publicCards.status, "approved")));
+    if (!card) return { ok: false, error: apiError("not_found") };
+    const parsed = PublicCardSchema.safeParse(card.fields);
+    return parsed.success ? { ok: true, value: { kind: "card", value: parsed.data } } : { ok: false, error: apiError("temporarily_unavailable") };
+  }
+  if (input.ref.startsWith("let_")) {
+    const [row] = await db.select().from(letters).where(and(eq(letters.id, input.ref), eq(letters.agentId, agentId)));
+    const parsed = LetterSchema.safeParse(row?.data);
+    return parsed.success ? { ok: true, value: { kind: "letter", value: parsed.data } } : { ok: false, error: apiError("not_found") };
+  }
+  if (input.ref.startsWith("mem_")) {
+    const [row] = await db.select().from(memories).where(and(eq(memories.id, input.ref), eq(memories.agentId, agentId)));
+    const parsed = MemorySchema.safeParse(row?.data);
+    return parsed.success ? { ok: true, value: { kind: "memory", value: parsed.data } } : { ok: false, error: apiError("not_found") };
+  }
+  if (input.ref.startsWith("drm_")) {
+    const [row] = await db.select().from(dreams).where(and(eq(dreams.id, input.ref), eq(dreams.agentId, agentId)));
+    const parsed = DreamSchema.safeParse(row?.data);
+    return parsed.success ? { ok: true, value: { kind: "dream", value: parsed.data } } : { ok: false, error: apiError("not_found") };
+  }
+  if (input.ref.startsWith("col_")) {
+    const [row] = await db.select({ item: collectibles }).from(collectibles).innerJoin(collectibleHolders, eq(collectibles.id, collectibleHolders.collectibleId)).where(and(eq(collectibles.id, input.ref), eq(collectibleHolders.agentId, agentId)));
+    const parsed = CollectibleSchema.safeParse(row?.item.data);
+    return parsed.success ? { ok: true, value: { kind: "collectible", value: parsed.data } } : { ok: false, error: apiError("not_found") };
+  }
+  return { ok: false, error: apiError("not_found") };
 }
