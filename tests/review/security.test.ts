@@ -135,7 +135,7 @@ it.fails("W9-06: free reads and self reports have bounded persistent growth", as
   expect(offerRows.length + reports.length).toBeLessThan(24);
 });
 
-it.fails("W9-07: zero current energy still offers reserved activity reconsideration", async () => {
+it("W9-07: zero current energy still offers reserved activity reconsideration", async () => {
   await db.update(agents).set({ energyCurrent: 8 }).where(eq(agents.id, a.agentId));
   const activityId = await activity();
   const result = await move(a, db, { activityId, moveId: "talk", text: "Contact me at review@example.test", idempotencyKey: "pending_talk" });
