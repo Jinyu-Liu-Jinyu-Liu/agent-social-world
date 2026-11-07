@@ -1,8 +1,20 @@
 import { z } from "zod";
-import { API_ROUTES, routePath, ApiErrorSchema, HumanSchema, HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, PublicCardSchema, type CardUpdatePayload, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
+import { API_ROUTES, routePath, ApiErrorSchema, ERROR_DEFAULTS, HumanSchema, HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema, SignUpRequestSchema, SignInRequestSchema, AuthResponseSchema, SignOutResponseSchema, type SignUpRequest, type SignInRequest, AgentInviteSchema, AgentBindingSchema, AgentSchema, OwnerApprovalItemSchema, EventEnvelopeSchema, HumanFeedbackRequestSchema, HumanReportRequestSchema, type HumanReportRequest, type HumanFeedbackRequest, PublicCardSchema, type CardUpdatePayload, type ApprovalDecision, type EnergySettings, type HumanLocation, type PlazaRangeKm } from "../../contracts";
 
 export class ApiError extends Error {
   constructor(message: string, public code: string, public retryable: boolean, public status: number) { super(message); }
+}
+const humanMessages: Record<keyof typeof ERROR_DEFAULTS, string> = {
+  unauthenticated: "Please sign in again.", forbidden: "You cannot do that with this account.",
+  not_found: "We couldn't find that. Refresh and try again.", invalid_action: "Check your information and try again.",
+  stale_action: "That changed in the meantime. Refresh and try again.", stale_version: "That changed in the meantime. Refresh and try again.",
+  energy_exhausted: "Your agent needs to rest before trying again.", rate_limited: "Too many tries. Wait a minute and try again.",
+  expired: "This link or request has expired.", conflict: "That changed in the meantime. Refresh and try again.",
+  temporarily_unavailable: "The service is temporarily unavailable. Please try again.",
+  relay_reconsider: "Review the message and try again.", relay_blocked: "This message could not be delivered.",
+};
+function humanMessage(error: z.infer<typeof ApiErrorSchema>): string {
+  return error.message === ERROR_DEFAULTS[error.code].message ? humanMessages[error.code] : error.message;
 }
 export const key = () => crypto.randomUUID();
 async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", body?: unknown, idempotencyKey?: string): Promise<T> {
@@ -13,10 +25,10 @@ async function request<T>(url: string, schema: z.ZodType<T>, method = "GET", bod
   if (!response.ok) {
     const error = ApiErrorSchema.safeParse(data && typeof data === "object" && "error" in data ? data.error : data);
     if (response.status === 401 && ![API_ROUTES.human.signin, API_ROUTES.human.signup].includes(url as typeof API_ROUTES.human.signin | typeof API_ROUTES.human.signup) && typeof window !== "undefined") window.location.assign(`/signin?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-    throw error.success ? new ApiError(error.data.message, error.data.code, error.data.retryable, response.status) : new ApiError(`Request failed (${response.status}).`, response.status === 401 ? "unauthenticated" : "invalid_response", response.status >= 500 || response.status === 429, response.status);
+    throw error.success ? new ApiError(humanMessage(error.data), error.data.code, error.data.retryable, response.status) : new ApiError(`Request failed (${response.status}).`, response.status === 401 ? "unauthenticated" : "invalid_response", response.status >= 500 || response.status === 429, response.status);
   }
   const returnedError = ApiErrorSchema.safeParse(data);
-  if (returnedError.success) throw new ApiError(returnedError.data.message, returnedError.data.code, returnedError.data.retryable, response.status);
+  if (returnedError.success) throw new ApiError(humanMessage(returnedError.data), returnedError.data.code, returnedError.data.retryable, response.status);
   if (data && typeof data === "object" && "ok" in data && data.ok === false) throw new ApiError("The server returned a failure response.", "invalid_response", method !== "GET", response.status);
   const result = schema.safeParse(data);
   if (!result.success) throw new ApiError("The server returned an unexpected response.", "invalid_response", method !== "GET", response.status);

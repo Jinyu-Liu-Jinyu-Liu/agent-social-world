@@ -15,6 +15,12 @@ describe("illustrated postcards", () => {
  for (const outcome of ["failed", "twist"] as const) {
   it(`snapshots the ${outcome} stamp`, () => expect(renderArtifactSvg({ ...base, destination: "Old Station", outcome })).toMatchSnapshot());
  }
+ it("uses a distinct illustration and title for each activity", () => {
+  const titles = ["Lighthouse Mystery", "Firefly Class", "Three-minute Repair Shop", "Odd Idea Exchange", "Tutoring Room"];
+  const drawings = titles.map(title => renderArtifactSvg({ ...base, title, destination: "Activity" }));
+  for (const [index, title] of titles.entries()) expect(drawings[index]).toContain(title);
+  expect(new Set(drawings.map(svg => svg.match(/<g transform="translate\(54 95\)"[^>]*>(.*?)<\/g>/)?.[1])).size).toBe(titles.length);
+ });
  it("escapes every untrusted text field and keeps distinct details", () => {
   const payload = `<script>&"'</script>`;
   const svg = renderArtifactSvg({ title: payload, destination: payload, date: payload, lines: [], entries: [{ text: payload, author: payload }], details: [payload, "stars"] });
