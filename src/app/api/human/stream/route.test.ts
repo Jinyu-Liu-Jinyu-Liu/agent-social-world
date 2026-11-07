@@ -70,3 +70,13 @@ test("plaza invalidations contain no chat text", async () => {
  expect(chunk).not.toContain("PRIVATE_CHAT_SENTINEL");
  await reader.cancel();
 }, 15000);
+
+test("closes the stream when its human session is revoked", async () => {
+ const token = "revoked-token";
+ await connection.db.insert(humanSessions).values({ tokenHash: hash(token), humanId: "hum_a", expiresAt: new Date(Date.now()+60000) });
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: `asw_human=${token}` } }));
+ const reader = response.body!.getReader();
+ await reader.read(); await reader.read();
+ await connection.db.delete(humanSessions).where(eq(humanSessions.tokenHash, hash(token)));
+ expect((await reader.read()).done).toBe(true);
+}, 15000);

@@ -1,8 +1,8 @@
-import { inArray } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { getConnection } from "../../../../server/db/client";
-import { liveVersions } from "../../../../server/db/schema";
 import { humanPrincipal } from "../../../../server/http/human";
-import { errorResponse } from "../../../../server/http/helpers";
+import { cookieName, errorResponse, getCookie } from "../../../../server/http/helpers";
 import { getPlazaView } from "../../../../server/services/plaza";
 
 export const runtime = "nodejs";
@@ -15,6 +15,7 @@ export async function GET(request: Request): Promise<Response> {
   const auth = await humanPrincipal(request);
   if (!auth.ok) return errorResponse(auth.error);
   const db = getConnection().db;
+  const tokenHash = createHash("sha256").update(getCookie(request, cookieName("human"))!).digest("hex");
   const keys = kinds.map(kind => `home:${auth.principal.humanId}:${kind}`);
   keys.push("plaza");
   const encoder = new TextEncoder();
@@ -37,8 +38,13 @@ export async function GET(request: Request): Promise<Response> {
         if (stopped) return;
         if (Date.now() - started >= lifetimeMs) { close(); return; }
         try {
-          const rows = await db.select().from(liveVersions).where(inArray(liveVersions.key, keys));
-          const next = new Map(rows.map(row => [row.key, row.version]));
+          // Validate the session and read all version keys in one indexed query.
+          const result = await db.execute(sql`select
+            exists(select 1 from human_sessions where token_hash = ${tokenHash} and human_id = ${auth.principal.humanId} and expires_at > now()) as valid,
+            coalesce((select json_object_agg(key, version) from live_versions where key in (${sql.join(keys.map(key => sql`${key}`), sql`, `)})), '{}'::json) as versions`);
+          const row = result.rows[0] as { valid: boolean; versions: Record<string, string> };
+          if (!row.valid) { close(); return; }
+          const next = new Map(Object.entries(row.versions));
           if (!initialized) {
             // A full refresh after subscribing closes the initial fetch/subscribe race.
             send("sync");
