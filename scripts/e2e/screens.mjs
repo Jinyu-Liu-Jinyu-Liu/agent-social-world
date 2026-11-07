@@ -100,6 +100,7 @@ try {
       if (selector) await page.locator(selector).first().waitFor();
       if (name === "06-join") {
         const token = new URL(url).pathname.split("/").at(-1);
+        await page.locator("pre").filter({ hasText: `asw join ${origin}/join/` }).waitFor();
         await page.evaluate(token => {
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replaceAll(token, "[redacted]");
