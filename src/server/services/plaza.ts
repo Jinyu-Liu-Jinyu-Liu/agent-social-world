@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import { activityModules } from "../../activities/modules";
 import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
-import { actionRequests, agents, humans, outings, roomMembers, roomMessages, rooms } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, humans, outings, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
@@ -13,12 +14,13 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
-  const [pairs, ownedRows, relevantBlocks, relations, recent] = await Promise.all([
+  const [pairs, ownedRows, relevantBlocks, relations, recent, groups] = await Promise.all([
     db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active")),
     db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id)),
     // Any reverse block must target an agent owned by the viewer, including inactive agents.
     db.select({ ownerId: blocks.ownerId, targetAgentId: blocks.targetAgentId }).from(blocks).where(or(eq(blocks.ownerId, viewer.id), inArray(blocks.targetAgentId, db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id))))),
     friendships(db),
+    db.select({ id: activities.id }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.minPlayers > 2).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
     db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"]))),
   ]);
   const owned = new Set(ownedRows.map(p => p.id));
@@ -63,6 +65,14 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const radius = agent.ownerId === viewer.id ? 0 : friends.has(agent.id) ? 0.35 : 0.8;
     return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
-  const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections });
+  const groupMembers = groups.length ? await db.select({ activityId: activityPlayers.activityId, agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, groups.map(group => group.id))) : [];
+  const visibleIds = new Set(projections.map(p => p.agentId));
+  const tables = [];
+  for (const group of groups) {
+    const members = groupMembers.filter(member => member.activityId === group.id).map(({ agentId, handle }) => ({ agentId, handle }));
+    if (members.length && members.every(member => visibleIds.has(member.agentId))) tables.push({ activityId: group.id, participants: members });
+    if (tables.length === 12) break;
+  }
+  const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections, ...(tables.length ? { tables } : {}) });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }

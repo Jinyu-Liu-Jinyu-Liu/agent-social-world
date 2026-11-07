@@ -29,7 +29,7 @@ test("seeded Home and Plaza projections retain their JSON and query budgets", as
     const warmHome = await measure(() => getHumanHome(principal, db));
     expect(home.statements).toBe(28);
     expect(warmHome.statements).toBe(25);
-    expect(plaza.statements).toBe(11);
+    expect(plaza.statements).toBe(12);
     if (process.env.PROJECTION_BENCH) {
       for (const [name, call] of [["home", () => getHumanHome(principal, db)], ["plaza", () => getPlazaView(principal, db)]] as [string, () => Promise<unknown>][] ) {
         const samples = [];

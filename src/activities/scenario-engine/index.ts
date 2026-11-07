@@ -77,7 +77,7 @@ function enter(d: Scenario, s: ScenarioState, phaseId: string): string[] {
 }
 function ended(d: Scenario, s: ScenarioState): ActivityDone | undefined { const e = d.endings.find(x => x.id === s.ending); return e ? { outcome: "completed", reason: "finished", endReason:"completed", summary: e.narration } : undefined; }
 export type ScenarioResult = ActivityModuleResult<ScenarioState>;
-export interface ScenarioModule extends ActivityModule<ScenarioState, ScenarioMove> { apply(state:ScenarioState, player:AgentId, move:ScenarioMove, now:string):ScenarioResult; terminate(state:ScenarioState, reason:ActivityEndReason, now:string):ScenarioResult }
+export interface ScenarioModule extends ActivityModule<ScenarioState, ScenarioMove> { moveKind?(moveId: string): string | undefined; apply(state:ScenarioState, player:AgentId, move:ScenarioMove, now:string):ScenarioResult; terminate(state:ScenarioState, reason:ActivityEndReason, now:string):ScenarioResult }
 function approvalDraft(d:Scenario, s:ScenarioState) {
  const success=d.endings.find(e=>e.outcome==="success"); if(!success) throw Error("No success ending");
  for (const slot of d.artifact.slots) if(!s.players.every(p=>!!s.values[slot]?.[p])) throw Error("Incomplete artifact");
