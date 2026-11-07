@@ -120,6 +120,13 @@
       "when": 1794084193418,
       "tag": "0016_useful_banshee",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794086081559,
+      "tag": "0017_edit_card",
+      "breakpoints": true
     }
   ]
 }

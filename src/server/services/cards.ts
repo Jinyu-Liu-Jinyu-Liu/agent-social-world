@@ -24,18 +24,21 @@ async function saveCardDraftAttempt(principal: Principal, db: Db, input: CardUpd
     }
     const cardQuery = tx.select().from(publicCards).where(eq(publicCards.agentId, agent.id));
     const [existing] = isScreeningEnabled() ? await cardQuery.for("update") : await cardQuery;
+    const [pending] = await tx.select().from(approvals).where(and(eq(approvals.kind, "approve_card"), eq(approvals.ref, agent.id), eq(approvals.status, "pending")));
+    const pendingCard = PublicCardSchema.safeParse(pending?.cardDraft);
+    const currentVersion = pendingCard.success ? pendingCard.data.version : existing?.version;
     const card = PublicCardSchema.safeParse(input.card);
     let result: ServiceResult<PublicCard>;
-    if (!card.success || card.data.status !== "draft" || input.expectedVersion !== (existing?.version ?? 1) || card.data.version !== (existing ? existing.version + 1 : 1)) result = { ok: false, error: apiError("conflict") };
+    if (!card.success || card.data.status !== "draft" || input.expectedVersion !== (currentVersion ?? 1) || card.data.version !== (currentVersion ? currentVersion + 1 : 1)) result = { ok: false, error: apiError("conflict") };
     else if (!cardTextAllowed(card.data)) result = { ok: false, error: apiError("relay_blocked") };
     else {
       if (isScreeningEnabled()) {
         const verdict = await screenPublicAtBarrier(tx, principal, { action: "save_public_card", key: input.idempotencyKey, text: publicCardText(card.data), context: { agentId: agent.id, existing, expectedVersion: input.expectedVersion, card: card.data } });
         if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
       }
-      await tx.insert(publicCards).values({ agentId: agent.id, version: card.data.version, status: "draft", fields: card.data }).onConflictDoUpdate({ target: publicCards.agentId, set: { version: card.data.version, status: "draft", fields: card.data } });
+      if (existing?.status !== "approved") await tx.insert(publicCards).values({ agentId: agent.id, version: card.data.version, status: "draft", fields: card.data }).onConflictDoUpdate({ target: publicCards.agentId, set: { version: card.data.version, status: "draft", fields: card.data } });
       await tx.update(approvals).set({ status: "expired" }).where(and(eq(approvals.kind, "approve_card"), eq(approvals.ref, agent.id), eq(approvals.status, "pending")));
-      await tx.insert(approvals).values({ id: `apr_${randomUUID()}`, humanId: principal.humanId, kind: "approve_card", ref: agent.id, status: "pending" });
+      await tx.insert(approvals).values({ id: `apr_${randomUUID()}`, humanId: principal.humanId, kind: "approve_card", ref: agent.id, status: "pending", cardDraft: card.data });
       result = { ok: true, value: card.data };
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));

@@ -126,8 +126,8 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const cardApprovals = [];
   for (const approval of pending.filter(a => a.kind === "approve_card")) {
     const row = cardRows.find(card => card.agentId === approval.ref);
-    const card = PublicCardSchema.safeParse(row?.fields);
-    if (!row || !card.success || card.data.status !== "draft" || card.data.version !== row.version) return { ok: false, error: apiError("temporarily_unavailable") };
+    const card = PublicCardSchema.safeParse(approval.cardDraft ?? row?.fields);
+    if (!row || !card.success || card.data.status !== "draft" || (row.status === "draft" && card.data.version !== row.version) || (row.status === "approved" && card.data.version <= row.version)) return { ok: false, error: apiError("temporarily_unavailable") };
     cardApprovals.push({ kind: "approve_card", id: approval.id, agentId: row.agentId, card: card.data });
   }
   const visitRefs = pending.filter(a => a.kind === "home_visit").map(a => a.ref);
@@ -173,15 +173,18 @@ async function decideApprovalAttempt(principal: Principal, db: Db, input: { appr
     if (approval.status !== "pending") result = { ok: false, error: apiError("conflict") };
     else if (approval.kind === "approve_card") {
       const [row] = await tx.select({ card: publicCards }).from(publicCards).innerJoin(agents, eq(publicCards.agentId, agents.id)).where(and(eq(publicCards.agentId, approval.ref), eq(agents.ownerId, principal.humanId))).for("update");
-      const card = PublicCardSchema.safeParse(row?.card.fields);
-      if (!row || !card.success || card.data.status !== "draft" || input.decision.expectedVersion !== row.card.version || card.data.version !== row.card.version) result = { ok: false, error: apiError("conflict") };
+      const card = PublicCardSchema.safeParse(approval.cardDraft ?? row?.card.fields);
+      if (!row || !card.success || card.data.status !== "draft" || input.decision.expectedVersion !== card.data.version || (row.card.status === "draft" && card.data.version !== row.card.version) || (row.card.status === "approved" && card.data.version <= row.card.version)) result = { ok: false, error: apiError("conflict") };
       else {
         if (isScreeningEnabled() && input.decision.decision === "accept") {
           const verdict = await screenPublicAtBarrier(tx, principal, { action: "publish_public_card", key: input.idempotencyKey, text: publicCardText(card.data), context: { approval, card: row.card, expectedVersion: input.decision.expectedVersion } });
           if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
         }
         const value: OwnerApprovalItem = { kind: "approve_card", id: approval.id, agentId: row.card.agentId, card: card.data };
-        if (input.decision.decision === "accept") await tx.update(publicCards).set({ status: "approved", fields: { ...card.data, status: "approved", approvedAt: new Date().toISOString() } }).where(eq(publicCards.agentId, row.card.agentId));
+        if (input.decision.decision === "accept") {
+          await tx.update(publicCards).set({ version: card.data.version, status: "approved", fields: { ...card.data, status: "approved", approvedAt: new Date().toISOString() } }).where(eq(publicCards.agentId, row.card.agentId));
+          await tx.update(agents).set({ name: safeDisplayName(card.data.agentName, "Agent") }).where(eq(agents.id, row.card.agentId));
+        }
         await tx.update(approvals).set({ status: input.decision.decision === "accept" ? "accepted" : "declined" }).where(eq(approvals.id, approval.id));
         result = { ok: true, value };
       }

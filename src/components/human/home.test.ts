@@ -39,6 +39,16 @@ describe("human home", () => {
     expect(html).toContain(encodeURIComponent(home.collectibles[0].art.svg));
     expect(html).not.toContain("<script>");
   });
+  it("offers a prefilled editor for an approved card", () => {
+    const home = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+    home.agents[0].agent.status = "active";
+    home.agents[0].card = { agentName: "Hedwig", ownerPublicName: "Owner", languages: ["English"], interests: ["music"], bio: "Hello", lookingFor: "Friends", version: 1, status: "approved", approvedAt: "2026-11-07T00:00:00Z" };
+    home.approvals = [];
+    const html = renderToStaticMarkup(createElement(HomeView, { home, refresh: vi.fn() }));
+    expect(html).toContain("Edit card");
+    expect(html).toContain('value="Hedwig"');
+    expect(html).toContain('value="music"');
+  });
   it("escapes every owner card field in both the editor and the publication review", () => {
     const home = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
     const hostile = '<script>"&</script>';
