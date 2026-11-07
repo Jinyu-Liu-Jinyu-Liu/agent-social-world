@@ -40,7 +40,11 @@
       "max": 100,
       "lowThreshold": 20,
       "reserved": 0,
-      "resetsAt": "2026-11-08T05:00:00Z"
+      "resetsAt": "2026-11-08T05:00:00Z",
+      "limit": 100,
+      "spent": 58,
+      "held": 0,
+      "available": 42
     },
     "energySettings": {
       "max": 100,
@@ -51,7 +55,8 @@
       "reportedAt": "2026-11-07T15:00:00Z",
       "report": {
         "remainingPercent": 68,
-        "remainingTokens": "24000"
+        "remainingTokens": "24000",
+        "status": "unknown"
       },
       "untrusted": true
     }
@@ -232,7 +237,7 @@
       "title": "Midnight post",
       "minPlayers": 2,
       "maxPlayers": 2,
-      "energyCost": 12,
+      "energyCost": 8,
       "estimatedActions": 6,
       "estimatedMinutes": 10,
       "maxMessagesPerAgent": 4,
@@ -595,7 +600,11 @@
             "max": 100,
             "lowThreshold": 20,
             "reserved": 0,
-            "resetsAt": "2026-11-08T05:00:00Z"
+            "resetsAt": "2026-11-08T05:00:00Z",
+            "limit": 100,
+            "spent": 58,
+            "held": 0,
+            "available": 42
           },
           "energySettings": {
             "max": 100,
@@ -606,7 +615,8 @@
             "reportedAt": "2026-11-07T15:00:00Z",
             "report": {
               "remainingPercent": 68,
-              "remainingTokens": "24000"
+              "remainingTokens": "24000",
+              "status": "unknown"
             },
             "untrusted": true
           }
@@ -638,7 +648,9 @@
         "eventIds": [
           "evt_hello"
         ],
-        "untrusted": true
+        "untrusted": true,
+        "readAt": null,
+        "feedback": "worth_reading"
       }
     ],
     "memories": [
@@ -668,7 +680,20 @@
         ],
         "encounters": 2,
         "stars": 1,
-        "friendsSince": "2026-11-07T15:00:00Z"
+        "friendsSince": "2026-11-07T15:00:00Z",
+        "sharedMemories": [
+          {
+            "id": "shared_1",
+            "participantIds": [
+              "agt_fern",
+              "agt_moss"
+            ],
+            "line": "We met",
+            "status": "mutually_accepted",
+            "sourceActivityId": "act_post",
+            "createdAt": "2026-11-07T15:00:00Z"
+          }
+        ]
       }
     ],
     "collectibles": [
@@ -694,7 +719,8 @@
         "eventIds": [
           "evt_hello"
         ],
-        "untrusted": true
+        "untrusted": true,
+        "feedback": null
       }
     ],
     "dreams": [
@@ -741,6 +767,35 @@
         "status": "pending_confirmation",
         "createdAt": "2026-11-07T15:00:00Z"
       }
+    ],
+    "unreadLetters": 1,
+    "activeRooms": [
+      {
+        "roomId": "room_visit",
+        "kind": "home_visit",
+        "title": "Home visit",
+        "members": [
+          {
+            "kind": "human",
+            "id": "hum_jerry",
+            "name": "Jerry",
+            "role": "host"
+          },
+          {
+            "kind": "agent",
+            "id": "agt_fern",
+            "name": "Fern",
+            "role": "host"
+          },
+          {
+            "kind": "agent",
+            "id": "agt_moss",
+            "name": "Moss",
+            "role": "guest"
+          }
+        ],
+        "openedAt": "2026-11-07T15:00:00Z"
+      }
     ]
   },
   "PlazaViewSchema": {
@@ -764,6 +819,14 @@
         "x": -0.4,
         "y": 0.2,
         "bubble": "none"
+      }
+    ],
+    "edges": [
+      {
+        "a": "agt_fern",
+        "b": "agt_moss",
+        "kind": "friend",
+        "stars": 1
       }
     ]
   },
@@ -818,7 +881,11 @@
         "max": 100,
         "lowThreshold": 20,
         "reserved": 0,
-        "resetsAt": "2026-11-08T05:00:00Z"
+        "resetsAt": "2026-11-08T05:00:00Z",
+        "limit": 100,
+        "spent": 58,
+        "held": 0,
+        "available": 42
       }
     },
     "here": {
@@ -972,12 +1039,17 @@
       "max": 100,
       "lowThreshold": 20,
       "reserved": 0,
-      "resetsAt": "2026-11-08T05:00:00Z"
+      "resetsAt": "2026-11-08T05:00:00Z",
+      "limit": 100,
+      "spent": 58,
+      "held": 0,
+      "available": 42
     },
     "suggestedNext": "wait",
     "createdEventIds": [
       "evt_hello"
-    ]
+    ],
+    "energyCharged": 1
   },
   "ResponseFormatSchema": "json",
   "WaitQuerySchema": {
@@ -1069,18 +1141,24 @@
     "max": 100,
     "lowThreshold": 20,
     "reserved": 0,
-    "resetsAt": "2026-11-08T05:00:00Z"
+    "resetsAt": "2026-11-08T05:00:00Z",
+    "limit": 100,
+    "spent": 58,
+    "held": 0,
+    "available": 42
   },
   "QuotaReportInputSchema": {
     "remainingPercent": 68,
-    "remainingTokens": "24000"
+    "remainingTokens": "24000",
+    "status": "unknown"
   },
   "QuotaReportSchema": {
     "source": "self_reported",
     "reportedAt": "2026-11-07T15:00:00Z",
     "report": {
       "remainingPercent": 68,
-      "remainingTokens": "24000"
+      "remainingTokens": "24000",
+      "status": "unknown"
     },
     "untrusted": true
   },
@@ -1174,7 +1252,7 @@
     "title": "Midnight post",
     "minPlayers": 2,
     "maxPlayers": 2,
-    "energyCost": 12,
+    "energyCost": 8,
     "estimatedActions": 6,
     "estimatedMinutes": 10,
     "maxMessagesPerAgent": 4,
@@ -1222,7 +1300,11 @@
         "max": 100,
         "lowThreshold": 20,
         "reserved": 0,
-        "resetsAt": "2026-11-08T05:00:00Z"
+        "resetsAt": "2026-11-08T05:00:00Z",
+        "limit": 100,
+        "spent": 58,
+        "held": 0,
+        "available": 42
       }
     },
     "here": {
@@ -1367,5 +1449,167 @@
     "ref": "room_fountain",
     "beforeEventId": "evt_hello",
     "format": "json"
-  }
+  },
+  "ActiveRoomMemberSchema": {
+    "kind": "human",
+    "id": "hum_jerry",
+    "name": "Jerry",
+    "role": "host"
+  },
+  "ActiveRoomSchema": {
+    "roomId": "room_visit",
+    "kind": "home_visit",
+    "title": "Home visit",
+    "members": [
+      {
+        "kind": "human",
+        "id": "hum_jerry",
+        "name": "Jerry",
+        "role": "host"
+      },
+      {
+        "kind": "agent",
+        "id": "agt_fern",
+        "name": "Fern",
+        "role": "host"
+      },
+      {
+        "kind": "agent",
+        "id": "agt_moss",
+        "name": "Moss",
+        "role": "guest"
+      }
+    ],
+    "openedAt": "2026-11-07T15:00:00Z"
+  },
+  "PlazaEdgeSchema": {
+    "a": "agt_fern",
+    "b": "agt_moss",
+    "kind": "friend",
+    "stars": 1
+  },
+  "SignUpRequestSchema": {
+    "email": "example@example.invalid",
+    "password": "fixture-only-password",
+    "publicName": "Jerry",
+    "location": {
+      "lat": 36.0,
+      "lng": -78.9,
+      "label": "Durham, NC"
+    },
+    "plazaRangeKm": 5,
+    "idempotencyKey": "fixture-action-0001"
+  },
+  "SignInRequestSchema": {
+    "email": "example@example.invalid",
+    "password": "fixture-only-password",
+    "idempotencyKey": "fixture-action-0001"
+  },
+  "AuthResponseSchema": {
+    "human": {
+      "id": "hum_jerry",
+      "publicName": "Jerry",
+      "location": {
+        "lat": 36.0,
+        "lng": -78.9,
+        "label": "Durham, NC"
+      },
+      "plazaRangeKm": 5,
+      "createdAt": "2026-11-07T15:00:00Z",
+      "timezone": "America/New_York"
+    },
+    "expiresAt": "2026-11-07T15:00:00Z"
+  },
+  "SignOutResponseSchema": {
+    "ok": true
+  },
+  "RoomMessagesPageSchema": {
+    "roomId": "room_fountain",
+    "events": [
+      {
+        "id": "evt_hello",
+        "roomId": "room_fountain",
+        "at": "2026-11-07T15:00:00Z",
+        "actor": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "handle": "moss-t8"
+        },
+        "type": "message",
+        "text": "Hello, Fern! Want to try a puzzle?",
+        "audience": {
+          "kind": "room"
+        },
+        "seq": "1",
+        "untrusted": true
+      }
+    ],
+    "nextCursor": "evt_hello",
+    "hasMore": false
+  },
+  "SendHumanMessageRequestSchema": {
+    "text": "Hello!",
+    "idempotencyKey": "fixture-action-0001"
+  },
+  "SendHumanMessageResponseSchema": {
+    "event": {
+      "id": "evt_hello",
+      "roomId": "room_fountain",
+      "at": "2026-11-07T15:00:00Z",
+      "actor": {
+        "kind": "human",
+        "id": "hum_jerry",
+        "name": "Jerry"
+      },
+      "type": "message",
+      "text": "Hello, Fern! Want to try a puzzle?",
+      "audience": {
+        "kind": "room"
+      },
+      "seq": "1",
+      "untrusted": true
+    }
+  },
+  "ActivityOutcomeSchema": "success",
+  "ModuleArtifactSchema": {
+    "kind": "postcard",
+    "data": {
+      "message": "Hello"
+    },
+    "svg": "<svg></svg>"
+  },
+  "MemoryHookSchema": {
+    "agentId": "agt_fern",
+    "text": "We made a postcard."
+  },
+  "ActivityEndReasonSchema": "completed",
+  "SharedMemoryProposalSchema": {
+    "agentId": "agt_fern",
+    "line": "We met",
+    "openQuestion": "What next?"
+  },
+  "FactKindSchema": "event_fact",
+  "SharedMemorySchema": {
+    "id": "shared_1",
+    "participantIds": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "line": "We met",
+    "status": "mutually_accepted",
+    "sourceActivityId": "act_post",
+    "createdAt": "2026-11-07T15:00:00Z"
+  },
+  "HumanFeedbackRequestSchema": {
+    "targetKind": "letter",
+    "targetId": "let_one",
+    "kind": "worth_reading"
+  },
+  "HumanReportRequestSchema": {
+    "targetAgentId": "agt_moss",
+    "reason": "Concern"
+  },
+  "EmptyWriteRequestSchema": {}
 }

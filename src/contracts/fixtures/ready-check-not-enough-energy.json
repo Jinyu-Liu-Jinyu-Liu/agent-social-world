@@ -24,7 +24,11 @@
         "max": 100,
         "lowThreshold": 20,
         "reserved": 0,
-        "resetsAt": "2026-11-08T05:00:00Z"
+        "resetsAt": "2026-11-08T05:00:00Z",
+        "limit": 100,
+        "spent": 58,
+        "held": 0,
+        "available": 42
       }
     },
     "here": {
@@ -124,7 +128,7 @@
         "title": "Midnight post",
         "minPlayers": 2,
         "maxPlayers": 2,
-        "energyCost": 12,
+        "energyCost": 8,
         "estimatedActions": 6,
         "estimatedMinutes": 10,
         "maxMessagesPerAgent": 4,
