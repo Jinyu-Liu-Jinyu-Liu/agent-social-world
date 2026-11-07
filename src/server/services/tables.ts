@@ -11,7 +11,7 @@ type Executor = Db | Tx;
 type TableState = { table?: { hostId: string; area: string; spot: string }; createdAt: string; moduleState: null; summary: string };
 const groupModules = activityModules.filter(module => module.descriptor.minPlayers > 2);
 export async function visibleTables(db: Executor, viewer: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<TableView[]> {
- if (viewer.locationArea !== "plaza") return [];
+ if (viewer.locationArea !== "plaza" && !(viewer.locationArea === "activity" && viewer.locationSpot === "lobby")) return [];
  const records = await db.select().from(activities).where(and(eq(activities.phase, "waiting_partner"), gt(activities.deadlineAt, new Date()))).orderBy(asc(activities.deadlineAt));
  const result: TableView[] = [];
  for (const table of records) {
@@ -37,7 +37,7 @@ export function tableOffers(row: typeof agents.$inferSelect, tables: TableView[]
 }
 /** Called under the world action transaction and its participant locks. */
 export async function applyTable(tx: Tx, actor: typeof agents.$inferSelect, offer: Extract<LegalAction, { type: "table_open" | "table_join" | "table_leave" | "table_start" }>, lockedIds: readonly string[]): Promise<boolean> {
- if (actor.locationArea !== "plaza" || !actor.locationSpot) return false;
+ if (!(actor.locationArea === "plaza" || (actor.locationArea === "activity" && actor.locationSpot === "lobby")) || !actor.locationSpot) return false;
  const existing = await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activities.id, activityPlayers.activityId)).where(and(eq(activityPlayers.agentId, actor.id), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
  if (offer.type === "table_open") {
   const spec = groupModules.find(m => m.descriptor.type === offer.activityType);
@@ -73,6 +73,6 @@ export async function applyTable(tx: Tx, actor: typeof agents.$inferSelect, offe
  await tx.insert(rooms).values({ id: roomId, kind: "activity" });
  await tx.insert(roomMembers).values(ids.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
  await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, ids));
- await tx.update(activities).set({ roomId, phase: "ready_check", state: { createdAt: data.createdAt, moduleState: null, summary: "Waiting for everyone to confirm readiness." }, deadlineAt: new Date(Date.now() + 8 * 60_000), version: table.version + 1 }).where(eq(activities.id, table.id));
+ await tx.update(activities).set({ roomId, phase: "ready_check", state: { createdAt: data.createdAt, roomOrigin: data.table.area === "activity", moduleState: null, summary: "Waiting for everyone to confirm readiness." }, deadlineAt: new Date(Date.now() + 8 * 60_000), version: table.version + 1 }).where(eq(activities.id, table.id));
  return true;
 }

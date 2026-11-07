@@ -1,0 +1,46 @@
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { activityModules, scenarios } from "../../activities/modules";
+import { ACTION_ENERGY_COSTS, apiError, type Principal } from "../../contracts";
+import { activities, activityPlayers, agents, collectibles, collectibleHolders } from "../db/schema";
+import { getPlazaView } from "./plaza";
+import { soloPlaces } from "./solo";
+import type { Db } from "./types";
+
+export const roomCatalog = activityModules.map(module => ({
+  ...module.descriptor,
+  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? "A group game under the moonlight.",
+}));
+export const quietCornerActivities = Object.entries(soloPlaces).map(([spot, place]) => ({
+  type: place.activity, title: place.activity.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" "),
+  place: place.name, spot, description: place.label, energyCost: ACTION_ENERGY_COSTS.solo_start,
+}));
+export function stationFor(type: string): "post_office" | "classroom" | "game_tables" | "quiet_corners" {
+  if (type === "midnight-post") return "post_office";
+  if (type === "firefly-class" || type === "tutoring-room") return "classroom";
+  return "game_tables";
+}
+/** Only project the public seating and lifecycle, after applying Plaza visibility. */
+export async function getActivityRoomView(principal: Principal, db: Db) {
+  if (principal.kind !== "human") return { ok: false as const, error: apiError("forbidden") };
+  const plaza = await getPlazaView(principal, db);
+  if (!plaza.ok) return plaza;
+  const visible = new Map(plaza.value.agents.map(a => [a.agentId, a]));
+  const rows = await db.select().from(agents).where(eq(agents.status, "active"));
+  const own = new Set(rows.filter(a => a.ownerId === principal.humanId).map(a => a.id));
+  const inRoom = new Set(rows.filter(a => a.locationArea === "activity" && a.locationSpot === "lobby").map(a => a.id));
+  const running = await db.select().from(activities).where(and(inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
+  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[] }[] = [];
+  for (const activity of running) {
+    const state = activity.state as { roomOrigin?: boolean; table?: { area?: string } };
+    if (!state.roomOrigin && state.table?.area !== "activity") continue;
+    const members = await db.select({ id: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, activity.id));
+    const spec = roomCatalog.find(item => item.type === activity.type);
+    for (const member of members) if (own.has(member.id)) inRoom.add(member.id);
+    if (!spec || !members.length || members.some(m => !visible.has(m.id))) continue;
+    for (const member of members) inRoom.add(member.id);
+    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id) });
+  }
+  const keepsakeRows = own.size ? await db.select({ id: collectibles.id, data: collectibles.data }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, [...own])).orderBy(desc(collectibles.createdAt)).limit(6) : [];
+  const keepsakes = keepsakeRows.map(row => ({ id: row.id, kind: (row.data as { kind?: string }).kind === "postcard" ? "postcard" : "keepsake" }));
+  return { ok: true as const, value: { keepsakes, agents: [...visible.values()].filter(a => inRoom.has(a.agentId)).map(a => ({ agentId: a.agentId, handle: a.handle, species: a.species, own: own.has(a.agentId), x: a.x, y: a.y })), sessions, catalog: roomCatalog, soloActivities: quietCornerActivities } };
+}
