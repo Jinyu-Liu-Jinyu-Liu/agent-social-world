@@ -174,7 +174,7 @@ it("receipt cap preserves replay and permits going home", async () => {
   await db.insert(actionRequests).values(Array.from({ length: 1000 }, (_, i) => ({ actorKind: "agent", actorId: a.agentId, idempotencyKey: `cap_${i}`, requestHash: "fixture", status: "completed", receipt: {}, expiresAt: expiry })));
   const blocked = await act(a, db, { sceneId: scene.value.sceneId, action: "report_quota:self", text: "{}", idempotencyKey: "cap_blocked" });
   expect(blocked.ok).toBe(false);
-  if (blocked.ok || !blocked.error) throw Error("Expected rate limit");
+  if (blocked.ok || !("error" in blocked)) throw Error("Expected rate limit");
   expect(blocked.error.code).toBe("rate_limited");
   const input = { sceneId: scene.value.sceneId, action: home.id, idempotencyKey: "cap_go_home" };
   const result = await act(a, db, input);
