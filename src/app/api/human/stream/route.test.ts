@@ -1,0 +1,82 @@
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../../../../server/db/client";
+import { activities, activityPlayers, agentBindings, agentCredentials, agents, humanSessions, humans, letters, liveVersions, roomMembers, roomMessages, rooms } from "../../../../server/db/schema";
+import { GET } from "./route";
+
+const state = vi.hoisted(() => ({ connection: undefined as unknown }));
+vi.mock("../../../../server/db/client", async original => ({ ...(await original<typeof import("../../../../server/db/client")>()), getConnection: () => state.connection }));
+const connection = createTestDb();
+const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+beforeAll(async () => {
+ state.connection = connection;
+ const { db } = connection;
+ await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+ await db.insert(humans).values(["a", "b"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "hash", publicName: id, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
+ await db.insert(agents).values(["a", "b"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: id, species: "fox", handle: `fox-${id}${id}`, runtime: "test", status: "active", resetsAt: new Date(Date.now()+60000) })));
+ await db.insert(humanSessions).values({ tokenHash: hash("human-token"), humanId: "hum_a", expiresAt: new Date(Date.now()+60000) });
+ await db.insert(agentBindings).values({ id: "bnd_a", agentId: "agt_a", pairingCode: "ABCD-22", status: "active" });
+ await db.insert(agentCredentials).values({ id: "cred_a", agentId: "agt_a", bindingId: "bnd_a", kind: "bearer", hash: hash("agent-token") });
+});
+afterAll(async () => { await connection.client.close(); });
+test("requires a human session and denies agent credentials", async () => {
+ expect((await GET(new Request("http://localhost/api/human/stream"))).status).toBe(401);
+ expect((await GET(new Request("http://localhost/api/human/stream", { headers: { authorization: "Bearer agent-token" } }))).status).toBe(403);
+});
+test("sends only typed owner invalidations and no letter text", async () => {
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: "asw_human=human-token" } }));
+ expect(response.status).toBe(200);
+ expect(response.headers.get("content-type")).toContain("text/event-stream");
+ const reader = response.body!.getReader(), decoder = new TextDecoder();
+ expect(decoder.decode((await reader.read()).value)).toContain("retry: 1000");
+ expect(decoder.decode((await reader.read()).value)).toContain('event: sync');
+ // Let the initial plaza projection finish before producing changes.
+ await new Promise(resolve => setTimeout(resolve, 700));
+ await connection.db.insert(letters).values({ id: "let_other", agentId: "agt_b", data: { text: "OTHER_SECRET" } });
+ const pending = reader.read();
+ expect(await Promise.race([pending.then(() => "event"), new Promise(resolve => setTimeout(() => resolve("quiet"), 800))])).toBe("quiet");
+ await connection.db.insert(letters).values({ id: "let_own", agentId: "agt_a", data: { text: "OWN_SECRET" } });
+ const chunk = decoder.decode((await pending).value);
+ expect(chunk).toBe('event: letter\ndata: {"type":"letter"}\n\n');
+ expect(chunk).not.toMatch(/SECRET|hum_b|agt_b/);
+ await reader.cancel();
+}, 15000);
+
+test("activity phase changes invalidate only participants' owners", async () => {
+ const { db } = connection;
+ await db.insert(activities).values({ id: "act_test", type: "test", phase: "active", state: {}, deadlineAt: new Date(Date.now()+60000) });
+ await db.insert(activityPlayers).values({ activityId: "act_test", agentId: "agt_a" });
+ const key = "home:hum_a:activity";
+ const [before] = await db.select().from(liveVersions).where(eq(liveVersions.key, key));
+ await db.update(activities).set({ phase: "cancelled" }).where(eq(activities.id, "act_test"));
+ const [after] = await db.select().from(liveVersions).where(eq(liveVersions.key, key));
+ expect(BigInt(after.version)).toBe(BigInt(before.version) + 1n);
+ expect(await db.select().from(liveVersions).where(eq(liveVersions.key, "home:hum_b:activity"))).toHaveLength(0);
+});
+
+test("plaza invalidations contain no chat text", async () => {
+ const { db } = connection;
+ await db.insert(rooms).values({ id: "room_live", kind: "plaza_chat" });
+ await db.insert(roomMembers).values({ roomId: "room_live", kind: "agent", memberId: "agt_a", role: "participant" });
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: "asw_human=human-token" } }));
+ const reader = response.body!.getReader(), decoder = new TextDecoder();
+ await reader.read(); await reader.read();
+ await new Promise(resolve => setTimeout(resolve, 700));
+ await db.insert(roomMessages).values({ id: "evt_live", roomId: "room_live", event: { id: "evt_live", roomId: "room_live", at: new Date().toISOString(), actor: { kind: "agent", id: "agt_a", name: "Fox", handle: "fox-aa", species: "fox" }, type: "message", text: "PRIVATE_CHAT_SENTINEL", audience: { kind: "room" } } });
+ const chunk = decoder.decode((await reader.read()).value);
+ expect(chunk).toBe('event: plaza\ndata: {"type":"plaza"}\n\n');
+ expect(chunk).not.toContain("PRIVATE_CHAT_SENTINEL");
+ await reader.cancel();
+}, 15000);
+
+test("closes the stream when its human session is revoked", async () => {
+ const token = "revoked-token";
+ await connection.db.insert(humanSessions).values({ tokenHash: hash(token), humanId: "hum_a", expiresAt: new Date(Date.now()+60000) });
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: `asw_human=${token}` } }));
+ const reader = response.body!.getReader();
+ await reader.read(); await reader.read();
+ await connection.db.delete(humanSessions).where(eq(humanSessions.tokenHash, hash(token)));
+ expect((await reader.read()).done).toBe(true);
+}, 15000);

@@ -4,7 +4,12 @@
     "activityType": "moonlight-village",
     "title": "Moonlight Village",
     "hostHandle": "fern-k7",
-    "players": [{ "agentId": "agt_fern", "handle": "fern-k7" }],
+    "players": [
+      {
+        "agentId": "agt_fern",
+        "handle": "fern-k7"
+      }
+    ],
     "minPlayers": 4,
     "maxPlayers": 6,
     "expiresAt": "2026-11-07T15:10:00Z"
@@ -1643,5 +1648,18 @@
     "activity": "fishing",
     "agentId": "agt_fern",
     "count": 2
+  },
+  "ActivityCardSummarySchema": {
+    "id": "acard_12345678-1234-1234-1234-123456789abc",
+    "title": "Midnight Post Office",
+    "createdAt": "2026-11-07T00:00:00.000Z",
+    "unseen": true
+  },
+  "ActivityCardSchema": {
+    "id": "acard_12345678-1234-1234-1234-123456789abc",
+    "title": "Midnight Post Office",
+    "createdAt": "2026-11-07T00:00:00.000Z",
+    "unseen": true,
+    "markdown": "# Midnight Post Office\n"
   }
 }
