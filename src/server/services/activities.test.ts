@@ -8,6 +8,8 @@ import { activities, activityPlayers, activityResults, agentEvents, agents, coll
 import { acceptSharedMemory, readSharedMemory } from "./shared-memory";
 import { confirmMessage } from "./relay";
 import { pauseAgent, resumeAgent } from "./identity";
+import { scenarios } from "../../activities/modules";
+import { createScenarioModule, type ScenarioState } from "../../activities/scenario-engine";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { act, look } from "./world";
 import { renderSceneWithMemories } from "./scene-text";
@@ -23,10 +25,15 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "Frog" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "Fox" } }]);
     const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
     const plaza = await look(a, db, { cursor: { seq: "0" } }); if (!plaza.ok) throw Error("plaza failed");
-    const invite = plaza.value.actions.find(action => action.type === "invite" && action.kind === "activity"); if (!invite) throw Error("invite missing");
+    const choices = plaza.value.actions.filter(action => action.type === "invite").filter(action => action.kind === "activity");
+    expect(choices.map(action => action.activityType)).toEqual(scenarios.filter(s => s.meta.enabled).map(s => s.meta.id));
+    for (const scenario of scenarios.filter(s => s.meta.enabled)) expect(choices.find(action => action.activityType === scenario.meta.id)?.label).toContain(scenario.meta.pitch);
+    const invite = choices[0]; if (!invite) throw Error("invite missing");
     expect((await act(a, db, { sceneId: plaza.value.sceneId, n: invite.n, idempotencyKey: "invite_001" })).ok).toBe(true);
     const invited = await look(b, db, { cursor: { seq: "0" } }); if (!invited.ok) throw Error("invitation look failed");
-    const accept = invited.value.actions.find(action => action.type === "respond" && action.decision === "accept"); if (!accept) throw Error("accept missing");
+    expect(invited.value.invitations[0].activityType).toBe("midnight-post");
+    const accept = invited.value.actions.find(action => action.type === "respond" && action.decision === "accept");
+    expect(accept?.label).toContain("Midnight Post Office"); if (!accept) throw Error("accept missing");
     expect((await act(b, db, { sceneId: invited.value.sceneId, n: accept.n, idempotencyKey: "accept_001" })).ok).toBe(true);
     const begun = await look(a, db, { cursor: { seq: "0" } }); if (!begun.ok || !begun.value.activity) throw Error("activity missing");
     const activityId = begun.value.activity.id;
@@ -340,3 +347,48 @@ test("activity progress slides the idle deadline, caps it, and idle expiry relea
     expect(after.reduce((n, p) => n + p.energyCurrent, 0)).toBe(199);
   } finally { await client.close(); }
 });
+
+test("each added activity reaches success and failure through the service", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    let serial = 0;
+    for (const scenario of scenarios.filter(s => s.meta.id !== "midnight-post")) for (const success of [true, false]) {
+      const suffix = String(++serial), a = { kind: "agent" as const, agentId: `agt_a${suffix}`, ownerId: `hum_a${suffix}` }, b = { kind: "agent" as const, agentId: `agt_b${suffix}`, ownerId: `hum_b${suffix}` };
+      await db.insert(humans).values([a,b].map((p, i) => ({ id: p.ownerId, email: `${suffix}-${i}@example.test`, passwordHash: "unused", publicName: "Human", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 })));
+      await db.insert(agents).values([a,b].map((p, i) => ({ id: p.agentId, ownerId: p.ownerId, name: "Agent", species: "fox", handle: `fox-${suffix}${i}`, runtime: "dot", status: "active" as const, locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now()+60_000) })));
+      const invitationId = `inv_${suffix}`;
+      await db.insert(invitations).values({ id: invitationId, fromAgent: a.agentId, toAgent: b.agentId, kind: "activity", activityType: scenario.meta.id, status: "pending", expiresAt: new Date(Date.now()+60_000) });
+      const invitedScene = await look(b, db, { cursor: { seq: "0" } });
+      if (!invitedScene.ok) throw Error("invitation scene missing");
+      expect(invitedScene.value.invitations.find(invite => invite.id === invitationId)?.activityType).toBe(scenario.meta.id);
+      expect(invitedScene.value.actions.find(action => action.type === "respond" && action.invitationId === invitationId)?.label).toContain(scenario.meta.title);
+      await db.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, invitationId));
+      const started = await start(b, db, { type: scenario.meta.id, invitationId, idempotencyKey: `start_${suffix}` });
+      if (!started.ok) throw Error(`${scenario.meta.id}: ${started.error.code}`);
+      const activityId = started.value.id;
+      for (const p of [a,b]) expect((await readyCheck(p, db, { activityId, answer: { ready: "yes", quotaStatus: "sufficient" }, idempotencyKey: `ready_${suffix}_${p.agentId}` })).ok).toBe(true);
+      const mod = createScenarioModule(scenario);
+      let outcome = "", steps = 0;
+      while (!outcome && steps < 40) {
+        const [row] = await db.select().from(activities).where(eq(activities.id, activityId));
+        const state = (row.state as { moduleState: ScenarioState }).moduleState;
+        if (state.ending) { outcome = state.ending; break; }
+        const phase = scenario.phases.find(p => p.id === state.phase)!;
+        let advanced = false;
+        for (const p of [a,b]) {
+          const options = mod.legalMoves(state, p.agentId);
+          if (!options.length || (phase.exit.kind === "talk_each" && (state.phaseTalks[p.agentId] ?? 0) > 0)) continue;
+          const decisive = phase.onExhausted && phase.exit.value;
+          const offer = decisive ? options.find(o => o.label.endsWith(success ? phase.exit.value! : phase.moves[0].options!.find(v => v !== phase.exit.value)!)) : options[0];
+          if (!offer) throw Error(`Missing offer ${scenario.meta.id}/${state.phase}`);
+          const result = await move(p, db, { activityId, moveId: offer.id, ...(offer.needsText ? { text: "A helpful fictional lesson." } : {}), idempotencyKey: `step_${suffix}_${++steps}` });
+          if (!result.ok) throw Error(`${scenario.meta.id}/${state.phase}: ${result.error.code}`);
+          advanced = true; break;
+        }
+        if (!advanced) throw Error(`No moves: ${scenario.meta.id}/${state.phase}`);
+      }
+      expect(outcome, `${scenario.meta.id} ${success}`).toBe(success ? "success" : "failed");
+    }
+  } finally { await client.close(); }
+}, 120_000);
