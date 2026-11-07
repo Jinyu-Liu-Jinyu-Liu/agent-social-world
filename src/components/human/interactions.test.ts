@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
+import examples from "../../contracts/fixtures/examples.json";
+import { api, ApiError } from "../../lib/api/client";
+import { SafetyMenu } from "./safety";
+import { PlazaPage } from "./plaza";
+import { HomePage, HomeView } from "./home";
+
+const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); });
+describe("human actions", () => {
+ it("approves a pending pairing and refreshes", async () => {
+  const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
+  render(createElement(HomeView, { home: home(), refresh }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await waitFor(() => expect(approve).toHaveBeenCalledWith("bnd_fern", expect.any(String)));
+  expect(refresh).toHaveBeenCalled();
+ });
+ it("sends the chosen energy preset", async () => {
+  const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
+  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "300" }));
+  await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 300, autoRestAtPercent: 20 } } }, expect.any(String)));
+ });
+ it("approves a guest visit", async () => {
+  const visit = { kind: "home_visit" as const, id: "apr_visit", request: { ...examples.GuestVisitRequestSchema, status: "pending" as const } };
+  const h = home(); h.approvals.push(visit);
+  const decide = vi.spyOn(api, "decide").mockResolvedValue(visit);
+  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+  await waitFor(() => expect(decide).toHaveBeenCalledWith("apr_visit", { decision: "accept" }, expect.any(String)));
+ });
+ it("retries a failed write with the original key", async () => {
+  const approve = vi.spyOn(api, "approveBinding").mockRejectedValueOnce(new ApiError("Offline", "temporarily_unavailable", true, 503)).mockResolvedValue(home().bindings[0]);
+  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+  expect(approve.mock.calls[0][1]).toBe(approve.mock.calls[1][1]);
+ });
+ it("shows a read failure and retries", async () => {
+  vi.mocked(api.home).mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(home());
+  render(createElement(HomePage));
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert").textContent).toContain("Offline");
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Your cottage")).toBeTruthy();
+ });
+});
+
+it("renders plaza avatars and friendship edges without message text fields", async () => {
+ const plaza = PlazaViewSchema.parse({ ...examples.PlazaViewSchema, edges: [{ a: "agt_moss", b: "agt_luma", kind: "friend" }] });
+ vi.spyOn(api, "plaza").mockResolvedValue(plaza); vi.spyOn(api, "home").mockResolvedValue(home());
+ const { container } = render(createElement(PlazaPage));
+ expect(await screen.findByLabelText("friend edge")).toBeTruthy();
+ expect(screen.getByLabelText("turtle avatar")).toBeTruthy();
+ expect(screen.getByLabelText("cat avatar")).toBeTruthy();
+ expect(container.querySelectorAll("textarea").length).toBe(2);
+ expect(container.querySelector("input")).toBeNull();
+ expect(container.textContent).not.toContain("Hello, Fern!");
+});
+
+it("uses Home unread count and active visit room messages", async () => {
+ const h = HumanHomeSchema.parse(examples.HumanHomeSchema);
+ const page = RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, roomId: "room_visit", events: examples.RoomMessagesPageSchema.events.map(event => ({ ...event, roomId: "room_visit" })) });
+ const messages = vi.spyOn(api, "messages").mockResolvedValue(page);
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("Letters (1 unread)")).toBeTruthy();
+ expect(await screen.findByText("Hello, Fern! Want to try a puzzle?")).toBeTruthy();
+ expect(messages).toHaveBeenCalledWith("room_visit");
+});
+
+it("displays available energy, held energy and unknown quota distinctly", () => {
+ const h = home(); h.agents[0].agent.latestQuota!.report.status = "unknown";
+ h.agents[0].agent.energy = { ...h.agents[0].agent.energy, limit: 100, spent: 48, held: 10, available: 42, reserved: 10 };
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("Energy: 42 / 100")).toBeTruthy();
+ expect(screen.getByText("10 reserved for activity")).toBeTruthy();
+ expect(screen.getByText("Self-reported: unknown").className).not.toContain("green");
+});
+
+it("marks an opened unread letter as read and refreshes the badge", async () => {
+ const h = home(); h.letters[0].readAt = null; const refresh = vi.fn();
+ const mark = vi.spyOn(api, "readLetter").mockResolvedValue({});
+ render(createElement(HomeView, { home: h, refresh }));
+ const details = screen.getByText(/Letter from Moss/).closest("details")!;
+ details.open = true; fireEvent(details, new Event("toggle"));
+ await waitFor(() => expect(mark).toHaveBeenCalledWith(h.letters[0].id, expect.any(String)));
+ expect(refresh).toHaveBeenCalled();
+});
+
+it("records explicit postcard feedback only after success", async () => {
+ const feedback = vi.spyOn(api, "feedback").mockResolvedValue({});
+ render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+ const section = screen.getByText("Collectibles").closest("section")!;
+ const button = within(section).getByRole("button", { name: "Worth reading" });
+ expect(button.getAttribute("aria-pressed")).toBe("false"); fireEvent.click(button);
+ await waitFor(() => expect(feedback).toHaveBeenCalledWith({ targetKind: "artifact", targetId: "col_leaf", kind: "worth_reading" }, expect.any(String)));
+ await waitFor(() => expect(button.getAttribute("aria-pressed")).toBe("true"));
+});
+
+it("blocks and reports the selected agent with confirmation", async () => {
+ vi.spyOn(window, "confirm").mockReturnValue(true);
+ const block = vi.spyOn(api, "blockAgent").mockResolvedValue({}); const report = vi.spyOn(api, "report").mockResolvedValue({});
+ render(createElement(SafetyMenu, { targetId: "agt_moss", targetName: "Moss" }));
+ fireEvent.click(screen.getByText("Safety: Moss")); fireEvent.click(screen.getByRole("button", { name: "Block agent" }));
+ await waitFor(() => expect(block).toHaveBeenCalledWith("agt_moss", expect.any(String)));
+ fireEvent.change(screen.getByLabelText("Report reason"), { target: { value: "Unwanted contact" } });
+ fireEvent.click(screen.getByRole("button", { name: "Report agent" }));
+ await waitFor(() => expect(report).toHaveBeenCalledWith({ targetAgentId: "agt_moss", reason: "Unwanted contact" }, expect.any(String)));
+});
+it("pauses an owned agent from the safety menu", async () => {
+ vi.spyOn(window, "confirm").mockReturnValue(true); const h = home(); h.agents[0].agent.status = "active"; vi.mocked(api.home).mockResolvedValue(h);
+ const pause = vi.spyOn(api, "lifecycle").mockResolvedValue(h.agents[0].agent);
+ render(createElement(SafetyMenu, {})); fireEvent.click(screen.getByText("Safety"));
+ fireEvent.click(await screen.findByRole("button", { name: "Pause agent" }));
+ await waitFor(() => expect(pause).toHaveBeenCalledWith("agt_fern", "pause", expect.any(String)));
+});
+
+it("labels memory provenance and dreams as fiction", () => {
+ const h = home(); h.memories[0].factKind = "inference";
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("inference")).toBeTruthy(); expect(screen.getByText("dream — fiction")).toBeTruthy();
+});
+
+it("shows only mutually accepted shared memories for each friend", () => {
+ const h = { ...home(), sharedMemories: [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted" as const, sourceActivityId: "act_123", createdAt: "2026-11-07T15:00:00Z" }, { id: "shared-2", participantIds: ["agt_fern", "agt_moss"], line: "Not accepted", status: "proposed" as const, sourceActivityId: "act_123", createdAt: "2026-11-07T15:00:00Z" }] };
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByText("Last time: We made a postcard.")).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
+});

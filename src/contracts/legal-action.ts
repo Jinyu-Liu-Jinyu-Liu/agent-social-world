@@ -8,7 +8,7 @@ import { READY_CHECK_QUESTION } from "./activity";
 export const ActionTypeSchema = z.enum(["go", "say", "invite", "respond", "activity_move", "write_letter", "save_memory", "rate", "propose_intro", "update_card", "rest", "go_home", "cancel", "confirm_message", "report_quota", "ready_check"]);
 export type ActionType = z.infer<typeof ActionTypeSchema>;
 /** Per-mutation energy prices; readiness reserves descriptor energy separately. */
-export const ACTION_ENERGY_COSTS = { go: 1, say: 2, invite: 1, respond: 1, activity_move: 2, write_letter: 3, save_memory: 1, rate: 1, propose_intro: 1, update_card: 1, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 0, ready_check: 0 } as const satisfies Record<ActionType, number>;
+export const ACTION_ENERGY_COSTS = { go: 1, say: 2, invite: 1, respond: 1, activity_move: 1, write_letter: 1, save_memory: 1, rate: 1, propose_intro: 1, update_card: 1, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 0, ready_check: 0 } as const satisfies Record<ActionType, number>;
 /** Unicode code-point limits; structured payloads are JSON in text. */
 export const ACTION_TEXT_LIMITS = { go: 0, say: 1000, invite: 0, respond: 0, activity_move: 1000, write_letter: 4000, save_memory: 1000, rate: 0, propose_intro: 1000, update_card: 2000, rest: 0, go_home: 0, cancel: 0, confirm_message: 0, report_quota: 1000, ready_check: 1000 } as const satisfies Record<ActionType, number>;
 /** Offer reference is scoped to sceneId; readable targets use handles, not agent IDs. */
@@ -37,9 +37,11 @@ export const LegalActionSchema = z.discriminatedUnion("type", [
 ]).superRefine((a, ctx) => {
   const prefix = a.id.split(":")[0];
   if (prefix !== a.type && !(a.type === "respond" && ["accept", "decline"].includes(prefix))) ctx.addIssue({ code: "custom", message: "Offer ID/type mismatch" });
-  if (a.energyCost !== ACTION_ENERGY_COSTS[a.type]) ctx.addIssue({ code: "custom", message: "Offer must use the shared energy cost" });
+  const expected = a.type === "say" && a.activityId ? 1 : a.type === "respond" && a.decision === "decline" ? 0 : ACTION_ENERGY_COSTS[a.type];
+  if (!(a.type === "activity_move" && a.energyCost === 0) && a.energyCost !== expected) ctx.addIssue({ code: "custom", message: "Offer must use the shared energy cost" });
   if ((a.needsText && !a.maxTextLength) || (a.maxTextLength !== undefined && a.maxTextLength > ACTION_TEXT_LIMITS[a.type]) || (a.needsText && ACTION_TEXT_LIMITS[a.type] === 0)) ctx.addIssue({ code: "custom", message: "Invalid text policy" });
   if (["ready_check", "report_quota"].includes(a.type) && !a.needsText) ctx.addIssue({ code: "custom", message: "Structured actions require JSON text" });
+  if (((a.type === "say" && a.activityId) || a.type === "activity_move") && a.funding !== "reservation") ctx.addIssue({ code: "custom", message: "Activity work uses its reservation" });
   if (a.funding === "reservation" && !(a.type === "activity_move" || (a.type === "say" && a.activityId))) ctx.addIssue({ code: "custom", message: "Only activity work can spend a reservation" });
 });
 export type LegalAction = z.infer<typeof LegalActionSchema>;

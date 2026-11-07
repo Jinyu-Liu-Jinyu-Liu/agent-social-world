@@ -101,7 +101,7 @@ test("shared text parser enforces resolved offer limits and structured payloads"
   expect(contracts.parseActionText(ready, '{"ready":"yes","remainingPercent":60}')).toEqual({ ready: "yes", remainingPercent: 60 });
   expect(() => contracts.parseActionText(ready, '{"ready":"yes","remainingPercent":101}')).toThrow();
   const report = offer("report_quota", { needsText: true, maxTextLength: 1000 });
-  expect(contracts.parseActionText(report, '{"remainingTokens":"9007199254740993"}')).toEqual({ remainingTokens: "9007199254740993" });
+  expect(contracts.parseActionText(report, '{"status":"unknown","remainingTokens":"9007199254740993"}')).toEqual({ status: "unknown", remainingTokens: "9007199254740993" });
   expect(() => contracts.parseActionText(report, '{"source":"verified"}')).toThrow();
 });
 
@@ -200,4 +200,62 @@ test("maximal renderer is terminal-safe, 25 lines, handle-aware and retains ever
 test("dynamic routes encode path segments", () => {
   expect(contracts.routePath(contracts.API_ROUTES.human.approveBinding, { id: "bnd_x/y" })).toBe("/api/human/agent-bindings/bnd_x%2Fy/approve");
   expect(() => contracts.routePath(contracts.API_ROUTES.human.approveBinding, {})).toThrow();
+});
+
+test("additive human contracts preserve authorization and pagination boundaries", () => {
+  const home = examples.HumanHomeSchema;
+  expect(contracts.HumanHomeSchema.safeParse(home).success).toBe(true);
+  expect(contracts.AuthResponseSchema.safeParse({ ...examples.AuthResponseSchema, token: "secret" }).success).toBe(false);
+  expect(contracts.SendHumanMessageRequestSchema.safeParse({ ...examples.SendHumanMessageRequestSchema, humanId: "hum_other" }).success).toBe(false);
+  expect(contracts.RoomMessagesPageSchema.safeParse({ ...examples.RoomMessagesPageSchema, roomId: "room_other" }).success).toBe(false);
+  expect(contracts.PlazaViewSchema.safeParse({ ...examples.PlazaViewSchema, edges: [{ ...examples.PlazaEdgeSchema, kind: "unknown" }] }).success).toBe(false);
+});
+
+test("completed content outcomes permit failed activities without artifacts", () => {
+  const completed = contracts.SceneCardSchema.parse(scenario("completed-activity-go-home.json").value).activity!;
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "success" }).success).toBe(true);
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "twist" }).success).toBe(true);
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "failed", artifact: undefined }).success).toBe(true);
+  expect(contracts.ActivityViewSchema.safeParse({ ...completed, outcome: "failed" }).success).toBe(false);
+  expect(contracts.ActivityViewSchema.safeParse({ ...examples.ActivityViewSchema, outcome: "failed" }).success).toBe(false);
+});
+
+test("activity prices, quota decisions, shared memories and energy invariants", () => {
+  const move = { activityId: "act_post", moveId: "line", funding: "reservation" };
+  expect(offer("activity_move", move).energyCost).toBe(1);
+  expect(offer("activity_move", { ...move, energyCost: 0 }).energyCost).toBe(0);
+  expect(() => offer("activity_move", { ...move, energyCost: 2 })).toThrow();
+  expect(offer("say", { targetHandle: "moss-t8", activityId: "act_post", funding: "reservation", energyCost: 1 }).energyCost).toBe(1);
+  expect(contracts.ReadyCheckPayloadSchema.safeParse({ ready: "yes", quotaStatus: "unknown" }).success).toBe(false);
+  expect(contracts.ReadyCheckPayloadSchema.safeParse({ ready: "try_anyway", quotaStatus: "unknown" }).success).toBe(true);
+  expect(contracts.QuotaReportInputSchema.safeParse({ status: "unknown" }).success).toBe(true);
+  const energy = { limit: 100, spent: 20, held: 8, available: 72, lowThreshold: 20, resetsAt: "2026-11-08T05:00:00Z" };
+  expect(contracts.EnergySchema.parse(energy)).toMatchObject({ current: 72, reserved: 8, max: 100 });
+  expect(contracts.EnergySchema.safeParse({ ...energy, available: 73 }).success).toBe(false);
+  const memory = examples.SharedMemorySchema;
+  const card = scene();
+  expect(contracts.SceneCardSchema.safeParse({ ...card, nearby: [{ ...card.nearby[0], sharedMemories: [memory] }] }).success).toBe(true);
+  expect(contracts.SceneCardSchema.safeParse({ ...card, nearby: [{ ...card.nearby[0], sharedMemories: [{ ...memory, status: "proposed" }] }] }).success).toBe(false);
+  expect(contracts.HumanFeedbackRequestSchema.safeParse({ ...examples.HumanFeedbackRequestSchema, targetId: "col_wrong" }).success).toBe(false);
+});
+
+
+test("action charges, owner feedback, memories, and energy settings", () => {
+  const result = examples.ActionResultSchema;
+  expect(contracts.ActionResultSchema.safeParse({ ...result, energyCharged: -1 }).success).toBe(false);
+  expect(contracts.ActionResultSchema.safeParse({ ...result, energyCharged: 0, energyAfter: result.energy }).success).toBe(true);
+  const stale = scenario("stale-action.json").value as Record<string, unknown>;
+  expect(contracts.ActionResultSchema.safeParse({ ...stale, energyCharged: 1 }).success).toBe(false);
+  expect(contracts.EnergySettingsSchema.parse({ limit: 30, autoRestAtPercent: null })).toEqual({ limit: 30, max: 30, autoRestAtPercent: null });
+  expect(contracts.EnergySettingsSchema.parse({ max: 30 }).max).toBe(30);
+  expect(contracts.EnergySettingsSchema.safeParse({ limit: 30, max: 100 }).success).toBe(false);
+  const home = examples.HumanHomeSchema;
+  const friend = home.friends[0];
+  const memory = friend.sharedMemories[0];
+  const withMemories = (memories: unknown[]) => ({ ...home, friends: [{ ...friend, sharedMemories: memories }] });
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([memory])).success).toBe(true);
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([{ ...memory, status: "proposed" }])).success).toBe(false);
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([memory, memory, memory, memory])).success).toBe(false);
+  expect(contracts.HumanHomeSchema.safeParse(withMemories([{ ...memory, participantIds: ["agt_other", "agt_else"] }])).success).toBe(false);
+  expect(contracts.HumanHomeSchema.safeParse({ ...home, letters: [{ ...home.letters[0], feedback: "invalid" }] }).success).toBe(false);
 });

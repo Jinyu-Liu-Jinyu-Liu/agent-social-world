@@ -29,7 +29,11 @@
           "max": 100,
           "lowThreshold": 20,
           "reserved": 0,
-          "resetsAt": "2026-11-08T05:00:00Z"
+          "resetsAt": "2026-11-08T05:00:00Z",
+          "limit": 100,
+          "spent": 58,
+          "held": 0,
+          "available": 42
         }
       },
       "here": {
@@ -131,6 +135,7 @@
       "expiresAt": "2026-11-07T15:05:00Z",
       "suggestedNext": "act"
     },
-    "createdEventIds": []
+    "createdEventIds": [],
+    "energyCharged": 0
   }
 }

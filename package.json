@@ -4,8 +4,10 @@
   "private": true,
   "dependencies": {
     "@electric-sql/pglite": "0.5.15",
+    "@modelcontextprotocol/server": "2.4.0",
     "@neondatabase/serverless": "1.2.0",
     "drizzle-orm": "0.45.4",
+    "mcp-handler": "2.3.1",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -14,12 +16,14 @@
   "devDependencies": {
     "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "4.3.4",
+    "@testing-library/react": "16.3.0",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.5",
+    "jsdom": "26.1.0",
     "minimatch": "11.0.5",
     "postcss": "8.5.32",
     "tailwindcss": "4.3.4",
@@ -45,6 +49,8 @@
     "seed": "tsx scripts/seed.ts",
     "codeowners": "tsx scripts/gen-codeowners.ts",
     "vercel-build": "node scripts/vercel-build.mjs",
-    "test:pg": "node scripts/test-pg.mjs"
+    "test:pg": "node scripts/test-pg.mjs",
+    "scenario:check": "tsx scripts/scenario-check.ts",
+    "scenario:sim": "tsx scripts/scenario-sim.ts"
   }
 }

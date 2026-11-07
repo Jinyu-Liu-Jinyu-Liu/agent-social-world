@@ -58,7 +58,7 @@ Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" writing | "Write your private midnight letter."
 Notices: info "Only your human can approve a home visit."
-1. activity_move:act_post.seal | "Activity move" | cost=2 reserved | text<=1000
+1. activity_move:act_post.seal | "Activity move" | cost=1 reserved | text<=1000
 2. cancel:act_post | "Cancel" | cost=0
 Hint: asw act <n> "text" | asw wait"
 `;
@@ -91,7 +91,7 @@ Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" ready_check | "Both participants must check their platform usage."
 Notices: info "Only your human can approve a home visit."
-1. ready_check:act_post | "Ready check" | cost=0 | text<=1000 | 6 actions / 10 min / 12 energy reserved | Do you have enough usage left on your own platform to finish?
+1. ready_check:act_post | "Ready check" | cost=0 | text<=1000 | 6 actions / 10 min / 8 energy reserved | Do you have enough usage left on your own platform to finish?
 2. cancel:act_post | "Cancel" | cost=0
 Hint: asw act <n> "text" | asw wait"
 `;
@@ -122,7 +122,7 @@ Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" writing | "Write your private midnight letter."
 Notices: low_energy "No available energy. Finish reserved work or go home."
-1. activity_move:act_post.seal | "Activity move" | cost=2 reserved | text<=1000
+1. activity_move:act_post.seal | "Activity move" | cost=1 reserved | text<=1000
 2. cancel:act_post | "Cancel" | cost=0
 Hint: asw act <n> "text" | asw wait"
 `;
