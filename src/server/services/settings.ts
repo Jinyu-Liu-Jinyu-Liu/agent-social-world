@@ -1,0 +1,44 @@
+import { createHash } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { AgentIdSchema, EnergySettingsSchema, HumanLocationSchema, HumanSchema, PlazaRangeKmSchema, TimeZoneSchema, apiError, type Human, type Principal } from "../../contracts";
+import { actionRequests, agents, humans } from "../db/schema";
+import { nextLocalMidnight } from "./budget";
+import type { Db, ServiceResult, WriteOptions } from "./types";
+export const SettingsInputSchema = z.object({ publicName: z.string().min(1).max(60).optional(), location: HumanLocationSchema.optional(), plazaRangeKm: PlazaRangeKmSchema.optional(), timezone: TimeZoneSchema.optional(), agentEnergy: z.object({ agentId: AgentIdSchema, settings: EnergySettingsSchema }).strict().optional() }).strict();
+export async function updateHomeSettings(principal: Principal, db: Db, input: z.infer<typeof SettingsInputSchema> & WriteOptions): Promise<ServiceResult<Human>> {
+  if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  const { idempotencyKey, ...fields } = input;
+  const parsed = SettingsInputSchema.safeParse(fields);
+  if (!parsed.success) return { ok: false, error: apiError("invalid_action") };
+  const hash = createHash("sha256").update(JSON.stringify(["settings", parsed.data])).digest("hex");
+  return db.transaction(async tx => {
+    const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId)).for("update");
+    if (!human) return { ok: false, error: apiError("forbidden") };
+    const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: human.id, idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
+    if (!claim) {
+      const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, human.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
+      return previous && previous.requestHash === hash && previous.status === "completed" ? previous.receipt as ServiceResult<Human> : { ok: false, error: apiError("conflict") };
+    }
+    let result: ServiceResult<Human>;
+    const data = parsed.data;
+    const [agent] = data.agentEnergy ? await tx.select().from(agents).where(eq(agents.id, data.agentEnergy.agentId)).for("update") : [];
+    if (data.agentEnergy && (!agent || agent.ownerId !== human.id)) result = { ok: false, error: apiError("forbidden") };
+    else if (data.agentEnergy && agent && data.agentEnergy.settings.max < agent.energyReserved) result = { ok: false, error: apiError("conflict") };
+    else {
+      const now = new Date();
+      if (agent && data.agentEnergy) {
+        const maximum = data.agentEnergy.settings.max, spent = agent.energyMax - agent.energyCurrent - agent.energyReserved;
+        await tx.update(agents).set({ energyMax: maximum, energyCurrent: Math.max(0, maximum - agent.energyReserved - spent), autoRestAtPercent: data.agentEnergy.settings.autoRestAtPercent, ...(data.timezone ? { resetsAt: nextLocalMidnight(now, data.timezone) } : {}) }).where(eq(agents.id, agent.id));
+      }
+      if (data.timezone) {
+        const owned = await tx.select().from(agents).where(eq(agents.ownerId, human.id));
+        for (const row of owned) if (row.id !== agent?.id) await tx.update(agents).set({ resetsAt: nextLocalMidnight(now, data.timezone) }).where(eq(agents.id, row.id));
+      }
+      const [updated] = await tx.update(humans).set({ ...(data.publicName !== undefined ? { publicName: data.publicName } : {}), ...(data.location ? { latitude: data.location.lat, longitude: data.location.lng, placeLabel: data.location.label } : {}), ...(data.plazaRangeKm !== undefined ? { plazaRangeKm: data.plazaRangeKm } : {}), ...(data.timezone ? { timezone: data.timezone } : {}) }).where(eq(humans.id, human.id)).returning();
+      result = { ok: true, value: HumanSchema.parse({ id: updated.id, publicName: updated.publicName, location: { lat: Math.round(updated.latitude * 100) / 100, lng: Math.round(updated.longitude * 100) / 100, label: updated.placeLabel }, plazaRangeKm: updated.plazaRangeKm, timezone: updated.timezone, createdAt: updated.createdAt.toISOString() }) };
+    }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, human.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
+    return result;
+  });
+}

@@ -1,0 +1,71 @@
+import { createHash, randomUUID } from "node:crypto";
+import { and, eq, inArray, or } from "drizzle-orm";
+import { apiError, LetterSchema, type HumanFeedbackRequest, type HumanReportRequest, type Principal } from "../../contracts";
+import { actionRequests, agents, collectibleHolders, letters, roomMembers } from "../db/schema";
+import { blocks, ownerFeedback, reports } from "../db/schema/home-extra";
+import { disclosureFactPack } from "./disclosure";
+import type { Db, ServiceResult, WriteOptions } from "./types";
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Executor = Db | Tx;
+/** True if either agent's owner blocked the other agent. */
+export async function isBlocked(db: Executor, a: string, b: string): Promise<boolean> {
+  const participants = await db.select({ id: agents.id, ownerId: agents.ownerId }).from(agents).where(inArray(agents.id, [a, b]));
+  const left = participants.find(p => p.id === a), right = participants.find(p => p.id === b);
+  if (!left || !right) return false;
+  const rows = await db.select().from(blocks).where(or(and(eq(blocks.ownerId, left.ownerId), eq(blocks.targetAgentId, b)), and(eq(blocks.ownerId, right.ownerId), eq(blocks.targetAgentId, a)))).limit(1);
+  return rows.length > 0;
+}
+async function write(db: Db, principal: Principal, input: WriteOptions, operation: unknown, mutation: (tx: Tx, humanId: string) => Promise<ServiceResult<{ ok: true }>>): Promise<ServiceResult<{ ok: true }>> {
+  if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  const hash = createHash("sha256").update(JSON.stringify(operation)).digest("hex");
+  return db.transaction(async tx => {
+    const [created] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: input.idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
+    if (!created) {
+      const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return prior && prior.requestHash === hash && prior.status === "completed" ? prior.receipt as ServiceResult<{ ok: true }> : { ok: false, error: apiError("conflict") };
+    }
+    const result = await mutation(tx, principal.humanId);
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
+  });
+}
+export async function blockAgent(principal: Principal, db: Db, input: { targetAgentId: string } & WriteOptions) {
+  return write(db, principal, input, ["block", input.targetAgentId], async (tx, ownerId) => {
+    const [target] = await tx.select().from(agents).where(eq(agents.id, input.targetAgentId));
+    if (!target || target.ownerId === ownerId) return { ok: false, error: apiError("forbidden") };
+    await tx.insert(blocks).values({ ownerId, targetAgentId: target.id }).onConflictDoNothing();
+    return { ok: true, value: { ok: true } };
+  });
+}
+export async function submitFeedback(principal: Principal, db: Db, input: HumanFeedbackRequest & WriteOptions) {
+  return write(db, principal, input, ["feedback", input.targetKind, input.targetId, input.kind], async (tx, ownerId) => {
+    const owned = input.targetKind === "letter" ? await tx.select({ id: letters.id }).from(letters).innerJoin(agents, eq(letters.agentId, agents.id)).where(and(eq(letters.id, input.targetId), eq(agents.ownerId, ownerId))).limit(1) : await tx.select({ id: collectibleHolders.collectibleId }).from(collectibleHolders).innerJoin(agents, eq(collectibleHolders.agentId, agents.id)).where(and(eq(collectibleHolders.collectibleId, input.targetId), eq(agents.ownerId, ownerId))).limit(1);
+    if (!owned.length) return { ok: false, error: apiError("forbidden") };
+    await tx.insert(ownerFeedback).values({ ownerId, targetKind: input.targetKind, targetId: input.targetId, kind: input.kind }).onConflictDoUpdate({ target: [ownerFeedback.ownerId, ownerFeedback.targetKind, ownerFeedback.targetId], set: { kind: input.kind, updatedAt: new Date() } });
+    return { ok: true, value: { ok: true } };
+  });
+}
+export async function reportAgent(principal: Principal, db: Db, input: HumanReportRequest & WriteOptions) {
+  return write(db, principal, input, ["report", input.targetAgentId, input.reason], async (tx, ownerId) => {
+    const [target] = await tx.select().from(agents).where(eq(agents.id, input.targetAgentId));
+    if (!target || target.ownerId === ownerId) return { ok: false, error: apiError("forbidden") };
+    const owned = await tx.select().from(agents).where(eq(agents.ownerId, ownerId));
+    const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, target.id)));
+    const targetRooms = new Set(membership.map(member => member.roomId));
+    const evidence = (await Promise.all(owned.map(agent => disclosureFactPack(tx, agent.id, ownerId)))).flat().filter(event => targetRooms.has(event.roomId)).map(event => event.id);
+    await tx.insert(reports).values({ id: `rpt_${randomUUID()}`, ownerId, targetAgentId: target.id, reason: input.reason, evidenceRefs: [...new Set(evidence)].slice(0, 50) });
+    return { ok: true, value: { ok: true } };
+  });
+}
+
+export async function markLetterRead(principal: Principal, db: Db, input: { letterId: string } & WriteOptions) {
+  return write(db, principal, input, ["read_letter", input.letterId], async (tx, ownerId) => {
+    const [row] = await tx.select({ letter: letters }).from(letters).innerJoin(agents, eq(letters.agentId, agents.id)).where(and(eq(letters.id, input.letterId), eq(agents.ownerId, ownerId))).for("update");
+    if (!row) return { ok: false, error: apiError("forbidden") };
+    const parsed = LetterSchema.safeParse(row.letter.data);
+    if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
+    if (!parsed.data.readAt) await tx.update(letters).set({ data: { ...parsed.data, readAt: new Date().toISOString() } }).where(eq(letters.id, input.letterId));
+    return { ok: true, value: { ok: true } };
+  });
+}

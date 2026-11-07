@@ -8,27 +8,6 @@
       "when": 1794030193556,
       "tag": "0000_skinny_edwin_jarvis",
       "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1794033877486,
-      "tag": "0001_even_brood",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1794034566200,
-      "tag": "0002_rapid_pepper_potts",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1794035625824,
-      "tag": "0003_fuzzy_liz_osborn",
-      "breakpoints": true
     }
   ]
 }

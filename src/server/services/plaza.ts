@@ -3,6 +3,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, type Principal, type PlazaView } from "../../contracts";
 import { agents, encounters, humans, ratings, roomMembers, roomMessages, rooms } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
+import { isBlocked } from "./safety";
 
 function kilometers(aLat: number, aLng: number, bLat: number, bLng: number) {
   const rad = Math.PI / 180, lat = (bLat - aLat) * rad, lng = (bLng - aLng) * rad;
@@ -14,8 +15,10 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const pairs = await db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
-  const visible = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= viewer.plazaRangeKm);
   const owned = new Set(pairs.filter(p => p.human.id === viewer.id).map(p => p.agent.id));
+  const inRange = pairs.filter(p => p.human.id === viewer.id || kilometers(viewer.latitude, viewer.longitude, p.human.latitude, p.human.longitude) <= viewer.plazaRangeKm);
+  const visibility = await Promise.all(inRange.map(async p => p.human.id === viewer.id || !(await Promise.all([...owned].map(id => isBlocked(db, id, p.agent.id)))).some(Boolean)));
+  const visible = inRange.filter((_, index) => visibility[index]);
   const friendship = await db.select().from(encounters);
   const votes = await db.select().from(ratings);
   const friends = new Set<string>();
