@@ -273,7 +273,11 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
 export async function sweepDeadlines(db: Db, now = new Date()): Promise<number> {
   const expired = await db.select({ id: activities.id, phase: activities.phase }).from(activities).where(and(lte(activities.deadlineAt, now), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])));
   let count = 0;
-  for (const activity of expired) if (await terminateActivity(db, activity.id, activity.phase === "waiting_partner" || activity.phase === "ready_check" ? "readiness_expired" : "deadline_expired")) count++;
+  for (const activity of expired) {
+    const players = await db.select({ status: agents.status }).from(activityPlayers).innerJoin(agents, eq(activityPlayers.agentId, agents.id)).where(eq(activityPlayers.activityId, activity.id));
+    const reason = players.some(player => player.status === "paused" || player.status === "revoked") ? "partner_unavailable" : activity.phase === "waiting_partner" || activity.phase === "ready_check" ? "readiness_expired" : "deadline_expired";
+    if (await terminateActivity(db, activity.id, reason)) count++;
+  }
   await db.update(invitations).set({ status: "expired" }).where(and(eq(invitations.status, "pending"), lte(invitations.expiresAt, now)));
   const expiredOutings = await db.update(outings).set({ endedAt: now }).where(and(isNull(outings.endedAt), lte(outings.deadlineAt, now))).returning();
   const endedAgents = [...new Set(expiredOutings.map(outing => outing.agentId))];
