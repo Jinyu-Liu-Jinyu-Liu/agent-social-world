@@ -23,7 +23,7 @@ function decodeOffers(value: unknown): StoredOffer[] {
     const raw = item && typeof item === "object" && "offer" in item ? (item as { offer: unknown }).offer : item;
     const parsed = LegalActionSchema.safeParse(raw); if (!parsed.success) return [];
     const resources = item && typeof item === "object" && "resources" in item && Array.isArray(item.resources) ? item.resources : [];
-    const room = resources.find(resource => resource && typeof resource === "object" && resource.kind === "room" && typeof resource.id === "string");
+    const room = resources.find((resource: unknown): resource is { kind: string; id: string } => !!resource && typeof resource === "object" && "kind" in resource && resource.kind === "room" && "id" in resource && typeof resource.id === "string");
     const roomId = room?.id ?? (item && typeof item === "object" && "roomId" in item && typeof item.roomId === "string" ? item.roomId : undefined);
     return [{ offer: parsed.data, ...(roomId ? { roomId } : {}) }];
   });
