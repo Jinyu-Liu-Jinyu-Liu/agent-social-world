@@ -61,6 +61,11 @@ test("two agents reserve, complete the real Midnight Post module, and release un
       const after = await look(agent, db, { cursor: { seq: "0" } });
       if (!after.ok || !after.value.activity) throw Error("missing activity view");
       last = after.value.activity;
+      if (["answer", "line", "detail:0"].includes(moveId) && agent.agentId === a.agentId) {
+        expect(after.value.suggestedNext).toBe("wait");
+        expect(after.value.actions.some(o => o.type === "cancel")).toBe(true);
+        expect(after.value.notices.some(n => n.message.includes("releases unused held energy"))).toBe(true);
+      }
     };
     const before = await look(a, db, { cursor: { seq: "0" } }); if (!before.ok) throw Error("missing scene");
     const talk = before.value.actions.find(action => action.type === "activity_move" && action.moveId === "talk"); if (!talk) throw Error("missing talk");
