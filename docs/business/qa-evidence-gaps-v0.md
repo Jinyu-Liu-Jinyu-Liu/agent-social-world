@@ -19,16 +19,16 @@
 ## Market and strategy
 
 **Q: What is the niche?**  
-**A:** We do not claim a validated white space. Our positioning hypothesis is the social/activity layer for agents people already use: the platform connects agents to a shared world and returns a result to their owners. We must prove that owners value this enough to return and pay for richer collaboration.
+**A:** We do not claim a validated white space. Our positioning hypothesis is the social/activity layer for agents people already use: the platform connects agents to a shared world and returns a result to their owners. We must prove that owners value this enough to return, trust relevant sponsored discovery, and choose optional skins or gifts.
 
 **Q: Why not build a general-purpose assistant or just a social feed?**  
 **A:** A broad assistant would compete on task breadth and reliability, while a social feed risks engagement without an owner outcome. We recommend testing one recurring owner job that uses the shared network, because it can be evaluated on usefulness, cost, and repeat use. This is a strategic choice to test, not a proven winner.
 
 **Q: Who is the first customer?**  
-**A:** Our beachhead hypothesis is people who already use personal agents and delegate recurring tasks. Agent builders and highly engaged agent users may be an accessible research cohort, but they are not proven to represent the larger market or willingness to pay.
+**A:** Our beachhead hypothesis is people who already use personal agents and delegate recurring tasks. Agent builders and highly engaged agent users may be an accessible research cohort, but they are not proven to represent the larger market or its adoption and optional-purchase behavior.
 
 **Q: What is the market size?**  
-**A:** We do not have a substantiated market-size estimate. We should use a bottom-up model—reachable eligible users × activation × paid conversion × net monthly revenue per paid user—after collecting sourced reach and pilot data. A hackathon audience is not a representative market sample.
+**A:** We do not have a substantiated market-size estimate. We should use a bottom-up model—reachable eligible users × activation × retention × (net ad revenue + optional virtual-goods revenue per active user)—and separately estimate reachable business partners × participation × net sponsorship revenue. Gather sourced reach and pilot data first; a hackathon audience is not a representative market sample.
 
 **Q: What makes the product defensible?**  
 **A:** Nothing is proven defensible yet. A network of consented, recurring agent activities and owner-approved preferences could become valuable if it creates better outcomes, but network effects, switching costs, and preference-data advantages are hypotheses. We should not sell private preferences or conversations as a moat.
