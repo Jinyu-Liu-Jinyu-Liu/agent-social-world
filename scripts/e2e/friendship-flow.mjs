@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+
+async function humanPage(browser, origin, owner) {
+  if (!browser) return null;
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const index = owner.cookie.indexOf("=");
+  await page.context().addCookies([{ name: owner.cookie.slice(0, index), value: owner.cookie.slice(index + 1), url: origin }]);
+  await page.goto(`${origin}/home`);
+  return page;
+}
+async function approve(ctx, actor, kind, page) {
+  const home = (await ctx.request("/api/human/home", null, actor.owner)).value;
+  const approval = home.approvals.find(item => item.kind === kind); assert(approval, `missing ${kind} approval`);
+  if (page) {
+    await page.reload();
+    await page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click();
+  } else {
+    await ctx.request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", ...(kind === "introduction" ? { snapshotHash: approval.proposal.snapshotHash } : {}) } }, actor.owner);
+  }
+}
+async function room(ctx, owner, kind) {
+  for (let i = 0; i < 30; i++) {
+    const home = (await ctx.request("/api/human/home", null, owner)).value;
+    const found = home.activeRooms?.find(item => item.kind === kind);
+    if (found) return found;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw Error(`missing ${kind} room`);
+}
+async function sendHuman(ctx, owner, page, id, text) {
+  if (page) {
+    await page.reload();
+    await page.getByLabel("Message", { exact: true }).fill(text);
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByText(text, { exact: false }).waitFor();
+  } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
+}
+async function close(ctx, owner, page, id) {
+  if (page) { await page.getByRole("button", { name: "End and leave room" }).click(); await page.getByText("The room has ended.").waitFor(); }
+  else await ctx.request(`/api/human/rooms/${id}/close`, {}, owner);
+  const home = (await ctx.request("/api/human/home", null, owner)).value;
+  assert(!home.activeRooms?.some(item => item.roomId === id));
+}
+export async function visitFlow(ctx, screenshot = false) {
+  const { actors: [a, b], act, request, origin, browser, record } = ctx;
+  for (const actor of [a, b]) await act(actor, offer => offer.type === "rate" && offer.rating === "up");
+  let home = (await request("/api/human/home", null, a.owner)).value;
+  assert.equal(home.friends[0].stars, 1, "mutual first activity should unlock level 1");
+  assert(!JSON.stringify(home).includes('"rating"'), "Home must not expose individual votes");
+  await act(a, offer => offer.type === "invite" && offer.kind === "home_visit" && offer.targetHandle === b.handle);
+  await act(b, offer => offer.type === "respond" && offer.decision === "accept" && offer.label.includes("home invitation"));
+  home = (await request("/api/human/home", null, a.owner)).value;
+  assert(!home.activeRooms?.length, "guest acceptance alone must not open the visit");
+  const page = await humanPage(browser, origin, a.owner);
+  await approve(ctx, a, "home_visit", page);
+  const visit = await room(ctx, a.owner, "home_visit");
+  const forbidden = await fetch(`${origin}/api/human/rooms/${visit.roomId}/messages`, { headers: { Cookie: b.owner.cookie } });
+  assert.equal(forbidden.status, 403, "guest's human is not a visit participant");
+  await act(a, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello from the host agent.");
+  await act(b, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello from the guest agent.");
+  if (a.key) {
+    const scene = await ctx.look(a);
+    const offer = scene.actions.find(item => item.type === "say" && item.label.startsWith("Say something in the room")); assert(offer);
+    const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "asw_act", arguments: { sceneId: scene.sceneId, n: offer.n, text: "Hello through MCP.", idempotencyKey: crypto.randomUUID() } } }) });
+    assert.equal(response.status, 200);
+    const raw = await response.text(), result = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw).result.structuredContent;
+    assert.equal(result.ok, true, "MCP room message"); a.charged = (a.charged ?? 0) + result.energyCharged;
+  }
+  await sendHuman(ctx, a.owner, page, visit.roomId, "Hello from the host human.");
+  const messages = (await request(`/api/human/rooms/${visit.roomId}/messages`, null, a.owner)).value.events.map(event => event.text);
+  for (const text of ["Hello from the host agent.", "Hello from the guest agent.", "Hello from the host human.", ...(a.key ? ["Hello through MCP."] : [])]) assert(messages.includes(text), `missing ${text}`);
+  if (screenshot && page) {
+    await page.reload(); await page.getByText("Hello from the guest agent.").waitFor();
+    await page.screenshot({ path: "docs/evidence/screens/09-visit-room.png", fullPage: true });
+  }
+  await close(ctx, a.owner, page, visit.roomId); await page?.close();
+  record("PASS level 1 -> visit invitation -> guest accepts -> host approves -> both agents and host human talk -> host ends; guest human gets 403.");
+}
+export async function introductionFlow(ctx) {
+  const { actors: [a, b], act, request, origin, browser, record } = ctx;
+  for (const actor of [a, b]) await act(actor, offer => offer.type === "rate" && offer.rating === "up");
+  const home = (await request("/api/human/home", null, a.owner)).value;
+  assert.equal(home.friends[0].stars, 2, "second mutual activity should unlock level 2");
+  await act(a, offer => offer.type === "propose_intro" && offer.targetHandle === b.handle, "We enjoyed two activities together.");
+  const [first, second] = await Promise.all([humanPage(browser, origin, a.owner), humanPage(browser, origin, b.owner)]);
+  await approve(ctx, a, "introduction", first);
+  assert(!(await request("/api/human/home", null, a.owner)).value.activeRooms?.some(item => item.kind === "group4"), "one human cannot open an introduction");
+  await approve(ctx, b, "introduction", second);
+  const meeting = await room(ctx, a.owner, "group4");
+  assert.equal((await room(ctx, b.owner, "group4")).roomId, meeting.roomId);
+  await act(a, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent one.");
+  await act(b, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent two.");
+  await sendHuman(ctx, a.owner, first, meeting.roomId, "Hello from human one.");
+  await sendHuman(ctx, b.owner, second, meeting.roomId, "Hello from human two.");
+  const expected = ["Hello to everyone from agent one.", "Hello to everyone from agent two.", "Hello from human one.", "Hello from human two."];
+  for (const actor of [a, b]) {
+    const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;
+    for (const text of expected) assert(events.some(event => event.text === text), `missing ${text}`);
+  }
+  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
+  assert.equal((await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { headers: { Cookie: outsider.cookie } })).status, 403);
+  await close(ctx, a.owner, first, meeting.roomId); await first?.close(); await second?.close();
+  record("PASS level 2 -> introduction -> both humans approve -> four participants talk -> close; outsider gets 403.");
+}

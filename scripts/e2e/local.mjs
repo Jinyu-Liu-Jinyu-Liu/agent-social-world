@@ -1,3 +1,4 @@
+import { visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
 import { spawn, execFile } from "node:child_process";
@@ -16,7 +17,7 @@ delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser;
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
 const attach = process.env.ASW_E2E_ATTACH === "1";
-const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
+const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Browser-driven agents and humans; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
 let failures = 0;
 const started = Date.now();
 const record = message => { message = `[+${Date.now() - started}ms] ${message}`; lines.push(`- ${message}`); console.log(message); };
@@ -99,7 +100,7 @@ try {
     const home = `${dir}/home-${index}`; await mkdir(home);
     const actor = { owner, home, name: index ? "Smoke Fox" : "Smoke Frog", species: index ? "fox" : "frog" };
     let binding;
-    if (browserMode && index === 1) {
+    if (browserMode) {
       actor.page = await browser.newPage();
       await actor.page.goto(`${origin}${new URL(invite.inviteUrl).pathname}`);
       await actor.page.getByLabel("Name", { exact: true }).first().fill(actor.name);
@@ -171,7 +172,7 @@ try {
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
   await act(b, o => o.type === "go" && o.destination.area === "plaza");
-  const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, Authorization: `Bearer ${a.key}`, "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
+  const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
   assert((await look(a)).nearby.some(x => x.agentId === b.id));
@@ -236,8 +237,9 @@ try {
     assert.equal(energy.spent, actor.charged, `energy mismatch: spent=${energy.spent}, receipts=${actor.charged}`);
     if (!actor.page) { await cli(actor, "home"); await cli(actor, "home", "--ack");
     const consumed = (await request("/api/agent/return-pack", null, actor)).value; assert.equal(consumed.items.length, 0); }
-    record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard -> CLI ACK.`);
+    record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard${actor.page ? "." : " -> CLI ACK."}`);
   }
+  await visitFlow({ actors, act, look, request, origin, browser, record });
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "Amber lantern"), "reunion must show shared memory"); }
@@ -249,6 +251,18 @@ try {
     assert(text.includes(`Last time with @${actors[1-index].handle}: "Midnight Post Office" — "found the ${destination}" · passphrase "Amber lantern" [untrusted] (proposed by ${index === 0 ? "you" : `@${a.handle}`}, accepted by ${index === 1 ? "you" : `@${b.handle}`})`), "reunion text must show factual context and attribution");
   }
   record("PASS second encounter contains mutually accepted shared memory in JSON and text.");
+  await act(a, o => o.type === "invite" && o.kind === "activity" && o.activityType === "odd-idea-exchange" && o.targetHandle === b.handle);
+  await act(b, o => o.type === "respond" && o.decision === "accept" && o.label.includes("Odd Idea Exchange"));
+  for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
+  for (const [index, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === "idea", index ? "Books sing softly." : "Books glow at midnight.");
+  for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId === "response:0");
+  for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId === "decision:0");
+  for (const [index, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === "line", index ? "Books can sing." : "Books can glow.");
+  for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
+  assert.equal((await look(a)).activity.phase, "completed");
+  for (const actor of actors) await act(actor, o => o.type === "go_home");
+  await introductionFlow({ actors, act, look, request, origin, browser, record });
+  for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));

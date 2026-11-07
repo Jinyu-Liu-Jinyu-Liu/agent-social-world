@@ -1,3 +1,4 @@
+import { visitFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
 import { spawn, execFile } from "node:child_process";
@@ -116,7 +117,7 @@ try {
       }
       if (name === "03-play-activity") { const text = await page.locator("body").innerText(); assert(text.includes(clueText[0]) && !text.includes(clueText[1])); }
       if (name === "04-play-reunion") assert((await page.locator("body").innerText()).includes("Last time with @"));
-      await page.screenshot({ path: name === "08-world" ? `docs/evidence/screens/${name}${suffix}.png` : `${dir}/${name}${suffix}.png`, fullPage: true });
+      await page.screenshot({ path: `${dir}/${name}${suffix}.png`, fullPage: true });
       await context.close();
     }
   }
@@ -282,6 +283,7 @@ try {
   }
   await capture("08-world", `${origin}/world`, null, "table");
   await capture("07-skill", `${origin}/skill.md`, null, "body");
+  await visitFlow({ actors, act, look, request, origin, browser, record }, true);
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "Amber lantern"), "reunion must show shared memory"); }
