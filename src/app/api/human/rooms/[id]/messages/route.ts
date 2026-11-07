@@ -1,3 +1,4 @@
+import { withArmorTiming } from "../../../../../../server/safety/armor-timing";
 import { humanInputError } from "../../../../../../server/http/human-errors";
 import { z } from "zod";
 import { EventIdSchema, IdempotencyKeySchema, RoomIdSchema } from "../../../../../../contracts";
@@ -15,7 +16,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     return result.ok ? Response.json(result.value, { headers: { "Cache-Control": "no-store" } }) : errorResponse(result.error);
   } catch (error) { return humanInputError(error, "Check the room or message and try again."); }
 }
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+export function POST(request: Request, context: { params: Promise<{ id: string }> }) { return withArmorTiming(() => send(request, context)); }
+async function send(request: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await humanPrincipal(request); if (!auth.ok) return errorResponse(auth.error);
   try {
     const body = z.object({ text: z.string().min(1).max(1000) }).strict().parse(await request.json());
