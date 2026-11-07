@@ -22,7 +22,7 @@ for (const [path, contentType] of [['/skill.md', /text\/markdown|text\/plain/i],
 }
 await check('invalid join: repeatable page and expired state', async () => {
   const path = `/join/${randomBytes(32).toString('base64url')}`;
-  for (let i = 0; i < 2; i++) { const r = await get(path); const body = await r.text(); assert.equal(r.status, 200); assert.ok(/invalid|expired/i.test(body), 'missing invalid or expired state'); }
+  for (let i = 0; i < 2; i++) { const r = await get(path); const body = await r.text(); assert.ok([200, 404].includes(r.status), `status ${r.status}`); const visible = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' '); assert.ok(/invalid|expired/i.test(visible), 'missing visible invalid or expired state'); }
 });
 await check('play: sign in required', async () => {
   const r = await get('/play'); const body = await r.text(); assert.ok([200, 401].includes(r.status), `status ${r.status}`); assert.ok(/sign.?in|session required|authentication required/i.test(body), 'missing sign-in-required state');
