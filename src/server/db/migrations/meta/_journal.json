@@ -29,6 +29,13 @@
       "when": 1794035490787,
       "tag": "0003_return_pack_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794035833551,
+      "tag": "0004_introduction_proposals",
+      "breakpoints": true
     }
   ]
 }

@@ -1,13 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, ratings, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
-import { ownerFeedback, returnPackProgress } from "../db/schema/home-extra";
+import { ownerFeedback, returnPackProgress, friendshipStars, introductionProposals } from "../db/schema/home-extra";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
 import { disclosureFactPack } from "./disclosure";
 import { canVisit } from "./visits";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, ReturnPackSchema, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
+import { canIntroduce } from "./intros";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
@@ -32,8 +33,9 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
   ]);
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
-  if (pending.some(a => !["approve_card", "home_visit"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
+  if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
   const votes = await db.select().from(ratings);
+  const starRows = await db.select().from(friendshipStars);
   const sharedTable = await db.execute(sql`select to_regclass('public.shared_memories') as name`);
   const shared = sharedTable.rows[0]?.name ? (await db.execute(sql`select to_jsonb(s) as record from shared_memories s`)).rows.map(row => {
     const data = row.record as Record<string, unknown>;
@@ -43,8 +45,10 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const friends = encounterRows.filter(e => ids.includes(e.firstAgent) || ids.includes(e.secondAgent)).map(e => {
     const a = votes.find(v => v.rater === e.firstAgent && v.ratee === e.secondAgent && v.vibe === "up");
     const b = votes.find(v => v.rater === e.secondAgent && v.ratee === e.firstAgent && v.vibe === "up");
-    const stars = a && b ? 1 : 0;
-    return { agentIds: [e.firstAgent, e.secondAgent], encounters: e.count, stars, friendsSince: a && b ? new Date(Math.max(a.at.getTime(), b.at.getTime())).toISOString() : null, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && m.participantIds.includes(e.firstAgent) && m.participantIds.includes(e.secondAgent)).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) };
+    const ledger = starRows.filter(s => (s.firstAgent === e.firstAgent && s.secondAgent === e.secondAgent) || (s.firstAgent === e.secondAgent && s.secondAgent === e.firstAgent));
+    const stars = ledger.length || (a && b ? 1 : 0);
+    const since = ledger.length ? new Date(Math.min(...ledger.map(s => s.createdAt.getTime()))).toISOString() : a && b ? new Date(Math.max(a.at.getTime(), b.at.getTime())).toISOString() : null;
+    return { agentIds: [e.firstAgent, e.secondAgent], encounters: e.count, stars, friendsSince: since, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && m.participantIds.includes(e.firstAgent) && m.participantIds.includes(e.secondAgent)).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) };
   });
   const activeRooms = [];
   for (const { room } of roomRows) {
@@ -82,8 +86,16 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     if (!invitation || invitation.expiresAt <= new Date()) continue;
     visitApprovals.push({ kind: "home_visit", id: approval.id, request: { id: approval.id, hostHumanId: principal.humanId, hostAgentId: invitation.fromAgent, guestAgentId: invitation.toAgent, status: "pending", createdAt: invitation.createdAt.toISOString(), expiresAt: invitation.expiresAt.toISOString() } });
   }
+  const introApprovals = [];
+  for (const approval of pending.filter(a => a.kind === "introduction")) {
+    const [row] = await db.select().from(introductionProposals).where(eq(introductionProposals.id, approval.ref));
+    const proposal = IntroProposalSchema.safeParse(row?.data);
+    if (!proposal.success || proposal.data.snapshotHash !== approval.snapshotHash || await snapshotHash(proposal.data.snapshot) !== approval.snapshotHash) return { ok: false, error: apiError("temporarily_unavailable") };
+    if (new Date(proposal.data.expiresAt) <= new Date() || proposal.data.decisions.some(d => d.decision === "declined") || !proposal.data.decisions.some(d => d.humanId === principal.humanId && d.decision === "pending")) continue;
+    introApprovals.push({ kind: "introduction", id: approval.id, proposal: proposal.data });
+  }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
-  const parsed = HumanHomeSchema.safeParse({ human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => row.data), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const parsed = HumanHomeSchema.safeParse({ human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => row.data), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 
@@ -137,6 +149,36 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
             await tx.execute(sql`insert into room_members (room_id, kind, member_id, role, joined_at) values (${id}, 'human', ${principal.humanId}, 'host', ${now}), (${id}, 'agent', ${host.id}, 'host', ${now}), (${id}, 'agent', ${guest.id}, 'guest', ${now})`);
             await tx.update(approvals).set({ status: "accepted" }).where(eq(approvals.id, approval.id));
             result = { ok: true, value: { kind: "home_visit", id: approval.id, request: { ...request, status: "accepted", roomId: id } } };
+          }
+        }
+      }
+    }
+    else if (approval.kind === "introduction") {
+      const [stored] = await tx.select().from(introductionProposals).where(eq(introductionProposals.id, approval.ref)).for("update");
+      const parsed = IntroProposalSchema.safeParse(stored?.data);
+      if (!stored || !parsed.success || !approval.snapshotHash || input.decision.snapshotHash !== approval.snapshotHash || parsed.data.snapshotHash !== approval.snapshotHash || await snapshotHash(parsed.data.snapshot) !== approval.snapshotHash) result = { ok: false, error: apiError("conflict") };
+      else {
+        const proposal = parsed.data, index = proposal.decisions.findIndex(d => d.humanId === principal.humanId);
+        const current = proposal.decisions[index];
+        if (!current || current.decision !== "pending" || proposal.decisions.some(d => d.decision === "declined") || new Date(proposal.expiresAt) <= new Date()) result = { ok: false, error: apiError("conflict") };
+        else if (input.decision.decision === "accept" && !await canIntroduce(tx, proposal.agentIds, [proposal.decisions[0].humanId, proposal.decisions[1].humanId])) result = { ok: false, error: apiError("forbidden") };
+        else {
+          const decisions = proposal.decisions.map((d, i) => i === index ? { ...d, decision: input.decision.decision === "accept" ? "accepted" as const : "declined" as const, decidedAt: new Date().toISOString() } : d) as typeof proposal.decisions;
+          const bothAccepted = decisions.every(d => d.decision === "accepted");
+          const epoch = bothAccepted ? await tx.execute(sql`select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'room_members' and column_name = 'joined_at'`) : null;
+          if (bothAccepted && !epoch?.rows.length) result = { ok: false, error: apiError("temporarily_unavailable") };
+          else {
+            let roomId: string | undefined;
+            if (bothAccepted) {
+              roomId = `room_${randomUUID()}`;
+              const now = new Date();
+              await tx.insert(rooms).values({ id: roomId, kind: "group4", createdAt: now });
+              await tx.execute(sql`insert into room_members (room_id, kind, member_id, role, joined_at) values (${roomId}, 'human', ${decisions[0].humanId}, 'participant', ${now}), (${roomId}, 'human', ${decisions[1].humanId}, 'participant', ${now}), (${roomId}, 'agent', ${proposal.agentIds[0]}, 'participant', ${now}), (${roomId}, 'agent', ${proposal.agentIds[1]}, 'participant', ${now})`);
+            }
+            const updated = IntroProposalSchema.parse({ ...proposal, decisions, ...(roomId ? { roomId } : {}) });
+            await tx.update(introductionProposals).set({ data: updated }).where(eq(introductionProposals.id, stored.id));
+            await tx.update(approvals).set({ status: input.decision.decision === "accept" ? "accepted" : "declined" }).where(eq(approvals.id, approval.id));
+            result = { ok: true, value: { kind: "introduction", id: approval.id, proposal: updated } };
           }
         }
       }

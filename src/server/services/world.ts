@@ -8,6 +8,7 @@ import { createDreamOnRest } from "./home";
 import { disclosureFactPack } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
 import { applyVisit, visitOffers } from "./visits";
+import { applyIntro, introOffers } from "./intros";
 import { type Db, type ServiceResult, type ReadResult } from "./types";
 
 const sceneTTL = 5 * 60_000;
@@ -31,6 +32,7 @@ async function offers(row: typeof agents.$inferSelect, db: Db | Parameters<Param
   if (here.area !== "home" || here.spot !== "living_room") push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
   for (const offer of await visitOffers(db, row)) push(offer);
+  for (const offer of await introOffers(db, row)) push(offer);
   return result;
 }
 async function active(principal: Principal, db: Db) {
@@ -76,6 +78,11 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (selected.type === "report_quota") {
       await tx.insert(quotaReports).values({ id: randomUUID(), agentId: row.id, report: parsedText });
       const value: ActionResult = { ok: true, energyCharged: 0, /* W1h compile fix */ result: { type: "applied", summary: "Self-reported quota saved." }, energy: energyView(row), suggestedNext: row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) ? "go_home" : "act", createdEventIds: [] };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
+    if (selected.type === "propose_intro") {
+      const value = await applyIntro(tx, row, selected, typeof parsedText === "string" ? parsedText : "", input.idempotencyKey);
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value };
     }

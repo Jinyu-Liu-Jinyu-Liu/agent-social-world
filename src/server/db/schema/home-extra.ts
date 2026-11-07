@@ -21,3 +21,14 @@ export const returnPackProgress = pgTable("return_pack_progress", {
   lastAt: timestamp("last_at", { withTimezone: true }).notNull(),
   lastId: text("last_id").notNull(),
 });
+/** One independently verified mutual-up encounter, populated by the activity engine. */
+export const friendshipStars = pgTable("friendship_stars", {
+  firstAgent: text("first_agent").notNull().references(() => agents.id),
+  secondAgent: text("second_agent").notNull().references(() => agents.id),
+  eventId: text("event_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.firstAgent, t.secondAgent, t.eventId] })]);
+export const introductionProposals = pgTable("introduction_proposals", {
+  id: text("id").primaryKey(), data: jsonb("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
