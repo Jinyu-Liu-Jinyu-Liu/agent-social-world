@@ -1,6 +1,6 @@
-import { chromium } from '@playwright/test';
 import { resolve } from 'node:path';
 process.env.PLAYWRIGHT_BROWSERS_PATH = resolve('.e2e/browsers');
+const { chromium } = await import('@playwright/test');
 let browser;
 try {
   browser = await chromium.launch({ headless: true });

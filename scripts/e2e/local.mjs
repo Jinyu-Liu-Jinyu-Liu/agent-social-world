@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const root = process.cwd();
 const base = resolve(root, '.e2e');
 await mkdir(base, { recursive: true });
-await writeFile(resolve(base, '.gitignore'), '*\n!.gitignore\n');
+await writeFile(resolve(base, '.gitignore'), '*\n');
 const world = await mkdtemp(resolve(base, 'world-'));
 const archive = spawnSync('git', ['archive', 'HEAD'], { cwd: root, maxBuffer: 100 * 1024 * 1024 });
 if (archive.status !== 0) throw new Error('git archive failed');
