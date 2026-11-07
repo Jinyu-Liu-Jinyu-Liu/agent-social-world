@@ -1,6 +1,6 @@
 // v0 by JL's worker; owner Ruize may revise via PR; migrations are generated only by the integrator
 import { sql } from "drizzle-orm";
-import { check, integer, pgTable, real, text, timestamp } from "drizzle-orm/pg-core";
+import { check, integer, pgTable, real, text, timestamp, unique } from "drizzle-orm/pg-core";
 
 export const humans = pgTable("humans", {
   id: text("id").primaryKey(), email: text("email").notNull().unique(), passwordHash: text("password_hash").notNull(),
@@ -45,3 +45,17 @@ export const agentCredentials = pgTable("agent_credentials", {
 export const abuseBudgets = pgTable("abuse_budgets", {
   key: text("key").primaryKey(), count: integer("count").notNull(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
+
+// OAuth state and onboarding handles are single-use capabilities; only their hashes are stored.
+export const oauthStates = pgTable("oauth_states", {
+  hash: text("hash").primaryKey(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+export const oauthPending = pgTable("oauth_pending", {
+  hash: text("hash").primaryKey(), provider: text("provider").notNull(), subject: text("subject").notNull(),
+  email: text("email").notNull(), name: text("name").notNull(), next: text("next").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+export const oauthIdentities = pgTable("oauth_identities", {
+  id: text("id").primaryKey(), humanId: text("human_id").notNull().references(() => humans.id),
+  provider: text("provider").notNull(), subject: text("subject").notNull(), email: text("email").notNull(),
+}, t => [unique("oauth_provider_subject").on(t.provider, t.subject)]);
