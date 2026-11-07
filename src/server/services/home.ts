@@ -9,7 +9,7 @@ import { friendships } from "./friendship";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
-import { disclosureFactPack, disclosedCollectibles } from "./disclosure";
+import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./disclosure";
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
@@ -227,6 +227,7 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
   const [progress] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
   const entries = await tx.select().from(returnPackEntries).where(and(eq(returnPackEntries.agentId, agent.id), gt(returnPackEntries.seq, progress?.ackSeq ?? 0n))).orderBy(asc(returnPackEntries.seq));
   const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
+  const visibleRefs = await visibleSourceIds(tx, agent.id, agent.ownerId);
   const items: ReturnPackItem[] = [];
   let upToSeq = progress?.ackSeq ?? 0n, consumed = 0;
   for (const entry of entries) {
@@ -240,7 +241,7 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
       }
     } else if (entry.kind === "letter") {
       const parsed = LetterSchema.safeParse(letterRows.find(r => r.id === entry.itemId)?.data);
-      if (parsed.success && ["owner_provided", "event_fact"].includes(parsed.data.factKind ?? "") && parsed.data.eventIds.every(id => facts.some(f => f.id === id)) && facts.some(f => f.id === parsed.data.eventIds[0] && f.text === parsed.data.text)) items.push({ kind: "letter", seq: entry.seq.toString(), item: parsed.data, eventIds: parsed.data.eventIds });
+      if (parsed.success && (parsed.data.sourceRefs ?? parsed.data.eventIds ?? []).every(id => visibleRefs.has(id))) items.push({ kind: "letter", seq: entry.seq.toString(), item: parsed.data, eventIds: parsed.data.eventIds ?? parsed.data.sourceRefs ?? [] });
     } else if (entry.kind === "collectible") {
       const item = cards.find(c => c.id === entry.itemId);
       if (item) items.push({ kind: "collectible", seq: entry.seq.toString(), item, eventIds: item.eventIds });

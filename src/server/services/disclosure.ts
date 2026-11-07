@@ -1,5 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { CollectibleSchema, EventEnvelopeSchema, type EventEnvelope, type Collectible } from "../../contracts";
+import { scenarios } from "../../activities/modules";
+import type { ScenarioState } from "../../activities/scenario-engine";
 import { activities, activityPlayers, activityResults, agentEvents, agents, collectibleHolders, collectibles, roomMembers } from "../db/schema";
 import type { Db } from "./types";
 type Executor = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -40,4 +42,43 @@ export async function disclosedCollectibles(db: Executor, agentId: string): Prom
     .innerJoin(activityPlayers, eq(activityPlayers.activityId, activities.id))
     .where(and(eq(collectibleHolders.agentId, agentId), eq(activityPlayers.agentId, agentId), eq(activities.phase, "completed"), eq(activities.resultId, collectibles.id)));
   return rows.flatMap(row => { const parsed = CollectibleSchema.safeParse(row.item.data); return parsed.success && parsed.data.holders.includes(agentId) ? [parsed.data] : []; });
+}
+
+/** Deny verbatim room text unavailable to the human and other players' role facts. */
+export async function containsPrivateText(db: Executor, agentId: string, humanId: string, text: string): Promise<boolean> {
+  const safe = await disclosureFactPack(db, agentId, humanId);
+  const visible = new Set(safe.map(e => e.id));
+  const events = await db.select().from(agentEvents).where(eq(agentEvents.agentId, agentId));
+  for (const row of events) {
+    const parsed = EventEnvelopeSchema.safeParse(row.event);
+    if (!parsed.success || !parsed.data.text || visible.has(row.eventId)) continue;
+    const event = parsed.data;
+    const [member] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, row.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, humanId)));
+    const canSee = member && row.createdAt >= member.joinedAt && (!member.leftAt || row.createdAt <= member.leftAt) && (event.audience.kind === "room" || event.audience.recipients.includes(humanId));
+    if (!canSee && event.text && text.includes(event.text)) return true;
+  }
+  const joined = await db.select({ activity: activities }).from(activities).innerJoin(activityPlayers, eq(activityPlayers.activityId, activities.id)).where(eq(activityPlayers.agentId, agentId));
+  for (const { activity } of joined) {
+    const scenario = scenarios.find(s => s.meta.id === activity.type);
+    const state = (activity.state as { moduleState?: ScenarioState }).moduleState;
+    if (!scenario || !state) continue;
+    const variant = scenario.variants[state.variant];
+    for (const partner of state.players.filter(p => p !== agentId)) {
+      const role = scenario.roles.find(r => r.id === state.roles[partner]);
+      for (const clue of [...(role?.facts ?? []), ...(variant?.facts[state.roles[partner]] ?? [])]) if (clue && text.includes(clue)) return true;
+    }
+  }
+  return false;
+}
+
+/** Source references may name only events actually visible to the owner. */
+export async function visibleSourceIds(db: Executor, agentId: string, humanId: string): Promise<Set<string>> {
+  const ids = new Set((await disclosureFactPack(db, agentId, humanId)).map(event => event.id));
+  const events = await db.select().from(agentEvents).where(eq(agentEvents.agentId, agentId));
+  for (const row of events) {
+    const parsed = EventEnvelopeSchema.safeParse(row.event); if (!parsed.success) continue;
+    const [member] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, row.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, humanId)));
+    if (member && row.createdAt >= member.joinedAt && (!member.leftAt || row.createdAt <= member.leftAt) && (parsed.data.audience.kind === "room" || parsed.data.audience.recipients.includes(humanId))) ids.add(row.eventId);
+  }
+  return ids;
 }

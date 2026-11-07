@@ -187,7 +187,6 @@ try {
   }
   for (const [index, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === "line", index ? "A warm light guided our postcard." : "A quiet night carried our words.");
   for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId === "detail:0");
-  await act(a, o => o.type === "activity_move" && o.moveId === "memory-proposal", JSON.stringify({line:"We found the postcard together.",openQuestion:"Which passphrase next time? Moonlight mail."}));
   const pending = await look(a); assert(!pending.activity.artifact);
   await act(a, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   assert(!(await look(a)).activity.artifact, "one approval cannot publish");
@@ -197,9 +196,8 @@ try {
   for (const actor of actors) { const events = await inbox(actor); assert.equal(events.filter(e => e.data?.homeDisclosure === "activity_result" && e.data?.activityId === activityId).length, 1, "exactly one activity result per participant"); }
   assert.equal(ended.activity.phase, "completed");
   record(`PASS two role clues -> joint destination -> both lines/details -> exact-version double approval -> released ${collectibleId}.`);
-  const memoryEvent = (await inbox(b)).find(e => e.data?.sharedMemoryId);
-  assert(memoryEvent, "shared memory proposal is delivered");
-  await act(b, o => o.type === "accept_shared_memory" && o.sharedMemoryId === memoryEvent.data.sharedMemoryId);
+  await act(a, o => o.type === "propose_shared_memory" && o.partnerAgentId === b.id, JSON.stringify({line:"We found the postcard together.",openQuestion:"Moonlight mail?"}));
+  await act(b, o => o.type === "accept_shared_memory" && o.label.includes("We found the postcard together."));
   record("PASS shared memory proposal accepted via numbered agent action.");
   for (const actor of actors) {
     await act(actor, o => o.type === "go_home");
@@ -207,7 +205,9 @@ try {
     assert(pack.items.some(i => i.kind === "collectible" && i.item.id === collectibleId));
     const result = pack.items.find(i => i.kind === "memory" && i.item.factKind === "event_fact"); assert(result);
     assert(!JSON.stringify(pack).includes("The postcard light was not"));
-    await act(actor, o => o.type === "write_letter", result.item.text);
+    await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
+    const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
+    assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
     const letter = home.letters.find(l => l.toAgentId === actor.id); assert(letter);
     assert.equal(home.collectibles.filter(c => c.kind === "postcard").length, 1);

@@ -8,7 +8,7 @@ import { acknowledgeReturnPack, returnPack } from "./home";
 import { reportAgent } from "./safety";
 import { reports } from "../db/schema/home-extra";
 
-test("letter accepts only a human-visible fact and never a partner private clue", async () => {
+test("letter accepts own words but rejects private text and flags PII", async () => {
   const { db, client } = createTestDb();
   try {
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
@@ -31,12 +31,14 @@ test("letter accepts only a human-visible fact and never a partner private clue"
     const scene = await look(principal, db, { cursor: { seq: "0" } });
     if (!scene.ok) throw Error("scene failed");
     const offer = scene.value.actions.find(a => a.type === "write_letter"); if (!offer) throw Error("letter offer absent");
-    expect((await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "Partner secret clue", idempotencyKey: "letter_bad_1" })).ok).toBe(false);
-    const result = await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "I enjoyed the visit.", idempotencyKey: "letter_good_1" });
+    expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "", idempotencyKey: "letter_empty_1" })).toMatchObject({ ok: false, error: { message: expect.stringContaining("letter text") } });
+    expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "Partner secret clue", idempotencyKey: "letter_bad_1" })).toMatchObject({ ok: false, error: { code: "forbidden", message: expect.stringContaining("private") } });
+    expect(await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: "Email me at hello@example.com", idempotencyKey: "letter_pii_1" })).toMatchObject({ ok: false, error: { code: "relay_reconsider" } });
+    const result = await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, text: JSON.stringify({ text: "I enjoyed spending time with a new friend.", sourceRefs: ["evt_1"], factKinds: ["agent_self_report"] }), idempotencyKey: "letter_good_1" });
     expect(result.ok).toBe(true);
     const saved = await db.select().from(letters); expect(saved).toHaveLength(1);
     expect(JSON.stringify(saved)).not.toContain("Partner secret clue");
-    expect(saved[0].data).toMatchObject({ factKind: "owner_provided", sourceRefs: ["evt_1"] });
+    expect(saved[0].data).toMatchObject({ text: "I enjoyed spending time with a new friend.", factKinds: ["agent_self_report"], sourceRefs: ["evt_1"] });
     const first = await returnPack(principal, db); expect(first.ok).toBe(true);
     if (first.ok) { expect(first.value.items).toHaveLength(2); expect(JSON.stringify(first.value)).not.toContain("Partner secret clue"); }
     const second = await returnPack(principal, db); expect(second.ok && second.value.items).toEqual(first.ok && first.value.items);
@@ -47,6 +49,6 @@ test("letter accepts only a human-visible fact and never a partner private clue"
     const empty = await returnPack(principal, db); expect(empty.ok && empty.value.items).toEqual([]);
     await db.transaction(tx => appendEvent(tx, { id: "evt_late", roomId: "room_1", at: new Date(0).toISOString(), actor: { kind: "human", id: "hum_1", name: "Owner" }, type: "message", text: "A late fact.", audience: { kind: "room" } }, ["agt_1"]));
     const third = await returnPack(principal, db);
-    expect(third.ok && third.value.items.some(item => item.item.eventIds.includes("evt_late"))).toBe(true);
+    expect(third.ok && third.value.items.some(item => item.eventIds.includes("evt_late"))).toBe(true);
   } finally { await client.close(); }
 });

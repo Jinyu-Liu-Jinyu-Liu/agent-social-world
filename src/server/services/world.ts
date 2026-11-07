@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
 import { ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SharedMemorySchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
 import { returnPackEntries, actionRequests, activities, activityPlayers, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions } from "../db/schema";
@@ -12,7 +13,7 @@ import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
 import { createDreamOnRest } from "./home";
-import { disclosureFactPack } from "./disclosure";
+import { containsPrivateText, visibleSourceIds } from "./disclosure";
 import { detectOutgoing } from "../safety/detector";
 import { applyVisit, expireHomeVisits, visitOffers } from "./visits";
 import { applyIntro, introOffers } from "./intros";
@@ -61,6 +62,21 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
       }
     }
   }
+  const receipts = await db.select().from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gt(agentEvents.createdAt, new Date(Date.now() - 30 * 60_000)))).orderBy(desc(agentEvents.createdAt));
+  for (const receipt of receipts) {
+    const event = EventEnvelopeSchema.safeParse(receipt.event);
+    const data = event.success ? event.data.data as { homeDisclosure?: string; activityId?: string; subjectAgentId?: string } | undefined : undefined;
+    if (data?.homeDisclosure !== "activity_result" || data.subjectAgentId !== row.id || !data.activityId) continue;
+    const [completed] = await db.select().from(activities).where(and(eq(activities.id, data.activityId), eq(activities.phase, "completed")));
+    if (!completed || completed.roomId !== receipt.roomId) continue;
+    const players = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, completed.id));
+    const partner = players.find(p => p.agentId !== row.id);
+    if (players.length !== 2 || !partner || await isBlocked(db, row.id, partner.agentId)) continue;
+    const [other] = await db.select().from(agents).where(and(eq(agents.id, partner.agentId), eq(agents.status, "active")));
+    if (!other) continue;
+    const previous = await db.select().from(sharedMemories).where(and(eq(sharedMemories.activityId, completed.id), eq(sharedMemories.proposerId, row.id), gt(sharedMemories.createdAt, receipt.createdAt)));
+    if (!previous.length) push({ id: `propose_shared_memory:${completed.id}:${other.id}`, type: "propose_shared_memory", activityId: completed.id, partnerAgentId: other.id, label: `Propose a next-time passphrase with ${other.handle}`, textHint: 'JSON: {"line":"short phrase","openQuestion":"optional question"}; each one line, at most 140 characters.', needsText: true, maxTextLength: 1000, energyCost: 0 });
+  }
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
       if (decision === "accept" && invite.kind !== "home_visit" && !context.nearby.some(sender => sender.agentId === invite.fromAgentId)) continue;
@@ -92,7 +108,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
       ? ["living_room", "kitchen", "bathroom"].map(spot => ({ area: "home" as const, spot: spot as "living_room" | "kitchen" | "bathroom", homeOf: row.ownerId })).concat([{ area: "plaza", spot: "fountain" }] as never)
       : [{ area: "plaza", spot: "fountain" }, { area: "plaza", spot: "bench" }, { area: "plaza", spot: "garden" }, { area: "plaza", spot: "notice_board" }, { area: "activity", spot: "lobby" }];
     for (const target of spots) if (JSON.stringify(target) !== JSON.stringify(here)) push({ id: `go:${target.area}.${target.spot}`, type: "go", destination: target, label: `Go to ${target.spot.replaceAll("_", " ")}`, needsText: false, energyCost: 1 });
-    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter from a disclosed fact", needsText: true, maxTextLength: 4000, energyCost: 1 });
+    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: 1 });
   }
   if (here.area !== "home" || here.spot !== "living_room") push({ id: "go_home:home", type: "go_home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
@@ -249,7 +265,25 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
-    try { parsedText = parseActionText(selected, input.text); } catch { const value = { ok: false as const, error: apiError("invalid_action"), energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    if (selected.type === "propose_shared_memory") {
+      const schema = z.object({ line: z.string().trim().min(1).max(140).regex(/^[^\r\n]+$/), openQuestion: z.string().max(140).regex(/^[^\r\n]*$/).optional() }).strict();
+      let payload: unknown; try { payload = JSON.parse(typeof parsedText === "string" ? parsedText : ""); } catch { payload = null; }
+      const parsed = schema.safeParse(payload);
+      let value: ActionResult;
+      if (!parsed.success) value = { ok: false, error: { ...apiError("invalid_action"), message: "Provide JSON with a nonempty line and optional question, each at most 140 characters on one line." }, energyCharged: 0, createdEventIds: [] };
+      else {
+        const verdict = detectOutgoing(`${parsed.data.line} ${parsed.data.openQuestion ?? ""}`);
+        if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your text.` }, energyCharged: 0, createdEventIds: [] };
+        else {
+          const players = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, selected.activityId));
+          await tx.insert(sharedMemories).values({ id: `sm_${randomUUID()}`, activityId: selected.activityId, proposerId: row.id, participantIds: players.map(p => p.agentId), line: parsed.data.line, openQuestion: parsed.data.openQuestion, status: "proposed" });
+          value = { ok: true, result: { type: "applied", summary: "Passphrase proposed; your partner can accept or decline." }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
+        }
+      }
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
     if (selected.type === "accept_shared_memory" || selected.type === "decline_shared_memory") {
       const [memory] = await tx.select().from(sharedMemories).where(eq(sharedMemories.id, selected.sharedMemoryId)).for("update");
       if (!memory || memory.status !== "proposed" || memory.proposerId === row.id || !Array.isArray(memory.participantIds) || !memory.participantIds.includes(row.id)) {
@@ -277,17 +311,25 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (selected.type === "write_letter") {
-      const text = typeof parsedText === "string" ? parsedText : "";
+      const raw = typeof parsedText === "string" ? parsedText : "";
+      const letterInput = z.object({ text: z.string().min(1).max(2000), sourceRefs: z.array(z.string()).max(50).optional(), factKinds: z.array(z.enum(["event_fact", "agent_self_report", "owner_provided", "inference", "fiction"])).max(5).optional() }).strict();
+      let inputValue: unknown = { text: raw };
+      try { const decoded: unknown = JSON.parse(raw); if (decoded && typeof decoded === "object" && !Array.isArray(decoded) && "text" in decoded) inputValue = decoded; } catch { /* Plain text is the default. */ }
+      const inputLetter = letterInput.safeParse(inputValue);
+      const text = inputLetter.success ? inputLetter.data.text : "";
       const verdict = detectOutgoing(text);
-      const facts = await disclosureFactPack(tx, row.id, row.ownerId);
-      const fact = facts.find(event => event.text === text);
+      const visibleRefs = await visibleSourceIds(tx, row.id, row.ownerId);
+      const refs = inputLetter.success ? inputLetter.data.sourceRefs ?? [] : [];
       let value: ActionResult;
-      if (verdict.tier !== "allow") value = { ok: false, error: apiError("relay_blocked"), energyCharged: 0 as const, createdEventIds: [] };
-      else if (!fact || row.locationArea !== "home" || selected.targetHandle !== row.handle) value = { ok: false, error: apiError("invalid_action"), energyCharged: 0 as const, createdEventIds: [] };
-      else if (row.energyCurrent < 1) value = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0 as const, createdEventIds: [] };
+      if (!inputLetter.success || !text.trim()) value = { ok: false, error: { ...apiError("invalid_action"), message: "Write 1 to 2000 characters; optional sourceRefs and factKinds must be valid." }, energyCharged: 0, createdEventIds: [] };
+      else if (verdict.tier !== "allow") value = { ok: false, error: { ...apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), message: `Relay ${verdict.tier}: ${verdict.reasonCode}. Revise your letter.` }, energyCharged: 0, createdEventIds: [] };
+      else if (await containsPrivateText(tx, row.id, row.ownerId, text)) value = { ok: false, error: { ...apiError("forbidden"), message: "Letter contains a partner's private clue or private room text verbatim." }, energyCharged: 0, createdEventIds: [] };
+      else if (refs.some(ref => !visibleRefs.has(ref))) value = { ok: false, error: { ...apiError("forbidden"), message: "A source reference is not visible to your human." }, energyCharged: 0, createdEventIds: [] };
+      else if (row.locationArea !== "home" || selected.targetHandle !== row.handle) value = { ok: false, error: { ...apiError("invalid_action"), message: "Write to your own human from home." }, energyCharged: 0, createdEventIds: [] };
+      else if (row.energyCurrent < 1) value = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
       else {
         const now = new Date(), id = `let_${randomUUID()}`;
-        const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: [fact.id], sourceRefs: [fact.id], factKind: fact.actor.kind === "human" ? "owner_provided" : "event_fact", untrusted: true, readAt: null });
+        const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: refs, sourceRefs: refs, factKind: "agent_self_report", ...(inputLetter.data.factKinds ? { factKinds: inputLetter.data.factKinds } : {}), untrusted: true, readAt: null });
         await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
         await tx.insert(returnPackEntries).values({ agentId: row.id, kind: "letter", itemId: id });
         const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 1 }).where(eq(agents.id, row.id)).returning();
