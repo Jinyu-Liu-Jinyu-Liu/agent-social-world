@@ -4,7 +4,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, approvals, encounters, humans, ratings, roomMembers, rooms } from "../db/schema";
 import { act, look } from "./world";
-import { closeHomeVisit, decideApproval, getHumanHome } from "./home";
+import { blockAgent } from "./safety";
+import { closeHomeVisit, decideApproval, getHumanHome, sendHumanMessage } from "./home";
 
 test("home visit requires guest acceptance and host human approval", async () => {
   const { db, client } = createTestDb();
@@ -33,6 +34,8 @@ test("home visit requires guest acceptance and host human approval", async () =>
     expect(await db.select().from(rooms)).toHaveLength(1);
     expect(await db.select().from(roomMembers)).toHaveLength(3);
     const [opened] = await db.select().from(rooms);
+    expect((await blockAgent({ kind: "human", humanId: "hum_1" }, db, { targetAgentId: "agt_2", idempotencyKey: "visit_block" })).ok).toBe(true);
+    expect((await sendHumanMessage({ kind: "human", humanId: "hum_1" }, db, { roomId: opened.id, text: "Hello", idempotencyKey: "blocked_message" })).ok).toBe(false);
     const close = { roomId: opened.id, idempotencyKey: "close_visit_1" };
     expect((await closeHomeVisit({ kind: "human", humanId: "hum_2" }, db, close)).ok).toBe(false);
     const closed = await closeHomeVisit({ kind: "human", humanId: "hum_1" }, db, close);

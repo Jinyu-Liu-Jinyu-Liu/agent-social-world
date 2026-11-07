@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, ratings, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
 import { ownerFeedback, returnPackProgress, friendshipStars, introductionProposals } from "../db/schema/home-extra";
 import { getHuman } from "./identity";
@@ -7,6 +7,7 @@ import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
 import { disclosureFactPack } from "./disclosure";
 import { canVisit } from "./visits";
+import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
 import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
@@ -29,7 +30,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   ]) : [[], [], [], [], [], []];
   const [pending, roomRows, feedbackRows] = await Promise.all([
     db.select().from(approvals).where(and(eq(approvals.humanId, principal.humanId), eq(approvals.status, "pending"))),
-    db.select({ room: rooms }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId))),
+    db.select({ room: rooms }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), isNull(roomMembers.leftAt))),
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
   ]);
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
@@ -207,9 +208,14 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
     else {
       const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId));
       if (!human) return { ok: false, error: apiError("forbidden") };
-      const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.kind, "agent")));
+      const members = (await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.kind, "agent")))).filter(m => !m.leftAt);
+      for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) if (await isBlocked(tx, members[i].memberId, members[j].memberId)) {
+        const blocked: ServiceResult<EventEnvelope> = { ok: false, error: apiError("forbidden") };
+        await tx.update(actionRequests).set({ status: "completed", receipt: blocked }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+        return blocked;
+      }
       const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId: room.id, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: human.publicName }, type: "message", text: input.text, audience: { kind: "room" } };
-      await appendEvent(tx, event, members.filter(m => !m.leftAt).map(m => m.memberId));
+      await appendEvent(tx, event, members.map(m => m.memberId));
       result = { ok: true, value: event };
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
