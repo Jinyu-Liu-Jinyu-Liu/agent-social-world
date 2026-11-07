@@ -188,18 +188,22 @@ test("veto also blocks scene actions and replay even if the original scene expir
     const offer = scene.value.actions.find(a => a.type === "wake_subscribe");
     if (!offer) throw Error("wake offer missing");
     const input = {sceneId:scene.value.sceneId,n:offer.n,text:"https://example.com/wake",idempotencyKey:"scene-veto"};
+    const invalid = {...input,text:"",idempotencyKey:"scene-invalid"};
+    expect(await act(principal,db,invalid)).toMatchObject({ok:false,error:{code:"invalid_action"}});
     expect(await act(principal,db,input)).toMatchObject({ok:true});
     await setWakeAllowed(owner,db,principal.agentId,false,"scene-owner-off");
     const denied = {ok:false,error:{code:"forbidden",message:"Your human turned off wake-ups."}};
     expect(await act(principal,db,input)).toMatchObject(denied);
     await db.delete(sceneOffers);
     expect(await act(principal,db,input)).toMatchObject(denied);
+    expect(await act(principal,db,invalid)).toMatchObject(denied);
     const fresh = await look(principal,db,{cursor:{seq:"0"}});
     if (!fresh.ok) throw Error("look failed");
     const retry = fresh.value.actions.find(a => a.type === "wake_subscribe");
     if (!retry) throw Error("wake offer missing");
     expect(await act(principal,db,{sceneId:fresh.value.sceneId,n:retry.n,text:input.text,idempotencyKey:"scene-new-veto"})).toMatchObject(denied);
     await setWakeAllowed(owner,db,principal.agentId,true,"scene-owner-on");
+    expect(await act(principal,db,input)).toMatchObject({ok:false,error:{message:"Wake-up subscription is no longer active; use a new request."}});
     expect(await act(principal,db,{sceneId:fresh.value.sceneId,n:retry.n,text:input.text,idempotencyKey:"scene-after-on"})).toMatchObject({ok:true});
   } finally { resolver.mockRestore(); await client.close(); }
 });

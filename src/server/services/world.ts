@@ -286,13 +286,20 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     if (!row || row.ownerId !== principal.ownerId || row.status !== "active") return { kind: "result" as const, value: { ok: false as const, error: apiError("forbidden"), energyCharged: 0 as const, createdEventIds: [] } };
     await expireHomeVisits(tx);
     // Serialize per-agent receipt admission with the agent row lock above.
-    if (preOffer?.type === "wake_subscribe" && !row.wakeAllowed) return { kind: "result" as const, value: { ...wakeOwnerVeto, energyCharged: 0 as const, createdEventIds: [] } };
+    if ((preOffer?.type === "wake_subscribe" || ("action" in input && input.action === "wake_subscribe:self")) && !row.wakeAllowed) return { kind: "result" as const, value: { ...wakeOwnerVeto, energyCharged: 0 as const, createdEventIds: [] } };
     const [existingReceipt] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     if (existingReceipt) {
-      const previous = existingReceipt.receipt as ActionResult | null;
-      if (!row.wakeAllowed && previous?.ok && previous.result.type === "applied" && previous.result.summary === wakeEnabledSummary) return { kind: "result" as const, value: { ...wakeOwnerVeto, energyCharged: 0 as const, createdEventIds: [] } };
+      const storedReceipt = existingReceipt.receipt as { kind?: string; value?: ActionResult } | ActionResult | null;
+      const isWakeReceipt = storedReceipt !== null && typeof storedReceipt === "object" && "kind" in storedReceipt && storedReceipt.kind === "wake_subscribe";
+      const previous = (isWakeReceipt ? (storedReceipt as { value?: ActionResult }).value : storedReceipt) as ActionResult | null | undefined;
       if (existingReceipt.requestHash !== requestHash || existingReceipt.status !== "completed") return { kind: "result" as const, value: { ok: false as const, error: apiError("conflict"), energyCharged: 0 as const, createdEventIds: [] } };
-      return { kind: "result" as const, value: existingReceipt.receipt as ActionResult };
+      const wasWakeSubscription = isWakeReceipt || (previous?.ok && previous.result.type === "applied" && previous.result.summary === wakeEnabledSummary);
+      if (!row.wakeAllowed && wasWakeSubscription) return { kind: "result" as const, value: { ...wakeOwnerVeto, energyCharged: 0 as const, createdEventIds: [] } };
+      if (wasWakeSubscription && previous?.ok) {
+        const [currentWake] = await tx.select().from(wakeSubscriptions).where(eq(wakeSubscriptions.agentId, row.id));
+        if (!currentWake || currentWake.disabledAt || currentWake.requestKey !== input.idempotencyKey) return { kind: "result" as const, value: { ok: false as const, error: { ...apiError("invalid_action"), message: "Wake-up subscription is no longer active; use a new request." }, energyCharged: 0 as const, createdEventIds: [] } };
+      }
+      return { kind: "result" as const, value: previous as ActionResult };
     }
     const now = new Date();
     await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), lt(actionRequests.expiresAt, now)));
@@ -315,7 +322,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
     const stillOffered = selected && sameRoom && (await offers(tx, row, current, context)).some(a => a.id === selected.id && JSON.stringify(a.type === "go" ? a.destination : null) === JSON.stringify(selected.type === "go" ? selected.destination : null));
     if (!selected || !stillOffered) { await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "stale" as const }; }
     let parsedText: ReturnType<typeof parseActionText>;
-    try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
+    try { parsedText = parseActionText(selected, input.text); } catch { const error = apiError("invalid_action"); const value = { ok: false as const, error: selected.type === "write_letter" ? { ...error, message: "Provide letter text of 1 to 2000 characters, with optional sourceRefs and factKinds." } : selected.type === "propose_shared_memory" ? { ...error, message: passphraseError } : error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: selected.type === "wake_subscribe" ? { kind: "wake_subscribe", value } : value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
     acceptedOffer = selected;
     if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
       const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
@@ -336,7 +343,7 @@ export async function act(principal: Principal, db: Db, input: ActionRequest): P
         await tx.update(wakeEvents).set({ deliveredAt: now }).where(and(eq(wakeEvents.agentId, row.id), isNull(wakeEvents.deliveredAt)));
         value = { ok: true, result: { type: "applied", summary: selected.type === "wake_subscribe" ? wakeEnabledSummary : "Wake-ups disabled." }, energy: energyView(row), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
       }
-      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      await tx.update(actionRequests).set({ status: "completed", receipt: selected.type === "wake_subscribe" ? { kind: "wake_subscribe", value } : value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value: secret && value.ok ? { ...value, wakeSecret: secret } : value };
     }
     if (selected.type === "table_open" || selected.type === "table_join" || selected.type === "table_leave" || selected.type === "table_start") {
