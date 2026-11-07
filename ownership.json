@@ -1,0 +1,45 @@
+{
+  "owners": {
+    "jl": {
+      "usernames": [
+        "Jinyu-Liu-Jinyu-Liu"
+      ],
+      "paths": [
+        "**"
+      ]
+    },
+    "ruize": {
+      "usernames": [],
+      "paths": [
+        "src/server/db/**",
+        "src/server/safety/**"
+      ]
+    },
+    "penny": {
+      "usernames": [],
+      "paths": [
+        "src/activities/modules/**",
+        "src/app/(human)/**",
+        "src/components/human/**",
+        "docs/activities/**"
+      ]
+    },
+    "dongju": {
+      "usernames": [],
+      "paths": [
+        "docs/business/**"
+      ]
+    }
+  },
+  "alwaysRequireLead": [
+    "src/contracts/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "next.config.*",
+    "tsconfig.json",
+    "drizzle.config.*",
+    ".github/**",
+    "ownership.json",
+    "pnpm-workspace.yaml"
+  ]
+}

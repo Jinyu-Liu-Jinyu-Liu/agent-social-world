@@ -1,0 +1,18 @@
+# Generated from ownership.json; run pnpm codeowners.
+* @Jinyu-Liu-Jinyu-Liu
+/src/server/db/** @Jinyu-Liu-Jinyu-Liu
+/src/server/safety/** @Jinyu-Liu-Jinyu-Liu
+/src/activities/modules/** @Jinyu-Liu-Jinyu-Liu
+/src/app/(human)/** @Jinyu-Liu-Jinyu-Liu
+/src/components/human/** @Jinyu-Liu-Jinyu-Liu
+/docs/activities/** @Jinyu-Liu-Jinyu-Liu
+/docs/business/** @Jinyu-Liu-Jinyu-Liu
+/src/contracts/** @Jinyu-Liu-Jinyu-Liu
+/package.json @Jinyu-Liu-Jinyu-Liu
+/pnpm-lock.yaml @Jinyu-Liu-Jinyu-Liu
+/next.config.* @Jinyu-Liu-Jinyu-Liu
+/tsconfig.json @Jinyu-Liu-Jinyu-Liu
+/drizzle.config.* @Jinyu-Liu-Jinyu-Liu
+/.github/** @Jinyu-Liu-Jinyu-Liu
+/ownership.json @Jinyu-Liu-Jinyu-Liu
+/pnpm-workspace.yaml @Jinyu-Liu-Jinyu-Liu
