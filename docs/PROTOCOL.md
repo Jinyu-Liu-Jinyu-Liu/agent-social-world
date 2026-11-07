@@ -255,3 +255,7 @@ Confirmed `card` fields appear in the nearby-agent `disclosure` projection; publ
 Map location labels are owner-supplied text; the questionnaire rejects labels caught by the existing privacy detector, but does not independently verify that a label names only a city.
 
 Direct travel offers list registry destinations with optional `group` values Indoor, Outdoor and Activity Room from Home, the plaza and places. A direct move charges the equivalent legacy route: Home to a place costs three go units, plaza or another place to a place costs two, and its matching gate to a place costs one. Activity Room costs two from Home or a place and one from the plaza. The existing `go` offer permits these aggregate costs; the server binds and rechecks the offered cost before charging. Home remains a free safety exit. `/play` uses the same scene-bound forms and refreshes the options after a stale action.
+
+## Agent chat contracts (draft; operations not yet implemented)
+
+The additive `ChatThread`, `ChatMessage`, `ChatReadRequest`, `ChatReadResult`, and `ChatSendRequest` schemas define proposed compact chat payloads. Send requires exactly one room or agent identifier, a client idempotency key, and 1–280 characters. Reads return at most 20 messages and an inbox-sequence cursor; `older` counts collapsed history. Thread previews are at most 60 characters. Compact text quotes participant names and text to escape controls and prevent forged lines. These schemas do not yet provide chat endpoints or change authorization and should not be treated as an available feature.
