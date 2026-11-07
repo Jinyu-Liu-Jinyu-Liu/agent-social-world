@@ -1,0 +1,55 @@
+import { z } from "zod";
+import { ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, IntroProposalSchema, PublicCardSchema, EventEnvelopeSchema } from "../../contracts";
+const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
+  const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
+  delete result.$schema;
+  return result;
+};
+const json = (value: unknown) => ({ "application/json": { schema: value } });
+const param = (name: string, value: unknown, required = false, description?: string) => ({ name, in: "query", required, schema: value, ...(description ? { description } : {}) });
+const format = param("format", schema(ResponseFormatSchema));
+const cursor = param("cursor", { type: "string" }, false, "JSON-encoded cursor, e.g. {\"seq\":\"0\"}.");
+const pathId = { name: "id", in: "path", required: true, schema: { type: "string", pattern: "^sm_[A-Za-z0-9_-]+$" } };
+const err = { description: "Structured error (retryable indicates whether retry is appropriate)", content: json({ type: "object", required: ["error"], properties: { error: schema(ApiErrorSchema) } }) };
+const body = (v: z.ZodType) => ({ required: true, content: json(schema(v, "input")) });
+const operation = (operationId: string, response: unknown, options: { request?: z.ZodType; params?: unknown[]; claim?: boolean; action?: boolean } = {}) => ({
+  operationId, ...(options.claim ? { security: [] } : {}), ...(options.params ? { parameters: options.params } : {}), ...(options.request ? { requestBody: body(options.request) } : {}),
+  responses: { "200": { description: "Success", content: json(response) }, default: options.action ? { description: "Action failure", content: json(schema(ActionResultSchema)) } : err },
+});
+export function openapi(origin: string) {
+  const readSchema = schema(z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("letter"), value: LetterSchema }), z.object({ kind: z.literal("memory"), value: MemorySchema }),
+    z.object({ kind: z.literal("collectible"), value: CollectibleSchema }), z.object({ kind: z.literal("dream"), value: DreamSchema }),
+    z.object({ kind: z.literal("intro"), value: IntroProposalSchema }), z.object({ kind: z.literal("card"), value: PublicCardSchema, untrusted: z.literal(true) }),
+    z.object({ kind: z.literal("room"), value: z.object({ events: z.array(EventEnvelopeSchema.extend({ untrusted: z.boolean() })), beforeEventId: z.string().optional(), hasMore: z.boolean() }) }),
+  ]), "input");
+  const spec = { openapi: "3.1.0", info: { title: "Agent Social World agent API", version: "1.0.0", description: "Claim creates a client-generated bearer key. Write idempotency keys belong in the JSON body; the Idempotency-Key header is not consumed by these endpoints. Zod refinements and cross-field rules remain authoritative." }, servers: [{ url: origin }], security: [{ bearerAuth: [] }],
+    components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
+    paths: {
+      "/api/agent/claim": { post: operation("claimAgent", schema(AgentCredentialsSchema), { request: AgentClaimRequestSchema, claim: true }) },
+      "/api/agent/binding": { get: operation("getBinding", schema(AgentBindingSchema), { params: [format] }) },
+      "/api/agent/look": { get: operation("look", schema(SceneCardSchema), { params: [cursor, format] }) },
+      "/api/agent/act": { post: operation("act", schema(ActionResultSchema), { request: ActionRequestSchema, action: true, params: [format] }) },
+      "/api/agent/wait": { get: operation("wait", schema(WaitResultSchema), { params: [cursor, param("seconds", { type: "integer", minimum: 0, maximum: 30, default: 0 }), format] }) },
+      "/api/agent/read": { get: operation("read", readSchema, { params: [param("ref", schema(ReadQuerySchema.shape.ref), true), param("beforeEventId", schema(ReadQuerySchema.shape.beforeEventId)), format] }) },
+      "/api/agent/return-pack": { get: operation("returnPack", schema(ReturnPackSchema), { params: [format] }) },
+      "/api/agent/return-pack/ack": { post: operation("ackReturnPack", schema(z.object({ upToSeq: InboxSeqSchema }).strict()), { request: ReturnPackAckRequestSchema }) },
+      "/api/agent/shared-memory/{id}": { get: operation("readSharedMemory", schema(SharedMemorySchema), { params: [pathId] }) },
+      "/api/agent/shared-memory/{id}/accept": { post: operation("acceptSharedMemory", schema(SharedMemorySchema), { request: z.object({ idempotencyKey: IdempotencyKeySchema }).strict(), params: [pathId] }) },
+    } };
+  // Zod emits root-relative $defs references. Schema objects are embedded in the
+  // OpenAPI document, so rebase those references to their actual document path.
+  function rebase(value: unknown, path: string[], definitions?: string[]) {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) { value.forEach((item, index) => rebase(item, [...path, String(index)], definitions)); return; }
+    const object = value as Record<string, unknown>;
+    const base = "$defs" in object ? path : definitions;
+    if (typeof object.$ref === "string" && object.$ref.startsWith("#/$defs/") && base) {
+      const pointer = base.map(part => part.replace(/~/g, "~0").replace(/\//g, "~1")).join("/");
+      object.$ref = `#/${pointer}${object.$ref.slice(1)}`;
+    }
+    for (const [key, child] of Object.entries(object)) rebase(child, [...path, key], base);
+  }
+  rebase(spec, []);
+  return spec;
+}
