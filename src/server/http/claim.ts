@@ -1,14 +1,27 @@
-import { AgentClaimRequestSchema, apiError } from "../../contracts";
+import { AgentClaimRequestSchema, AgentRuntimeSchema, SpeciesSchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
 import { clientIp, takeBudget } from "../services/abuse";
 import { claimAgentWithCookie, SESSION_SECONDS } from "../services/identity";
 import { errorResponse, sameOrigin, sessionCookie } from "./helpers";
+export function claimValidationError(error: { issues: { path: PropertyKey[] }[] }) {
+  const field = error.issues[0]?.path[0];
+  const messages: Record<string, string> = {
+    species: `species must be one of: ${SpeciesSchema.options.join(", ")}`,
+    runtime: `runtime must be one of: ${AgentRuntimeSchema.options.join(", ")}`,
+    transport: "transport must be one of: browser, bearer",
+    name: "name must be 1 to 60 characters",
+    token: "token must be a valid invitation token",
+    apiKey: "apiKey must be a valid client-generated key",
+    idempotencyKey: "idempotencyKey must be valid",
+  };
+  return { ...apiError("invalid_action"), message: typeof field === "string" ? messages[field] ?? "claim contains an invalid field" : "claim contains invalid fields" };
+}
 export async function claimHandler(request: Request): Promise<Response> {
   try {
     const contentType = request.headers.get("content-type") ?? "";
     const body: unknown = contentType.startsWith("application/x-www-form-urlencoded") ? Object.fromEntries(new URLSearchParams(await request.text())) : await request.json();
     const parsed = AgentClaimRequestSchema.safeParse(body);
-    if (!parsed.success) return errorResponse(apiError("invalid_action"));
+    if (!parsed.success) return errorResponse(claimValidationError(parsed.error));
     if (parsed.data.transport === "browser" && !sameOrigin(request)) return errorResponse(apiError("forbidden"));
     return await claimValidated(request, parsed.data);
   } catch { return errorResponse(apiError("temporarily_unavailable")); }

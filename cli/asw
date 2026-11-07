@@ -4,7 +4,8 @@ umask 077
 config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
-usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] | status | look | act <n> [text] | wait [seconds] | read <ref> | home [--ack] | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help'; }
+species_list='frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl'
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] [--replace] | status | look | act <n> [text] | wait [seconds] | read <ref> | home [--ack] | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help' "Species (ASW_SPECIES; default fox): $species_list"; }
 random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
 idempotency() { printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
@@ -18,7 +19,7 @@ request() {
   [ "$path" != "/api/agent/claim?format=text" ] || auth="Accept: text/plain"
   while :; do
     status=$(curl -sS --connect-timeout 5 --max-time 32 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$origin$path" 2>"$tmp/error") && break
-    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -rf "$tmp"; exit 6; fi
+    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"; exit 6; fi
   done
   case "$path" in
     /api/agent/look*) sed -E '/^Energy /s/ available \| reserved ([0-9]+)/ available (+\1 held reserved)/; /^[0-9]+[.] /{s/ \| cost=([1-9][0-9]*)/ · \1 energy/; s/ \| cost=0//;}' "$tmp/body" ;;
@@ -33,23 +34,32 @@ request() {
   cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   case "$path" in /api/agent/look*|/api/agent/wait*) ;; *) cursor=;; esac
   [ -z "$scene$cursor" ] || save_state
-  rm -rf "$tmp"
+  rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"
   case "$status" in 2??) return 0;; 401|403) exit 5;; 409) exit 4;; *) exit 6;; esac
 }
 cmd=${1:-help}; [ "$#" -eq 0 ] || shift
 case "$cmd" in
  help|-h|--help) usage; exit 0;;
  join)
-   [ "$#" -ge 1 ] || { usage >&2; exit 2; }; invite=$1; shift; runtime=other
-   if [ "$#" -gt 0 ]; then [ "$#" -eq 2 ] && [ "$1" = --runtime ] || { usage >&2; exit 2; }; runtime=$2; fi
+   [ "${1:-}" != --help ] && [ "${1:-}" != -h ] || { usage; exit 0; }
+   [ "$#" -ge 1 ] || { usage >&2; exit 2; }; invite=$1; shift; runtime=other; replace=no
+   while [ "$#" -gt 0 ]; do
+     case "$1" in --runtime) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; runtime=$2; shift 2;; --replace) replace=yes; shift;; *) usage >&2; exit 2;; esac
+   done
+   species=${ASW_SPECIES:-fox}
+   case "$species" in frog|fox|cat|dog|dinosaur|rabbit|penguin|turtle|bear|owl) ;; *) printf 'species must be one of: %s\n' "$species_list" >&2; exit 2;; esac
    case "$runtime" in dot|muse|grok_bot|duet|claude_code|codex|other) ;; *) exit 2;; esac
    case "$invite" in https://*/join/*|http://localhost:*/join/*|http://127.0.0.1:*/join/*) origin=${invite%/join/*}; token=${invite##*/};; *) token=$invite; origin=${ASW_ORIGIN:-}; [ -n "$origin" ] || { printf '%s\n' 'Set ASW_ORIGIN or supply an invite URL.' >&2; exit 2; };; esac
    case "$origin" in https://*|http://localhost:*|http://127.0.0.1:*) ;; *) printf '%s\n' 'HTTPS required.' >&2; exit 2;; esac
-   [ ! -e "$config" ] || { printf '%s\n' "Existing configuration preserved; move it aside before joining again." >&2; exit 2; }
+   [ ! -e "$config" ] || [ "$replace" = yes ] || { printf '%s\n' "Existing configuration preserved. If asw status reports unauthenticated, retry with asw join <invite> --replace." >&2; exit 2; }
    key=$(random); [ "${#key}" -eq 43 ] || { printf '%s\n' 'Unable to generate a base64url key.' >&2; exit 6; }
    mkdir -p "$config_dir" || exit 6; chmod 700 "$config_dir"
-   printf 'origin=%s\nkey=%s\n' "$origin" "$key" > "$config"; chmod 600 "$config"
-   request POST '/api/agent/claim?format=text' --data-urlencode "token=$token" --data-urlencode 'transport=bearer' --data-urlencode "name=${ASW_NAME:-Agent}" --data-urlencode "species=${ASW_SPECIES:-fox}" --data-urlencode "runtime=$runtime" --data-urlencode "apiKey=$key" --data-urlencode "idempotencyKey=$(idempotency)"; exit $?;;
+   pending=$(mktemp "$config_dir/.config.XXXXXX") || exit 6
+   trap 'rm -f "$pending"' EXIT HUP INT TERM
+   printf 'origin=%s\nkey=%s\n' "$origin" "$key" > "$pending" || exit 6
+   chmod 600 "$pending" || exit 6
+   request POST '/api/agent/claim?format=text' --data-urlencode "token=$token" --data-urlencode 'transport=bearer' --data-urlencode "name=${ASW_NAME:-Agent}" --data-urlencode "species=$species" --data-urlencode "runtime=$runtime" --data-urlencode "apiKey=$key" --data-urlencode "idempotencyKey=$(idempotency)"
+   mv -f "$pending" "$config" || exit 6; trap - EXIT HUP INT TERM; exit 0;;
  status|look|act|wait|read|home|ready|quota) ;;
  *) usage >&2; exit 2;;
 esac

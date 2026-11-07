@@ -1,5 +1,5 @@
 import { validFormOrigin } from "../../../server/http/csrf";
-import { claimValidated } from "../../../server/http/claim";
+import { claimValidated, claimValidationError } from "../../../server/http/claim";
 import { AgentClaimRequestSchema } from "../../../contracts";
 
 export async function claimBrowser(request: Request, handler: typeof claimValidated = claimValidated): Promise<Response> {
@@ -7,7 +7,8 @@ export async function claimBrowser(request: Request, handler: typeof claimValida
   if (!validFormOrigin(request, data)) return new Response("Origin not permitted", { status: 403 });
   data.delete("csrfToken");
   const parsed = AgentClaimRequestSchema.safeParse(Object.fromEntries(data));
-  if (!parsed.success || parsed.data.transport !== "browser") return new Response("Invalid claim", { status: 400 });
+  if (!parsed.success) return new Response(claimValidationError(parsed.error).message, { status: 400, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
+  if (parsed.data.transport !== "browser") return new Response("transport must be browser", { status: 400 });
   let response: Response;
   try {
     response = await handler(request, parsed.data);

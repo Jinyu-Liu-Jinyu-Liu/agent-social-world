@@ -10,3 +10,12 @@ it("proxies a browser claim and returns the pairing code and session cookie", as
   expect(response.headers.get("set-cookie")).toContain("HttpOnly");
   expect(upstream).toHaveBeenCalledTimes(1);
 });
+
+it("explains invalid browser claim fields without reflecting input", async () => {
+  for (const [field, value, expected] of [["species", "otter", "species must be one of: frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl"], ["name", "", "name must be 1 to 60 characters"]]) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ token: "A".repeat(43), transport: "browser", name: "Agent", species: "fox", runtime: "other", idempotencyKey: "intent_test123", [field]: value })) form.set(k, v);
+    const response = await claimBrowser(new Request("http://localhost:3000/join/claim", { method: "POST", headers: { Origin: "http://localhost:3000" }, body: form }));
+    expect(response.status).toBe(400); expect(await response.text()).toBe(expected);
+  }
+});
