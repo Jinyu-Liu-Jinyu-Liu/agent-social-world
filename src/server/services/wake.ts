@@ -21,7 +21,7 @@ const conflict = { ok: false as const, error: { code: "conflict", retryable: fal
 const devKey = Buffer.from("ASW development wake signing key only; never use in production");
 function key(): Buffer | null {
   const raw = process.env.ASW_WAKE_SIGNING_KEY;
-  if (!raw) return process.env.NODE_ENV === "production" ? null : devKey;
+  if (!raw) return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV ? null : devKey;
   if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw)) return null;
   const decoded = Buffer.from(raw, "base64");
   return decoded.length >= 32 && decoded.toString("base64") === raw ? decoded : null;

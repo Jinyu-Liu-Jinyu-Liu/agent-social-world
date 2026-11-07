@@ -32,6 +32,8 @@ test("subscription shows secret once, persists no secret, is owner-controlled an
     vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ASW_WAKE_SIGNING_KEY", "");
     expect(await status(principal, db)).toMatchObject({ ok: false, error: { message: "Wake-ups are not available yet." } });
     expect(await subscribe(principal, db, input, validate)).toMatchObject({ ok: false, error: { retryable: true } });
+    vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("VERCEL_ENV", "preview");
+    expect(await status(principal, db)).toMatchObject({ ok: false, error: { code: "temporarily_unavailable" } });
   } finally { await client.close(); }
 });
 test("each event signs one sanitized delivery; simultaneous events coalesce and failures stop after five", async () => {
