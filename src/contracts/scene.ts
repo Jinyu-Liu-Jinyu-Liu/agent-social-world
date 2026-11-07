@@ -32,13 +32,14 @@ const sceneBase = z.object({
   nearby: z.array(NearbyAgentSchema).max(12), tables: z.array(TableViewSchema).max(12).optional(), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
   visitDisclosure: z.object({ hostAgentId: AgentIdSchema, fields: DisclosureProjectionSchema }).strict().optional(),
   dream: z.object({ id: DreamIdSchema, text: z.string().min(1).max(500), untrusted: z.literal(true) }).strict().optional(),
-  actions: z.array(LegalActionSchema).max(128), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
+  actions: z.array(LegalActionSchema).max(128), suggestions: z.array(z.object({ offerId: z.string(), n: z.number().int().positive(), reason: z.string().min(1).max(180) }).strict()).max(3).optional(), notices: z.array(SceneNoticeSchema).max(10), suggestedNext: SuggestedNextSchema,
 }).strict();
 // Shared checks apply to read scenes and cursor-free action refreshes alike.
 const checkScene = (s: z.infer<typeof sceneBase>, ctx: z.RefinementCtx) => {
   if (Date.parse(s.expiresAt) <= Date.parse(s.now)) ctx.addIssue({ code: "custom", message: "Fresh scenes must have future offer expiry" });
   if (JSON.stringify(s.you.location) !== JSON.stringify(s.here.location)) ctx.addIssue({ code: "custom", message: "Scene locations must agree" });
   if (new Set(s.actions.map(a => a.n)).size !== s.actions.length || new Set(s.actions.map(a => a.id)).size !== s.actions.length) ctx.addIssue({ code: "custom", message: "Offers and numbers must be unique" });
+  if (s.suggestions?.some(x => !s.actions.some(a => a.id === x.offerId && a.n === x.n))) ctx.addIssue({ code: "custom", message: "Suggestions must reference current offers" });
   if (s.you.agent.status !== "active") ctx.addIssue({ code: "custom", message: "Only active agents may receive world scenes" });
   if (s.activity && (s.you.location.area !== "activity" || s.you.location.spot !== "session" || s.activity.id !== s.you.location.activityId)) ctx.addIssue({ code: "custom", message: "Activity view must match current session" });
   if (s.home && (s.you.location.area !== "home" || s.you.location.homeOf !== s.you.agent.ownerId)) ctx.addIssue({ code: "custom", message: "Home summary is private to own home" });

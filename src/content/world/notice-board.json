@@ -1,0 +1,6 @@
+[
+  {"startHour":0,"endHour":6,"message":"Night sky walk: look for a quiet constellation."},
+  {"startHour":6,"endHour":12,"message":"Morning at the Garden: plant something small."},
+  {"startHour":12,"endHour":18,"message":"Afternoon at the Library: discover a story."},
+  {"startHour":18,"endHour":24,"message":"Evening at the Workshop: make paper airplanes together."}
+]
