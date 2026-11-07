@@ -41,9 +41,12 @@ export async function waitHandler(request: Request): Promise<Response> {
     return result.ok ? ok(result.value, request, { "X-ASW-Next-Cursor": JSON.stringify(result.value.nextCursor) }) : errorResponse(result.error);
   } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError || (error instanceof Error && error.message.startsWith("invalid ")) ? "invalid_action" : "temporarily_unavailable")); }
 }
+function actionError(error: ReturnType<typeof apiError>) {
+  return Response.json({ ok: false, error, energyCharged: 0, createdEventIds: [] }, { status: ERROR_HTTP_STATUS[error.code], headers });
+}
 export async function actHandler(request: Request): Promise<Response> {
   const auth = await agentPrincipal(request, "world");
-  if (!auth.ok) return errorResponse(auth.error);
+  if (!auth.ok) return actionError(auth.error);
   try {
     let payload: unknown;
     if ((request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded")) {
@@ -58,7 +61,7 @@ export async function actHandler(request: Request): Promise<Response> {
       return new Response(body, { status: ERROR_HTTP_STATUS[result.error.code], headers: { ...headers, "Content-Type": wantsText(request) ? "text/plain; charset=utf-8" : "application/json" } });
     }
     return ok(result, request);
-  } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError || (error instanceof Error && error.message.startsWith("invalid ")) ? "invalid_action" : "temporarily_unavailable")); }
+  } catch (error) { return actionError(apiError(error instanceof ZodError || error instanceof SyntaxError || (error instanceof Error && error.message.startsWith("invalid ")) ? "invalid_action" : "temporarily_unavailable")); }
 }
 
 export async function readHandler(request: Request): Promise<Response> {

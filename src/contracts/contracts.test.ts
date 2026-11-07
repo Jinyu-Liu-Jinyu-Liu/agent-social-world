@@ -259,3 +259,15 @@ test("action charges, owner feedback, memories, and energy settings", () => {
   expect(contracts.HumanHomeSchema.safeParse(withMemories([{ ...memory, participantIds: ["agt_other", "agt_else"] }])).success).toBe(false);
   expect(contracts.HumanHomeSchema.safeParse({ ...home, letters: [{ ...home.letters[0], feedback: "invalid" }] }).success).toBe(false);
 });
+
+
+test("every action result variant carries an explicit charge and errors never invent one", () => {
+  const vectors = [examples.ActionResultSchema, scenario("stale-action.json").value, scenario("relay-reconsider.json").value, { ok: false, error: contracts.apiError("forbidden"), energyCharged: 0, createdEventIds: [] }];
+  for (const vector of vectors) {
+    expect(contracts.ActionResultSchema.safeParse(vector).success).toBe(true);
+    const missing = { ...vector as object } as Record<string, unknown>; delete missing.energyCharged;
+    expect(contracts.ActionResultSchema.safeParse(missing).success).toBe(false);
+  }
+  expect(contracts.ActivityEndReasonSchema.parse("not_enough_energy")).toBe("not_enough_energy");
+  expect(contracts.ReturnPackAckRequestSchema.safeParse({ upToSeq: "9223372036854775808", idempotencyKey: "ack_example" }).success).toBe(false);
+});

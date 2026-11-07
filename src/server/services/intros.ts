@@ -7,13 +7,14 @@ import { detectOutgoing } from "../safety/detector";
 import { energyView } from "./energy";
 import { canVisit } from "./visits";
 import type { Db } from "./types";
+import { friendships } from "./friendship";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type Agent = typeof agents.$inferSelect;
 export async function canIntroduce(db: Executor, agentIds: [string, string], owners: [string, string]): Promise<boolean> {
   if (!await canVisit(db, agentIds[0], agentIds[1])) return false;
-  const stars = await db.select().from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, agentIds[0]), eq(friendshipStars.secondAgent, agentIds[1])), and(eq(friendshipStars.firstAgent, agentIds[1]), eq(friendshipStars.secondAgent, agentIds[0]))));
-  if (new Set(stars.map(star => star.eventId)).size < 2) return false;
+  const relation = (await friendships(db)).find(r => agentIds.every(id => r.agentIds.includes(id)));
+  if ((relation?.stars ?? 0) < 2) return false;
   for (let index = 0; index < 2; index++) {
     const [agent] = await db.select().from(agents).where(and(eq(agents.id, agentIds[index]), eq(agents.ownerId, owners[index]), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, agentIds[index]), eq(publicCards.status, "approved")));
@@ -29,7 +30,8 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
   const targets = [...new Set(stars.map(s => s.firstAgent === row.id ? s.secondAgent : s.firstAgent))];
   const result: Omit<LegalAction, "n">[] = [];
   for (const targetId of targets) {
-    if (new Set(stars.filter(s => s.firstAgent === targetId || s.secondAgent === targetId).map(s => s.eventId)).size < 2 || !await canVisit(db, row.id, targetId)) continue;
+    const relation = (await friendships(db)).find(r => r.agentIds.includes(row.id) && r.agentIds.includes(targetId));
+    if ((relation?.stars ?? 0) < 2 || !await canVisit(db, row.id, targetId)) continue;
     const [target] = await db.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, targetId), eq(publicCards.status, "approved")));
     if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${target.name}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
@@ -37,14 +39,14 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
   return result;
 }
 export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction, { type: "propose_intro" }>, text: string, key: string): Promise<ActionResult> {
-  if (detectOutgoing(text).tier !== "allow") return { ok: false, error: apiError("relay_blocked"), createdEventIds: [] };
-  if (!(await introOffers(tx, row)).some(offer => offer.id === action.id)) return { ok: false, error: apiError("conflict"), createdEventIds: [] };
+  if (detectOutgoing(text).tier !== "allow") return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] };
+  if (!(await introOffers(tx, row)).some(offer => offer.id === action.id)) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
   const [other] = await tx.select().from(agents).where(eq(agents.handle, action.targetHandle));
-  if (!other) return { ok: false, error: apiError("not_found"), createdEventIds: [] };
+  if (!other) return { ok: false, error: apiError("not_found"), energyCharged: 0, createdEventIds: [] };
   const [firstCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, row.id));
   const [secondCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, other.id));
   const first = PublicCardSchema.parse(firstCard.fields), second = PublicCardSchema.parse(secondCard.fields);
-  if (first.status !== "approved" || second.status !== "approved") return { ok: false, error: apiError("conflict"), createdEventIds: [] };
+  if (first.status !== "approved" || second.status !== "approved") return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
   const stars = await tx.select().from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, row.id), eq(friendshipStars.secondAgent, other.id)), and(eq(friendshipStars.firstAgent, other.id), eq(friendshipStars.secondAgent, row.id))));
   const now = new Date();
   // The shared snapshot withholds all free-form card fields and proposal text until mutual consent.

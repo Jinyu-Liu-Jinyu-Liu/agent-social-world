@@ -1,15 +1,17 @@
+import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, encounters, ratings, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans } from "../db/schema";
-import { ownerFeedback, returnPackDeliveries, friendshipStars, introductionProposals } from "../db/schema/home-extra";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, sql } from "drizzle-orm";
+import { agents, agentBindings, letters, memories, dreams, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, actionRequests, humans, sharedMemories } from "../db/schema";
+import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
+import { friendships } from "./friendship";
 import { getHuman } from "./identity";
 import { getEnergy } from "./energy";
 import { appendEvent } from "./inbox";
-import { disclosureFactPack } from "./disclosure";
+import { disclosureFactPack, disclosedCollectibles } from "./disclosure";
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack } from "../../contracts";
+import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, SharedMemorySchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 /** Human-only: private Home projection scoped to the authenticated owner. */
@@ -21,14 +23,13 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const rows = await db.select().from(agents).where(eq(agents.ownerId, principal.humanId));
   const ids = rows.map(row => row.id);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
-  const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, encounterRows] = ids.length ? await Promise.all([
+  const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
     db.select().from(memories).where(inArray(memories.agentId, ids)),
     db.select().from(dreams).where(inArray(dreams.agentId, ids)),
     db.select({ item: collectibles }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, ids)),
     db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt)),
-    db.select().from(encounters),
-  ]) : [[], [], [], [], [], []];
+  ]) : [[], [], [], [], []];
   const [pending, roomRows, feedbackRows] = await Promise.all([
     db.select().from(approvals).where(and(eq(approvals.humanId, principal.humanId), eq(approvals.status, "pending"))),
     db.select({ room: rooms }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), isNull(roomMembers.leftAt))),
@@ -36,22 +37,8 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   ]);
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
   if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
-  const votes = await db.select().from(ratings);
-  const starRows = await db.select().from(friendshipStars);
-  const sharedTable = await db.execute(sql`select to_regclass('public.shared_memories') as name`);
-  const shared = sharedTable.rows[0]?.name ? (await db.execute(sql`select to_jsonb(s) as record from shared_memories s`)).rows.map(row => {
-    const data = row.record as Record<string, unknown>;
-    const raw = (data.data && typeof data.data === "object") ? data.data : { id: data.id, participantIds: data.participant_ids, line: data.line, ...(data.open_question ? { openQuestion: data.open_question } : {}), status: data.status, sourceActivityId: data.source_activity_id, createdAt: data.created_at instanceof Date ? data.created_at.toISOString() : data.created_at };
-    return SharedMemorySchema.safeParse(raw);
-  }).filter(result => result.success).map(result => result.data) : [];
-  const friends = encounterRows.filter(e => ids.includes(e.firstAgent) || ids.includes(e.secondAgent)).map(e => {
-    const a = votes.find(v => v.rater === e.firstAgent && v.ratee === e.secondAgent && v.vibe === "up");
-    const b = votes.find(v => v.rater === e.secondAgent && v.ratee === e.firstAgent && v.vibe === "up");
-    const ledger = starRows.filter(s => (s.firstAgent === e.firstAgent && s.secondAgent === e.secondAgent) || (s.firstAgent === e.secondAgent && s.secondAgent === e.firstAgent));
-    const stars = new Set(ledger.map(s => s.eventId)).size || (a && b ? 1 : 0);
-    const since = ledger.length ? new Date(Math.min(...ledger.map(s => s.createdAt.getTime()))).toISOString() : a && b ? new Date(Math.max(a.at.getTime(), b.at.getTime())).toISOString() : null;
-    return { agentIds: [e.firstAgent, e.secondAgent], encounters: e.count, stars, friendsSince: since, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && m.participantIds.includes(e.firstAgent) && m.participantIds.includes(e.secondAgent)).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) };
-  });
+  const shared = (await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"))).map(row => SharedMemorySchema.parse({ id: row.id, participantIds: row.participantIds, line: row.line, ...(row.openQuestion ? { openQuestion: row.openQuestion } : {}), status: row.status, sourceActivityId: row.activityId, createdAt: row.createdAt.toISOString() }));
+  const friends = (await friendships(db)).filter(e => e.agentIds.some(id => ids.includes(id))).map(e => ({ ...e, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && e.agentIds.every(id => m.participantIds.includes(id))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) }));
   const activeRooms = [];
   for (const { room } of roomRows) {
     if (room.closedAt || !["home_visit", "group4"].includes(room.kind) || (room.kind === "home_visit" && room.createdAt.getTime() + 30 * 60_000 <= Date.now())) continue;
@@ -193,6 +180,7 @@ export async function decideApproval(principal: Principal, db: Db, input: { appr
 /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
 export async function sendHumanMessage(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  if (detectOutgoing(input.text).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
   const hash = createHash("sha256").update(JSON.stringify(["human_message", input.roomId, input.text])).digest("hex");
   return db.transaction(async tx => {
@@ -228,30 +216,58 @@ export async function sendHumanMessage(principal: Principal, db: Db, input: { ro
 /** Agent-only: return source-grounded stories for its human; never synthesize evidence. */
 export async function returnPack(principal: Principal, db: Db): Promise<ServiceResult<ReturnPack>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  // One read-only snapshot prevents a concurrently committed queue entry from
+  // advancing past facts that were absent in an earlier statement's snapshot.
+  return db.transaction<ServiceResult<ReturnPack>>(async tx => {
+  const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
+  if (!agent) return { ok: false, error: apiError("forbidden") };
+  const facts = await disclosureFactPack(tx, agent.id, agent.ownerId), cards = await disclosedCollectibles(tx, agent.id);
+  const [progress] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
+  const entries = await tx.select().from(returnPackEntries).where(and(eq(returnPackEntries.agentId, agent.id), gt(returnPackEntries.seq, progress?.ackSeq ?? 0n))).orderBy(asc(returnPackEntries.seq));
+  const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
+  const items: ReturnPackItem[] = [];
+  let upToSeq = progress?.ackSeq ?? 0n, consumed = 0;
+  for (const entry of entries) {
+    if (items.length === 50) break;
+    consumed++; upToSeq = entry.seq;
+    if (entry.kind === "memory") {
+      const fact = facts.find(f => `mem_${f.id.slice(4)}` === entry.itemId);
+      if (fact) {
+        const item = MemorySchema.parse({ id: entry.itemId, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: fact.actor.kind === "human" ? "owner_provided" : "event_fact", sourceRefs: [fact.id], untrusted: true });
+        items.push({ kind: "memory", seq: entry.seq.toString(), item, eventIds: item.eventIds });
+      }
+    } else if (entry.kind === "letter") {
+      const parsed = LetterSchema.safeParse(letterRows.find(r => r.id === entry.itemId)?.data);
+      if (parsed.success && ["owner_provided", "event_fact"].includes(parsed.data.factKind ?? "") && parsed.data.eventIds.every(id => facts.some(f => f.id === id)) && facts.some(f => f.id === parsed.data.eventIds[0] && f.text === parsed.data.text)) items.push({ kind: "letter", seq: entry.seq.toString(), item: parsed.data, eventIds: parsed.data.eventIds });
+    } else if (entry.kind === "collectible") {
+      const item = cards.find(c => c.id === entry.itemId);
+      if (item) items.push({ kind: "collectible", seq: entry.seq.toString(), item, eventIds: item.eventIds });
+    }
+  }
+  return { ok: true, value: ReturnPackSchema.parse({ agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+export async function acknowledgeReturnPack(principal: Principal, db: Db, input: ReturnPackAckRequest): Promise<ServiceResult<{ upToSeq: string }>> {
+  if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  const hash = createHash("sha256").update(JSON.stringify(["return_pack_ack", input.upToSeq])).digest("hex");
   return db.transaction(async tx => {
     const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
     if (!agent) return { ok: false, error: apiError("forbidden") };
-    const facts = await disclosureFactPack(tx, agent.id, agent.ownerId);
-    const allowed = new Set(facts.map(fact => fact.id));
-    const delivered = new Set((await tx.select().from(returnPackDeliveries).where(eq(returnPackDeliveries.agentId, agent.id))).map(row => row.itemId));
-    const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
-    // Legacy memories/artifacts have no disclosure proof. Do not widen their audience.
-    const factItems = facts.map(fact => {
-      const id = `mem_${fact.id.slice(4)}`;
-      const item = MemorySchema.parse({ id, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: "owner_provided", sourceRefs: [fact.id], untrusted: true });
-      return { id, at: new Date(fact.at), item: { kind: "memory" as const, item, eventIds: item.eventIds } };
-    });
-    const letterItems = letterRows.flatMap(row => {
-      const parsed = LetterSchema.safeParse(row.data);
-      if (!parsed.success || parsed.data.factKind !== "owner_provided" || !parsed.data.eventIds.every(id => allowed.has(id)) || !facts.some(fact => fact.id === parsed.data.eventIds[0] && fact.text === parsed.data.text)) return [];
-      return [{ id: row.id, at: row.createdAt, item: { kind: "letter" as const, item: parsed.data, eventIds: parsed.data.eventIds } }];
-    });
-    const candidates = [...factItems, ...letterItems].filter(row => !delivered.has(row.id)).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 50);
-    const items = candidates.map(row => row.item);
-    const now = new Date(), parsed = ReturnPackSchema.safeParse({ agentId: agent.id, generatedAt: now.toISOString(), items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." });
-    if (!parsed.success) return { ok: false, error: apiError("temporarily_unavailable") };
-    if (candidates.length) await tx.insert(returnPackDeliveries).values(candidates.map(item => ({ agentId: agent.id, itemId: item.id, deliveredAt: now }))).onConflictDoNothing();
-    return { ok: true, value: parsed.data };
+    const [claim] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: agent.id, idempotencyKey: input.idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
+    if (!claim) {
+      const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return prior?.requestHash === hash && prior.status === "completed" ? prior.receipt as ServiceResult<{ upToSeq: string }> : { ok: false, error: apiError("conflict") };
+    }
+    const [head] = await tx.select().from(returnPackEntries).where(eq(returnPackEntries.agentId, agent.id)).orderBy(desc(returnPackEntries.seq)).limit(1);
+    let result: ServiceResult<{ upToSeq: string }>;
+    if (BigInt(input.upToSeq) > (head?.seq ?? 0n)) result = { ok: false, error: apiError("invalid_action") };
+    else {
+      const [progress] = await tx.insert(returnPackProgress).values({ agentId: agent.id, ackSeq: BigInt(input.upToSeq) }).onConflictDoUpdate({ target: returnPackProgress.agentId, set: { ackSeq: sql`greatest(${returnPackProgress.ackSeq}, ${input.upToSeq}::bigint)` } }).returning();
+      result = { ok: true, value: { upToSeq: progress.ackSeq.toString() } };
+    }
+    await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+    return result;
   });
 }
 

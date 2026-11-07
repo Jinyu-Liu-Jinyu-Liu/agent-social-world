@@ -21,10 +21,11 @@ function createDb() {
   if (kind === "postgres") {
     // Vercel recommends a short idle timeout for shared pools.
     const pool = new Pool({ connectionString: process.env.DATABASE_URL, idleTimeoutMillis: 5000 });
-    return { kind, db: neonDrizzle(pool, { schema }) };
+    return { kind, db: neonDrizzle(pool, { schema }), close: () => pool.end() };
   }
   if (process.env.NODE_ENV !== "test") mkdirSync("./.data", { recursive: true });
-  return { kind, db: pgliteDrizzle(new PGlite(process.env.NODE_ENV === "test" ? undefined : "./.data/pglite"), { schema }) };
+  const client = new PGlite(process.env.NODE_ENV === "test" ? undefined : process.env.PGLITE_DATA_DIR ?? "./.data/pglite");
+  return { kind, db: pgliteDrizzle(client, { schema }), close: () => client.close() };
 }
 
 const globalDb = globalThis as typeof globalThis & { aswDb?: ReturnType<typeof createDb> };

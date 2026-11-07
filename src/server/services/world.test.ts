@@ -18,7 +18,9 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     const offer = scene.value.actions.find(a => a.type === "go" && a.destination.area === "plaza");
     if (!offer) throw Error("missing move");
     const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "move_1234" };
-    expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 99 } });
+    const retries = await Promise.all(Array.from({ length: 10 }, () => act(principal, db, input)));
+    for (const retry of retries) expect(retry).toEqual(retries[0]);
+    expect(retries[0]).toMatchObject({ ok: true, energy: { current: 99 }, energyCharged: 1 });
     expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 99 } });
     expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
@@ -30,7 +32,7 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     const atPlaza = await look(principal, db, { cursor: { seq: "0" } });
     if (!atPlaza.ok) throw Error("look failed");
     expect(atPlaza.value.suggestedNext).toBe("go_home");
-    expect(atPlaza.value.actions.every(action => ["go_home", "rest"].includes(action.type))).toBe(true);
+    expect(atPlaza.value.actions.every(action => ["go_home", "rest", "report_quota"].includes(action.type))).toBe(true);
     const goHome = atPlaza.value.actions.find(action => action.type === "go_home");
     if (!goHome) throw Error("missing home action");
     expect((await act(principal, db, { sceneId: atPlaza.value.sceneId, n: goHome.n, idempotencyKey: "go_home_001" })).ok).toBe(true);

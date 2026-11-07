@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-o
 import { ActivityDescriptorSchema, ActivityViewSchema, QuotaReportInputSchema, ReadyCheckPayloadSchema, SpeciesSchema, apiError, type ActivityView, type ActivityDescriptor, type ReadyCheckPayload, type ActivityEndReason, type Principal } from "../../contracts";
 import { activityModules, scenarios } from "../../activities/modules";
 import type { ScenarioState } from "../../activities/scenario-engine";
-import { actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
+import { returnPackEntries, actionRequests, activities, activityPlayers, activityResults, agents, collectibleHolders, collectibles, encounters, energyLedger, invitations, memories, quotaReports, outings, roomEpochs, roomMembers, rooms, sharedMemories } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { takeTurn } from "./conversation";
 import { lockEnergy } from "./energy";
@@ -11,6 +11,7 @@ import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
+import { isBlocked } from "./safety";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Module = (typeof activityModules)[number];
 type Stored = { moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
@@ -66,6 +67,7 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     const players = [invitation.fromAgent, invitation.toAgent].sort();
     const members = await tx.select().from(agents).where(inArray(agents.id, players)).orderBy(asc(agents.id)).for("update");
     if (members.length !== 2 || members.some(a => a.status !== "active") || !members.some(a => a.id === principal.agentId && a.ownerId === principal.ownerId)) return { ok: false as const, error: apiError("forbidden") };
+    if (await isBlocked(tx, players[0], players[1])) return { ok: false as const, error: apiError("forbidden") };
     const [lockedInvite] = await tx.select().from(invitations).where(eq(invitations.id, invitation.id)).for("update");
     const previous = await reserveRequest(tx, principal, input.idempotencyKey, hash(["start", input.type, input.invitationId]));
     if (previous) return previous;
@@ -100,6 +102,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
   return db.transaction(async tx => {
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
+    if (locked.players.length === 2 && await isBlocked(tx, locked.players[0].agentId, locked.players[1].agentId)) return { ok: false as const, error: apiError("forbidden") };
     if (!caller || !locked.players.some(p => p.agentId === caller.id)) return { ok: false as const, error: apiError("forbidden") };
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity) return { ok: false as const, error: apiError("not_found") };
@@ -124,7 +127,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     let [current] = await tx.update(activities).set({ state: { ...previousState, readinessQuota } }).where(eq(activities.id, activity.id)).returning();
     if (insufficient) {
       await release(tx, updatedPlayers, "activity_cancelled");
-      const endReason = input.answer.ready === "no" ? quotaStatus === "insufficient" ? "quota_exhausted_reported" as const : "cancelled_by_participant" as const : undefined;
+      const endReason = input.answer.ready === "no" ? quotaStatus === "insufficient" ? "quota_exhausted_reported" as const : "cancelled_by_participant" as const : "not_enough_energy" as const;
       const state: Stored = { moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
       [current] = await tx.update(activities).set({ phase: "cancelled", state }).where(eq(activities.id, activity.id)).returning();
     } else if (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready))) {
@@ -147,6 +150,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
     const player = locked.players.find(p => p.agentId === principal.agentId);
+    if (locked.players.length === 2 && await isBlocked(tx, locked.players[0].agentId, locked.players[1].agentId)) return { ok: false as const, error: apiError("forbidden") };
     if (!caller || !player) return { ok: false as const, error: apiError("forbidden") };
     const [activity] = await tx.select().from(activities).where(eq(activities.id, input.activityId)).for("update");
     if (!activity || !activity.roomId) return { ok: false as const, error: apiError("not_found") };
@@ -162,7 +166,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
     const moveSpec = scenario?.phases.flatMap(phase => phase.moves).find(spec => spec.id === input.moveId.split(":")[0]);
     const moveKind = moveSpec?.kind;
     if (moveKind === "talk" && player.messageCount >= mod.descriptor.maxMessagesPerAgent) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
-    const cost = offer.free || confirmedPendingId ? 0 : 1;
+    const cost = offer.free ? 0 : 1;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     if (input.text !== undefined && ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? "")) {
       const detection = detectOutgoing(input.text), bodyHash = createHash("sha256").update(input.text).digest("hex");
@@ -220,6 +224,7 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
         await tx.insert(collectibles).values({ id: collectibleId, data: item, svg: applied.artifact.svg });
         await tx.insert(collectibleHolders).values(recipients.map(agentId => ({ collectibleId, agentId })));
         await tx.insert(activityResults).values({ id: collectibleId, activityId: activity.id, kind: applied.artifact.kind, data: applied.artifact.data, svg: applied.artifact.svg });
+        await tx.insert(returnPackEntries).values(recipients.map(agentId => ({ agentId, kind: "collectible", itemId: collectibleId })));
         artifact = { activityId: activity.id, collectibleId, createdAt };
       }
       for (const hook of applied.memoryHooks ?? []) {
@@ -227,11 +232,12 @@ export async function move(principal: Principal, db: Db, input: { activityId: st
         const memoryId = id("mem");
         await tx.insert(memories).values({ id: memoryId, agentId: hook.agentId, data: { id: memoryId, agentId: hook.agentId, author: { kind: "system", name: "Activity" }, text: hook.text, at: new Date().toISOString(), eventIds: sourceIds, factKind: "inference", sourceRefs: [activity.id], untrusted: true } });
       }
-      const proposals = applied.sharedMemoryProposals ?? [], proposedBy = new Set(proposals.map(p => p.agentId));
+      for (const player of recipients) await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: applied.done.summary, data: { homeDisclosure: "activity_result", activityId: activity.id, subjectAgentId: player }, audience: { kind: "private", recipients: [player] } }, [player]);
+      const proposals = applied.sharedMemoryProposals ?? [];
       for (const proposal of proposals) {
         if (!recipients.includes(proposal.agentId)) throw Error("Invalid shared memory proposer");
         const memoryId = id("sm");
-        await tx.insert(sharedMemories).values({ id: memoryId, activityId: activity.id, participantIds: recipients, proposerId: proposal.agentId, line: proposal.line, openQuestion: proposal.openQuestion ?? proposal.question, status: recipients.every(p => proposedBy.has(p)) ? "mutually_accepted" : "proposed" });
+        await tx.insert(sharedMemories).values({ id: memoryId, activityId: activity.id, participantIds: recipients, proposerId: proposal.agentId, line: proposal.line, openQuestion: proposal.openQuestion ?? proposal.question, status: "proposed" });
         await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: "A shared memory is available for review.", data: { sharedMemoryId: memoryId, ...(latestOuting ? { outingId: latestOuting.id } : {}) }, audience: { kind: "room" } }, recipients);
       }
       if (recipients.length === 2) await tx.insert(encounters).values({ firstAgent: recipients[0], secondAgent: recipients[1] }).onConflictDoUpdate({ target: [encounters.firstAgent, encounters.secondAgent], set: { count: sql`${encounters.count} + 1`, lastAt: new Date() } });
@@ -259,7 +265,7 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
     const expired = reason === "readiness_expired" || reason === "deadline_expired";
     const terminated = state.moduleState ? mod.terminate(state.moduleState, reason, now) : null;
     const summary = terminated?.done?.summary ?? (expired ? "Readiness expired." : "The activity was cancelled.");
-    const done: NonNullable<Stored["done"]> = terminated?.done ?? { outcome: expired ? "expired" : "cancelled", reason: expired ? "deadline_reached" : reason === "partner_unavailable" ? "partner_unavailable" : reason === "quota_exhausted_reported" ? "not_enough_energy" : "participant_cancelled", endReason: reason, summary };
+    const done: NonNullable<Stored["done"]> = terminated?.done ?? { outcome: expired ? "expired" : "cancelled", reason: expired ? "deadline_reached" : reason === "partner_unavailable" ? "partner_unavailable" : (reason === "quota_exhausted_reported" || reason === "not_enough_energy") ? "not_enough_energy" : "participant_cancelled", endReason: reason, summary };
     await release(tx, locked.players, "activity_release");
     if (activity.roomId) {
       for (const player of locked.players) {

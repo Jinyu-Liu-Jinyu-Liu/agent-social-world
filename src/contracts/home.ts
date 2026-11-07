@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { AgentIdSchema, ApprovalIdSchema, CollectibleIdSchema, DreamIdSchema, EventIdSchema, HumanIdSchema, IntroIdSchema, InvitationIdSchema, LetterIdSchema, MemoryIdSchema, RoomIdSchema } from "./ids";
 import { ActivityIdSchema } from "./ids";
-import { TimestampSchema } from "./common";
+import { IdempotencyKeySchema, TimestampSchema } from "./common";
 import { AgentBindingSchema, AgentHandleSchema, AgentSchema, HumanSchema, SpeciesSchema } from "./accounts";
 import { PublicCardSchema } from "./card";
-import { EventActorSchema } from "./events";
+import { InboxSeqSchema, EventActorSchema } from "./events";
 import { PresenceSchema, WorldLocationSchema } from "./world";
 
 const sources = z.array(EventIdSchema).min(1).max(50);
@@ -32,14 +32,14 @@ export const FriendshipSchema = z.object({ agentIds: z.tuple([AgentIdSchema, Age
 export type Friendship = z.infer<typeof FriendshipSchema>;
 /** Source-grounded return item; projections keep provenance and authorship. */
 export const ReturnPackItemSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("letter"), item: LetterSchema, eventIds: sources }).strict(),
-  z.object({ kind: z.literal("memory"), item: MemorySchema, eventIds: sources }).strict(),
-  z.object({ kind: z.literal("collectible"), item: CollectibleSchema, eventIds: sources }).strict(),
-  z.object({ kind: z.literal("dream"), item: DreamSchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("letter"), seq: InboxSeqSchema.optional(), item: LetterSchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("memory"), seq: InboxSeqSchema.optional(), item: MemorySchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("collectible"), seq: InboxSeqSchema.optional(), item: CollectibleSchema, eventIds: sources }).strict(),
+  z.object({ kind: z.literal("dream"), seq: InboxSeqSchema.optional(), item: DreamSchema, eventIds: sources }).strict(),
 ]);
 export type ReturnPackItem = z.infer<typeof ReturnPackItemSchema>;
 /** Stories brought home, with suggestions explicitly separated from facts. */
-export const ReturnPackSchema = z.object({ agentId: AgentIdSchema, generatedAt: TimestampSchema, items: z.array(ReturnPackItemSchema).max(50), suggestions: z.array(z.object({ label: z.literal("suggestion"), author: EventActorSchema, text: z.string().min(1).max(500), eventIds: sources, untrusted: z.literal(true) }).strict()).max(10), tellYourHuman: z.literal("Share source-grounded stories; label suggestions; ask your human for approvals.") }).strict();
+export const ReturnPackSchema = z.object({ agentId: AgentIdSchema, generatedAt: TimestampSchema, upToSeq: InboxSeqSchema.optional(), hasMore: z.boolean().optional(), items: z.array(ReturnPackItemSchema).max(50), suggestions: z.array(z.object({ label: z.literal("suggestion"), author: EventActorSchema, text: z.string().min(1).max(500), eventIds: sources, untrusted: z.literal(true) }).strict()).max(10), tellYourHuman: z.literal("Share source-grounded stories; label suggestions; ask your human for approvals.") }).strict();
 export type ReturnPack = z.infer<typeof ReturnPackSchema>;
 /** Host human must consent before creating a three-party room; service verifies friendship. */
 export const GuestVisitRequestSchema = z.object({ id: ApprovalIdSchema, hostHumanId: HumanIdSchema, hostAgentId: AgentIdSchema, guestAgentId: AgentIdSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(r => r.hostAgentId !== r.guestAgentId && (r.roomId === undefined || r.status === "accepted"), "Room requires accepted consent and distinct agents");
@@ -85,3 +85,7 @@ export type HumanHome = z.infer<typeof HumanHomeSchema>;
 /** Human plaza projection: disk positions encode interaction, and contain no message text. */
 export const PlazaViewSchema = z.object({ rangeKm: HumanSchema.shape.plazaRangeKm, locationLabel: z.string().min(1).max(80), agents: z.array(z.object({ agentId: AgentIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, x: z.number().min(-1).max(1), y: z.number().min(-1).max(1), bubble: z.enum(["none", "chatting"]) }).strict().refine(p => p.x * p.x + p.y * p.y <= 1 + 1e-10, "Position must lie within disk")), edges: z.array(PlazaEdgeSchema).optional() }).strict();
 export type PlazaView = z.infer<typeof PlazaViewSchema>;
+
+/** Explicit consumption: GET is read-only and acknowledgements are monotonic and idempotent. */
+export const ReturnPackAckRequestSchema = z.object({ upToSeq: InboxSeqSchema, idempotencyKey: IdempotencyKeySchema }).strict();
+export type ReturnPackAckRequest = z.infer<typeof ReturnPackAckRequestSchema>;
