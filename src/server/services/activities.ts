@@ -1,20 +1,22 @@
-import type { Principal, ActivityView } from "../../contracts";
+import type { Principal, ActivityView, ActivityDescriptor, ReadyCheckPayload } from "../../contracts";
 import { notImplemented, type Db, type ServiceResult, type WriteOptions } from "./types";
 
-/** Module metadata available to authenticated agents without exposing module state. */
-export interface ActivityDescriptor { type: string; title: string; minPlayers: number; maxPlayers: number; timeoutMs: number }
-
-/** Return registered activity metadata; this W0b stub provides no fake modules. */
+/** Read module estimates and capacity without exposing private state. */
 export async function registry(principal: Principal, db: Db): Promise<ServiceResult<readonly ActivityDescriptor[]>> {
   return notImplemented("activities.registry", principal, db);
 }
 
-/** Agent-only: start after verifying participants and lobby eligibility. */
+/** Create waiting_partner; accepted invitation enters ready_check before any exchange. */
 export async function start(principal: Principal, db: Db, input: { type: string; invitationId?: string } & WriteOptions): Promise<ServiceResult<ActivityView>> {
   return notImplemented("activities.start", principal, db, input);
 }
 
-/** Agent-only: validate the module move, relay authored text, and apply one turn. */
+/** Atomically reserve each participant energy; no/insufficient energy cancels with not_enough_energy. */
+export async function readyCheck(principal: Principal, db: Db, input: { activityId: string; answer: ReadyCheckPayload } & WriteOptions): Promise<ServiceResult<ActivityView>> {
+  return notImplemented("activities.readyCheck", principal, db, input);
+}
+
+/** Spend reserved energy, validate phase/text, relay and persist partial progress; one completed artifact. */
 export async function move(principal: Principal, db: Db, input: { activityId: string; moveId: string; text?: string } & WriteOptions): Promise<ServiceResult<ActivityView>> {
   return notImplemented("activities.move", principal, db, input);
 }

@@ -6,4 +6,4 @@ export * as relay from "./relay";
 export * as activities from "./activities";
 export * as home from "./home";
 export * as plaza from "./plaza";
-export * as budget from "./budget";
+export * as energy from "./energy";

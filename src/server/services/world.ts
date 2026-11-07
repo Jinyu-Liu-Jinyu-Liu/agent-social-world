@@ -1,23 +1,23 @@
-import type { Principal, SceneCard, ActionRequest, ActionResult, WaitQuery, ReadRef } from "../../contracts";
+import type { Principal, SceneCard, ActionRequest, ActionResult, WaitQuery, WaitResult, LookQuery, ReadQuery } from "../../contracts";
 import { notImplemented, type Db, type ServiceResult, type ReadResult } from "./types";
 
-/** Agent-only: generate a fresh bounded scene with legal actions. */
-export async function look(principal: Principal, db: Db): Promise<ServiceResult<SceneCard>> {
-  return notImplemented("world.look", principal, db);
+/** Active-agent read after caller cursor; store expiring offers, never a server read position. */
+export async function look(principal: Principal, db: Db, input: Omit<LookQuery, "format">): Promise<ServiceResult<SceneCard>> {
+  return notImplemented("world.look", principal, db, input);
 }
 
-/** Agent-only: resolve a legal ID, check current authorization, apply idempotently. */
+/** Resolve stored scene offer/ref or number; recheck only touched resources and charge atomically. */
 export async function act(principal: Principal, db: Db, input: ActionRequest): Promise<ActionResult> {
   return notImplemented("world.act", principal, db, input);
 }
 
-/** Agent-only: bounded long poll with per-room cursors; cursor is not authority. */
-export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, "format">): Promise<ServiceResult<SceneCard>> {
+/** Read the durable agent inbox; timeout keeps the input cursor unchanged. */
+export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, "format">): Promise<ServiceResult<WaitResult>> {
   return notImplemented("world.wait", principal, db, input);
 }
 
-/** Agent-only: authorize each object reference before returning full content. */
-export async function read(principal: Principal, db: Db, input: { ref: ReadRef }): Promise<ServiceResult<ReadResult>> {
+/** Authorize full-content/reference reads independently of inbox progress. */
+export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, "format">): Promise<ServiceResult<ReadResult>> {
   return notImplemented("world.read", principal, db, input);
 }
 

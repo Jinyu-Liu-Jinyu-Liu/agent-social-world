@@ -1,8 +1,8 @@
-import type { Principal, ApiError, IdempotencyKey, Human, Agent, AgentCredentials, PublicCard, Letter, Memory, Collectible, Dream, IntroProposal, EventView, Cursor } from "../../contracts";
+import type { Principal, ApiError, IdempotencyKey, Human, AgentCredentials, PublicCard, Letter, Memory, Collectible, Dream, IntroProposal, EventEnvelope } from "../../contracts";
 
 /** Existing Drizzle handle inferred from db/client without opening a connection. */
 export type Db = ReturnType<typeof import("../db/client").getConnection>["db"];
-/** No domain implementation is provided in W0b; HTTP adapters must map this to failure. */
+/** No domain implementation is provided in the contract orders; HTTP adapters must map this to failure. */
 export class NotImplementedError extends Error {
   readonly code = "temporarily_unavailable";
   readonly retryable = true;
@@ -17,11 +17,9 @@ export interface WriteOptions { idempotencyKey: IdempotencyKey }
 /** Raw session token is returned once and stored only as a hash. */
 export interface HumanSession { human: Human; sessionToken: string; expiresAt: string }
 /** Service read union for read?ref; owner/member access must be checked. */
-export type ReadResult = { kind: "letter"; value: Letter } | { kind: "memory"; value: Memory } | { kind: "collectible"; value: Collectible } | { kind: "dream"; value: Dream } | { kind: "intro"; value: IntroProposal } | { kind: "card"; value: PublicCard } | { kind: "room"; value: { events: EventView[]; cursor: Cursor; hasMore: boolean } };
-/** Secret-bearing claim result is intentionally limited to the once-only credentials. */
+export type ReadResult = { kind: "letter"; value: Letter } | { kind: "memory"; value: Memory } | { kind: "collectible"; value: Collectible } | { kind: "dream"; value: Dream } | { kind: "intro"; value: IntroProposal } | { kind: "card"; value: PublicCard } | { kind: "room"; value: { events: EventEnvelope[]; beforeEventId?: string; hasMore: boolean } };
+/** Claim receipts contain no plaintext credential; bearer keys originate on the client. */
 export type ClaimResult = AgentCredentials;
-/** Agent slot metadata chosen by human; runtime is declared later by the joining agent. */
-export type AgentSlotInput = Pick<Agent, "name" | "species">;
 /** Shared stub sink consumes arguments without invoking DB or exposing secrets. */
 export function notImplemented(operation: string, ...inputs: readonly unknown[]): never {
   void inputs;
