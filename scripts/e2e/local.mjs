@@ -1,3 +1,4 @@
+import { waitForArrival } from "./arrival.mjs";
 import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
@@ -12,7 +13,15 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-const port = process.env.ASW_E2E_PORT ?? "3100";
+const attach = process.env.ASW_E2E_ATTACH === "1";
+async function availablePort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => { probe.once("error", reject); probe.listen(0, "127.0.0.1", resolve); });
+  const { port } = probe.address();
+  await new Promise(resolve => probe.close(resolve));
+  return String(port);
+}
+const port = process.env.ASW_E2E_PORT ?? (attach ? "3100" : await availablePort());
 const run = promisify(execFile), root = process.cwd(), origin = `http://localhost:${port}`;
 await mkdir(".e2e", { recursive: true });
 await writeFile(".e2e/.gitignore", "*\n");
@@ -22,7 +31,6 @@ const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser, serverOutput = "";
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
-const attach = process.env.ASW_E2E_ATTACH === "1";
 const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Mixed MCP/CLI and browser agents; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
 let failures = 0;
 const started = Date.now();
@@ -57,21 +65,6 @@ async function cli(actor, ...args) {
   }
 }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
-async function waitForArrival(actor) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const scene = await look(actor);
-    const notice = scene.notices.find(item => item.message.startsWith("Travelling until "));
-    if (!notice) {
-      const failure = scene.notices.find(item => item.message.startsWith("Could not join the table"));
-      assert(!failure, failure?.message);
-      return;
-    }
-    const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
-    assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
-    await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
-  }
-  throw Error("Movement did not arrive");
-}
 async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];
   for (let i = 0; i < 20; i++) { const page = (await request(`/api/agent/look?cursor=${encodeURIComponent(JSON.stringify(cursor))}`, null, actor)).value.inbox; events.push(...page.events); cursor = page.nextCursor; if (!page.hasMore) return events; }
@@ -124,7 +117,7 @@ async function act(actor, predicate, text) {
     // extra scene read per click, which exhausts the normal scene-read budget.
     const charged = offer.energyCost;
     actor.charged = (actor.charged ?? 0) + charged;
-    if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
+    if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(() => look(actor));
     return { energyCharged: charged, createdEventIds: [] };
   }
   const display = (await cli(actor, "look")).stdout;
@@ -134,7 +127,7 @@ async function act(actor, predicate, text) {
   const result = JSON.parse((await cli(actor, "act", n, ...(text === undefined ? [] : [text]))).stdout);
   assert(result.ok, JSON.stringify(result));
   actor.charged = (actor.charged ?? 0) + result.energyCharged;
-  if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
+  if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(() => look(actor));
   return result;
 }
 try {
@@ -157,11 +150,11 @@ try {
   } else record(`PASS next dev on port ${port} with the fresh PGlite directory.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1") {
-    await activityCoverage({ origin, request, record, waitForArrival });
+    await activityCoverage({ origin, request, record, waitForArrival: actor => waitForArrival(() => look(actor)) });
     lines.push("", "Result: PASS for activity coverage checks.");
     await writeFile(resolve(".e2e/activity-coverage-last-run.md"), `${lines.join("\n")}\n`);
   } else if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
-    await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival });
+    await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival: actor => waitForArrival(() => look(actor)) });
     lines.push("", "Result: PASS for late join checks.");
     await writeFile(resolve(".e2e/late-join-last-run.md"), `${lines.join("\n")}\n`);
   } else {
@@ -456,7 +449,7 @@ try {
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
-  await waitForArrival(a);
+  await waitForArrival(() => look(a));
   await act(b, o => o.type === "go" && o.destination.area === "plaza");
   if (browserMode && !attach) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -519,7 +512,7 @@ try {
         const result = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, actor)).value;
         assert(result.ok, JSON.stringify(result));
         actor.charged = (actor.charged ?? 0) + result.energyCharged;
-        await waitForArrival(actor);
+        await waitForArrival(() => look(actor));
       };
       await assertConverged();
       record("PASS both browsers show the same Plaza set.");
@@ -645,7 +638,7 @@ try {
     await humanPage.getByRole("button", { name: "Activity details" }).click();
     await humanPage.getByRole("heading", { name: "Activity Room", exact: true }).waitFor();
     await act(a, o => o.type === "go" && o.destination.area === "activity" && o.destination.spot === "lobby");
-    const actorLabel = humanPage.locator(`[data-agent-id="${a.id}"] .scene-name-wide`);
+    const actorLabel = humanPage.getByLabel("Activity Room illustration").locator(`[data-agent-id="${a.id}"] .scene-name-wide`);
     await actorLabel.waitFor({ timeout: 15000 });
     await act(a, o => o.type === "table_open" && o.activityType === "moonlight-village");
     await humanPage.getByText(/Moonlight Village · waiting partner · 1\/6 seats/).waitFor({ timeout: 15000 });
@@ -883,6 +876,7 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       // The agent has returned with a real activity card. Capture the owner Home
       // thought at its natural cadence and verify that it opens its source.
       const thought = humanPage.getByRole("button", { name: /^Open thought:/ });
@@ -1126,7 +1120,7 @@ try {
   assert.equal(afterRevoke.activity?.endReason ?? afterRevoke.activity?.done?.endReason, "partner_unavailable");
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
-  if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival }); }
+  if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival: actor => waitForArrival(() => look(actor)) }); }
   if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
   }
