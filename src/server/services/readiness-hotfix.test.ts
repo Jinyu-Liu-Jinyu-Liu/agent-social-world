@@ -44,5 +44,12 @@ test("82 percent energy, expired reservation, pending readiness and unknown quot
     const [before] = await db.select().from(agents).where(eq(agents.id, "agt_a"));
     await sweepDeadlines(db);
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(before.energyCurrent);
+    await db.update(activities).set({ deadlineAt: new Date(Date.now() - 1) }).where(eq(activities.id, "act_new"));
+    await sweepDeadlines(db);
+    const ended = await look(actor, db, { cursor: { seq: "0" } });
+    if (!ended.ok) throw Error("Ended scene failed");
+    expect(ended.value.you.energy.current).toBeGreaterThan(8000);
+    expect(ended.value.suggestions?.some(s => s.reason === "Your activity has ended; return home.")).toBe(true);
+    expect(ended.value.suggestions?.every(s => !s.reason.includes("energy is low"))).toBe(true);
   } finally { vi.unstubAllEnvs(); await client.close(); }
 }, 60_000);

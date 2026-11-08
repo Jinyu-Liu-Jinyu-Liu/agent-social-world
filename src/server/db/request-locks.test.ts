@@ -49,6 +49,13 @@ test.skipIf(!hasPostgres)("held readiness/energy row lock times out, rolls back,
     await retry.query(`BEGIN; ${TRANSACTION_LIMITS_SQL}; UPDATE readiness SET energy=energy-200, ready='try_anyway' WHERE id=1; COMMIT;`);
     expect(await retry.query("SELECT energy || ':' || ready FROM readiness WHERE id=1;")).toBe("8000:try_anyway");
     expect(await retry.query("SHOW lock_timeout;")).toBe("0");
+    // Simulate a killed HTTP handler leaving an open transaction. The server
+    // reaps it independently of JavaScript, while a separate long query is bounded.
+    const abandoned = session(), slow = session();
+    await abandoned.query(`BEGIN; ${TRANSACTION_LIMITS_SQL}; UPDATE readiness SET energy=1 WHERE id=1;`);
+    await expect(slow.query(`BEGIN; ${TRANSACTION_LIMITS_SQL}; SELECT pg_sleep(9); COMMIT;`)).rejects.toThrow(/statement timeout/);
+    await retry.query(`BEGIN; ${TRANSACTION_LIMITS_SQL}; SELECT * FROM readiness WHERE id=1 FOR UPDATE; COMMIT;`);
+    expect(await retry.query("SELECT energy || ':' || ready FROM readiness WHERE id=1;")).toBe("8000:try_anyway");
   } finally {
     for (const child of clients) child.stdin.end();
     run("pg_ctl", ["-D", dir, "-m", "fast", "-w", "stop"]);

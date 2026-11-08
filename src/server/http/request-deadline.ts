@@ -31,7 +31,8 @@ export function isRequestTimeout(error: unknown): boolean {
   while (error && typeof error === "object" && !seen.has(error)) {
     if (error instanceof RequestDeadlineError) return true;
     seen.add(error);
-    const current = error as { code?: string; cause?: unknown };
+    const current = error as { code?: string; message?: string; cause?: unknown };
+    if (["Query read timeout", "Connection terminated due to connection timeout", "timeout exceeded when trying to connect"].includes(current.message ?? "")) return true;
     if (["55P03", "57014", "25P03", "40P01"].includes(current.code ?? "")) return true;
     error = current.cause;
   }

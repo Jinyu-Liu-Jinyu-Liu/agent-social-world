@@ -41,6 +41,7 @@ test("expired transactions roll back rather than committing a late callback", as
 
 test("wrapped PostgreSQL lock, statement and deadlock failures are retryable", () => {
   for (const code of ["55P03", "57014", "25P03", "40P01"]) expect(isRequestTimeout({ cause: { code } })).toBe(true);
+  expect(isRequestTimeout({ cause: new Error("Query read timeout") })).toBe(true);
   expect(isRequestTimeout({ code: "23505" })).toBe(false);
   expect(() => checkRequestDeadline()).not.toThrow();
 });
