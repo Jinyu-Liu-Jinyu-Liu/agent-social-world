@@ -17,7 +17,9 @@ import { useLanguage, UI as StaticUI } from "./language";
 import { PlaceOccupants } from "./place-occupants";
 import { PlazaCamera } from "./plaza-camera";
 import { SceneActors } from "./scene-actors";
-import { PENNY_ART, placePoint, placeActors, plazaActors, tablePointForId } from "./world-scene";
+import { placePoint, placeActors, plazaActors, tablePointForId } from "./world-scene";
+import plazaDay from "../../../public/assets/penny-demo/assets/plaza-day.webp";
+import plazaNight from "../../../public/assets/penny-demo/assets/plaza-night.webp";
 
 import { WeatherEffects, useWeather } from "./weather-effects";
 import { ActivityRoomArt, PlaceArt, placeArt, useNight } from "./place-scene";
@@ -32,7 +34,7 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  const { t } = useLanguage(); const { open } = useGamePanels(); const night=useNight(home); const actors=plazaActors(plaza,home); const weather=useWeather(home.human.location.label);
 
  return <div data-plaza-scene aria-label={t("Live Plaza scene")} className="relative my-4 aspect-[3/2] overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#dbd5c5]" style={{containerType:"size"}}><PlazaCamera ownId={home.agents.find(entry => plaza.agents.some(agent => agent.agentId === entry.agent.id))?.agent.id} agents={plaza.agents.map(agent => ({ id: agent.agentId, name: agent.name }))}>
- <img src={`${PENNY_ART}plaza-day.webp`} alt={t("Village plaza with a fountain and benches")} className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/>
+ <img src={plazaDay.src} alt={t("Village plaza with a fountain and benches")} className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={plazaNight.src} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/>
  <img src="/assets/penny-kit/shop/exterior-day.png" alt="" className="absolute pointer-events-none" style={{left:"1.041667%",top:"17.1875%",width:"22.916667%",zIndex:47}}/><img src="/assets/penny-kit/shop/exterior-night.png" alt="" className="absolute pointer-events-none" style={{left:"1.041667%",top:"17.1875%",width:"22.916667%",zIndex:47,opacity:night}}/>
  <button type="button" aria-label={t("Shop")} onClick={()=>open("shop")} className="absolute z-[110] min-h-11 min-w-11 rounded-lg hover:outline focus-visible:outline-4 focus-visible:outline-[#fffbed]" style={{left:"2.083333%",top:"26.171875%",width:"14.583333%",height:"21.484375%"}}/>
 
@@ -45,7 +47,7 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  {(plaza.tables ?? []).map((table,index)=>{const point=tablePointForId(table.activityId); return <a key={table.activityId} href={`/activity-room/${encodeURIComponent(table.activityId)}`} data-activity-id={table.activityId} aria-label={`${t("Watch table")} ${index+1}`} className="absolute z-[100] uk-btn inline-flex min-h-11 min-w-11 items-center justify-center text-xs" style={{left:`${point.x}%`,top:`${point.y}%`,transform:"translate(-50%,-50%)"}}><KitIcon name="mini-spark"/></a>;})}
 
  <SceneActors actors={actors}/>
- <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{maskImage:"url(/assets/penny-kit/shop/bench-foreground-mask.png)",maskSize:"100% 100%",maskRepeat:"no-repeat",zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>
+ <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{maskImage:"url(/assets/penny-kit/shop/bench-foreground-mask.png)",maskSize:"100% 100%",maskRepeat:"no-repeat",zIndex:51}}><img src={plazaDay.src} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={plazaNight.src} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>
  </PlazaCamera>{onGate && <><style>{`.plaza-landscape-gates{display:none}@media(max-height:500px){.plaza-art-gate{display:none}.plaza-landscape-gates{display:flex;position:absolute;left:27%;top:4.2rem;z-index:140;gap:.35rem}}`}</style><div className="plaza-landscape-gates">{(["outdoor","indoor"] as const).map(gate=><button type="button" key={gate} className="uk-btn uk-with-icon min-h-11 px-1 text-xs" onClick={()=>{onGate(gate);open("nearby");}}>{t(gate==="indoor"?"Indoor":"Outdoor")} <KitIcon name="mini-arrow-up-right" alt="↗"/></button>)}</div></>}<button type="button" onClick={()=>open("shop")} className="absolute bottom-16 left-3 z-[140] min-h-11 rounded-lg border border-[#816248] bg-[#fffbed] px-3 min-[701px]:hidden">{t("Shop")}</button></div>;
 
 }

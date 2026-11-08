@@ -6,7 +6,11 @@ import { useLive } from "../../lib/api/use-live";
 import { useActivityAudio } from "../ui/audio/use-activity-audio";
 import { SceneActors } from "./scene-actors";
 import { Card, State } from "./common";
-import { sceneImage, stationArt } from "./place-scene";
+import stationPost from "../../../public/assets/place-scenes/station_post-day.webp";
+import stationClass from "../../../public/assets/place-scenes/station_class-day.webp";
+import stationGames from "../../../public/assets/place-scenes/station_games-day.webp";
+import stationQuiet from "../../../public/assets/place-scenes/station_quiet-day.webp";
+const stationArt = { post_office: stationPost, classroom: stationClass, game_tables: stationGames, quiet_corners: stationQuiet };
 import { GamePanel, GamePanelTrigger, LiveGameShell } from "./game-shell";
 import { KitIcon } from "./ui-kit";
 
@@ -25,7 +29,7 @@ export function ActivityRoomPage() {
   const room = useLive(api.activityRoom, "activity-room");
   useActivityAudio(room.data?.sessions);
   const scene = <div className="relative mx-auto my-4 aspect-[4/3] max-w-3xl overflow-hidden rounded-3xl border-8 border-[#b48a68] bg-[#f3dfbd] shadow-inner" data-activity-scene aria-label={t("Activity Room illustration")} style={{ containerType: "size" }}>
-      {stations.map(station => <div key={station.id} className="absolute h-[40%] w-[46%] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-2 border-[#8f6c52] bg-[#e7c9aa]" style={{ left: `${station.x}%`, top: `${station.y}%` }}><img src={sceneImage(stationArt[station.id])} alt={t(station.title)} className="h-full w-full [image-rendering:pixelated]"/><span className="uk-sign uk-with-icon absolute left-1 top-1 text-xs font-bold sm:text-sm" style={station.y < 50 ? { top: "max(.25rem, calc(4.9rem - 7cqh))" } : undefined}><KitIcon name={station.icon}/>{t(station.title)}</span></div>)}
+      {stations.map(station => <div key={station.id} className="absolute h-[40%] w-[46%] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-2 border-[#8f6c52] bg-[#e7c9aa]" style={{ left: `${station.x}%`, top: `${station.y}%` }}><img src={stationArt[station.id].src} alt={t(station.title)} className="h-full w-full [image-rendering:pixelated]"/><span className="uk-sign uk-with-icon absolute left-1 top-1 text-xs font-bold sm:text-sm" style={station.y < 50 ? { top: "max(.25rem, calc(4.9rem - 7cqh))" } : undefined}><KitIcon name={station.icon}/>{t(station.title)}</span></div>)}
       <SceneActors actors={(room.data?.agents ?? []).map(agent => { const session = room.data!.sessions.find(s => s.participants.includes(agent.agentId)); const station = stations.find(s => s.id === session?.station); return { id:agent.agentId, name:`@${agent.handle}`, species:agent.species, look:agent.petLook, scene:"activity-room", eventPlace:session?.place, pose:{ x:station?.x ?? 50, y:station ? station.y + 12 : 62, z:0 }, idle:!session, ...(session ? { activityId:session.id } : {}) }; })}/>
       {(room.loading || room.error) && <div className="absolute left-4 top-24 z-50" style={{ width: "min(20rem, calc(100% - 2rem))" }}><State loading={room.loading} error={room.error} retry={() => { void room.refresh(); }}/></div>}
       </div>;
