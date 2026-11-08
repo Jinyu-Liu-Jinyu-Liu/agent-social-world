@@ -50,7 +50,7 @@ async function room(ctx, owner, kind) {
 async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
-    await page.getByRole("button", { name: /Call/ }).click();
+    await page.getByRole("button", { name: "Calls", exact: true }).click();
     await page.getByLabel("Message", { exact: true }).fill(text);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByText(text, { exact: false }).waitFor();
@@ -98,7 +98,7 @@ export async function visitFlow(ctx, screenshot = false) {
   const messages = (await request(`/api/human/rooms/${visit.roomId}/messages`, null, a.owner)).value.events.map(event => event.text);
   for (const text of ["Hello from the host agent.", "Hello from the guest agent.", "Hello from the host human.", ...(a.key ? ["Hello through MCP."] : [])]) assert(messages.includes(text), `missing ${text}`);
   if (screenshot && page) {
-    await page.reload(); await page.getByRole("button", { name: /Call/ }).click(); await page.getByText("Hello from the guest agent.").waitFor();
+    await page.reload(); await page.getByRole("button", { name: "Calls", exact: true }).click(); await page.getByText("Hello from the guest agent.").waitFor();
     await page.screenshot({ path: "docs/evidence/screens/09-visit-room.png", fullPage: true });
   }
   await close(ctx, a.owner, page, visit.roomId); await page?.close();

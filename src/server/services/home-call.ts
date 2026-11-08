@@ -134,6 +134,10 @@ export async function sendCallLine(principal: Principal, db: Db, input: { roomId
  if (!input.text.trim() || input.text.length > 280) return fail("invalid_action");
  const requestHash = digest(["call_line", input.roomId, input.text]);
  return withMessageScreening(principal, db, () => db.transaction(async tx => {
+  const [ownedCall] = await tx.select().from(homeCalls).where(and(eq(homeCalls.roomId, input.roomId), eq(homeCalls.ownerId, principal.humanId)));
+  if (!ownedCall) return fail("forbidden");
+  const [prior] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+  if (prior) return prior.requestHash === requestHash && prior.status === "completed" ? prior.receipt as ServiceResult<EventEnvelope> : fail("conflict");
   const initial = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), eq(roomMembers.role, "participant"), isNull(roomMembers.leftAt)));
   const ids = initial.map(m => m.memberId).sort();
   const participants = ids.length ? await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update") : [];

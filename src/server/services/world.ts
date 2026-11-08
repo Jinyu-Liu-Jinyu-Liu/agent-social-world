@@ -216,7 +216,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   }).slice(0, 12);
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
-  const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), inArray(invitations.kind, ["chat", "activity"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const senders = incoming.length ? await db.select().from(agents).where(inArray(agents.id, incoming.map(i => i.fromAgent))) : [];
   const destination = location(row);
   const blocked = await blockedAgents(db, row, incoming.map(invite => invite.fromAgent));
@@ -243,7 +243,7 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   }
   const pending = await db.select({ id: pendingMessages.id, roomId: pendingMessages.roomId }).from(pendingMessages).where(and(eq(pendingMessages.sender, row.id), eq(pendingMessages.status, "pending"), gt(pendingMessages.expiresAt, new Date())));
   const cooldowns = await db.select().from(pairCooldowns).where(gt(pairCooldowns.expiresAt, new Date()));
-  const pendingInvites = await db.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const pendingInvites = await db.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const blockedHandles = nearby.filter(other => cooldowns.some(c => [c.firstAgent, c.secondAgent].includes(row.id) && [c.firstAgent, c.secondAgent].includes(other.agentId)) || pendingInvites.some(i => [i.fromAgent, i.toAgent].includes(row.id) && [i.fromAgent, i.toAgent].includes(other.agentId))).map(other => other.handle);
   const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(latestOuting);
@@ -581,7 +581,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       if (row.energyCurrent < cost) error = apiError("energy_exhausted");
       else if (selected.type === "invite") {
         const [target] = await tx.select().from(agents).where(eq(agents.handle, selected.targetHandle));
-        const already = target && await tx.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity"]), eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
+        const already = target && await tx.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
         const busy = target && await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, target.id), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));
         if (!target || !context.nearby.some(n => n.agentId === target.id) || !await canInvite(tx, principal, target.id) || already?.length || (selected.kind === "activity" && busy?.length)) error = apiError("invalid_action");
         else {

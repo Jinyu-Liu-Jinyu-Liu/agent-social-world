@@ -33,12 +33,13 @@ test("text call rings, joins, delivers screened lines, shows typing, and hangs u
  expect(await agentCallAction(agent, db, join)).toMatchObject({ ok: true }); expect(await agentCallAction(agent, db, join)).toMatchObject({ ok: true });
  expect(await agentCallAction(agent, db, { roomId, action: "typing", idempotencyKey: "call_typing_1" })).toMatchObject({ ok: true });
  expect(await getCall(owner, db, roomId)).toMatchObject({ ok: true, value: { status: "connected", typing: ["agt_a"], participants: [{ connected: true, estimatedPercentPerMinute: 0.1 }] } });
- expect(await sendCallLine(owner, db, { roomId, text: "Hi there", idempotencyKey: "call_line_001" })).toMatchObject({ ok: true });
+ const line = { roomId, text: "Hi there", idempotencyKey: "call_line_001" }; const receipt = await sendCallLine(owner, db, line); expect(receipt).toMatchObject({ ok: true });
  expect(await chat.send(agent, db, { thread: roomId, text: "Hello back", idempotencyKey: "call_reply_01" })).toMatchObject({ ok: true });
  expect(await getCall(owner, db, roomId)).toMatchObject({ ok: true, value: { events: [{ text: "Hi there" }, { text: "Hello back" }] } });
  expect(await getCall(stranger, db, roomId)).toMatchObject({ ok: false });
  expect(screenOutgoing).toHaveBeenCalledTimes(2);
  const stop = { roomId, idempotencyKey: "call_end_0001" }; expect(await endCall(owner, db, stop)).toMatchObject({ ok: true }); expect(await endCall(owner, db, stop)).toMatchObject({ ok: true });
+ expect(await sendCallLine(owner, db, line)).toEqual(receipt);
  expect(await chat.send(agent, db, { thread: roomId, text: "Late", idempotencyKey: "call_late_01" })).toMatchObject({ ok: false });
 }, 40000);
 test("inactivity closes the call and blocks future joins", async () => {
