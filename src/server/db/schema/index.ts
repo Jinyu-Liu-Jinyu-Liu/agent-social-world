@@ -23,3 +23,5 @@ export * from "./coins";
 export * from "./friend-invites";
 export * from "./realtime";
 export * from "./home-call";
+
+export * from "./scene-slots";
