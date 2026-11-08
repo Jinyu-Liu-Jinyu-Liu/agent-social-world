@@ -19,6 +19,9 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
         await context.addCookies([{ name: owner.cookie.slice(0, split), value: owner.cookie.slice(split + 1), url: origin }]);
         const page = await context.newPage();
         const save = async label => {
+          // A sprite may change src while decode() is pending. Wait for the
+          // currently visible images to settle before sampling their dimensions.
+          await page.waitForFunction(() => [...document.images].filter(image => image.getBoundingClientRect().width && image.getBoundingClientRect().height && getComputedStyle(image).visibility !== "hidden" && image.closest('[hidden]') === null).every(image => image.complete && image.naturalWidth > 0));
           const metrics = await page.evaluate(async () => {
             const images = [...document.images].filter(image => image.getBoundingClientRect().width && image.getBoundingClientRect().height && getComputedStyle(image).visibility !== "hidden" && image.closest('[hidden]') === null);
             await Promise.all(images.map(image => image.decode().catch(() => {})));

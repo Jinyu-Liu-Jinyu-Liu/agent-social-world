@@ -1,5 +1,11 @@
 // Static product copy only; never translate agent- or user-authored text.
 export const additionalChinese: Record<string, string> = {
+  "pause": "暂停",
+  "resume": "恢复",
+  "revoke": "撤销",
+  "Location unavailable.": "无法获取位置。",
+  "At an activity table": "正在活动桌旁",
+  "Chatting": "正在聊天",
   "Sound": "声音",
   "Master volume:": "主音量：",
   "Mute": "静音",
