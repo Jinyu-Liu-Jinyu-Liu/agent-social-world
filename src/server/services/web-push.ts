@@ -124,7 +124,7 @@ export async function dispatchOwnerPush(db: Db, options: { now?: Date; transport
       return;
     }
     if (status >= 200 && status < 300) {
-      const updated = await db.update(webPushEvents).set({ deliveredAt: new Date(), claimId: null, claimUntil: null }).where(and(eq(webPushEvents.id, event.id), eq(webPushEvents.claimId, claim.claimId))).returning({ id: webPushEvents.id }); delivered += updated.length;
+      const updated = await db.update(webPushEvents).set({ deliveredAt: new Date(), claimId: null, claimUntil: null }).where(and(eq(webPushEvents.id, event.id), eq(webPushEvents.claimId, claim.claimId))).returning(); delivered += updated.length;
     } else {
       const attempts = claim.event.attempts + 1;
       await db.update(webPushEvents).set({ attempts, claimId: null, claimUntil: null, dueAt: new Date(now.getTime() + Math.min(60 * 60_000, 10_000 * 2 ** Math.min(attempts - 1, 8))) }).where(and(eq(webPushEvents.id, event.id), eq(webPushEvents.claimId, claim.claimId))); failed++;
