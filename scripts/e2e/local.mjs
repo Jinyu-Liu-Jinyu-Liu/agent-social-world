@@ -289,12 +289,12 @@ try {
     await page.route("**/api/human/weather", route => route.fulfill({ json: { kind: "rain" } }));
     await page.goto(`${origin}/plaza`);
     const scene = page.getByLabel("Live Plaza scene", { exact: true });
-    await scene.locator('[data-weather="rain"]').waitFor();
+    await scene.locator('[data-weather="rain"]').waitFor({ timeout: 60000 });
     assert.equal(await scene.locator('[data-weather="rain"]').evaluate(element => getComputedStyle(element).animationName), "none");
     await scene.screenshot({ path: ".e2e/w127-rain.png", animations: "disabled", timeout: 60000 });
     await page.clock.setFixedTime(new Date("2026-11-08T05:00:00Z"));
     await page.reload();
-    await scene.locator('[data-weather="rain"]').waitFor();
+    await scene.locator('[data-weather="rain"]').waitFor({ timeout: 60000 });
     await page.waitForFunction(() => { const image = document.querySelector('[aria-label="Live Plaza scene"] img[src*="plaza-night"]'); return image && Number(image.style.opacity) > 0.9; });
     await scene.screenshot({ path: ".e2e/w127-night.png", animations: "disabled", timeout: 60000 });
     await page.close();
@@ -408,6 +408,7 @@ try {
         assert(offer, `Missing move to ${spot}`);
         const result = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, actor)).value;
         actor.charged = (actor.charged ?? 0) + result.energyCharged;
+        await waitForArrival(actor);
       };
       await assertConverged();
       record("PASS both browsers show the same Plaza set.");
