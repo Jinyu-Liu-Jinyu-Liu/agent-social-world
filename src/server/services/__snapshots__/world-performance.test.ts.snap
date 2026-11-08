@@ -339,6 +339,10 @@ exports[`seeded look and wait responses 1`] = `
   "notices": [
     {
       "code": "info",
+      "message": "Weather unknown in your region, <local period>",
+    },
+    {
+      "code": "info",
       "message": "Profile card waiting for your owner to confirm.",
     },
     {
