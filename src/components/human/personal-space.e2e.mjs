@@ -21,7 +21,7 @@ try {
  process.env.PLAYWRIGHT_BROWSERS_PATH=resolve(".e2e/browsers"); const { chromium }=await import("@playwright/test"); browser=await chromium.launch({channel:"chromium",headless:true,args:["--disable-gpu","--disable-dev-shm-usage"]});
  const context=await browser.newContext({viewport:{width:1200,height:900},reducedMotion:"reduce"}); await context.addCookies([{name:cookie[0],value:cookie[1],url:origin}]);
  const page=await context.newPage();
- const agents=["frog-mu","frog-ql","frog-longhandle12"].map((handle,i)=>({agentId:`agt_fixture${i}`,handle,name:handle,species:"frog",x:0,y:0,bubble:"none",visualSlot:i,location:{area:"plaza",spot:"fountain"}}));
+ const agents=["frog-mu","frog-ql","frog-longhandle12"].map((handle,i)=>({agentId:`agt_fixture${i}`,handle,name:handle,species:"frog",x:0,y:0,bubble:"none",visualSlot:i,worldCell:27+i,location:{area:"plaza",spot:"fountain"}}));
  await page.route("**/api/human/plaza?*",route=>route.fulfill({json:{rangeKm:5,locationLabel:"Fixture",agents}}));
  await page.route("**/api/human/stream**",route=>route.fulfill({status:503,body:""}));
  await page.goto(`${origin}/plaza`,{waitUntil:"domcontentloaded",timeout:120000}); await page.locator('[data-agent-id^="agt_fixture"]').first().waitFor();
@@ -29,13 +29,20 @@ try {
  for(const [name,viewport] of [["desktop",{width:1200,height:900}],["mobile",{width:390,height:844}]]) {
   await page.setViewportSize(viewport);
   await page.waitForFunction(()=>[...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].length===3 && [...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].every(n=>n.getAttribute('data-motion')==='idle' && n.getAttribute('data-reduced-motion')==='true' && Math.abs(parseFloat(n.style.left)-Number(n.getAttribute('data-slot-x')))<0.01 && Math.abs(parseFloat(n.style.top)-Number(n.getAttribute('data-slot-y')))<0.01));
+  await page.waitForFunction(()=>{const scene=document.querySelector('[aria-label="Live Plaza scene"]'); const nodes=[...document.querySelectorAll('[data-agent-id^="agt_fixture"]')]; return !!scene && nodes.length===3 && nodes.every(node=>Math.abs(node.getBoundingClientRect().width-scene.clientWidth*72/1000)<1);},undefined,{timeout:30000});
+  await page.waitForFunction(()=>{const scene=document.querySelector('[aria-label="Live Plaza scene"]'); const imgs=scene ? [...scene.querySelectorAll('img')] : []; return imgs.length>=5 && imgs.every(image=>image.complete && image.naturalWidth>0);},undefined,{timeout:30000});
   const boxes=await page.locator('[data-agent-id^="agt_fixture"]').evaluateAll(nodes=>nodes.map(n=>({body:n.getBoundingClientRect().toJSON(),tag:n.querySelector('[tabindex="0"]').getBoundingClientRect().toJSON()})));
+  assert(boxes.every(box=>box.body.width>0 && box.body.height>0 && box.tag.width>0 && box.tag.height>0),`${name} unloaded or empty character`);
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++) for(const key of ["body","tag"]){const a=boxes[i][key],b=boxes[j][key];assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,`${name} ${key} overlap: ${JSON.stringify(boxes)}`);}
+  if(name==="mobile") {
+   const labels=await page.locator('[data-agent-id^="agt_fixture"] .scene-name-compact').evaluateAll(nodes=>nodes.map(node=>({text:node.textContent, fits:node.scrollWidth<=node.clientWidth})));
+   assert(labels.every(label=>label.fits),"Compact mobile handles are clipped"); assert.equal(new Set(labels.map(label=>label.text)).size,3,"Mobile handles are indistinguishable");
+  }
   await page.getByLabel("Live Plaza scene",{exact:true}).screenshot({path:`${evidence}/fountain-${name}.png`,style:"nextjs-portal { display: none !important; }"});
  }
  const positions = async () => Object.fromEntries(await page.locator('[data-agent-id^="agt_fixture"]').evaluateAll(nodes=>nodes.map(n=>[n.getAttribute("data-agent-id"),[n.getAttribute("data-slot-x"),n.getAttribute("data-slot-y")]])));
  const before=await positions();
- agents.push({agentId:"agt_fixture3",handle:"frog-zz",name:"frog-zz",species:"frog",x:0,y:0,bubble:"none",visualSlot:3,location:{area:"plaza",spot:"fountain"}});
+ agents.push({agentId:"agt_fixture3",handle:"frog-zz",name:"frog-zz",species:"frog",x:0,y:0,bubble:"none",visualSlot:3,worldCell:30,location:{area:"plaza",spot:"fountain"}});
  await page.waitForFunction(()=>document.querySelectorAll('[data-agent-id^="agt_fixture"]').length===4,undefined,{timeout:30000});
  const added=await positions(); for(const id of Object.keys(before)) assert.deepEqual(added[id],before[id],`${id} moved on arrival`);
  agents.splice(1,1);
@@ -43,7 +50,7 @@ try {
  const removed=await positions(); for(const id of Object.keys(removed)) assert.deepEqual(removed[id],added[id],`${id} moved on departure`);
  const tag=page.locator('[data-agent-id="agt_fixture2"] [tabindex="0"]'); await tag.focus(); const popup=tag.locator(".scene-full-name"); await popup.waitFor({state:"visible",timeout:5000}).catch(async () => { throw Error(`Focus tooltip: ${JSON.stringify(await tag.evaluate(n=>({active:document.activeElement===n, visibility:getComputedStyle(n.querySelector(".scene-full-name")).visibility, html:n.outerHTML})))}`); });
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"Mobile overflow");
- agents.splice(0,agents.length,...Array.from({length:40},(_,i)=>({agentId:`agt_crowd${i}`,handle:`frog-c${i}`,name:`frog-c${i}`,species:"frog",x:0,y:0,bubble:"none",visualSlot:i,location:{area:"plaza",spot:"fountain"}})));
+ agents.splice(0,agents.length,...Array.from({length:40},(_,i)=>({agentId:`agt_crowd${i}`,handle:`frog-c${i}`,name:`frog-c${i}`,species:"frog",x:0,y:0,bubble:"none",visualSlot:i,worldCell:i,location:{area:"plaza",spot:"fountain"}})));
  await page.waitForFunction(()=>document.querySelectorAll('[data-agent-id^="agt_crowd"]').length===40,undefined,{timeout:30000});
  const scroll=page.getByLabel("Scene characters; scroll for more");
  assert(await scroll.evaluate(node=>node.scrollHeight>node.clientHeight),"Crowd overflow is not scrollable");

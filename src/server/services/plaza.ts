@@ -66,7 +66,7 @@ export async function getPlazaView(principal: Principal, db: Db, options: { visu
   const groupMembers = groups.length ? await db.select({ activityId: activityPlayers.activityId, agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, groups.map(group => group.id))) : [];
   const visibleAgentIds = new Set(visible.map(p => p.agent.id));
   const authorizedGroups = groups.filter(group => { const members = groupMembers.filter(m => m.activityId === group.id); return members.length > 0 && members.every(m => visibleAgentIds.has(m.agentId)); });
-  const [movements, slots] = await Promise.all([movementDetailsFor(db, visible.map(({ agent }) => agent.id)), options.visualSlots ? reconcileSceneSlots(db) : Promise.resolve(new Map<string, { spot: string; slot: number }>())]);
+  const [movements, slots] = await Promise.all([movementDetailsFor(db, visible.map(({ agent }) => agent.id)), options.visualSlots ? reconcileSceneSlots(db) : Promise.resolve(new Map<string, { spot: string; slot: number; worldCell: number }>())]);
   const projections = visible.map(({ agent }) => {
     const digest = createHash("sha256").update(agent.id).digest();
     const angle = digest.readUInt32BE(0) / 0x100000000 * Math.PI * 2;
@@ -85,7 +85,7 @@ export async function getPlazaView(principal: Principal, db: Db, options: { visu
     const discloseTravel = travel && (agent.ownerId === viewer.id || agent.locationArea !== "home" || travel.destination.area !== "home");
     const slotLocation = discloseTravel ? travel.destination : location.success ? location.data : undefined;
     const assignment = slots.get(agent.id);
-    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), ...(slotLocation && assignment && assignment.spot === sceneSpotKey(slotLocation.area, slotLocation.spot) ? { visualSlot: assignment.slot } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), ...(slotLocation && assignment && assignment.spot === sceneSpotKey(slotLocation.area, slotLocation.spot) ? { visualSlot: assignment.slot, worldCell: assignment.worldCell } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {

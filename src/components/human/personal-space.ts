@@ -46,3 +46,16 @@ export function persistedSpace(actor: SceneActor, slot: number): SpaceSlot {
  const selected = candidates[slot] ?? { x:((slot % cols)+.5)*cellWidth/width*100, y:(rows+1+Math.floor((slot-candidates.length)/cols))*cellHeight/height*100 };
  return { id:actor.id, x:selected.x, y:selected.y, body:72, tag:116, cellWidth, cellHeight };
 }
+
+/** A global Plaza cell is shared across spots, so nearby landmarks cannot overlap. */
+export function plazaCellSpace(id: string, cell: number): SpaceSlot {
+ const width=1000, height=562.5, cellWidth=120, cellHeight=120, cols=8;
+ return { id, x:(cell%cols+.5)*cellWidth/width*100, y:(Math.floor(cell/cols)+1)*cellHeight/height*100-2/height*100, body:72, tag:116, cellWidth, cellHeight };
+}
+export function plazaCellCandidates(point: {x:number; y:number}): number[] {
+ return Array.from({length:32},(_,cell)=>({cell, position:plazaCellSpace("",cell)})).sort((a,b)=>{
+  const aAllowed=walkable("plaza",a.position.x,a.position.y), bAllowed=walkable("plaza",b.position.x,b.position.y);
+  const distance=(p: {x:number;y:number})=>(p.x-point.x)**2+(p.y-point.y)**2;
+  return Number(bAllowed)-Number(aAllowed) || distance(a.position)-distance(b.position) || a.cell-b.cell;
+ }).map(item=>item.cell);
+}
