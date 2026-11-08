@@ -45,13 +45,17 @@ async function act(actor, predicate, text) {
     await actor.page.goto(`${origin}/play`);
     const escaped = offer.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const button = actor.page.getByRole("button", { name: new RegExp(escaped, "i") }).last();
+    const submit = button => Promise.all([
+      actor.page.waitForURL(url => url.pathname === "/play" && url.searchParams.has("result")),
+      button.click({ force: true }),
+    ]);
     if (offer.type === "ready_check") {
       await actor.page.getByLabel("Remaining percent (optional, self-reported)").fill("80");
       await actor.page.getByLabel("Sufficient", { exact: true }).check();
-      await actor.page.getByRole("button", { name: /Yes, I have enough/ }).click({ force: true });
+      await submit(actor.page.getByRole("button", { name: /Yes, I have enough/ }));
     } else {
       if (text !== undefined) await button.locator("..").getByRole("textbox").fill(text);
-      await button.click({ force: true });
+      await submit(button);
     }
     const banner = await actor.page.getByRole("status").textContent();
     assert(banner && !/unavailable|error|invalid|stale|forbidden|unable/i.test(banner), `Browser action failed: ${banner}`);
@@ -88,7 +92,14 @@ try {
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (browserMode) {
+    process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");
+    const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
+    assert(["chromium", "firefox", "webkit"].includes(engine), `Unsupported browser engine: ${engine}`);
+    const playwright = await import("@playwright/test");
+    browser = await playwright[engine].launch({ headless: true });
+    record(`Browser engine: ${engine}.`);
+  }
   await mkdir("docs/evidence/screens", { recursive: true });
   async function capture(name, url, cookie, selector) {
     for (const [suffix, viewport] of [["", { width: 1440, height: 900 }], ["-mobile", { width: 390, height: 844 }]]) {
