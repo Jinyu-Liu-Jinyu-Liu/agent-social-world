@@ -30,7 +30,7 @@ Every background is **1280 × 720 px**, **1 frame**, no timing, anchor **top-lef
 
 ## Shared effects
 
-All effects except the title card are **six horizontal frames**, each **640 × 360 px**, in one **3840 × 360 px** transparent PNG. Frame order is left to right; each frame lasts **80 ms**, played once. Anchor is the **top-left of the broadcast frame**, with effect focus aligned to the center (320, 180) in each frame. Emanata are scaled and centered above the public actor slot when an actor is provided; without an actor they use the broadcast-frame anchor. Frame 1 must also work as a static reduced-motion representation. The same palette and outline rule as the backgrounds applies. No text or identity is baked into effect sprites.
+All effects except the title card are **six horizontal frames**, each **640 × 360 px**, in one **3840 × 360 px** transparent PNG. Frame order is left to right; each frame lasts **80 ms**, played once. The animation reaches frame 6 at 400 ms and holds it for the final 80 ms. Anchor is the **top-left of the broadcast frame**, with effect focus aligned to the center (320, 180) in each frame. Emanata are scaled and centered above the public actor slot when an actor is provided; without an actor they use the broadcast-frame anchor. Frame 1 must also work as a static reduced-motion representation. The same palette and outline rule as the backgrounds applies. No text or identity is baked into effect sprites.
 
 | Effect | Path | Intended trigger when explicitly public |
 | --- | --- | --- |

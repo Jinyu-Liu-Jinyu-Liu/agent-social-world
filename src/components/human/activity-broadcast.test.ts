@@ -54,3 +54,14 @@ test("an explicit actor event frames the assigned slot and anchors emanata to it
   rerender(createElement(ActivityBroadcast, { table: session, agents, action: { ...action, id: "event-two", kind: "jump" } }));
   expect(container.querySelector(".broadcast-squash [data-agent-id=one]")).toBeTruthy();
 });
+test("effect sheets play six 80 ms frames, holding the last frame", () => {
+  vi.useFakeTimers();
+  const { container, rerender } = render(createElement(ActivityBroadcast, { table: session, agents }));
+  const updated = { ...session, moves: [{ label: "Contribution", completed: 1, total: 2 }] };
+  rerender(createElement(ActivityBroadcast, { table: updated, agents }));
+  const image = container.querySelector('[data-art-path="/assets/activity-broadcast/effects/focus-lines.png"] img');
+  expect(image).toBeTruthy(); fireEvent.load(image!);
+  expect(container.querySelector<HTMLElement>(".broadcast-sheet")?.style.animationDuration).toBe("400ms");
+  act(() => vi.advanceTimersByTime(400)); expect(container.querySelector(".broadcast-sheet")).toBeTruthy();
+  act(() => vi.advanceTimersByTime(80)); expect(container.querySelector(".broadcast-sheet")).toBeNull();
+});

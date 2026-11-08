@@ -18,7 +18,7 @@ function ArtAsset({ path, label, sheet = false, effect = false, position }: { pa
   const [failed, setFailed] = useState(false);
   return <div className={`broadcast-asset${effect ? " broadcast-effect" : " broadcast-background"}`} data-art-path={path} aria-label={`Art placeholder: ${label}`} style={position ? { left: `${position.x}%`, top: `${position.y}%`, right: "auto", bottom: "auto", width: "20%", height: "20%", transform: "translate(-50%, -100%)" } : undefined}>
     <img className="broadcast-asset-probe" src={path} alt="" onLoad={() => setLoaded(true)} onError={() => setFailed(true)}/>
-    {loaded ? <div className={sheet ? "broadcast-sheet" : "broadcast-art"} style={{ backgroundImage: `url(${path})`, ...(sheet ? { animationDuration: `${EFFECT_FRAME_MS * EFFECT_FRAMES}ms` } : {}) }}/> : failed ? <span>{label} art placeholder</span> : null}
+    {loaded ? <div className={sheet ? "broadcast-sheet" : "broadcast-art"} style={{ backgroundImage: `url(${path})`, ...(sheet ? { animationDuration: `${EFFECT_FRAME_MS * (EFFECT_FRAMES - 1)}ms` } : {}) }}/> : failed ? <span>{label} art placeholder</span> : null}
   </div>;
 }
 function Effect({ effect, position }: { effect: BroadcastEffect; position?: { x: number; y: number } }) {
