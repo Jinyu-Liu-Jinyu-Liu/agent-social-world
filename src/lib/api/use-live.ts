@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PlazaViewSchema, type PlazaView } from "../../contracts";
+import { PlazaDeltaSchema, applyPlazaDelta } from "../realtime/plaza-delta";
 
 /** SSE invalidations plus periodic reconciliation for missed or time-dependent changes. */
 export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000, watching?: string) {
@@ -8,13 +10,16 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
   const [loading, setLoading] = useState(true);
   const running = useRef(false);
   const pending = useRef(false);
+  const generation = useRef(0);
+  const snapshotActive = useRef(false);
   const refresh = useCallback(async () => {
     if (running.current) { pending.current = true; return; }
     running.current = true;
     do {
       pending.current = false;
-      try { setData(await fn()); setError(undefined); }
-      catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); }
+      const atStart = generation.current;
+      try { const value = await fn(); if (atStart === generation.current && !snapshotActive.current) { setData(value); setError(undefined); } }
+      catch (e) { if (atStart === generation.current && !snapshotActive.current) setError(e instanceof Error ? e.message : "Something went wrong."); }
       finally { setLoading(false); }
     } while (pending.current);
     running.current = false;
@@ -24,15 +29,40 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     const run = () => { if (!document.hidden) void refresh(); };
     run();
     if (typeof EventSource !== "undefined") {
-      source = new EventSource(watching ? `/api/human/stream?watch=${encodeURIComponent(watching)}` : "/api/human/stream");
-      source.onopen = run;
-      source.onerror = run;
-      source.addEventListener("sync", run);
-      for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : section === "activity-room" ? ["plaza", "activity", "agent", "collectible"] : ["plaza"]) source.addEventListener(type, run);
+      const connect = () => {
+        let view: PlazaView | undefined, sequence = 0;
+        const stream = new EventSource(watching ? `/api/human/stream?watch=${encodeURIComponent(watching)}` : "/api/human/stream");
+        source = stream;
+        stream.onopen = run;
+        stream.onerror = () => { if (source !== stream) return; view = undefined; snapshotActive.current = false; run(); };
+        stream.addEventListener("sync", run);
+        if (section === "plaza") {
+          stream.addEventListener("world_snapshot", event => {
+            if (source !== stream) return;
+            try {
+              const raw: unknown = JSON.parse((event as MessageEvent).data);
+              if (!raw || typeof raw !== "object" || !("view" in raw) || !("seq" in raw) || raw.seq !== 0) throw Error("Invalid snapshot");
+              const parsed = PlazaViewSchema.parse(raw.view);
+              view = parsed; sequence = 0; snapshotActive.current = true; generation.current++; setData(parsed as T); setError(undefined); setLoading(false);
+            } catch { view = undefined; snapshotActive.current = false; run(); }
+          });
+          stream.addEventListener("world_delta", event => {
+            if (source !== stream) return;
+            try {
+              const delta = PlazaDeltaSchema.parse(JSON.parse((event as MessageEvent).data));
+              const next = view && applyPlazaDelta(view, sequence, delta);
+              if (!next) { stream.close(); snapshotActive.current = false; connect(); return; }
+              view = next.view; sequence = next.sequence; generation.current++; setData(view as T); setError(undefined);
+            } catch { stream.close(); snapshotActive.current = false; connect(); }
+          });
+        }
+        for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : section === "activity-room" ? ["plaza", "activity", "agent", "collectible"] : ["plaza"]) stream.addEventListener(type, () => { if (source === stream && (section !== "plaza" || !view)) run(); });
+      };
+      connect();
     }
     const timer = setInterval(run, ms);
     document.addEventListener("visibilitychange", run);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); };
+    return () => { snapshotActive.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); source = undefined; };
   }, [ms, refresh, section, watching]);
   return { data, error, loading, refresh };
 }

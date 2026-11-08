@@ -43,6 +43,8 @@ describe("live projection to Penny scene", () => {
   const h=home(); const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:"agt_other",handle:"neighbor",name:"Neighbor",species:"owl",x:.5,y:.2,bubble:"chatting"}]};
   const actor=plazaActors(p,h)[0]; expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
   expect(JSON.stringify(actor)).not.toContain("message");
+  p.agents[0].location={area:"plaza",spot:"garden"};
+  expect(plazaActors(p,h)[0].pose).toEqual(locationPoint(p.agents[0].location).pose);
  });
  it("renders the authoritative Plaza set even when Home binding state lags", () => {
   const h=home(), owner=h.agents[0]; h.bindings.forEach(binding => { binding.status="revoked"; });

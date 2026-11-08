@@ -5,7 +5,7 @@ import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallbac
 import { promisify } from "node:util";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants, worldMovements } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, SignUpRequest, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
 import { detectOutgoing } from "../safety/detector";
 import { agentBudgetTokens, energyView } from "./energy";
@@ -231,6 +231,7 @@ async function changeAgentStatus(principal: Principal, db: Db, input: { agentId:
     else {
       const [updated] = await tx.update(agents).set({ status: target }).where(eq(agents.id, agent.id)).returning();
       if (target === "paused" || target === "revoked") {
+        await tx.delete(worldMovements).where(eq(worldMovements.agentId, agent.id));
         await tx.update(oauthGrants).set({ revokedAt: new Date() }).where(and(eq(oauthGrants.agentId, agent.id), isNull(oauthGrants.revokedAt)));
       }
       if (target === "revoked") {
