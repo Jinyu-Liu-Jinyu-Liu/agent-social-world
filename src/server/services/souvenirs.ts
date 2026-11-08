@@ -38,15 +38,15 @@ function outcomeFor(data: unknown, draw: Draw, agentId: string, activityState: u
 const attachment = (id: string): SouvenirAttachment => ({ cardId: id, imageUrl: `/api/agent/souvenir?cardId=${id}` });
 /** Only own participant cards are considered; never expose another player's state. */
 export async function listSouvenirs(db: Executor, agentId: string, limit = 50): Promise<SouvenirAttachment[]> {
-  const rows = await db.select({ id: activityCards.id, data: activityResults.data, draw: soloDraws, state: activities.state }).from(activityCards)
+  const rows = await db.select({ id: activityCards.id, data: activityResults.data, svg: activityResults.svg, draw: soloDraws, state: activities.state }).from(activityCards)
     .innerJoin(activities, eq(activities.id, activityCards.activityId))
     .leftJoin(activityResults, eq(activityResults.activityId, activityCards.activityId))
     .leftJoin(soloDraws, eq(soloDraws.id, activityCards.activityId))
     .where(eq(activityCards.agentId, agentId)).orderBy(desc(activityCards.createdAt), desc(activityCards.id)).limit(100);
-  return rows.filter(row => outcomeFor(row.data, row.draw, agentId, row.state)).slice(0, limit).map(row => attachment(row.id));
+  return rows.filter(row => outcomeFor(row.data, row.draw, agentId, row.state) || row.svg).slice(0, limit).map(row => attachment(row.id));
 }
 export async function readSouvenir(db: Executor, principal: Principal, cardId: string): Promise<string | undefined> {
-  const [row] = await db.select({ agentId: agents.id, ownerId: agents.ownerId, status: agents.status, data: activityResults.data, draw: soloDraws, state: activities.state }).from(activityCards)
+  const [row] = await db.select({ agentId: agents.id, ownerId: agents.ownerId, status: agents.status, data: activityResults.data, svg: activityResults.svg, draw: soloDraws, state: activities.state }).from(activityCards)
     .innerJoin(agents, eq(agents.id, activityCards.agentId))
     .innerJoin(activities, eq(activities.id, activityCards.activityId))
     .leftJoin(activityResults, eq(activityResults.activityId, activityCards.activityId))
@@ -54,5 +54,7 @@ export async function readSouvenir(db: Executor, principal: Principal, cardId: s
     .where(eq(activityCards.id, cardId));
   if (!row || (principal.kind === "human" ? row.ownerId !== principal.humanId : row.agentId !== principal.agentId || row.ownerId !== principal.ownerId || row.status !== "active")) return undefined;
   const record = outcomeFor(row.data, row.draw, row.agentId, row.state);
-  return record ? renderSouvenir(record) : undefined;
+  // Completed activities already persist their released artwork. It is shared only
+  // with the owner of this participant card, under the same route protections.
+  return record ? renderSouvenir(record) : row.svg ?? undefined;
 }
