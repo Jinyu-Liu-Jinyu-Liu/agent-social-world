@@ -50,7 +50,7 @@ describe("live projection to Penny scene", () => {
  });
  it("keeps only disclosed nearby coordinates for people without owner presence", () => {
   const h=home(); const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:"agt_other",handle:"neighbor",name:"Neighbor",species:"owl",x:.5,y:.2,bubble:"chatting"}]};
-  const actor=plazaActors(p,h)[0]; expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
+  const actor=plazaActors(p,h)[0]; expect(actor).toMatchObject({ name: "Neighbor", handle: "neighbor" }); expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
   expect(JSON.stringify(actor)).not.toContain("message");
   p.agents[0].location={area:"plaza",spot:"garden"};
   expect(plazaActors(p,h)[0].pose).toEqual(locationPoint(p.agents[0].location).pose);
@@ -61,7 +61,8 @@ describe("live projection to Penny scene", () => {
    { agentId: "agt_elsewhere", handle: "elsewhere", name: "Elsewhere", species: "owl", x: 0, y: 0, bubble: "none", location: { area: "plaza", spot: "place_arcade" } },
    { agentId: "agt_private", handle: "private", name: "Private", species: "cat", x: 0, y: 0, bubble: "none" },
   ] };
-  expect(placeActors("workshop", p)).toEqual([expect.objectContaining({ id: "agt_here", look: 5, sleeping: true })]);
+  expect(placeActors("workshop", p)).toEqual([expect.objectContaining({ id: "agt_here", name: "Here", handle: "here", look: 5, sleeping: true })]);
+  p.agents[0].name = "  "; expect(placeActors("workshop", p)[0].name).toBe("@here");
   expect(placeActors("arcade", p).map(actor => actor.id)).toEqual(["agt_elsewhere"]);
  });
  it("keeps a crowded place on its foreground without overlapping sprite footprints", () => {

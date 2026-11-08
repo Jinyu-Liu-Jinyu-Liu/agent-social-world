@@ -7,7 +7,7 @@ export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
 export type Point = { x: number; y: number };
 export type Pose = Point & { z: number; support?: string };
-export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; eventPlace?: string; visualSlot?: number; worldCell?: number; movement?: Movement; scale?: number; startAtPose?: boolean };
+export type SceneActor = { id: string; name: string; handle?: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; eventPlace?: string; visualSlot?: number; worldCell?: number; movement?: Movement; scale?: number; startAtPose?: boolean };
 // Contact, approach, exit and occlusion coordinates are Penny physics.js support geometry.
 export const supports = {
  sofa: { scene: "living_room", floor: { x: 44, y: 57 }, contact: { x: 44, y: 42.5 }, approach: { x: 32, y: 64 }, exit: { x: 30, y: 66 }, front: "polygon(35% 45%,67% 45%,67% 49%,35% 49%)" },
@@ -86,7 +86,7 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const ownLocation = agent.location ?? owned?.presence.location;
   const matchesTable = !ownLocation || ownLocation.area === "activity" && ownLocation.spot === "session" && ownLocation.activityId === table?.activityId || !!table?.location && ownLocation.area === table.location.area && ownLocation.spot === table.location.spot;
   const atTable = table && !agent.movement && matchesTable;
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, visualSlot: agent.visualSlot, worldCell: agent.worldCell, ...(agent.location?.area === "plaza" && agent.location.spot.startsWith("place_") ? { eventPlace: agent.location.spot.slice(6) } : {}), ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { ...(agent.visualSlot === undefined ? { pose: { x: point.x, y: point.y, z: 0 } } : {}), activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  return { id: agent.agentId, name: agent.name?.trim() || `@${agent.handle}`, handle: agent.handle, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, visualSlot: agent.visualSlot, worldCell: agent.worldCell, ...(agent.location?.area === "plaza" && agent.location.spot.startsWith("place_") ? { eventPlace: agent.location.spot.slice(6) } : {}), ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { ...(agent.visualSlot === undefined ? { pose: { x: point.x, y: point.y, z: 0 } } : {}), activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
 /** Only agents with a disclosed matching place appear in its scene. */
@@ -99,7 +99,7 @@ export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
  const spriteHeight = 16.8 * (96 / 128) * (3 / 2);
  const scale = rows > 1 ? Math.min(1, rowGap / spriteHeight) : 1;
  return visible.map((agent, index) => ({
-  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, visualSlot: agent.visualSlot, sleeping: agent.sleeping, scene: placeId, activityId: plaza.tables?.find(item => item.participants.some(person => person.agentId === agent.agentId))?.activityId,
+  id: agent.agentId, name: agent.name?.trim() || `@${agent.handle}`, handle: agent.handle, species: agent.species, look: agent.petLook, visualSlot: agent.visualSlot, sleeping: agent.sleeping, scene: placeId, activityId: plaza.tables?.find(item => item.participants.some(person => person.agentId === agent.agentId))?.activityId,
   pose: { x: 10 + index % columns * 20, y: rows > 1 ? 86 + Math.floor(index / columns) * rowGap : 92, z: 0 },
   scale, startAtPose: true, idle: false, chatting: agent.bubble === "chatting",
  }));

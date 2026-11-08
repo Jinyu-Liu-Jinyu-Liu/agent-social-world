@@ -7,6 +7,8 @@ import { ActivityBroadcast } from "./activity-broadcast";
 import { actionMoment, backgroundPath, effectPath, familyFor, momentKey, snapshotMoment, type PublicAction } from "./broadcast-mechanics";
 import { stillSvg } from "./broadcast-motion";
 
+vi.mock("../../lib/api/use-live", () => ({ useLive: () => ({ data: { agents: [{ agentId: "one", name: "海德薇" }] } }) }));
+
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const session: ActivityRoom["sessions"][number] = { id: "a", type: "paper-airplane", title: "Airplanes", station: "classroom", phase: "exchanging", seats: 1, maxSeats: 2, participants: ["one"], linesAllowed: false, lines: ["SECRET"], watchers: 2, moves: [], votes: [] };
 const agents: ActivityRoom["agents"] = [{ agentId: "one", handle: "penny", species: "cat", petLook: 4, own: true, x: 0, y: 0 }];
@@ -14,7 +16,7 @@ test("replays observed public snapshots and clears replay on privacy changes", (
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   const { rerender, container } = render(createElement(ActivityBroadcast, { table: session, agents }));
-  expect(screen.getAllByText("@penny").length).toBeGreaterThan(0); expect(container.textContent).not.toContain("SECRET");
+  expect(screen.getAllByText("海德薇").length).toBeGreaterThan(0); expect(screen.getByLabelText("海德薇 (@penny)")).toBeTruthy(); expect(container.textContent).not.toContain("SECRET");
   const button = screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
   rerender(createElement(ActivityBroadcast, { table: { ...session, watchers: 3 }, agents })); expect(button.disabled).toBe(true);

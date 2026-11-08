@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { api } from "../../lib/api/client";
+import { useLive } from "../../lib/api/use-live";
 import type { ActivityRoom } from "../../contracts/activity-room";
 import { SceneCharacter } from "./scene-character";
 import { choreographyNow, subscribeChoreography } from "../../lib/realtime/choreography-bus";
@@ -29,6 +31,7 @@ function Effect({ effect, position }: { effect: BroadcastEffect; position?: { x:
 
 /** Viewer-scoped choreography drives actor cuts; detailed action cues are optional. */
 export function ActivityBroadcast({ table, agents, action }: { table: Session; agents: Agent[]; action?: PublicAction }) {
+  const plaza = useLive(api.plaza, "plaza");
   const reduced = useReducedMotion();
   const signature = momentKey(table);
   const previous = useRef(table);
@@ -93,7 +96,7 @@ export function ActivityBroadcast({ table, agents, action }: { table: Session; a
   const people = new Map(agents.map(agent => [agent.agentId, agent]));
   const actors: SceneActor[] = shown.participants.flatMap(id => {
     const person = people.get(id);
-    return person ? [{ id, name: `@${person.handle}`, species: person.species, look: person.petLook, scene: "activity-room", pose: { x: 50, y: 70, z: 0 }, idle: false, activityId: shown.id, startAtPose: true }] : [];
+    return person ? [{ id, name: plaza.data?.agents.find(agent => agent.agentId === id)?.name?.trim() || `@${person.handle}`, handle: person.handle, species: person.species, look: person.petLook, scene: "activity-room", pose: { x: 50, y: 70, z: 0 }, idle: false, activityId: shown.id, startAtPose: true }] : [];
   });
   // Match SceneActors' deterministic slots while retaining an individual layer for event animation.
   const slots = personalSpace(actors, 1000, 562.5, 80);
