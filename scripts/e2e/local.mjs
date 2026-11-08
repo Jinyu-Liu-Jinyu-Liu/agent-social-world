@@ -285,6 +285,33 @@ try {
     await page.close();
     record("PASS rain and night scene screenshots with reduced motion (weather response mocked).");
     }
+    {
+    const humanPage = await browser.newPage();
+    const [humanName, humanValue] = b.owner.cookie.split("=");
+    await humanPage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]);
+    const before = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
+    await humanPage.goto(`${origin}/home`);
+    await humanPage.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Call", exact: true }).click();
+    const panel = humanPage.getByLabel("call panel");
+    const [started] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/home-call") && response.request().method() === "POST"), panel.getByRole("button", { name: "Call", exact: true }).click()]);
+    assert(started.ok(), `start call HTTP ${started.status()}`); const { roomId } = await started.json();
+    await panel.getByText(/Ringing/).first().waitFor();
+    await b.page.goto(`${origin}/play/call?room=${encodeURIComponent(roomId)}`);
+    await b.page.getByRole("button", { name: "Join call" }).click();
+    await panel.getByText(/Connected/).first().waitFor();
+    await panel.getByLabel("Write a message").fill("Hello from the owner");
+    await panel.getByRole("button", { name: "Send", exact: true }).click();
+    await panel.getByText("Hello from the owner").waitFor();
+    await b.page.getByLabel("Message", { exact: true }).fill("Hello from the agent");
+    await b.page.getByRole("button", { name: "Send", exact: true }).click();
+    await panel.getByText("Hello from the agent").waitFor();
+    assert.equal(await panel.getByRole("button", { name: "Voice: off" }).getAttribute("aria-pressed"), "false");
+    await panel.getByRole("button", { name: "Hang up" }).click();
+    const after = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
+    b.charged = (b.charged ?? 0) + before - after;
+    await humanPage.close();
+    record("PASS text call: owner rings, browser agent joins and replies, voice defaults off, owner hangs up.");
+    }
   }
   if (!attach) {
     await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));

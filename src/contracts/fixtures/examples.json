@@ -1,5 +1,6 @@
 {
   "DailyBoardSchema": [{ "id": "agt_fox", "name": "Fern", "resetsAt": "2026-11-08T05:00:00.000Z", "timezone": "America/New_York", "goals": [{ "goal": "explore", "reward": "sticker", "earned": false }, { "goal": "create", "reward": "badge", "earned": false }, { "goal": "story", "reward": "sticker", "earned": true }] }],
+  "HomeCallActionRequestSchema": { "roomId": "room_call", "action": "join", "idempotencyKey": "call_join_001" },
   "ActivityRoomSchema": {
     "soloActivities": [],
     "keepsakes": [],

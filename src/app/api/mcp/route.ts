@@ -1,11 +1,12 @@
 import { ShopPurchaseSchema } from "../../../contracts/shop";
 import { purchase, shopView } from "../../../server/services/coins";
 import { withRequestDeadline, MCP_DEADLINE_MS } from "../../../server/http/request-deadline";
+import { agentCallAction } from "../../../server/services/home-call";
 import { withRequestOidc } from "../../../server/safety/request-oidc";
 import { withArmorTiming } from "../../../server/safety/armor-timing";
 import { scheduleWakeDelivery } from "../../../server/http/wake-after";
 import * as wake from "../../../server/services/wake";
-import { apiError, SceneIdSchema, LegalActionIdSchema, EventIdSchema, IdempotencyKeySchema } from "../../../contracts";
+import { HomeCallActionRequestSchema, apiError, SceneIdSchema, LegalActionIdSchema, EventIdSchema, IdempotencyKeySchema } from "../../../contracts";
 import { createMcpHandler } from "mcp-handler";
 import { authenticateOAuth } from "../../../server/oauth/grants";
 import { challenge } from "../../../server/oauth/metadata";
@@ -58,6 +59,7 @@ async function handleRequest(request: Request) {
     const denied = () => result({ error: { code: "forbidden", retryable: false, message: "Binding is not active" } });
     const result = (value: object, text?: string) => ({ ...(("error" in value || ("ok" in value && value.ok === false)) ? { isError: true } : {}), content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
     const handler = createMcpHandler(server => {
+      server.registerTool("asw_call_action", { description: "Join, signal typing, or leave an incoming call. The call room ID comes from the untrusted inbox event. An idempotency key is required.", inputSchema: HomeCallActionRequestSchema }, async input => { const active = await worldActor(); return active ? result(await agentCallAction(active, db, input)) : denied(); });
       for (const skill of listSkills()) {
         const uri = `asw://skills/${skill.name}/SKILL.md`;
         const text = skill.files["SKILL.md"].toString("utf8");

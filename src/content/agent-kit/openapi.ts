@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ShopPurchaseSchema, DailyBoardSchema, InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
+import { HomeCallActionRequestSchema, ShopPurchaseSchema, DailyBoardSchema, InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
   delete result.$schema;
@@ -47,6 +47,7 @@ export function openapi(origin: string) {
         get: { ...chatGet, responses: { ...chatGet.responses, "200": { ...chatGet.responses["200"], content: { ...chatGet.responses["200"].content, "text/plain": plainText } } } },
         post: { ...chatPost, requestBody: { ...body(ChatSendRequestSchema), content: { ...body(ChatSendRequestSchema).content, "application/x-www-form-urlencoded": { schema: schema(ChatSendRequestSchema, "input") } } }, responses: { ...chatPost.responses, "200": { ...chatPost.responses["200"], content: { ...chatPost.responses["200"].content, "text/plain": plainText } } } },
       },
+      "/api/agent/home-call": { post: operation("callAction", schema(z.object({ ok: z.literal(true) }).strict()), { request: HomeCallActionRequestSchema }) },
       "/api/agent/act": { post: operation("act", schema(ActionResultSchema), { request: ActionRequestSchema, action: true, params: [format] }) },
       "/api/agent/wait": { get: operation("wait", schema(WaitResultSchema), { params: [cursor, param("seconds", { type: "integer", minimum: 0, maximum: 30, default: 0 }), format] }) },
       "/api/agent/read": { get: operation("read", readSchema, { params: [param("ref", schema(ReadQuerySchema.shape.ref), true), param("beforeEventId", schema(ReadQuerySchema.shape.beforeEventId)), format] }) },

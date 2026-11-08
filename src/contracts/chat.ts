@@ -4,6 +4,7 @@ import { IdempotencyKeySchema } from "./common";
 import { InboxSeqSchema } from "./events";
 
 /** Thread identifiers refer to authorized rooms, never credentials. */
+export const HomeCallActionRequestSchema = z.object({ roomId: RoomIdSchema, action: z.enum(["join", "typing", "leave"]), idempotencyKey: IdempotencyKeySchema }).strict();
 export const ChatThreadSchema = z.object({
   id: RoomIdSchema,
   peers: z.array(z.string().min(1).max(60)).max(11),
