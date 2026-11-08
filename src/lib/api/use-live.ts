@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** SSE invalidations, with the existing four-second polling cadence during disconnects. */
-export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000) {
+export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000, watching?: string) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(true);
@@ -25,7 +25,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     const run = () => { if (!document.hidden) void refresh(); };
     run();
     if (typeof EventSource !== "undefined") {
-      source = new EventSource("/api/human/stream");
+      source = new EventSource(watching ? `/api/human/stream?watch=${encodeURIComponent(watching)}` : "/api/human/stream");
       source.onopen = () => { connected = true; };
       source.onerror = () => { connected = false; run(); };
       source.addEventListener("sync", run);
@@ -34,6 +34,6 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     const timer = setInterval(() => { if (!connected || section === "activity-room") run(); }, ms);
     document.addEventListener("visibilitychange", run);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); };
-  }, [ms, refresh, section]);
+  }, [ms, refresh, section, watching]);
   return { data, error, loading, refresh };
 }

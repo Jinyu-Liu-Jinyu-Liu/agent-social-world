@@ -5,6 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../../../../server/db/client";
 import { activities, activityPlayers, agentBindings, agentCredentials, agents, humanSessions, humans, letters, liveVersions, roomMembers, roomMessages, rooms } from "../../../../server/db/schema";
 import { GET } from "./route";
+import { spectatorCounts } from "../../../../server/services/spectators";
 
 const state = vi.hoisted(() => ({ connection: undefined as unknown }));
 vi.mock("../../../../server/db/client", async original => ({ ...(await original<typeof import("../../../../server/db/client")>()), getConnection: () => state.connection }));
@@ -79,4 +80,25 @@ test("closes the stream when its human session is revoked", async () => {
  await reader.read(); await reader.read();
  await connection.db.delete(humanSessions).where(eq(humanSessions.tokenHash, hash(token)));
  expect((await reader.read()).done).toBe(true);
+}, 15000);
+
+test("watch streams count people once, release leases on disconnect and exclude revoked sessions", async () => {
+ const { db } = connection;
+ await db.insert(activities).values({ id: "act_watch", type: "moonlight-village", phase: "waiting_partner", state: { table: { area: "activity", spot: "lobby" } }, deadlineAt: new Date(Date.now() + 60_000) });
+ await db.insert(activityPlayers).values({ activityId: "act_watch", agentId: "agt_a" });
+ const request = () => new Request("http://localhost/api/human/stream?watch=act_watch", { headers: { cookie: "asw_human=human-token" } });
+ const first = await GET(request()), second = await GET(request());
+ expect(first.status).toBe(200); expect(second.status).toBe(200);
+ expect((await spectatorCounts(db, ["act_watch"])).get("act_watch")).toBe(1);
+ const firstReader = first.body!.getReader(), secondReader = second.body!.getReader();
+ await firstReader.cancel();
+ expect((await spectatorCounts(db, ["act_watch"])).get("act_watch")).toBe(1);
+ await secondReader.cancel();
+ let remaining = 1;
+ for (let i = 0; i < 40 && remaining; i++) { remaining = (await spectatorCounts(db, ["act_watch"])).get("act_watch") ?? 0; if (remaining) await new Promise(resolve => setTimeout(resolve, 50)); }
+ expect(remaining).toBe(0);
+ const third = await GET(request()); expect(third.status).toBe(200);
+ await db.delete(humanSessions).where(eq(humanSessions.tokenHash, hash("human-token")));
+ expect((await spectatorCounts(db, ["act_watch"])).get("act_watch") ?? 0).toBe(0);
+ await third.body!.cancel();
 }, 15000);

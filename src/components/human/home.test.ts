@@ -6,7 +6,7 @@ import examples from "../../contracts/fixtures/examples.json";
 import { HomeView } from "./home";
 
 describe("human home", () => {
-  it("renders pairing, energy presets and escapes authored letter text", () => {
+  it("renders pairing, hides pending energy controls and escapes authored letter text", () => {
     const home = structuredClone(examples.HumanHomeSchema);
     home.letters[0].text = '<script>alert("x")</script>';
     const html = renderToStaticMarkup(createElement(HomeView, { home: HumanHomeSchema.parse(home), refresh: vi.fn() }));
@@ -16,9 +16,7 @@ describe("human home", () => {
     expect(html).toContain("Approve Fern and save card</button>");
     expect(html.indexOf("Pairing request")).toBeLessThan(html.indexOf("At home"));
     expect(html).toContain("fern");
-    expect(html).toContain(">30</button>");
-    expect(html).toContain(">100</button>");
-    expect(html).toContain(">300</button>");
+    expect(html).not.toContain(">300</button>");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain('<script>alert');
   });

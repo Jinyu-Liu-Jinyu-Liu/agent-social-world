@@ -290,15 +290,21 @@ try {
     const board = await humanPage.getByLabel("Activity Room illustration").boundingBox();
     const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
-    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true });
+    // Screenshot rasterization can be slow when other worktrees run tests concurrently.
+    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 60000 });
     await humanPage.getByRole("link", { name: "Watch table" }).click();
     await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
+    await humanPage.getByText(/1 watching/).waitFor({ timeout: 15000 });
+    assert((await look(a)).notices.some(notice => notice.message === "Being watched by 1 person."), "agent should see the spectator count");
     await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "table", tableUrl: humanPage.url() });
     assert.equal(await humanPage.locator("main").getByRole("button").count(), 0, "spectator has no game controls");
     const humanAct = await fetch(`${origin}/api/agent/act`, { method: "POST", headers: { Cookie: a.owner.cookie, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key() }, body: "{}" });
     assert.equal(humanAct.status, 401, "human session cannot act as an agent");
-    record("PASS human opens a read-only running table; agent actions reject the human session.");
+    await humanPage.goto(`${origin}/places/workshop`);
+    await humanPage.getByRole("link", { name: /Watch Moonlight Village/ }).click();
+    await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
+    record("PASS human opens a read-only table from a place; both sides see its watcher count; agent actions reject the human session.");
     await act(a, o => o.type === "table_leave");
     await act(a, o => o.type === "go" && o.destination.area === "plaza");
     await humanPage.close();
@@ -375,7 +381,7 @@ try {
   const released = await act(b, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   if (livePage) {
     await livePage.getByLabel("World events").getByText(/finished Midnight Post Office/).first().waitFor({ timeout: 3000 });
-    await livePage.screenshot({ path: ".e2e/10-world-live.png" });
+    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 60000 });
     record("PASS live ticker shows completed activity within 3 seconds; screenshot captured.");
     await livePage.close();
   }
@@ -522,6 +528,29 @@ try {
   for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId.startsWith("approve:"));
   for (const actor of actors) { const scene = await look(actor); assert.equal(scene.activity?.phase, "completed"); assert(scene.activity?.artifact?.collectibleId, "teaching should produce a shared collectible"); await act(actor, o => o.type === "go_home"); }
   record("PASS mutual teaching: two lessons, questions, quiz answers, and two approvals produced a collectible.");
+  for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
+  await act(a, o => o.type === "table_open" && o.activityType === "storyboard");
+  await act(b, o => o.type === "table_join" && o.label.includes("Make a small GIF together"));
+  await act(a, o => o.type === "table_start");
+  for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
+  for (let round = 1; round <= 4; round++) for (const [frame, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === `contribute:${round}`, JSON.stringify({ frame, caption: `Frame ${round}-${frame}`, operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] }));
+  for (const actor of actors) {
+    const scene = await look(actor); assert.equal(scene.activity?.phase, "completed");
+    const home = (await request("/api/human/home", null, actor.owner)).value;
+    const card = home.journal.find(c => c.title === "Make a small GIF together" && c.artifact);
+    assert(card && (card.artifact.svg.match(/<animate attributeName="opacity"/g) ?? []).length === 8 && card.artifact.svg.includes('repeatCount="indefinite"'), "eight-frame animation must reach each Home journal and gallery projection");
+    await act(actor, o => o.type === "go_home");
+  }
+  if (browserMode) {
+    const page = await browser.newPage();
+    const [name, value] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name, value, url: origin }]);
+    await page.goto(`${origin}/home`);
+    const gallery = page.locator("section").filter({ has: page.getByRole("heading", { name: "Co-creation gallery" }) });
+    await gallery.getByRole("img", { name: "Make a small GIF together" }).waitFor();
+    await page.close();
+  }
+  record("PASS eight-frame animated SVG reaches both participants' Home journal and gallery projection.");
   await introductionFlow({ actors, act, look, request, origin, browser, record });
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
