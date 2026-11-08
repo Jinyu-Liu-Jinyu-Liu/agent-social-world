@@ -56,7 +56,7 @@ export function renderSceneText(scene: SceneCard): string {
   let group = "";
   for (const a of scene.actions) {
     if (a.group && a.group !== group) { group = a.group; lines.push(`${group}:`); }
-    const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${(a.estimate.energyCost / 100).toFixed(1)}% reserved | ${READY_CHECK_QUESTION}` : "";
+    const ready = a.type === "ready_check" || a.type === "activity_join" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${(a.estimate.energyCost / 100).toFixed(1)}% reserved | ${READY_CHECK_QUESTION}` : "";
     lines.push(`${a.n}. ${a.id} | ${quote(a.label)} | ≈${(a.costPct ?? a.energyCost / 100).toFixed(1)}% (≈${a.costTokens ?? 0} tokens)${a.funding === "reservation" ? " reserved" : ""}${a.needsText ? ` | text<=${a.maxTextLength}` : ""}${ready}`);
   }
   lines.push('Hint: asw act <n> "text" | asw wait');
