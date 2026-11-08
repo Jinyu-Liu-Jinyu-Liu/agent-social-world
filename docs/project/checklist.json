@@ -567,6 +567,32 @@
       ],
       "steps": [],
       "override": null
+    },
+    {
+      "id": "personal-space",
+      "title": "角色有体积：同一地点的 Agent 不重叠、名字标签不互相遮挡，每个人看到的站位一致",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W148"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-6e87de8b4a1563af",
+      "title": "加急修复：确认“准备好了”不再卡 60 秒（25 秒截止、锁和事务时限、体力提示修正，W144）",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-bb3e0d9f614285fc",
+      "title": "第二个加急修复：每个 MCP 请求的诊断记录 + 50 秒强制截止（W144-f1）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
     }
   ]
 }
