@@ -1,5 +1,6 @@
 import { listSouvenirs } from "./souvenirs";
 import { applyAppearance, DRESSING_SPOT } from "./appearance";
+import { ensureStarterWardrobe } from "./inventory";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { earnDailyReward, recordFirstPlace } from "./daily-progress";
 import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
@@ -382,6 +383,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const phone = ownCards[0]?.phone;
   const disclosureRow = ownCards[0]?.disclosure ?? null;
   const here = location(fresh, current);
+  if (here.area === "plaza" && here.spot === DRESSING_SPOT) await db.transaction(tx => ensureStarterWardrobe(tx, fresh.id));
   const [weatherOwner] = await db.select({ label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude, timezone: humans.timezone, locationSet: humans.locationSet }).from(humans).where(eq(humans.id, fresh.ownerId));
   const weather = await getWeather(weatherOwner?.locationSet ? { label: weatherOwner.label, lat: Math.round(weatherOwner.lat * 10) / 10, lng: Math.round(weatherOwner.lng * 10) / 10 } : undefined, weatherOwner?.timezone ?? "UTC");
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby);
@@ -552,6 +554,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (selected.type === "change_appearance") {
+      await ensureStarterWardrobe(tx, row.id);
       const changed = await applyAppearance(tx, row, JSON.parse(parsedText as string));
       const value: ActionResult = changed.ok ? { ok: true, result: { type: "applied", summary: changed.value.changed ? "Your new look is saved." : "Your look is unchanged." }, energy: energyView(row, await agentBudgetTokens(tx, row.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [] } : { ok: false, error: changed.error, energyCharged: 0, createdEventIds: [] };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));

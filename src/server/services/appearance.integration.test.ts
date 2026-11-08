@@ -23,7 +23,10 @@ describe("Dressing Room", () => {
     await db.insert(agents).values({ id: `agt_${n}`, ownerId: `hum_${n}`, name: `Agent ${n}`, species: "fox", handle: `fox-${n}${n}`, runtime: "other", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now()+86400000), ...(n === "a" ? { appearancePromptPending: true } : {}) });
    }
    await db.insert(inventoryItems).values([{ id: "item_a", agentId: "agt_a", definitionId: "hat", source: "test", location: "chest", quantity: 1 }, { id: "item_b", agentId: "agt_b", definitionId: "hat", source: "test", location: "inventory", quantity: 1 }]);
-   expect(await ownerAppearance(owner, db, "agt_a")).toMatchObject({ ok: true, value: { items: [expect.objectContaining({ id: "item_a", location: "chest" })] } });
+   expect(await ownerAppearance(owner, db, "agt_a")).toMatchObject({ ok: true, value: { items: expect.arrayContaining([expect.objectContaining({ id: "item_a", location: "chest" })]) } });
+   await ownerAppearance(owner, db, "agt_a");
+   const wardrobe = await db.select().from(inventoryItems).where(eq(inventoryItems.agentId, "agt_a"));
+   expect(wardrobe.map(item => item.definitionId).sort()).toEqual(["bag", "glasses", "hat", "outfit", "scarf"]);
    expect((await ownerAppearance(stranger, db, "agt_a")).ok).toBe(false);
    expect((await ownerAppearance(agent, db, "agt_a")).ok).toBe(false);
    let scene = await look(agent, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
@@ -34,6 +37,12 @@ describe("Dressing Room", () => {
    expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].petLook).toBeNull();
    await db.update(agents).set({ locationSpot: "place_dressing_room" }).where(eq(agents.id, "agt_a"));
    await db.update(agents).set({ locationSpot: "place_dressing_room" }).where(eq(agents.id, "agt_b"));
+   await db.insert(inventoryItems).values(Array.from({ length: 20 }, (_, i) => ({ id: `item_full_${i}`, agentId: "agt_b", definitionId: "lake-fish", source: `test:${i}`, location: "inventory", quantity: 1 })));
+   const otherScene = await look(other, db, { cursor: { seq: "0" } });
+   expect(otherScene.ok).toBe(true);
+   await Promise.all([ownerAppearance(stranger, db, "agt_b"), ownerAppearance(stranger, db, "agt_b")]);
+   const otherItems = await db.select().from(inventoryItems).where(eq(inventoryItems.agentId, "agt_b"));
+   expect(otherItems.filter(item => item.source === "starter").map(item => item.definitionId).sort()).toEqual(["bag", "glasses", "outfit", "scarf"]);
    scene = await look(agent, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
    const offer = scene.value.actions.find(item => item.type === "change_appearance"); if (!offer) throw Error("missing appearance offer");
    const before = (await db.select().from(liveVersions).where(eq(liveVersions.key, "plaza")))[0].version;

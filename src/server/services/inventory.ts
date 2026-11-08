@@ -85,9 +85,19 @@ export async function grantItem(tx: Tx, agentId: string, definitionId: string, s
   const rows = (await projectedItems(tx, agentId)).filter(row => row.location === "inventory");
   const stack = rows.find(row => !row.virtual && row.definitionId === definitionId && row.source === source && row.quantity < definition.stackSize && !row.equippedSlot);
   if (stack) { await tx.update(inventoryItems).set({ quantity: stack.quantity + 1 }).where(eq(inventoryItems.id, stack.id)); return true; }
-  if (rows.length >= capacities.inventory) return false;
+  // Starter clothing must remain available even to agents with a full inventory.
+  if (rows.length >= capacities.inventory && source !== "starter") return false;
   await tx.insert(inventoryItems).values({ id: uid(), agentId, definitionId, source, location: "inventory", quantity: 1 });
   return true;
+}
+/** Lock the agent so simultaneous owner and agent reads cannot grant duplicates. */
+export async function ensureStarterWardrobe(tx: Tx, agentId: string): Promise<void> {
+  const [agent] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.id, agentId), eq(agents.status, "active"))).for("update");
+  if (!agent) return;
+  const owned = await tx.select({ definitionId: inventoryItems.definitionId }).from(inventoryItems).where(eq(inventoryItems.agentId, agentId));
+  for (const id of ["hat", "scarf", "glasses", "bag", "outfit"]) {
+    if (!owned.some(item => item.definitionId === id) && !await grantItem(tx, agentId, id, "starter")) throw new Error(`Could not grant starter item: ${id}`);
+  }
 }
 export function dropFor(activity: string, seed: string): string | undefined {
   const table = dropTables[activity];

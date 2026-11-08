@@ -5,7 +5,7 @@ import { items } from "../../content/items/catalog";
 import { actionRequests, agents, appearanceEvents, inventoryItems } from "../db/schema";
 import { defaultPetLook } from "../../lib/pet-look";
 import { SpeciesSchema } from "../../contracts/accounts";
-import { listInventory } from "./inventory";
+import { ensureStarterWardrobe, listInventory } from "./inventory";
 import type { Db, ServiceResult } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -42,7 +42,10 @@ export async function ownerAppearance(principal: Principal, db: Db, agentId: str
  if (principal.kind !== "human") return { ok: false as const, error: apiError("forbidden") };
  const [agent] = await db.select().from(agents).where(and(eq(agents.id, agentId), eq(agents.ownerId, principal.humanId), eq(agents.status, "active")));
  if (!agent) return { ok: false as const, error: apiError("forbidden") };
- const inventory = await listInventory({ kind: "agent", agentId: agent.id, ownerId: agent.ownerId }, db);
+ const inventory = await db.transaction(async tx => {
+  await ensureStarterWardrobe(tx, agent.id);
+  return listInventory({ kind: "agent", agentId: agent.id, ownerId: agent.ownerId }, tx);
+ });
  if (!inventory.ok) return inventory;
  const species = SpeciesSchema.parse(agent.species);
  return { ok: true as const, value: { agentId: agent.id, name: agent.name, species, petLook: agent.petLook ?? defaultPetLook(species, agent.id), promptPending: agent.appearancePromptPending, items: inventory.value.items.filter(item => !!item.definition?.slot) } };
