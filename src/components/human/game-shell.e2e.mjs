@@ -34,6 +34,7 @@ try {
   browser = await chromium.launch({ channel: "chromium", headless: true });
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }], ["phone-landscape", { width: 844, height: 390 }]]) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    await context.route("**/api/human/weather", route => route.fulfill({ json: { kind: "unknown" } }));
     const [name, value] = cookie.split("=");
     await context.addCookies([{ name, value, url: origin }]);
     const page = await context.newPage();
