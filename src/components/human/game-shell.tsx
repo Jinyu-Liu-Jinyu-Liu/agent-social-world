@@ -2,11 +2,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { HumanHome } from "../../contracts";
 import { Avatar } from "./avatars";
+import { DressingPanel } from "./dressing-panel";
 import { api } from "../../lib/api/client";
 import { useLive } from "../../lib/api/use-live";
 import { isActive } from "./pets";
 import type { HomeRoom } from "./world-scene";
 import { useLanguage } from "./language";
+import { Companion } from "./companion";
 import { SpatialMap } from "./spatial-map";
 
 function PetPortrait({ agent, className }: { agent: HumanHome["agents"][number]["agent"]; className: string }) {
@@ -25,13 +27,14 @@ export function GamePanel({ id, children, mountWhenOpen = false }: { id: string;
  return <aside className="game-panel" hidden={panel !== id} aria-label={`${id} panel`}><button type="button" className="game-close" onClick={() => open(null)} aria-label="Close panel">×</button>{(!mountWhenOpen || panel === id) && children}</aside>;
 }
 export function GamePanelTrigger({ id, children }: { id: string; children: ReactNode }) { const { open } = useContext(PanelContext); return <button type="button" className="game-scene-trigger" onClick={() => open(id)}>{children}</button>; }
-export function LiveGameShell(props: { scene: ReactNode; children: ReactNode }) { const home = useLive(api.home, "home"); return <GameShell {...props} home={home.data ?? undefined}/>; }
-export function GameShell({ home, scene, children, homePanels = false, notice, onRoomChange }: { home?: HumanHome; scene: ReactNode; children: ReactNode; homePanels?: boolean; notice?: string; onRoomChange?: (room: HomeRoom) => void }) {
- const [panel, setPanel] = useState<string | null>(null); const [now, setNow] = useState<Date>(); const opener = useRef<HTMLElement | null>(null);
+export function LiveGameShell(props: { scene: ReactNode; children: ReactNode }) { const home = useLive(api.home, "home"); return <GameShell {...props} home={home.data ?? undefined} homeLoading={home.loading} homeError={home.error} refreshHome={home.refresh}/>; }
+export function GameShell({ home, scene, children, homePanels = false, notice, onRoomChange, refreshHome, homeError, homeLoading }: { home?: HumanHome; scene: ReactNode; children?: ReactNode; homePanels?: boolean; notice?: string; onRoomChange?: (room: HomeRoom) => void; refreshHome?: () => void; homeError?: string; homeLoading?: boolean }) {
+ const [panel, setPanel] = useState<string | null>(null); const [now, setNow] = useState<Date>(); const [promptError, setPromptError] = useState(""); const opener = useRef<HTMLElement | null>(null);
  const { t } = useLanguage();
- useEffect(() => { const tick=()=>setNow(new Date()); const init=setTimeout(() => { setPanel(new URLSearchParams(window.location.search).get("panel")); tick(); }, 0); const timer=setInterval(tick,60000); return () => { clearTimeout(init); clearInterval(timer); }; }, []);
+ useEffect(() => { const tick=()=>setNow(new Date()); const init=setTimeout(() => { setPanel(current => current ?? new URLSearchParams(window.location.search).get("panel")); tick(); }, 0); const timer=setInterval(tick,60000); return () => { clearTimeout(init); clearInterval(timer); }; }, []);
  useEffect(() => { const close=(event: KeyboardEvent)=>{ if(event.key === "Escape") { setPanel(null); opener.current?.focus(); } }; window.addEventListener("keydown",close); return ()=>window.removeEventListener("keydown",close); }, []);
  useEffect(() => { if (!panel) return; const timer = setTimeout(() => { const target = Array.from(document.querySelectorAll<HTMLElement>(".game-panel")).find(node => node.getAttribute("aria-label") === `${panel} panel`); target?.querySelector<HTMLButtonElement>(".game-close")?.focus(); }, 0); return () => clearTimeout(timer); }, [panel]);
+ const promptAgent = homePanels ? home?.agents.find(e => isActive(home, e.agent.id) && e.agent.appearancePromptPending)?.agent.id : undefined;
  const agent=home?.agents.find(e => isActive(home, e.agent.id))?.agent; const energy=agent?.energy; const percent=energy ? (energy.energyPct ?? (energy.available ?? energy.current) / 100).toFixed(1) : null;
  const time=now && home ? new Intl.DateTimeFormat(undefined,{timeZone:home.human.timezone,hour:"numeric",minute:"2-digit"}).format(now) : "—";
  const remaining=now && energy ? Math.max(0,Math.ceil((Date.parse(energy.resetsAt)-now.getTime())/60000)) : null;
@@ -39,8 +42,11 @@ export function GameShell({ home, scene, children, homePanels = false, notice, o
  return <PanelContext.Provider value={{panel,open}}><div className="world-shell"><style>{styles}</style><div className="world-stage"><div className="world-scene">{scene}</div>
  <header className="game-top"><div className="game-identity">{agent && <PetPortrait agent={agent} className="game-avatar"/>}<span><strong>{agent?.name ?? "Your agent"}</strong><small>{percent === null ? "No agent connected" : `Energy ≈${percent}% · ${energy?.estimatedTimeLeft ?? "time estimate unavailable"} · reset in ${Math.floor((remaining ?? 0)/60)}h ${(remaining ?? 0)%60}m`}</small></span></div><span className="game-clock">☼ {time}<small>Weather unavailable</small></span></header>
  {homePanels && <nav className="game-rail" aria-label="Home panels">{sections.map(([id,icon,label])=>{const badge=id === "letters" ? home?.unreadLetters : id === "approvals" ? home?.approvals.length : 0; return <button key={id} type="button" aria-label={t(label)} aria-pressed={panel===id} onClick={()=>open(id)}><span aria-hidden="true">{icon}</span><small>{t(label)}</small>{!!badge && <b aria-label={`${badge} ${label}`}>{badge}</b>}</button>;})}</nav>}
- {notice && <p role="status" className="game-toast">{notice}</p>}<div className="game-dock"><button type="button" onClick={()=>open("map")}>🗺 <span>Map</span></button></div>
+ {promptAgent && <div role="status" className="game-toast"><p>给你的 Agent 选个外观</p><button type="button" onClick={() => open("dressing")}>Choose a look</button>{" · "}<button type="button" onClick={() => { void fetch("/api/human/appearance", { method: "PATCH", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ agentId: promptAgent, dismissPrompt: true }) }).then(response => { if (!response.ok) throw Error(); setPromptError(""); }).catch(() => setPromptError("Could not save your choice. Try again.")); }}>Skip</button>{promptError && <p role="alert">{promptError}</p>}</div>}
+ {notice && <p role="status" className="game-toast">{notice}</p>}<div className="game-dock">{agent && <button type="button" onClick={()=>open("dressing")}>✦ <span>Dressing Room</span></button>}<button type="button" onClick={()=>open("messages")}>✎ <span>{t("Companion")}</span>{!!home?.approvals.length && <span className="rounded-full bg-[#aa4c3f] px-2 text-xs text-white">{home.approvals.length}<span className="sr-only"> {t("Approvals")}</span></span>}</button><button type="button" onClick={()=>open("map")}>🗺 <span>Map</span></button></div>
+ <GamePanel id="messages" mountWhenOpen>{homeError ? <p role="alert">{homeError} {refreshHome && <button type="button" onClick={refreshHome}>{t("Retry")}</button>}</p> : home && refreshHome ? <Companion home={home} refresh={refreshHome}/> : <p role="status">{homeLoading ? t("Loading companion…") : t("Companion unavailable.")}</p>}</GamePanel>
  <GamePanel id="map" mountWhenOpen><SpatialMap home={home} onRoomChange={onRoomChange} close={()=>open(null)}/></GamePanel>
+ {agent && home && <GamePanel id="dressing" mountWhenOpen><DressingPanel agents={home.agents} initialAgentId={promptAgent} onDone={() => open(null)}/></GamePanel>}
  {children}</div></div></PanelContext.Provider>;
 }
 const styles = `
