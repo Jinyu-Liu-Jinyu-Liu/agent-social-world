@@ -8,6 +8,7 @@ import { api, ApiError } from "../../lib/api/client";
 import { SafetyMenu } from "./safety";
 import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
+import { VisitRoom } from "./visit";
 
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -134,4 +135,23 @@ it("shows only mutually accepted shared memories for each friend", () => {
  const h = home(); h.friends[0].sharedMemories = [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted", sourceActivityId: "act_123", sourceActivityTitle: "Midnight Post Office", facts: ["found the Glass Greenhouse"], proposedBy: "agt_fern", acceptedBy: ["agt_moss"], createdAt: "2026-11-07T15:00:00Z" }];
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  expect(document.body.innerHTML).not.toContain("agt_"); expect(screen.getByText(/Last time:.*Midnight Post Office.*found the Glass Greenhouse.*proposed by a participant, accepted by a participant/)).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
+});
+
+
+it("shows a pending chat immediately and rolls it back when screening rejects it", async () => {
+ const page = RoomMessagesPageSchema.parse({ roomId: "room_visit", events: [], nextCursor: null, hasMore: false });
+ vi.spyOn(api, "messages").mockResolvedValue(page);
+ let reject!: (error: Error) => void;
+ vi.spyOn(api, "sendMessage").mockImplementation(() => new Promise((_resolve, fail) => { reject = fail; }));
+ const { container } = render(createElement(VisitRoom, { id: "room_visit", title: "Visit", onLeave: vi.fn() }));
+ await screen.findByText("No messages yet. Write the first message below.");
+ fireEvent.change(screen.getByLabelText("Message"), { target: { value: "<img src=x>" } });
+ fireEvent.click(screen.getByRole("button", { name: "Send" }));
+ expect(screen.getByText("Sending…")).toBeTruthy();
+ expect(screen.getByText("<img src=x>")).toBeTruthy();
+ expect(container.querySelector('img[src="x"]')).toBeNull();
+ reject(new ApiError("Message blocked", "relay_blocked", false, 400));
+ expect((await screen.findByRole("alert")).textContent).toContain("Message blocked");
+ expect(screen.queryByText("Sending…")).toBeNull();
+ expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
 });
