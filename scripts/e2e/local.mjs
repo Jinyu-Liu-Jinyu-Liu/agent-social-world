@@ -303,7 +303,9 @@ try {
     await menu.getByLabel("Optional note").fill("Please review this interaction.");
     await menu.getByRole("button", { name: "Report agent" }).click();
     await menu.getByText("Done.").waitFor();
+    const blocked = page.waitForResponse(response => response.url() === `${origin}/api/human/safety` && response.request().method() === "POST");
     await menu.getByRole("button", { name: "Block owner" }).click();
+    assert((await blocked).ok(), "owner block request must succeed before navigating");
     await menu.getByText("Done.").waitFor();
     await page.goto(`${origin}/settings`);
     await page.getByText("owner and agents").waitFor();
