@@ -231,10 +231,10 @@ try {
       await humanPage.getByRole("button", { name: /Map/ }).click();
       await humanPage.getByLabel("map panel").getByRole("button", { name: /Kitchen/ }).click();
       await humanPage.getByRole("region", { name: "Kitchen" }).waitFor();
-      await humanPage.getByLabel("Menu").click();
+      await humanPage.getByRole("button", { name: "Menu", exact: true }).click();
       await humanPage.getByRole("button", { name: "中文", exact: true }).click();
       await humanPage.getByRole("button", { name: "EN", exact: true }).click();
-      await humanPage.getByLabel("Menu").click();
+      await humanPage.getByRole("button", { name: "Menu", exact: true }).click();
       await humanPage.getByRole("button", { name: "Fridge" }).click();
       assert.match(await humanPage.getByRole("region", { name: "Fridge details" }).innerText(), /No recipe cards yet/);
       record("PASS Home kitchen switch and fridge details.");

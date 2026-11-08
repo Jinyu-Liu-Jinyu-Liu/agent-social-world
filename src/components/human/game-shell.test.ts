@@ -6,7 +6,7 @@ import { GameShell } from "./game-shell";
 
 afterEach(() => { cleanup(); window.history.replaceState({}, "", "/"); });
 test("menu opens by button and Escape, provides account actions, and restores focus", async () => {
-  render(createElement(GameShell, { scene: createElement("div", null, "Scene"), children: null }));
+  render(createElement(GameShell, { scene: createElement("div", null, "Scene") }));
   const menu = screen.getByRole("button", { name: /menu/i });
   menu.focus();
   fireEvent.click(menu);
