@@ -293,7 +293,6 @@ async function decideApprovalAttempt(principal: Principal, db: Db, input: { appr
 /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
 async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
-  if (detectOutgoing(input.text).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
   const hash = createHash("sha256").update(JSON.stringify(["human_message", input.roomId, input.text])).digest("hex");
   return db.transaction(async tx => {
@@ -325,7 +324,7 @@ async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { ro
       }
       const verdict = await screenAtBarrier(tx, principal, { action: "human_message", key: input.idempotencyKey, roomId: room.id, text: input.text, recipients: members.map(m => `agent:${m.memberId}`), context: { room, member } });
       if (verdict.tier !== "allow") {
-        result = { ok: false, error: apiError("relay_blocked") };
+        result = { ok: false, error: apiError(verdict.tier === "reconsider" ? "relay_reconsider" : "relay_blocked") };
         await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
         return result;
       }

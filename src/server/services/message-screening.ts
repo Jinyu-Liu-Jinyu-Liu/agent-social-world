@@ -1,3 +1,4 @@
+import { containsMeetingContact } from "./meeting-contact";
 import { disclosureGuard } from "./owner-disclosure";
 import { PgTransaction } from "drizzle-orm/pg-core";
 import { detectOutgoing, POLICY_VERSION } from "../safety/detector";
@@ -55,6 +56,8 @@ export function currentScreeningPolicy() { if (!isScreeningEnabled()) return POL
 export async function screenAtBarrier(tx: Tx, principal: Principal, input: { action: string; key: string; roomId: string; text: string; recipients: readonly string[]; context?: unknown; sourceRefs?: readonly string[] }) {
   const deterministic = detectOutgoing(input.text);
   if (deterministic.tier === "block") return deterministic;
+  const [meeting] = await tx.select({ kind: rooms.kind }).from(rooms).where(eq(rooms.id, input.roomId));
+  if (meeting?.kind === "group4" && containsMeetingContact(input.text)) return { tier: "reconsider" as const, categories: deterministic.categories, reasonCode: "meeting_contact" };
   if (principal.kind === "agent") {
     const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
     const recipients = [...new Set([...input.recipients.filter(id => id.startsWith("agent:")).map(id => id.slice(6)), ...members.map(member => member.memberId)].filter(id => id !== principal.agentId))];

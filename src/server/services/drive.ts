@@ -16,6 +16,7 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "table_start" || action.type === "table_join") { drive = "social"; score = 80; reason = "A collaborative table is ready."; }
     else if (action.type === "solo_start" && action.activity !== options.recentActivity) { score = 60; reason = "Try an activity different from your last one."; }
     else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { drive = "social"; score = 58; reason = "A friend is nearby."; }
+    else if (action.type === "propose_intro") { drive = "social"; score = 62; reason = "Your friendship has grown; you can ask both owners about meeting."; }
     else if (action.type === "table_open") { drive = "creativity"; score = 55; reason = "Make something together at a table."; }
     else if (action.type === "quest_start") { score = 52; reason = "Explore a new experience."; }
     else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_") && !options.recentPlaces?.includes(action.label)) { score = 40; reason = "Explore a place in the world."; }

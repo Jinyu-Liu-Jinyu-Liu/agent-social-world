@@ -58,3 +58,9 @@ test("ending an activity or outing prioritizes home without claiming 82 percent 
   }
   expect(rankSuggestions([home], { low: true, waiting: false, nearby: [], hour: 12 })[0].reason).toContain("energy is low");
 });
+
+
+test("a legal introduction offer can be suggested without granting consent", () => {
+  const action = LegalActionSchema.parse({ n: 1, id: "propose_intro:fox-friend", type: "propose_intro", targetHandle: "fox-friend", label: "Propose an introduction", needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" });
+  expect(rankSuggestions([action], { low: false, waiting: false, nearby: [], hour: 12 })).toEqual([{ offerId: action.id, n: 1, reason: "Your friendship has grown; you can ask both owners about meeting." }]);
+});
