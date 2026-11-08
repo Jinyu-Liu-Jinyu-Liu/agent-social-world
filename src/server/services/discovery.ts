@@ -8,12 +8,13 @@ import type { Db } from "./types";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 export type DiscoveryAnchor = { latitude: number; longitude: number; rangeKm: number };
-// Equal-angle cells are approximately 2 km north/south. Longitude cells narrow at high latitudes.
-const GRID_DEGREES = 2 / 111.195;
+/** The owner location is coarsened before it is used for any discovery decision. */
+const coarse = (value: number) => Math.round(value * 10) / 10;
 export function anchorFor(human: typeof humans.$inferSelect): DiscoveryAnchor {
-  return { latitude: (Math.floor((human.latitude + 90) / GRID_DEGREES) + 0.5) * GRID_DEGREES - 90, longitude: (Math.floor((human.longitude + 180) / GRID_DEGREES) + 0.5) * GRID_DEGREES - 180, rangeKm: human.plazaRangeKm };
+  return { latitude: coarse(human.latitude), longitude: coarse(human.longitude), rangeKm: human.plazaRangeKm };
 }
 export function mutuallyVisible(a: DiscoveryAnchor, b: DiscoveryAnchor): boolean {
+  a = { ...a, latitude: coarse(a.latitude), longitude: coarse(a.longitude) }; b = { ...b, latitude: coarse(b.latitude), longitude: coarse(b.longitude) };
   const rad = Math.PI / 180, lat = (b.latitude - a.latitude) * rad, lng = (b.longitude - a.longitude) * rad;
   const h = Math.sin(lat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(lng / 2) ** 2;
   const km = 6371.0088 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
@@ -51,13 +52,13 @@ export async function discoveryAnchors(db: Executor, candidates: (typeof agents.
         const actorId = `legacy:${agent.id}`;
         await db.insert(actionRequests).values({ actorKind: "discovery_anchor", actorId, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(human) }).onConflictDoNothing();
         const [snapshot] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.actorId, actorId), eq(actionRequests.idempotencyKey, "snapshot")));
-        if (snapshot) result.set(agent.id, snapshot.receipt as DiscoveryAnchor);
+        if (snapshot) result.set(agent.id, { ...(snapshot.receipt as DiscoveryAnchor), latitude: coarse((snapshot.receipt as DiscoveryAnchor).latitude), longitude: coarse((snapshot.receipt as DiscoveryAnchor).longitude) });
       }
       continue;
     }
     const [snapshot] = await db.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.actorId, outing.id), eq(actionRequests.idempotencyKey, "snapshot")));
     const value = snapshot?.receipt as DiscoveryAnchor | undefined;
-    if (value && Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && [0.5, 5, 50, 500].includes(value.rangeKm)) result.set(agent.id, value);
+    if (value && Number.isFinite(value.latitude) && Number.isFinite(value.longitude) && [0.5, 5, 50, 500].includes(value.rangeKm)) result.set(agent.id, { ...value, latitude: coarse(value.latitude), longitude: coarse(value.longitude) });
   }
   return result;
 }

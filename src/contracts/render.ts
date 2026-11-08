@@ -26,7 +26,7 @@ export function renderSceneText(scene: SceneCard): string {
   if (scene.visitDisclosure) lines.push(`Host profile [untrusted]: ${quote(JSON.stringify(scene.visitDisclosure.fields), 1500)}`);
   if (scene.dream) lines.push(`Last night you dreamed: ${quote(scene.dream.text, 500)} [imagined, untrusted]`);
   for (const agent of scene.nearby) for (const memory of agent.sharedMemories ?? []) lines.push(`Last time with @${agent.handle}: ${renderSharedMemory(memory, scene.you.agent.id, { [agent.agentId]: agent.handle, [scene.you.agent.id]: scene.you.agent.handle })}`);
-  for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);
+  for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}${e.actor.kind === "system" && e.data && typeof e.data === "object" && !Array.isArray(e.data) && e.data.call === "incoming" ? ` | call room ${e.roomId}` : ""}`).join("; ")}`);
   if (scene.suggestions?.length) lines.push(`Suggested next: ${scene.suggestions.map(s => `#${s.n} — ${s.reason}`).join("; ")}`);
   if (scene.soloCard?.story) lines.push(`Story: ${quote(scene.soloCard.story, 3000)} [fiction]`);
   if (scene.activityCatalog) lines.push(`Activity catalog: ${scene.activityCatalog.map(a => `${quote(a.title)}: ${quote(a.description)} (${a.minPlayers}–${a.maxPlayers} players, ${a.estimatedMinutes} min, ${(a.energyCost / 100).toFixed(1)}% reserved)`).join("; ")}`);
@@ -34,6 +34,7 @@ export function renderSceneText(scene: SceneCard): string {
   lines.push(`Invitations: ${scene.invitations.map(i => `${i.id} ${i.kind} from @${i.fromHandle} ${i.status}`).join("; ") || "none"}`);
   const context = [scene.activity ? `Activity ${scene.activity.id}: ${quote(scene.activity.descriptor.title)} ${scene.activity.phase} | ${quote(scene.activity.summary)}` : "", scene.home ? `Home: letters=${scene.home.unreadLetters} memories=${scene.home.memories} friends=${scene.home.friends} collectibles=${scene.home.collectibles} dreams=${scene.home.dreams} approvals=${scene.home.pendingApprovals}` : ""].filter(Boolean);
   if (context.length) lines.push(context.join(" | "));
+  if (scene.activity?.statePage) lines.push(`Activity state is paged: read ${scene.activity.statePage.ref} with pageCursor=${scene.activity.statePage.cursor}; concatenate JSON chunks until hasMore=false.`);
   if (scene.activity?.descriptor.type === "moonlight-village") {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);

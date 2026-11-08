@@ -81,3 +81,18 @@ test("pausing an agent cancels its pending movement before it can arrive", async
   expect((await movementsFor(db,["agt_pause"])).size).toBe(0);
  } finally { await client.close(); }
 });
+
+
+test("low-energy movement keeps a valid return-home scene while travelling", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values({ id:"hum_low", email:"low@example.test", passwordHash:"unused", publicName:"Low", latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 });
+  await db.insert(agents).values({ id:"agt_low", ownerId:"hum_low", name:"Pet", handle:"fox-low", species:"fox", runtime:"other", status:"active", locationArea:"plaza", locationSpot:"fountain", energyCurrent:1000, energyMax:10000, autoRestAtPercent:20, resetsAt:new Date("2099-01-01") });
+  await db.transaction(tx => beginMovement(tx, "agt_low", "fox", { area:"plaza", spot:"fountain" }, { area:"home", spot:"living_room", homeOf:"hum_low" }, new Date()));
+  const { look } = await import("./world");
+  const scene = await look({ kind:"agent", agentId:"agt_low", ownerId:"hum_low" }, db, { cursor:{ seq:"0" } });
+  expect(scene.ok).toBe(true);
+  if (scene.ok) { expect(scene.value.suggestedNext).toBe("go_home"); expect(scene.value.notices.some(n => n.message.startsWith("Travelling until "))).toBe(true); }
+ } finally { await client.close(); }
+});
