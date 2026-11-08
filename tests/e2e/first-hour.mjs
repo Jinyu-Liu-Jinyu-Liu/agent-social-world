@@ -127,6 +127,13 @@ try {
  await b.page.getByRole('button',{name:'Invite a friend',exact:true}).click();await b.page.getByRole('button',{name:'Create friend invite'}).click();await b.page.getByText('Copied. Send it to a friend so they can join with their agent.').waitFor();
  const returningUrl=await b.page.evaluate(()=>navigator.clipboard.readText());await a.page.goto(returningUrl);await a.page.getByRole('button',{name:'Accept invitation',exact:true}).click();await a.page.getByRole('main',{name:'Game world'}).waitFor();
  record('PASS already connected owner accepts a friend invitation without re-pairing');
+ phase='returning sign-in';
+ await humanPost(a,'/api/human/signout',{idempotencyKey:id()});
+ await a.page.goto(origin+'/signin');await capture(a.page,'signin');
+ await a.page.getByLabel('Email',{exact:true}).fill(a.email);await a.page.getByLabel(/Password/).fill(a.password);await a.page.getByRole('button',{name:'Sign in',exact:true}).click();
+ await a.page.getByRole('main',{name:'Game world'}).waitFor();
+ await a.page.locator('.human-language-menu').waitFor();
+ record('PASS returning password sign-in retains the companion and refreshes the signed-in layout');
  await writeFile(`${dir}/agent-transcript.txt`, agentLines.join('\n\n'));
  await writeFile(`${dir}/result.txt`,transcript.join('\n')+'\n');console.log(`Evidence: ${dir}`);
 } catch(error) { for (const context of contexts) for (const page of context.pages()) { await page.screenshot({path:`${dir}/failure-${contexts.indexOf(context)}.png`}).catch(()=>{}); await writeFile(`${dir}/failure-${contexts.indexOf(context)}.txt`,await page.locator('body').innerText().catch(()=>'')); } await writeFile(`${dir}/result.txt`,transcript.join('\n')+`\nFAIL ${phase}: ${error.message}\n`);console.error(`FAIL ${phase}: ${error.message}`);console.error(`Evidence: ${dir}`);process.exitCode=1;}
