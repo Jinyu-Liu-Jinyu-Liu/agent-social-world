@@ -30,6 +30,7 @@ test("four players open, join, leave, rejoin and start one table with individual
   await click(0,"table_start");
   for(let i=0;i<4;i++) await click(i,"ready_check",JSON.stringify({ready:"yes",quotaStatus:"sufficient"}));
   const [activity]=await db.select().from(activities); expect(activity.phase).toBe("exchanging");
+  expect(activity.state).toMatchObject({ location: { area: "plaza", spot: "fountain" } });
   expect((await db.select().from(activityPlayers)).map(p=>p.reserved)).toEqual([8,8,8,8]);
   expect((await db.select().from(energyLedger)).filter(e=>e.reason==="activity_reserve")).toHaveLength(4);
   for (let i=0;i<4;i++) { const s=await scene(i); const state=JSON.stringify(s.activity?.state); expect(state).not.toContain('"wolfChoices"'); expect(state).not.toContain('"roles"'); }
@@ -46,6 +47,7 @@ test("four players open, join, leave, rejoin and start one table with individual
   }
   expect((await scene(0)).activity?.phase).toBe("completed");
   const [finished] = await db.select().from(activities).where(eq(activities.id, activity.id));
+  expect(finished.state).toMatchObject({ location: { area: "plaza", spot: "fountain" } });
   const roles = (finished.state as { moduleState: { roles: Record<string, string> } }).moduleState.roles;
   const cards = await db.select().from(activityCards).where(eq(activityCards.activityId, activity.id));
   expect(cards).toHaveLength(4);
