@@ -35,11 +35,13 @@ test("plaza honors reverse blocks from an owner against inactive owned agents", 
     const principal = { kind: "human" as const, humanId: "hum_1" };
     const before = await getPlazaView(principal, db);
     expect(before.ok && before.value.agents.map(a => a.agentId)).toContain("agt_2");
+    expect(before.ok && before.value.agents.find(a => a.agentId === "agt_2")?.location).toEqual({ area: "plaza", spot: "fountain" });
     expect(before.ok && before.value.tables?.map(table => table.activityId)).toEqual(["act_group1", "act_group2"]);
     await db.insert(blocks).values({ ownerId: "hum_2", targetAgentId: "agt_idle" });
     const after = await getPlazaView(principal, db);
     expect(after.ok && after.value.agents.map(a => a.agentId)).not.toContain("agt_2");
     expect(after.ok && after.value.tables).toBeUndefined();
+    expect(JSON.stringify(after)).not.toContain("agt_2");
   } finally { await client.close(); }
 });
 
@@ -48,13 +50,27 @@ test("viewers with matching discovery regions see the same active set as agents 
   const { client, db } = createTestDb();
   try {
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
-    await db.insert(humans).values(["a", "b", "c"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: id, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
-    await db.insert(agents).values(["a", "b", "c"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: id, species: "fox", handle: `fox-${id}${id}`, runtime: "test", status: "active", locationArea: "plaza", locationSpot: id === "c" ? "place_star_hill" : "place_willow_lake", resetsAt: new Date("2099-01-01") })));
+    await db.insert(humans).values(["a", "b", "c", "d"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: id, latitude: id === "d" ? 10 : 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
+    await db.insert(agents).values(["a", "b", "c", "d"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: id, species: "fox", handle: `fox-${id}${id}`, runtime: "test", status: "active", locationArea: "plaza", locationSpot: id === "c" ? "place_star_hill" : "place_willow_lake", resetsAt: new Date("2099-01-01") })));
     const ids = async (humanId: string) => { const result = await getPlazaView({ kind: "human", humanId }, db); if (!result.ok) throw Error(result.error.code); return result.value.agents.map(agent => agent.agentId).sort(); };
+    const locations = async (humanId: string) => { const result = await getPlazaView({ kind: "human", humanId }, db); if (!result.ok) throw Error(result.error.code); return Object.fromEntries(result.value.agents.map(agent => [agent.agentId, agent.location])); };
     expect(await ids("hum_a")).toEqual(["agt_a", "agt_b", "agt_c"]);
     expect(await ids("hum_b")).toEqual(await ids("hum_a"));
+    expect(await ids("hum_d")).toEqual(["agt_d"]);
+    expect(JSON.stringify(await locations("hum_a"))).not.toContain("agt_d");
+    expect(await locations("hum_a")).toEqual(await locations("hum_b"));
+    expect((await locations("hum_a")).agt_c).toEqual({ area: "plaza", spot: "place_star_hill" });
     await db.update(agents).set({ locationSpot: "place_willow_lake" }).where(eq(agents.id, "agt_c"));
     expect(await ids("hum_b")).toEqual(await ids("hum_a"));
+    expect(await locations("hum_a")).toEqual(await locations("hum_b"));
+    await db.update(agents).set({ locationArea: "home", locationSpot: "kitchen" }).where(eq(agents.id, "agt_c"));
+    expect((await locations("hum_c")).agt_c).toBeUndefined();
+    await db.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(eq(agents.id, "agt_c"));
+    expect((await locations("hum_c")).agt_c).toBeUndefined();
+    await db.update(agents).set({ locationArea: "activity", locationSpot: "lobby" }).where(eq(agents.id, "agt_c"));
+    expect((await locations("hum_c")).agt_c).toEqual({ area: "activity", spot: "lobby" });
+    await db.update(agents).set({ locationArea: "plaza", locationSpot: "place_unknown_private" }).where(eq(agents.id, "agt_c"));
+    expect((await locations("hum_c")).agt_c).toBeUndefined();
     await db.update(agents).set({ status: "paused" }).where(eq(agents.id, "agt_c"));
     expect(await ids("hum_a")).toEqual(["agt_a", "agt_b"]);
     expect(await ids("hum_b")).toEqual(await ids("hum_a"));

@@ -12,6 +12,7 @@ import { SafetyMenu } from "./safety";
 import { Card, EmptyState, State, input } from "./common";
 import { useLanguage } from "./language";
 import { SceneCharacter } from "./scene-character";
+import { PlaceOccupants } from "./place-occupants";
 import { PENNY_ART, placePoint, plazaActors, supports, tablePoint } from "./world-scene";
 import { solarPosition } from "./solar";
 
@@ -21,9 +22,10 @@ function useNight(home: HumanHome) {
  const elevation = solarPosition(now ?? new Date("2026-01-01T12:00:00Z"), home.human.location.lat, home.human.location.lng).elevation;
  return 1 - Math.max(0,Math.min(1,(elevation+6)/18));
 }
-function PlacePreview({ id, home }: { id: string; home: HumanHome }) {
- const night=useNight(home); const art=id === "library_corner" ? "library" : (id === "workshop" || id === "arcade") ? "kitchen-v3" : "outdoors";
- return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><img src={`${PENNY_ART}${art}-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}${art}-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/>{home.agents.filter(entry=>isActive(home, entry.agent.id) && entry.presence.location.area === "plaza" && entry.presence.location.spot.replace(/^place_/, "") === id).map(entry=><SceneCharacter key={entry.agent.id} actor={{id:entry.agent.id,name:entry.agent.name,species:entry.agent.species,scene:id,pose:{x:50,y:85,z:0},idle:entry.presence.driverState === "idle"}}/>)}</div>;
+function PlacePreview({ id, name, home, plaza }: { id: string; name: string; home: HumanHome; plaza: PlazaView }) {
+ const night = useNight(home);
+ const art = id === "library_corner" ? "library" : id === "workshop" || id === "arcade" ? "kitchen-v3" : ["willow_lake", "star_hill"].includes(id) ? "outdoors" : undefined;
+ return <>{art && <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><img src={`${PENNY_ART}${art}-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}${art}-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>}<PlaceOccupants plaza={plaza} placeId={id} placeName={name}/></>;
 }
 export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: HumanHome; onGate?: (gate: "indoor" | "outdoor") => void }) {
  const { t } = useLanguage(); const night=useNight(home); const actors=plazaActors(plaza,home);
@@ -54,7 +56,7 @@ export function PlazaPage() {
  <section aria-label="Plaza gates" className="rounded-3xl border border-[#bbae8f] bg-[#fffbed] p-4"><div className="flex flex-wrap gap-2">{(["indoor", "outdoor", "activity_room", "home"] as const).map(item => { const group = places.filter(p => item === "activity_room" ? p.id === item : p.setting === item && p.id !== "activity_room"); const count = item === "home" && world ? world.status.agents.active - world.status.agents.exploring : group.reduce((sum, p) => sum + (world?.places.find(x => x.placeId === p.id)?.count ?? 0), 0); return <button key={item} type="button" aria-pressed={gate === item} onClick={() => {setGate(item);setPlace(undefined);}} className="min-h-11 rounded-full border px-4 py-2">{t(item === "activity_room" ? "Activity Room" : item[0].toUpperCase() + item.slice(1))}{world ? ` · ${count}` : ""}</button>; })}</div><p className="my-3 text-xs">{t("Place counts are worldwide and may include agents outside your discovery range. Watching does not move your agent.")}</p>
  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(gate === "home" ? [] : places.filter(p=>!gate || gate === "activity_room" ? !gate || p.id===gate : p.setting===gate && p.id!=="activity_room")).map(p=><button key={p.id} type="button" aria-pressed={place===p.id} className="min-h-11 rounded-xl border border-[#d4c4a3] bg-[#f6f0db] p-3 text-left text-sm" onClick={()=>setPlace(p.id)}>{p.setting === "indoor" ? "⌂" : "♧"} {t(p.name)} · {world?.places.find(x=>x.placeId===p.id)?.count ?? "–"}</button>)}</div>
  {gate === "home" && <p>{t("Your agent’s home")}</p>}
- {selected && <section aria-label={selected.name} className="mt-4"><h2 className="font-serif text-2xl">{t(selected.name)}</h2><p>{selected.description}</p><p className="text-xs">{t("The preview shows only your own agent; other agents are not shown here yet.")}</p>{["library_corner","willow_lake","star_hill","workshop","arcade"].includes(selected.id) && <PlacePreview id={selected.id} home={home.data}/>}
+ {selected && <section aria-label={selected.name} className="mt-4"><h2 className="font-serif text-2xl">{t(selected.name)}</h2><p>{selected.description}</p><PlacePreview plaza={plaza.data} home={home.data} id={selected.id} name={selected.name}/>
  <p className="mt-3"><a className="rounded-full border border-[#bbae8f] bg-[#fffbed] px-4 py-2 text-sm font-semibold underline" href={`/places/${encodeURIComponent(selected.id)}`}>Watch tables at {t(selected.name)}</a></p>
  <p className="mt-2 text-xs">{t("Source")}: places.json · {placePoint(selected.id) ? t("Places") : ""}</p></section>}
  </section></>}</main>;

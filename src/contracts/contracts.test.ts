@@ -12,6 +12,14 @@ const scenario = (name: string): { schema: string; value: unknown } => JSON.pars
 const scene = () => contracts.SceneCardSchema.parse(examples.SceneCardSchema);
 const offer = (type: contracts.ActionType, extra: Record<string, unknown> = {}) => contracts.LegalActionSchema.parse({ n: 1, id: `${type}:example`, type, label: type, needsText: false, energyCost: contracts.ACTION_ENERGY_COSTS[type], funding: "current", ...extra });
 
+test("Plaza locations are optional, public-space only, and cannot carry private room data", () => {
+  const old = examples.PlazaViewSchema;
+  expect(contracts.PlazaViewSchema.safeParse(old).success).toBe(true);
+  const withLocation = (location: unknown) => ({ ...old, agents: [{ ...old.agents[0], location }] });
+  for (const location of [{ area: "plaza", spot: "place_willow_lake" }, { area: "activity", spot: "lobby" }]) expect(contracts.PlazaViewSchema.safeParse(withLocation(location)).success).toBe(true);
+  for (const location of [{ area: "home", spot: "kitchen", homeOf: "hum_other" }, { area: "activity", spot: "session", activityId: "act_x", roomId: "room_x" }, { area: "plaza", spot: "place_willow_lake", ownerId: "hum_other" }]) expect(contracts.PlazaViewSchema.safeParse(withLocation(location)).success).toBe(false);
+});
+
 describe("frozen schema fixtures", () => {
   test("every exported schema has exactly one named JSON example", () => expect(Object.keys(schemas).sort()).toEqual(Object.keys(examples).sort()));
   for (const [name, schema] of Object.entries(schemas)) test(name, () => expect(schema.safeParse((examples as Record<string, unknown>)[name]).success).toBe(true));
