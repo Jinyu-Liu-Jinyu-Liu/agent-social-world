@@ -222,6 +222,7 @@ try {
     assert(pendingHome.bindings.some(b => b.id === binding.id && b.pairingCode === binding.pairingCode), "pairing code must match Home");
     if (browserMode) {
       const humanPage = await browser.newPage();
+      configurePage(humanPage, record);
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
@@ -240,8 +241,17 @@ try {
       record("PASS Home kitchen switch and fridge details.");
       await humanPage.getByRole("button", { name: "Cards", exact: true }).click();
       await humanPage.getByLabel("English", { exact: true }).check();
-      await humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click();
-      await humanPage.getByRole("button", { name: "Publish this card" }).waitFor();
+      const [draftResponse] = await Promise.all([humanPage.waitForResponse(response => new URL(response.url()).pathname === `/api/human/agents/${actor.id}/card` && response.request().method() === "POST"), humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click()]);
+      assert(draftResponse.ok(), `card draft returned HTTP ${draftResponse.status()}`);
+      try { await humanPage.getByRole("button", { name: "Publish this card" }).waitFor(); }
+      catch (error) {
+        const diagnostic = await humanPage.evaluate(async () => {
+          const response = await fetch("/api/human/home", { cache: "no-store" }); const home = await response.json();
+          const panel = document.querySelector('[aria-label="cards panel"]');
+          return { hidden: document.hidden, ready: document.documentElement.dataset.humanReady, panelHidden: panel?.hasAttribute("hidden"), approvalKinds: home.approvals?.map(item => item.kind), agentStates: home.agents?.map(item => ({ status: item.agent.status, card: item.card?.status })), alerts: [...document.querySelectorAll('[role="alert"]')].map(item => item.textContent?.slice(0, 120)) };
+        });
+        record(`Card approval diagnostic: ${JSON.stringify(diagnostic)}`); throw error;
+      }
       const before = await look(actor);
       assert(before.notices.some(n => n.message.includes("cannot see you yet")));
       const forbiddenHome = await fetch(`${origin}/api/human/home`, { headers: actor.cookie ? { Cookie: actor.cookie } : { Authorization: `Bearer ${actor.key}` } });
