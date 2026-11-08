@@ -94,11 +94,13 @@ try {
  const homeCharacter = page.locator(`[data-agent-id="${claim.agentId}"]`); await homeCharacter.waitFor({ timeout: 15000 });
  await page.screenshot({ path: `${dir}/outing-04-return.png`, animations: "disabled" });
  await perform(offer => offer.type === "solo_start" && offer.activity === "music");
+ await page.waitForFunction(id => { const node = document.querySelector(`[data-agent-id="${id}"]`); return node?.getAttribute("data-choreography") === "approach" && node?.getAttribute("data-motion") === "walk"; }, claim.agentId, { timeout: 15000 });
+ await page.screenshot({ path: `${dir}/outing-05-approach.png`, animations: "disabled" });
  assert.notEqual(await homeCharacter.getAttribute("data-choreography"), "music");
  await perform(offer => offer.type === "solo_step" && offer.activity === "music" && offer.step === 0);
  await page.waitForFunction(id => document.querySelector(`[data-agent-id="${id}"]`)?.getAttribute("data-choreography") === "music", claim.agentId, { timeout: 15000 });
- await page.screenshot({ path: `${dir}/outing-05-music.png`, animations: "disabled" });
- console.log(`PASS outing key frames: ${dir}/outing-01-home-gate.png through outing-05-music.png`);
+ await page.screenshot({ path: `${dir}/outing-06-music.png`, animations: "disabled" });
+ console.log(`PASS outing key frames: ${dir}/outing-01-home-gate.png through outing-06-music.png`);
 } finally {
  await browser?.close();
  if (server && server.exitCode === null) { server.kill("SIGTERM"); await new Promise(yes => server.once("close", yes)); }

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, act } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import examples from "../../contracts/fixtures/examples.json";
 import { HumanHomeSchema, type PlazaView, type Species } from "../../contracts";
-import { homeActors, locationPoint, motionFrames, plazaActors, placeActors, spriteSkin, supportedPose, thoughtfulFinds } from "./world-scene";
+import { choreographyAnchor, homeActors, locationPoint, motionFrames, plazaActors, placeActors, spriteSkin, supportedPose, thoughtfulFinds } from "./world-scene";
 import { SceneCharacter } from "./scene-character";
 import { PetPicker, Avatar } from "./avatars";
 import { HumanLanguage, UI, translateUI } from "./language";
@@ -82,6 +82,15 @@ describe("support-aware presentation motion", () => {
  it("finishes interrupted airborne movement on the floor before taking the new route", () => {
   const frames=motionFrames({x:30,y:58,z:12},{x:70,y:85,z:0},"living_room","cat",false);
   expect(frames[11]).toMatchObject({x:30,y:80,z:0}); expect(frames.at(-1)).toMatchObject({x:70,y:85,z:0,phase:"idle"});
+ });
+ it.each([["kitchen", "kitchen", "left"], ["living_room", "music", "sofa"], ["bathroom", "bath", null]] as const)("uses furniture geometry and safe approach paths for %s %s", (scene, action, seat) => {
+  const target = choreographyAnchor(scene, action); expect(target).toBeDefined();
+  const artScene = scene === "living_room" ? "sofa" : scene;
+  expect(penny.allowed(artScene, target!.x, target!.y)).toBe(true);
+  const from = seat ? supportedPose(seat) : { x: 10, y: 90, z: 0 };
+  const frames = motionFrames(from, target!, scene, "cat", false);
+  expect(frames.filter(item => item.phase === "walk").every(item => penny.allowed(artScene, item.x, item.y))).toBe(true);
+  expect(frames.at(-1)).toEqual({ ...target, phase: "idle" });
  });
  it("routes Plaza movement around Penny's fountain collision area", () => {
   const frames=motionFrames({x:20,y:80,z:0},{x:80,y:50,z:0},"plaza","dog",false);

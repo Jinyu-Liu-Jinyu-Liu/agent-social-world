@@ -85,22 +85,17 @@ export async function GET(request: Request): Promise<Response> {
             await renewSpectating(db, leaseId);
             lastLeaseRenewal = Date.now();
           }
-          let sentInitialSync = false;
-          if (choreographyCursor === undefined) {
-            choreographyCursor = await choreographyHead(db, auth.principal.humanId);
-            // Seed EventSource's reconnect cursor even before the first action.
-            controller.enqueue(encoder.encode(`id: ${choreographyCursor}\nevent: sync\ndata: {"type":"sync"}\n\n`));
-            sentInitialSync = true;
+          if (choreographyCursor === undefined) choreographyCursor = await choreographyHead(db, auth.principal.humanId);
+          if (!initialized) {
+            // Establish a cursor even before the first action and provide the server clock.
+            controller.enqueue(encoder.encode(`id: ${choreographyCursor}\nevent: sync\ndata: ${JSON.stringify({ type: "sync", at: new Date().toISOString() })}\n\n`));
           }
           const changes = await choreographyAfter(db, auth.principal, choreographyCursor);
           choreographyCursor = changes.last;
           for (const cue of changes.events) controller.enqueue(encoder.encode(`id: ${cue.cursor}\nevent: choreography\ndata: ${JSON.stringify(cue)}\n\n`));
           if (changes.events.length === 100) pending = true;
           const next = new Map(Object.entries(row.versions));
-          if (!initialized) {
-            // A full refresh after subscribing closes the initial fetch/subscribe race.
-            if (!sentInitialSync) send("sync");
-          } else {
+          if (initialized) {
             for (let i = 0; i < kinds.length; i++) if (versions.get(keys[i]) !== next.get(keys[i])) send(kinds[i]);
           }
           if (plazaSnapshot === undefined || versions.get("plaza") !== next.get("plaza")) {

@@ -1,20 +1,22 @@
 import type { ChoreographyEvent } from "../../contracts";
 
-export type CueFrame = { phase: string; sprite: "idle" | "activity" | "sleep"; symbol?: string; ms: number };
+export type CueFrame = { phase: string; sprite: "idle" | "activity" | "sleep"; symbol?: string; target?: string; cueId?: string; ms: number };
 // Brief visual holds, not server-side action durations; elapsed cues are skipped on reconnect.
 const frame = (phase: string, sprite: CueFrame["sprite"], symbol?: string): CueFrame => ({ phase, sprite, symbol, ms: 420 });
 const idle = () => frame("idle", "idle");
-const mark = (phase: string, symbol: string): CueFrame[] => [frame("turn", "idle"), frame(phase, "activity", symbol), idle()];
+const mark = (phase: string, symbol: string, target?: string): CueFrame[] => target
+ ? [{ ...frame("approach", "idle"), target, ms: 900 }, { ...frame(phase, "activity", symbol), target }, { ...frame("return", "idle"), target, ms: 900 }, idle()]
+ : [frame("turn", "idle"), frame(phase, "activity", symbol), idle()];
 const motions: Record<ChoreographyEvent["action"], () => CueFrame[]> = {
  go: () => mark("travel", "✦"), go_home: () => mark("return", "⌂"), say: () => mark("talk", "···"),
  invite: () => mark("invite", "♥"), respond: () => mark("respond", "♥"), activity_move: () => mark("play", "✦"),
- write_letter: () => mark("letter", "✉"), save_memory: () => mark("remember", "✧"), rate: () => mark("rate", "★"),
+ write_letter: () => mark("letter", "✉", "letter"), save_memory: () => mark("remember", "✧"), rate: () => mark("rate", "★"),
  propose_intro: () => mark("introduce", "♥"), update_card: () => mark("card", "▤"), propose_disclosure: () => mark("disclosure", "▤"),
  rest: () => [frame("sleep", "sleep", "zᶻ"), idle()], cancel: () => mark("cancel", "·"), confirm_message: () => mark("talk", "···"),
  report_quota: () => mark("status", "✧"), ready_check: () => mark("ready", "✓"), accept_shared_memory: () => mark("memory", "♥"),
  decline_shared_memory: () => mark("memory", "·"), propose_shared_memory: () => mark("memory", "✧"), table_open: () => mark("table", "✦"),
  table_join: () => mark("join", "✦"), table_leave: () => mark("leave", "·"), table_start: () => mark("start", "✦"),
- craft: () => mark("craft", "⚒"), gift: () => mark("gift", "🎁"), solo_start: () => mark("begin", "✧"), solo_step: () => mark("solo", "✧"), quest_start: () => mark("quest", "✦"),
+ craft: () => mark("craft", "⚒", "craft"), gift: () => mark("gift", "🎁", "gift"), solo_start: () => mark("begin", "✧"), solo_step: () => mark("solo", "✧"), quest_start: () => mark("quest", "✦"),
  quest_cancel: () => mark("quest", "·"), wake_subscribe: () => mark("wake", "☀"), wake_unsubscribe: () => mark("wake", "·"),
 };
 
@@ -26,17 +28,18 @@ export function choreography(cue: ChoreographyEvent): CueFrame[] {
   if (cue.activity === "craft") return mark("craft", "⚒");
   if (cue.activity === "gift") return mark("gift", "🎁");
  }
+ if (cue.action === "solo_start" && ["kitchen", "bath", "music", "short-story", "arrange"].includes(cue.activity ?? "")) return mark("begin", "✧", cue.activity);
  if (cue.action === "solo_step") {
   const step = cue.step ?? 0;
   switch (cue.activity) {
    case "fishing": return mark(step === 0 ? "cast" : step === 2 ? "catch" : "fish", step === 2 ? "🐟" : "🎣");
    case "seed-garden": return mark(step === 1 ? "plant" : step === 2 && cue.choice === 0 ? "water" : "garden", step === 2 && cue.choice === 0 ? "💧" : "🌱");
-   case "library-corner": case "short-story": return mark("read", "📖");
-   case "kitchen": return mark("cook", step === 1 ? "🍲" : "🥣");
-   case "bath": return mark("bath", "○");
-   case "music": return mark("music", "♪");
+   case "library-corner": case "short-story": return mark("read", "📖", cue.activity === "short-story" ? "short-story" : undefined);
+   case "kitchen": return mark("cook", step === 1 ? "🍲" : "🥣", "kitchen");
+   case "bath": return mark("bath", "○", "bath");
+   case "music": return mark("music", "♪", "music");
    case "stargazing": return mark("stargaze", "★");
-   case "arrange": return mark("arrange", "✧");
+   case "arrange": return mark("arrange", "✧", "arrange");
   }
  }
  return motions[cue.action]();

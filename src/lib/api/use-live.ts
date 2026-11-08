@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChoreographyEventSchema, InboxSeqSchema, PlazaViewSchema, type PlazaView } from "../../contracts";
 import { PlazaDeltaSchema, applyPlazaDelta } from "../realtime/plaza-delta";
-import { attachChoreography, publishChoreography } from "../realtime/choreography-bus";
+import { attachChoreography, publishChoreography, synchronizeChoreographyClock } from "../realtime/choreography-bus";
 
 /** SSE invalidations plus periodic reconciliation for missed or time-dependent changes. */
 export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000, watching?: string) {
@@ -54,6 +54,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
         stream.onopen = () => { if (source === stream) run(); };
         stream.onerror = () => { if (source !== stream) return; view = undefined; snapshotActive.current = false; run(); };
         stream.addEventListener("sync", event => {
+          try { const data: unknown = JSON.parse((event as MessageEvent).data); if (data && typeof data === "object" && "at" in data && typeof data.at === "string") synchronizeChoreographyClock(data.at); } catch { /* Older servers may omit the clock. */ }
           const initial = InboxSeqSchema.safeParse((event as MessageEvent).lastEventId);
           if (initial.success && (!animationCursor.current || BigInt(initial.data) > BigInt(animationCursor.current))) animationCursor.current = initial.data;
           run();
