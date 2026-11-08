@@ -11,7 +11,7 @@ import { useLive } from "../../lib/api/use-live";
 import { SafetyMenu } from "./safety";
 import { Card, EmptyState, State, input } from "./common";
 import { useLanguage } from "./language";
-import { SceneCharacter } from "./scene-character";
+import { SceneActors } from "./scene-actors";
 import { PENNY_ART, placePoint, plazaActors, supports, tablePointForId } from "./world-scene";
 import { solarPosition } from "./solar";
 import { GamePanel, GamePanelTrigger, GameShell, useGamePanels } from "./game-shell";
@@ -24,7 +24,7 @@ function useNight(home: HumanHome) {
 }
 function PlacePreview({ id, home }: { id: string; home: HumanHome }) {
  const night=useNight(home); const art=id === "library_corner" ? "library" : (id === "workshop" || id === "arcade") ? "kitchen-v3" : "outdoors";
- return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><img src={`${PENNY_ART}${art}-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}${art}-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/>{home.agents.filter(entry=>isActive(home, entry.agent.id) && entry.presence.location.area === "plaza" && entry.presence.location.spot.replace(/^place_/, "") === id).map(entry=><SceneCharacter key={entry.agent.id} actor={{id:entry.agent.id,name:entry.agent.name,species:entry.agent.species,scene:id,pose:{x:50,y:85,z:0},idle:entry.presence.driverState === "idle"}}/>)}</div>;
+ return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><img src={`${PENNY_ART}${art}-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}${art}-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/><SceneActors actors={home.agents.filter(entry=>isActive(home, entry.agent.id) && entry.presence.location.area === "plaza" && entry.presence.location.spot.replace(/^place_/, "") === id).map(entry=>({id:entry.agent.id,name:entry.agent.name,species:entry.agent.species,scene:id,pose:{x:50,y:85,z:0},idle:entry.presence.driverState === "idle"}))}/></div>;
 }
 export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: HumanHome; onGate?: (gate: "indoor" | "outdoor") => void }) {
  const { t } = useLanguage(); const { open } = useGamePanels(); const night=useNight(home); const actors=plazaActors(plaza,home);
@@ -35,7 +35,7 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  {onGate && <>{(["outdoor","indoor"] as const).map((gate,index)=><button type="button" key={gate} onClick={()=>{onGate(gate);open("nearby");}} className="absolute top-[12%] z-[110] min-h-11 rounded-lg border border-[#816248] bg-[#fffbedeb] px-2 text-xs shadow" style={{left:index===0?"38%":"75%"}}>{t(gate==="indoor"?"Indoor":"Outdoor")} ↗</button>)}</>}
  <span className="absolute bottom-1 left-1 rounded bg-[#fffbeded] px-2 text-[10px]">⌂ {t("Home")}</span><span className="absolute bottom-1 right-1 rounded bg-[#fffbeded] px-2 text-[10px]">✦ {t("Activity Room")}</span>
  {(plaza.tables ?? []).map((table,index)=>{const point=tablePointForId(table.activityId); return <a key={table.activityId} href={`/activity-room/${encodeURIComponent(table.activityId)}`} data-activity-id={table.activityId} aria-label={`${t("Watch table")} ${index+1}`} className="absolute z-[100] rounded-[50%] border-2 border-[#816248] bg-[#d5b88a] px-2 text-xs shadow" style={{left:`${point.x}%`,top:`${point.y}%`,transform:"translate(-50%,-50%)"}}>✦</a>;})}
- {actors.map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}
+ <SceneActors actors={actors}/>
  <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:supports.bench.front,zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>
  </div>;
 }

@@ -1,0 +1,39 @@
+// Isolated local browser test. The three Plaza visitors are a clearly scoped API fixture.
+import assert from "node:assert/strict";
+import { spawn, execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createServer } from "node:net";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const probe=createServer(); await new Promise((yes,no)=>{probe.once("error",no);probe.listen(0,"127.0.0.1",yes);});
+const port=probe.address().port; await new Promise(yes=>probe.close(yes));
+const origin=`http://127.0.0.1:${port}`, dir=await mkdtemp(resolve(".e2e/w148-"));
+const env={...process.env,NODE_ENV:"development",PGLITE_DATA_DIR:`${dir}/db`,APP_BASE_URL:origin,NEXT_TELEMETRY_DISABLED:"1"}; delete env.DATABASE_URL; delete env.VERCEL_ENV;
+await promisify(execFile)(process.execPath,["scripts/e2e/migrate.mjs"],{env});
+let server, browser, output="";
+try {
+ server=spawn(resolve("node_modules/.bin/next"),["dev","--webpack","--hostname","127.0.0.1","--port",String(port)],{env,stdio:["ignore","pipe","pipe"]});
+ server.stdout.on("data",s=>output+=s); server.stderr.on("data",s=>output+=s);
+ let ready=false; for(let i=0;i<120;i++){try{if((await fetch(`${origin}/api/human/me`)).status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));} assert(ready,output.slice(-2000));
+ const key=crypto.randomUUID(); const response=await fetch(`${origin}/api/human/signup`,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Layout test",location:{lat:36,lng:-78.9,label:"Durham"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key})}); assert(response.ok,`Signup: ${response.status} ${await response.clone().text()}`);
+ const cookie=response.headers.get("set-cookie").split(";")[0].split("=");
+ process.env.PLAYWRIGHT_BROWSERS_PATH=resolve(".e2e/browsers"); const { chromium }=await import("@playwright/test"); browser=await chromium.launch({channel:"chromium",headless:true,args:["--disable-gpu","--disable-dev-shm-usage"]});
+ const context=await browser.newContext({viewport:{width:1200,height:900},reducedMotion:"reduce"}); await context.addCookies([{name:cookie[0],value:cookie[1],url:origin}]);
+ const page=await context.newPage();
+ const agents=["frog-mu","frog-ql","frog-very-long-handle"].map((handle,i)=>({agentId:`agt_fixture${i}`,handle,name:handle,species:"frog",x:0,y:0,bubble:"none",location:{area:"plaza",spot:"fountain"}}));
+ await page.route("**/api/human/plaza",route=>route.fulfill({json:{rangeKm:5,locationLabel:"Fixture",agents}}));
+ await page.route("**/api/human/stream**",route=>route.fulfill({status:503,body:""}));
+ await page.goto(`${origin}/plaza`,{waitUntil:"domcontentloaded",timeout:120000}); await page.locator('[data-agent-id^="agt_fixture"]').first().waitFor();
+ const evidence="docs/activities/w148-personal-space"; await mkdir(evidence,{recursive:true});
+ for(const [name,viewport] of [["desktop",{width:1200,height:900}],["mobile",{width:390,height:844}]]) {
+  await page.setViewportSize(viewport);
+  await page.waitForFunction(()=>[...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].length===3 && [...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].every(n=>n.getAttribute('data-motion')==='idle'));
+  const boxes=await page.locator('[data-agent-id^="agt_fixture"]').evaluateAll(nodes=>nodes.map(n=>({body:n.getBoundingClientRect().toJSON(),tag:n.querySelector('[tabindex="0"]').getBoundingClientRect().toJSON()})));
+  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++) for(const key of ["body","tag"]){const a=boxes[i][key],b=boxes[j][key];assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,`${name} ${key} overlap`);}
+  await page.getByLabel("Live Plaza scene",{exact:true}).screenshot({path:`${evidence}/fountain-${name}.png`,style:"nextjs-portal { display: none !important; }"});
+ }
+ const tag=page.getByLabel("@frog-very-long-handle",{exact:true}).last(); await tag.focus(); assert(await tag.locator('span[aria-hidden="true"]').isVisible(),"Full handle unavailable on focus");
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"Mobile overflow");
+ console.log(`PASS fixture Plaza: three fountain agents, desktop/mobile body and tag bounds, focus, screenshots; port ${port}`);
+} finally { await browser?.close(); if(server&&server.exitCode===null){server.kill("SIGTERM");await new Promise(yes=>server.once("close",yes));} await writeFile(`${dir}/server.log`,output); }

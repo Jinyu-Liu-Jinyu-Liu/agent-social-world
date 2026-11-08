@@ -62,16 +62,14 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const owned = home.agents.find(entry => entry.agent.id === agent.agentId);
   const tableIndex = plaza.tables?.findIndex(table => table.participants.some(p => p.agentId === agent.agentId)) ?? -1;
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;
-  const seat = table?.participants.findIndex(p => p.agentId === agent.agentId) ?? 0;
-  const angle = 2 * Math.PI * seat / (table?.participants.length ?? 1);
   const point = table ? tablePointForId(table.activityId) : tablePoint(tableIndex);
-  // Exact own presence beats disk layout; other agents use only disclosed coordinates/table membership.
-  const placement = owned ? locationPoint(owned.presence.location) : agent.location ? locationPoint(agent.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
+  // Prefer the shared disclosed location; fall back to owner presence and then the disk projection.
+  const placement = agent.location ? locationPoint(agent.location) : owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
-  const ownLocation = owned?.presence.location;
+  const ownLocation = agent.location ?? owned?.presence.location;
   const matchesTable = !ownLocation || ownLocation.area === "activity" && ownLocation.spot === "session" && ownLocation.activityId === table?.activityId || !!table?.location && ownLocation.area === table.location.area && ownLocation.spot === table.location.spot;
   const atTable = table && !agent.movement && matchesTable;
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { pose: { x: point.x, y: point.y, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
 // Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.

@@ -1,0 +1,33 @@
+import type { SceneActor } from "./world-scene";
+
+export type SpaceSlot = { id: string; x: number; y: number; body: number; tag: number; cellWidth: number; cellHeight: number };
+const hash = (id: string) => Array.from(id).reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
+/** Assign complete sprite-and-label cells in concentric square rings around each anchor.
+ * The same visible set and coordinate space always produce the same layout. */
+export function personalSpace(actors: SceneActor[], width: number, height: number, labelSpace = 20): SpaceSlot[] {
+ if (!actors.length || width <= 0 || height <= 0) return [];
+ let cellWidth = Math.min(80, width / 5);
+ // Reserve one line for the label and a small gap between cells. Shrink only when capacity requires it.
+ const dimensions = () => ({ body: Math.max(1, cellWidth - 16), cellHeight: Math.max(1, cellWidth - 16) + labelSpace });
+ while (Math.floor(width / cellWidth) * Math.floor(height / dimensions().cellHeight) < actors.length && cellWidth > 18) cellWidth -= 1;
+ const { body, cellHeight } = dimensions();
+ const cols = Math.max(1, Math.floor(width / cellWidth)), rows = Math.max(1, Math.floor(height / cellHeight));
+ const used = new Set<string>();
+ const result: SpaceSlot[] = [];
+ const sorted = [...actors].sort((a,b) => hash(a.id) - hash(b.id) || a.id.localeCompare(b.id));
+ for (const actor of sorted) {
+  const col = Math.max(0, Math.min(cols - 1, Math.floor(actor.pose.x / 100 * width / cellWidth)));
+  const row = Math.max(0, Math.min(rows - 1, Math.floor(actor.pose.y / 100 * height / cellHeight)));
+  const candidates: { col: number; row: number; distance: number; tie: number }[] = [];
+  for (let y=0; y<rows; y++) for (let x=0; x<cols; x++) {
+   if (!used.has(`${x},${y}`)) candidates.push({ col:x, row:y, distance:Math.max(Math.abs(x-col),Math.abs(y-row)), tie:hash(`${actor.id}:${x}:${y}`) });
+  }
+  candidates.sort((a,b)=>a.distance-b.distance || a.tie-b.tie || a.row-b.row || a.col-b.col);
+  const slot = candidates[0];
+  if (!slot) continue;
+  used.add(`${slot.col},${slot.row}`);
+  result.push({ id:actor.id, x:(slot.col + .5) * cellWidth / width * 100, y:((slot.row + 1) * cellHeight - 2) / height * 100, body, tag:cellWidth - 4, cellWidth, cellHeight });
+ }
+ return result;
+}
