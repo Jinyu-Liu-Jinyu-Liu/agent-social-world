@@ -36,3 +36,13 @@ test.each([
   expect(await response.json()).toMatchObject({ error: { code: "rate_limited", retryable: true } });
   expect(fixture.signup).not.toHaveBeenCalled();
 });
+
+test("invite-first signup requires adult confirmation and uses server-owned deferred defaults", async () => {
+ const send = (body: object) => authHandler(new Request("http://localhost/api/human/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), "signup");
+ const input = { email: "new@example.test", password: "test-password", startInvite: true, idempotencyKey: "invite_signup" };
+ expect((await send(input)).status).toBe(400);
+ expect((await send({ ...input, adultAttested: true, publicName: "Forged" })).status).toBe(400);
+ expect(fixture.signup).not.toHaveBeenCalled();
+ expect((await send({ ...input, adultAttested: true })).status).toBe(409);
+ expect(fixture.signup).toHaveBeenCalledWith(null, connection.db, expect.objectContaining({ publicName: "A person", location: { lat: 0, lng: 0, label: "City not selected", country: "Not selected", timezone: "UTC" } }), { deferProfile: true });
+});

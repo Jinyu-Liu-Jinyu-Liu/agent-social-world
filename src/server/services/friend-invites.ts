@@ -62,6 +62,8 @@ export async function claimFriendInvite(principal: Principal, db: Db, token: str
     if (existing) return { ok: true as const, value: { claimed: true } };
     await tx.insert(friendInviteClaims).values({ inviteId: invite.id, humanId: principal.humanId });
     await tx.update(friendInvites).set({ uses: invite.uses + 1 }).where(eq(friendInvites.id, invite.id));
+    const [connected] = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.ownerId, principal.humanId), eq(agents.status, "active"))).orderBy(agents.createdAt).limit(1);
+    if (connected) await completeFriendInvites(tx, principal.humanId, connected.id);
     return { ok: true as const, value: { claimed: true } };
   });
 }

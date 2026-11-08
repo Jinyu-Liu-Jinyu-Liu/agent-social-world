@@ -129,7 +129,7 @@ export async function onboard(request: Request) {
     const fields = await request.formData();
     const startInvite = fields.get("startInvite") === "on";
     const pendingRow = startInvite ? await pendingIdentity(pending) : null;
-    if (startInvite && pendingRow?.provider !== "google") return error(request, "state");
+    if (startInvite && !pendingRow) return error(request, "state");
     const input = startInvite
       ? { publicName: "A person", location: unsetLocation, plazaRangeKm: 5, timezone: "UTC", adultAttested: z.literal("on").parse(fields.get("adultAttested")) }
       : formSchema.parse({ publicName: fields.get("publicName"), location: JSON.parse(String(fields.get("location"))), plazaRangeKm: Number(fields.get("plazaRangeKm")), timezone: fields.get("timezone"), adultAttested: fields.get("adultAttested") });
@@ -140,12 +140,12 @@ export async function onboard(request: Request) {
     const db = getConnection().db, session = token();
     const result = await db.transaction(async tx => {
       const [row] = await tx.delete(oauthPending).where(and(eq(oauthPending.hash, digest(pending)), gt(oauthPending.expiresAt, new Date()))).returning();
-      if (!row || (startInvite && row.provider !== "google")) return null;
+      if (!row) return null;
       const [created] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email: row.email, emailVerified: true, adultAttestedAt: new Date(), passwordHash: "oauth-only", publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, locationSet: !startInvite, plazaRangeKm: input.plazaRangeKm, timezone: ("timezone" in input.location ? input.location.timezone : undefined) ?? input.timezone }).onConflictDoNothing().returning();
       if (!created) throw Error("account conflict");
       await tx.insert(oauthIdentities).values({ id: randomUUID(), humanId: created.id, provider: row.provider, subject: row.subject, email: row.email });
       await tx.insert(humanSessions).values({ tokenHash: digest(session), humanId: created.id, expiresAt: new Date(Date.now() + 7 * 86400 * 1000) });
-      return startInvite ? "/home" : row.next;
+      return row.next;
     });
     if (!result) return error(request, "state");
     return redirect(safeNext(result), request, [cookie("pending", "deleted", 0), sessionCookie("human", session, 7 * 86400)]);

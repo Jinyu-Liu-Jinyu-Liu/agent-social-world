@@ -87,7 +87,7 @@ describe("human actions", () => {
   await screen.findByRole("alert");
   expect(screen.getByRole("alert").textContent).toContain("Offline");
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("heading", { name: /Confirm pairing/ })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: /Confirm your companion/ })).toBeTruthy();
  });
 });
 
