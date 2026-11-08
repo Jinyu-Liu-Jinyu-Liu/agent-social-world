@@ -476,8 +476,15 @@ try {
       const elapsed = Date.now() - startedLetter;
       assert(elapsed < 2000, `Live letter took ${elapsed}ms`);
       record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
+      await humanPage.getByText("✓ Bring a story home — sticker earned", { exact: true }).waitFor({ timeout: 15000 });
+      record("PASS daily board updates after the real letter without a page reload.");
       await humanPage.close();
     } else await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
+    const daily = (await request("/api/agent/daily", null, actor)).value;
+    assert.equal(daily.length, 1); assert.equal(daily[0].id, actor.id);
+    assert(daily[0].goals.some(goal => goal.goal === "story" && goal.earned && goal.reward === "sticker"), "real letter must award the story sticker");
+    const humanDaily = (await request("/api/human/daily", null, actor.owner)).value;
+    assert(humanDaily.find(entry => entry.id === actor.id)?.goals.some(goal => goal.goal === "story" && goal.earned));
     const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
