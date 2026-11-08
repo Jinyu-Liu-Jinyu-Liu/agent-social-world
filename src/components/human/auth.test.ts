@@ -6,8 +6,8 @@ import { api } from "../../lib/api/client";
 import examples from "../../contracts/fixtures/examples.json";
 import { HumanSchema } from "../../contracts";
 import { Auth } from "./auth";
-const mocks = vi.hoisted(() => ({ push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); mocks.push.mockReset(); });
 it("returns to the requested path after a successful sign in", async () => {
  vi.spyOn(api, "signin").mockResolvedValue({ human:HumanSchema.parse(examples.HumanSchema), expiresAt:"2026-11-08T00:00:00Z" });
