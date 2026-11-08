@@ -2,9 +2,19 @@ import { describe, expect, it } from "vitest";
 import { personalSpace, persistedSpace } from "./personal-space";
 import { walkable } from "./world-scene";
 import type { SceneActor } from "./world-scene";
+import { placeFloorSlots } from "./scene-actors";
 
 const actor = (n: number): SceneActor => ({ id:`agent-${n}`, name:`@frog-with-a-long-name-${n}`, species:"frog", scene:"plaza", pose:{x:48,y:78,z:0}, idle:false });
 describe("personal space", () => {
+ it("keeps twelve assigned place actors and their labels on the new foreground", () => {
+  const actors = Array.from({ length: 12 }, (_, i) => ({ ...actor(i), scene: "school", visualSlot: i }));
+  const slots = placeFloorSlots(actors);
+  expect(slots.every(slot => slot.y >= 86 && slot.y <= 96)).toBe(true);
+  for (const [i, a] of slots.entries()) for (const b of slots.slice(i + 1)) {
+   const dx = Math.abs(a.x - b.x) * 10, dy = Math.abs(a.y - b.y) * 5.625;
+   expect(dx >= (a.tag + b.tag) / 2 || dy >= 18).toBe(true);
+  }
+ });
  it("keeps twelve at the fountain on walkable ground", () => {
   const actors=Array.from({length:12},(_,i)=>actor(i));
   const slots=personalSpace(actors,1000,562.5,80,(_,x,y)=>walkable("plaza",x,y));

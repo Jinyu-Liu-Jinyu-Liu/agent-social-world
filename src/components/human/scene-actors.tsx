@@ -4,6 +4,17 @@ import { avoidBodies } from "./avoid-bodies";
 import { SceneCharacter } from "./scene-character";
 import { type SceneActor } from "./world-scene";
 
+/** Place art reserves its bottom 10% as a shared walkable foreground. */
+export function placeFloorSlots(actors: SceneActor[]) {
+ const ordered = [...actors].sort((a, b) => a.id.localeCompare(b.id));
+ const used = new Set(ordered.flatMap(actor => actor.visualSlot === undefined ? [] : [actor.visualSlot]));
+ const floorSlots = ordered.map(actor => { if (actor.visualSlot !== undefined) return actor.visualSlot; let slot = 0; while (used.has(slot)) slot++; used.add(slot); return slot; });
+ const maxRow = Math.max(0, ...floorSlots.map(slot => Math.floor(slot / 8)));
+ const rowGap = maxRow ? 10 / maxRow : 10;
+ const body = Math.min(72, Math.max(1, rowGap * 562.5 / 100 * 0.6));
+ return ordered.map((actor, index) => { const slot = floorSlots[index], row = Math.floor(slot / 8); return { id: actor.id, x: 6.25 + slot % 8 * 12.5, y: 86 + row * rowGap, body, tag: 116, cellWidth: 125, cellHeight: rowGap * 562.5 / 100 }; });
+}
+
 /** The containing scene supplies the coordinate system for bodies and labels. */
 export function SceneActors({ actors, placeFloor = false }: { actors: SceneActor[]; placeFloor?: boolean }) {
  // Use the same virtual 16:9 coordinates for every viewer; larger vertical space
@@ -16,12 +27,7 @@ export function SceneActors({ actors, placeFloor = false }: { actors: SceneActor
   if (cell === undefined) { cell=32; while (used.has(cell)) cell++; }
   used.add(cell); plazaFallback.set(actor.id,cell);
  }
- const ordered = [...actors].sort((a, b) => a.id.localeCompare(b.id));
- const floorSlots = ordered.map((actor, index) => actor.visualSlot ?? index);
- const maxRow = Math.max(0, ...floorSlots.map(slot => Math.floor(slot / 5)));
- const rowGap = maxRow ? 10 / (maxRow * (maxRow + 1)) : 10;
- const body = Math.min(72, Math.max(1, rowGap * 562.5 / 100 * 0.6));
- const slots = placeFloor ? ordered.map((actor, index) => { const slot = floorSlots[index], row = Math.floor(slot / 5); return { id: actor.id, x: 10 + slot % 5 * 20, y: 86 + 10 * (1 - 1 / (row + 1)), body, tag: 116, cellWidth: 120, cellHeight: rowGap * 562.5 / 100 }; }) : actors.flatMap(actor => actor.scene === "plaza" ? [plazaCellSpace(actor.id, actor.worldCell ?? plazaFallback.get(actor.id)!)] : actor.visualSlot === undefined ? fallback.filter(slot => slot.id === actor.id) : [persistedSpace(actor, actor.visualSlot)]);
+ const slots = placeFloor ? placeFloorSlots(actors) : actors.flatMap(actor => actor.scene === "plaza" ? [plazaCellSpace(actor.id, actor.worldCell ?? plazaFallback.get(actor.id)!)] : actor.visualSlot === undefined ? fallback.filter(slot => slot.id === actor.id) : [persistedSpace(actor, actor.visualSlot)]);
  const overflow = slots.some(slot => slot.y > 100);
  return <div tabIndex={overflow ? 0 : undefined} aria-label={overflow ? "Scene characters; scroll for more" : undefined} className={`absolute inset-0 ${overflow ? "pointer-events-auto overflow-y-auto overscroll-contain" : "pointer-events-none"}`}><div className="relative h-full w-full">{overflow && <span className="pointer-events-none sticky top-1 z-[120] ml-2 rounded bg-[#fffbed] px-2 text-xs">Scroll for more agents ↓</span>}{actors.map(actor => {
   const slot = slots.find(item => item.id === actor.id); if (!slot) return null;
