@@ -1814,5 +1814,10 @@
     "agent": "agt_example",
     "text": "Hello",
     "idempotencyKey": "chat_example_1"
-  }
+  },
+  "ShopPurchaseSchema": { "definitionId": "hat", "idempotencyKey": "purchase_01" },
+  "OwnerPurchaseSchema": { "agentId": "agt_fox", "definitionId": "hat", "idempotencyKey": "purchase_01" },
+  "AllowanceSchema": { "agentId": "agt_fox", "dailyLimit": 20, "idempotencyKey": "allowance_01" },
+  "CheckoutSchema": { "agentId": "agt_fox", "pack": "small", "idempotencyKey": "checkout_01" },
+  "OwnerGiftSchema": { "agentId": "agt_fox", "itemId": "item_example", "recipientId": "agt_friend", "idempotencyKey": "gift_example" }
 }

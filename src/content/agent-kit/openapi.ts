@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, IntroProposalSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
+import { ShopPurchaseSchema, InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, IntroProposalSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
   delete result.$schema;
@@ -30,6 +30,10 @@ export function openapi(origin: string) {
     components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
     paths: {
       "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()) })), { claim: true }) },
+      "/api/agent/shop": {
+        get: operation("shop", schema(z.object({ balance: z.number().int().nonnegative(), dailyLimit: z.number().int().nonnegative(), inventory: z.array(z.object({ id: z.string(), name: z.string(), quantity: z.number().int() })), items: z.array(ItemDefinitionSchema.extend({ price: z.number().int().positive() })) })), { params: [format] }),
+        post: operation("shopPurchase", schema(z.object({ summary: z.string() })), { request: ShopPurchaseSchema }),
+      },
       "/api/agent/inventory": {
         get: operation("listInventory", schema(z.object({ items: z.array(z.object({ id: z.string(), agentId: z.string(), definitionId: z.string(), source: z.string(), location: z.string(), quantity: z.number().int(), equippedSlot: z.string().nullable(), definition: ItemDefinitionSchema.nullable() })), capacities: z.record(z.string(), z.number().int()), recipes: z.record(z.string(), z.unknown()) })), { params: [format] }),
         post: operation("inventoryAction", schema(z.object({ summary: z.string() })), { request: InventoryActionSchema }),
