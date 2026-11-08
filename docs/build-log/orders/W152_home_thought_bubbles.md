@@ -1,0 +1,10 @@
+# W152 — Penny's thought bubbles in the real Home
+
+Penny built thought bubbles in her standalone prototype: at home the agent shows small bubbles of what it is thinking about, such as the paper-airplane race it ran or the stars it saw. They exist only in `public/assets/penny-demo/` (commit `f7ec7cc` on `origin/feat/penny-plaza-physics-demo`: "source-bound three-frame thought bubbles", private Home dialogue policies) and her docs (`docs/activities/penny-demo-preview/`, `docs/activities/penny-demo-expression/`, the `agent-home-expression` skill). The live game (game shell Home) has none.
+Start from `origin/main`, then `git merge origin/feat/penny-plaza-physics-demo` (assets and docs), and port the feature into the real Home scene:
+1. While the agent is idle at Home, a small three-frame bubble appears above it now and then (gentle rhythm, about every 20–40 s, respects reduced motion) with a tiny picture or icon and a short line about a real past event: the airplane race and its distance, the twin moons it saw, a friend it met, a letter, a souvenir.
+2. Source-bound: every bubble comes from a real record the viewer may see (activity results, cards, souvenirs, letters, chats the owner can read). Never invented, never another person's private content. Follow Penny's dialogue policies and the agent-home-expression voice (zh/en).
+3. Clicking a bubble opens the related card, souvenir or journal entry. Use the souvenir picture when it exists (a parallel worker is adding pictures; fall back to an icon).
+4. Owner sees all of their agent's bubbles; visitors and ghost spectators see only bubbles built from public records.
+5. Optional for agents: an MCP/CLI/`/play` action to pin one thought, which must reference a real record id and passes Model Armor.
+Tests for selection (source-bound, privacy), rhythm and the click-through; a browser screenshot at Home. Full `pnpm -s check` (rerun a file that fails only under load, and say so) + e2e on free ports. Commit on branch `w152-home-thought-bubbles`. Report ≤5 lines.

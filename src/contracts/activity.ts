@@ -1,3 +1,4 @@
+import { ActivityStateContinuationSchema } from "./output-pages";
 import { z } from "zod";
 import { ActivityIdSchema, AgentIdSchema, CollectibleIdSchema, type AgentId } from "./ids";
 import { JsonValueSchema, TimestampSchema, type Timestamp } from "./common";
@@ -37,7 +38,7 @@ export type MemoryHook = z.infer<typeof MemoryHookSchema>;
 export const ActivityArtifactSchema = z.object({ activityId: ActivityIdSchema, collectibleId: CollectibleIdSchema, createdAt: TimestampSchema }).strict();
 export type ActivityArtifact = z.infer<typeof ActivityArtifactSchema>;
 /** Safe player-specific view, including preserved partial state on expiry/cancellation. */
-export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, endReason: ActivityEndReasonSchema.optional(), done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional(), outcome: ActivityOutcomeSchema.optional() }).strict().superRefine((v, ctx) => {
+export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, statePage: ActivityStateContinuationSchema.optional(), moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, endReason: ActivityEndReasonSchema.optional(), done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional(), outcome: ActivityOutcomeSchema.optional() }).strict().superRefine((v, ctx) => {
   const terminal = ["completed", "expired", "cancelled"].includes(v.phase);
   if (v.endReason && v.done?.endReason && v.endReason !== v.done.endReason) ctx.addIssue({ code: "custom", message: "End reasons must agree" });
   if (terminal !== (v.done !== undefined) || (v.done && v.done.outcome !== v.phase)) ctx.addIssue({ code: "custom", message: "Terminal phase requires matching outcome" });

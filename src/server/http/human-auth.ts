@@ -1,13 +1,13 @@
 import { humanInputError } from "./human-errors";
 import { z } from "zod";
-import { SignUpRequestSchema, IdempotencyKeySchema, apiError } from "../../contracts";
+import { HumanSignUpRequestSchema, SignInRequestSchema, IdempotencyKeySchema, apiError } from "../../contracts";
 import { getConnection } from "../db/client";
 import { signIn, signOutSession, signUpHuman } from "../services/identity";
 import { clientIp, takeBudget } from "../services/abuse";
 import { humanPrincipal } from "./human";
 import { cookieName, errorResponse, getCookie, safeNext, sameOrigin, sessionCookie } from "./helpers";
-const signInSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
-const signUpSchema = SignUpRequestSchema.extend({ password: z.string().min(8).max(1024) });
+const signInSchema = SignInRequestSchema;
+const signUpSchema = HumanSignUpRequestSchema;
 async function input(request: Request) {
   const form = (request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded");
   if (!form) return { data: await request.json() as unknown, form, next: "/home" };

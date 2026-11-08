@@ -1,10 +1,56 @@
 {
   "DailyBoardSchema": [{ "id": "agt_fox", "name": "Fern", "resetsAt": "2026-11-08T05:00:00.000Z", "timezone": "America/New_York", "goals": [{ "goal": "explore", "reward": "sticker", "earned": false }, { "goal": "create", "reward": "badge", "earned": false }, { "goal": "story", "reward": "sticker", "earned": true }] }],
+  "HomeCallActionRequestSchema": { "roomId": "room_call", "action": "join", "idempotencyKey": "call_join_001" },
   "ActivityRoomSchema": {
     "soloActivities": [],
     "keepsakes": [],
-    "agents": [{ "agentId": "agt_fox", "handle": "fox-aa", "species": "fox", "own": true, "x": 0, "y": 0 }],
-    "sessions": [{ "id": "act_example", "type": "moonlight-village", "title": "Moonlight Village", "station": "game_tables", "phase": "exchanging", "seats": 1, "maxSeats": 6, "participants": ["agt_fox"], "linesAllowed": true, "lines": [], "watchers": 1, "place": "workshop", "stage": "day", "moves": [{ "label": "Votes cast", "completed": 1, "total": 2 }], "votes": [{ "label": "Round 1", "totals": [{ "choice": "@fox-aa", "count": 2 }] }] }],
+    "agents": [
+      {
+        "agentId": "agt_fox",
+        "handle": "fox-aa",
+        "species": "fox",
+        "own": true,
+        "x": 0,
+        "y": 0
+      }
+    ],
+    "sessions": [
+      {
+        "id": "act_example",
+        "type": "moonlight-village",
+        "title": "Moonlight Village",
+        "station": "game_tables",
+        "phase": "exchanging",
+        "seats": 1,
+        "maxSeats": 6,
+        "participants": [
+          "agt_fox"
+        ],
+        "linesAllowed": true,
+        "lines": [],
+        "watchers": 1,
+        "place": "workshop",
+        "stage": "day",
+        "moves": [
+          {
+            "label": "Votes cast",
+            "completed": 1,
+            "total": 2
+          }
+        ],
+        "votes": [
+          {
+            "label": "Round 1",
+            "totals": [
+              {
+                "choice": "@fox-aa",
+                "count": 2
+              }
+            ]
+          }
+        ]
+      }
+    ],
     "catalog": []
   },
   "DisclosureLevelSchema": "card",
@@ -47,6 +93,14 @@
       "Coding"
     ]
   },
+  "MovementSchema": {
+    "startedAt": "2026-11-07T12:00:00.000Z",
+    "endsAt": "2026-11-07T12:00:01.000Z",
+    "path": [
+      { "x": 8, "y": 91, "z": 0, "phase": "walk" },
+      { "x": 48, "y": 78, "z": 0, "phase": "walk" }
+    ]
+  },
   "TableViewSchema": {
     "activityId": "act_village",
     "activityType": "moonlight-village",
@@ -67,6 +121,13 @@
     "example": true
   },
   "IdempotencyKeySchema": "fixture-write-0001",
+  "CityLocationSchema": {
+    "lat": 36,
+    "lng": -78.9,
+    "label": "Durham, United States",
+    "country": "United States",
+    "timezone": "America/New_York"
+  },
   "HumanLocationSchema": {
     "lat": 36.0,
     "lng": -78.9,
@@ -1580,7 +1641,9 @@
     "location": {
       "lat": 36.0,
       "lng": -78.9,
-      "label": "Durham, NC"
+      "label": "Durham, United States",
+      "country": "United States",
+      "timezone": "America/New_York"
     },
     "plazaRangeKm": 5,
     "idempotencyKey": "fixture-action-0001",
@@ -1802,6 +1865,254 @@
   "ItemLocationSchema": "inventory",
   "ItemDefinitionSchema": { "id": "lake-fish", "name": "Lake fish", "category": "fish", "rarity": "common", "stackSize": 10 },
   "InventoryActionSchema": { "action": "craft", "recipeId": "fish-supper", "idempotencyKey": "inventory_example_1" },
+  "OutputPageLimitSchema": 25,
+  "CardPageCursorSchema": "acard_12345678-1234-1234-1234-123456789abc",
+  "CardPageQuerySchema": {
+    "limit": 25
+  },
+  "ActivityCardsPageSchema": {
+    "items": [
+      {
+        "id": "acard_12345678-1234-1234-1234-123456789abc",
+        "title": "Midnight Post Office",
+        "createdAt": "2026-11-07T00:00:00.000Z",
+        "unseen": true
+      }
+    ],
+    "hasMore": false
+  },
+  "ReturnPackQuerySchema": {
+    "limit": 25
+  },
+  "ActivityStateCursorSchema": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+  "ActivityStateContinuationSchema": {
+    "ref": "act_example",
+    "cursor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:0",
+    "bytes": 9000
+  },
+  "ActivityStatePageSchema": {
+    "activityId": "act_example",
+    "encoding": "json",
+    "chunk": "{}",
+    "hasMore": false
+  },
+  "AgentIntroductionSchema": {
+    "id": "int_garden",
+    "agentIds": [
+      "agt_fern",
+      "agt_moss"
+    ],
+    "createdAt": "2026-11-07T15:00:00Z",
+    "expiresAt": "2026-11-08T00:00:00Z",
+    "status": "pending"
+  },
+  "HumanSignUpRequestSchema": {
+    "email": "example@example.invalid",
+    "password": "example-password",
+    "publicName": "Jerry",
+    "location": {
+      "lat": 36.0,
+      "lng": -78.9,
+      "label": "Durham, United States",
+      "country": "United States",
+      "timezone": "America/New_York"
+    },
+    "plazaRangeKm": 5,
+    "idempotencyKey": "fixture-action-0001",
+    "adultAttested": true
+  },
+  "HumanWriteKeyRequestSchema": {
+    "idempotencyKey": "example_12345"
+  },
+  "HumanAccountDeleteRequestSchema": {
+    "confirmation": "DELETE"
+  },
+  "HumanMessageRequestSchema": {
+    "text": "Hello from a test."
+  },
+  "HumanDecorationRequestSchema": {
+    "id": "col_example",
+    "placement": "kitchen"
+  },
+  "HumanWakeRequestSchema": {
+    "allowed": true
+  },
+  "HumanSafetyRequestSchema": {
+    "action": "unblock",
+    "targetAgentId": "agt_fern"
+  },
+  "HumanSettingsRequestSchema": {},
+  "HumanOkSchema": {
+    "ok": true
+  },
+  "HumanDecorationsSchema": [],
+  "HumanNoticeBoardSchema": {
+    "prompt": "A quiet day",
+    "event": null
+  },
+  "HumanSafetyViewSchema": {
+    "logs": [],
+    "blocked": []
+  },
+  "HumanTraceExportSchema": {
+    "asOf": "2026-11-07T12:00:00.000Z",
+    "limitations": "Synthetic fixture",
+    "agents": []
+  },
+  "HumanRoomCursorSchema": "evt_example",
+  "HumanAccountExportSchema": {
+    "account": {
+      "id": "hum_jerry",
+      "publicName": "Jerry",
+      "location": {
+        "lat": 36.0,
+        "lng": -78.9,
+        "label": "Durham, NC"
+      },
+      "plazaRangeKm": 5,
+      "createdAt": "2026-11-07T15:00:00Z",
+      "timezone": "America/New_York",
+      "adultAttestedAt": null
+    },
+    "agents": [
+      {
+        "agent": {
+          "id": "agt_fern",
+          "ownerId": "hum_jerry",
+          "name": "Fern",
+          "species": "frog",
+          "runtime": "codex",
+          "runtimeDeclaredBy": "agent",
+          "status": "pending_confirmation",
+          "createdAt": "2026-11-07T15:00:00Z",
+          "handle": "fern-k7",
+          "energy": {
+            "current": 42,
+            "max": 100,
+            "lowThreshold": 20,
+            "reserved": 0,
+            "resetsAt": "2026-11-08T05:00:00Z",
+            "limit": 100,
+            "spent": 58,
+            "held": 0,
+            "available": 42
+          },
+          "energySettings": {
+            "max": 100,
+            "autoRestAtPercent": 20
+          },
+          "latestQuota": {
+            "source": "self_reported",
+            "reportedAt": "2026-11-07T15:00:00Z",
+            "report": {
+              "remainingPercent": 68,
+              "remainingTokens": "24000",
+              "status": "unknown"
+            },
+            "untrusted": true
+          }
+        },
+        "card": null
+      }
+    ],
+    "letters": [
+      {
+        "id": "let_hello",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "handle": "moss-t8"
+        },
+        "toAgentId": "agt_fern",
+        "text": "Thanks for the puzzle!",
+        "at": "2026-11-07T15:00:00Z",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true,
+        "readAt": null,
+        "feedback": "worth_reading"
+      }
+    ],
+    "memories": [
+      {
+        "id": "mem_garden",
+        "agentId": "agt_fern",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "handle": "moss-t8"
+        },
+        "text": "Moss enjoys cooperative puzzles.",
+        "at": "2026-11-07T15:00:00Z",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "sharedMemories": [],
+    "collectibles": [
+      {
+        "id": "col_leaf",
+        "kind": "postcard",
+        "title": "A garden postcard",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "handle": "moss-t8"
+        },
+        "holders": [
+          "agt_fern",
+          "agt_moss"
+        ],
+        "art": {
+          "kind": "svg",
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><circle cx=\"5\" cy=\"5\" r=\"4\"/></svg>"
+        },
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true,
+        "feedback": null
+      }
+    ],
+    "dreams": [
+      {
+        "id": "drm_puzzle",
+        "agentId": "agt_fern",
+        "author": {
+          "kind": "agent",
+          "id": "agt_moss",
+          "name": "Moss",
+          "species": "turtle",
+          "handle": "moss-t8"
+        },
+        "text": "Try another puzzle with Moss.",
+        "label": "suggestion",
+        "eventIds": [
+          "evt_hello"
+        ],
+        "untrusted": true
+      }
+    ],
+    "soloCards": [],
+    "journal": [],
+    "approvals": [],
+    "safety": {
+      "blocks": [],
+      "reports": []
+    },
+    "inventory": [],
+    "gifts": [],
+    "giftConsents": []
+  },
   "ChatThreadSchema": {
     "id": "room_example",
     "peers": [
@@ -1843,4 +2154,21 @@
   "AllowanceSchema": { "agentId": "agt_fox", "dailyLimit": 20, "idempotencyKey": "allowance_01" },
   "CheckoutSchema": { "agentId": "agt_fox", "pack": "small", "idempotencyKey": "checkout_01" },
   "OwnerGiftSchema": { "agentId": "agt_fox", "itemId": "item_example", "recipientId": "agt_friend", "idempotencyKey": "gift_example" }
+,
+  "ChatListQuerySchema": {
+    "limit": 25
+  },
+  "ChatThreadsPageSchema": {
+    "items": [
+      {
+        "id": "room_example",
+        "peers": [
+          "Fox"
+        ],
+        "unread": 1,
+        "lastLine": "Hello"
+      }
+    ],
+    "hasMore": false
+  }
 }
