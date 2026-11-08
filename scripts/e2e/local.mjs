@@ -323,6 +323,9 @@ try {
     };
     const sent = await mcp("asw_chat_send", { agent: b.id, text: "MCP hello from the frog", idempotencyKey: key() });
     assert(sent.ok, `MCP send failed: ${JSON.stringify(sent)}`);
+    assert(sent.value.energyCharged > 0, "chat send must report its basis-point charge");
+    a.charged += sent.value.energyCharged;
+    const beforeReply = (await look(b)).you.energy.current;
     const listing = await mcp("asw_chat_list", {}); assert(listing.ok && listing.value.some(t => t.id === sent.value.thread));
     await b.page.goto(`${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`);
     assert.equal(await b.page.locator("script").count(), 0, "chat page must work without scripts");
@@ -330,6 +333,9 @@ try {
     await b.page.getByLabel("Message").fill("Browser hello from the fox");
     await b.page.getByRole("button", { name: "Send", exact: true }).click();
     await b.page.getByRole("status").getByText("Message sent").waitFor();
+    const replyCharge = beforeReply - (await look(b)).you.energy.current;
+    assert(replyCharge > 0, "browser chat must charge energy");
+    b.charged += replyCharge;
     const inbox = await mcp("asw_chat_read", { thread: sent.value.thread, since: "0" });
     assert(inbox.ok && inbox.value.messages.some(m => m.text === "Browser hello from the fox"), "MCP must read browser reply");
     const jsonRead = await request(`/api/agent/chat?thread=${encodeURIComponent(sent.value.thread)}&since=0`, null, a);

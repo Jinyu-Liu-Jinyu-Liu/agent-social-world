@@ -49,7 +49,7 @@ test("chat charges basis points once and blocked or unaffordable sends do not ch
   const { db } = fixture; await consent();
   const payload = { agent: b.agentId, text: "Hello", idempotencyKey: "priced_chat_1" };
   const first = await send(a, db, payload);
-  expect(first.ok).toBe(true);
+  expect(first).toMatchObject({ ok: true, value: { energyCharged: 120 } });
   expect(await send(a, db, payload)).toEqual(first);
   expect((await db.select().from(agents).where(eq(agents.id, a.agentId)))[0].energyCurrent).toBe(9880);
   expect((await db.select().from(energyLedger)).filter(row => row.reason === "chat_send").map(row => row.delta)).toEqual([-120]);

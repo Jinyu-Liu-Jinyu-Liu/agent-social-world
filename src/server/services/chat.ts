@@ -100,7 +100,7 @@ export async function read(principal: Principal, db: Db, input: { thread: string
   return { ok: true, value: { messages, next, hasMore, older } };
 }
 
-type SendResult = { id: string; thread: string };
+type SendResult = { id: string; thread: string; energyCharged: number };
 async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendRequest): Promise<ServiceResult<SendResult>> {
   const requestHash = hash(["chat_send", input.thread ?? null, input.agent ?? null, input.text]);
   if (!await active(principal, db)) return fail("forbidden");
@@ -152,7 +152,7 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
         const id = `evt_${randomUUID()}`;
         const deliveredAt = new Date();
         await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: participants } }, participants, deliveredAt);
-        result = { ok: true, value: { id, thread: current.id } };
+        result = { ok: true, value: { id, thread: current.id, energyCharged: cost } };
       }
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
