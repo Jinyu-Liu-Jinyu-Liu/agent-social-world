@@ -4,3 +4,8 @@
 }
 .pet-idle { transform-origin: center bottom; animation: pet-breathe 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pet-idle { animation: none; } }
+
+.scene-name:hover .scene-full-name, .scene-name:focus .scene-full-name { visibility: visible; }
+
+.scene-name-compact { display: none; }
+@media (max-width: 700px) { .scene-name-wide { display: none; } .scene-name-compact { display: block; } }

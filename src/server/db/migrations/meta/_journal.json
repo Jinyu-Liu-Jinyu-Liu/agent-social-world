@@ -211,6 +211,13 @@
       "when": 1794114995739,
       "tag": "0029_noisy_amphibian",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794120401701,
+      "tag": "0030_low_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

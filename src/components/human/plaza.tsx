@@ -12,7 +12,7 @@ import { SafetyMenu } from "./safety";
 import { Card, EmptyState, State, input } from "./common";
 import { useLanguage } from "./language";
 import { PlaceOccupants } from "./place-occupants";
-import { SceneCharacter } from "./scene-character";
+import { SceneActors } from "./scene-actors";
 import { PENNY_ART, placePoint, placeActors, plazaActors, supports, tablePointForId } from "./world-scene";
 import { WeatherEffects, useWeather } from "./weather-effects";
 import { ActivityRoomArt, PlaceArt, placeArt, useNight } from "./place-scene";
@@ -20,7 +20,7 @@ import { GamePanel, GamePanelTrigger, GameShell, useGamePanels } from "./game-sh
 
 function PlacePreview({ id, home, plaza }: { id: keyof typeof placeArt; home: HumanHome; plaza: PlazaView }) {
  const outdoor = places.find(place => place.id === id)?.setting === "outdoor";
- return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><PlaceArt id={id} outdoor={outdoor} home={home}/>{placeActors(id, plaza).map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}</div>;
+ return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><PlaceArt id={id} outdoor={outdoor} home={home}/><SceneActors placeFloor actors={placeActors(id, plaza)}/></div>;
 }
 export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: HumanHome; onGate?: (gate: "indoor" | "outdoor") => void }) {
  const { t } = useLanguage(); const { open } = useGamePanels(); const night=useNight(home); const actors=plazaActors(plaza,home); const weather=useWeather(home.human.location.label);
@@ -32,7 +32,7 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  {onGate && <>{(["outdoor","indoor"] as const).map((gate,index)=><button type="button" key={gate} onClick={()=>{onGate(gate);open("nearby");}} className="absolute top-[12%] z-[110] min-h-11 rounded-lg border border-[#816248] bg-[#fffbedeb] px-2 text-xs shadow" style={{left:index===0?"38%":"75%"}}>{t(gate==="indoor"?"Indoor":"Outdoor")} ↗</button>)}</>}
  <span className="absolute bottom-1 left-1 rounded bg-[#fffbeded] px-2 text-[10px]">⌂ {t("Home")}</span><span className="absolute bottom-1 right-1 rounded bg-[#fffbeded] px-2 text-[10px]">✦ {t("Activity Room")}</span>
  {(plaza.tables ?? []).map((table,index)=>{const point=tablePointForId(table.activityId); return <a key={table.activityId} href={`/activity-room/${encodeURIComponent(table.activityId)}`} data-activity-id={table.activityId} aria-label={`${t("Watch table")} ${index+1}`} className="absolute z-[100] inline-flex min-h-11 min-w-11 items-center justify-center rounded-[50%] border-2 border-[#816248] bg-[#d5b88a] px-2 text-xs shadow" style={{left:`${point.x}%`,top:`${point.y}%`,transform:"translate(-50%,-50%)"}}>✦</a>;})}
- {actors.map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}
+ <SceneActors actors={actors}/>
  <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:supports.bench.front,zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>
  </div>;
 }

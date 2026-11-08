@@ -32,9 +32,13 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     if (typeof EventSource !== "undefined") {
       const connect = () => {
         let view: PlazaView | undefined, sequence = 0;
-        const stream = new EventSource(watching ? `/api/human/stream?watch=${encodeURIComponent(watching)}` : "/api/human/stream");
+        const params = new URLSearchParams();
+        if (watching) params.set("watch", watching);
+        if (section === "plaza") params.set("visual_slots", "1");
+        const query = params.toString();
+        const stream = new EventSource(`/api/human/stream${query ? `?${query}` : ""}`);
         source = stream;
-        stream.onopen = () => { if (source === stream) connected = true; };
+        stream.onopen = () => { if (source === stream) { connected = true; run(); } };
         stream.onerror = () => { if (source !== stream) return; connected = false; view = undefined; snapshotActive.current = false; run(); };
         stream.addEventListener("sync", run);
         for (const type of ["sync", "agent", "plaza"]) stream.addEventListener(type, () => window.dispatchEvent(new Event("asw-appearance-update")));
