@@ -253,3 +253,4 @@ Keys client-generated, sent once, sha256 stored. Energy: activity moves 1 (Midni
 - 22:27 pushed b91baf7 (tested c91e861, W146 presence consistency (strangers in same place, plaza filter, periodic reconciliation, solo-quest counts)) via push_tested.sh
 - 22:48 pushed 3458383 (tested 3f1ca0d, STEP 48: big release (game shell, pets, inventory, daily goals, weather, souvenirs, skills, coins shop, friend invites) + production fixes) via push_tested.sh
 - 00:05 pushed 10df0fe (tested 36f3fbd, STEP 49: realtime movement, home chat and calls, any-city weather, interface audit + merged origin/main) via push_tested.sh
+- 00:19 pushed 49585a4 (tested 4688758, W150 /play guidance page + W149 FACTS refresh + merged origin/main) via push_tested.sh
