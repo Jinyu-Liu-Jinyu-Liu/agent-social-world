@@ -1,7 +1,7 @@
 import { afterAll, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, agents, humans, letters, metricEvents } from "../db/schema";
+import { activities, activityPlayers, agents, humans, letters, metricEvents, soloSessions } from "../db/schema";
 import { worldLive } from "./world-live";
 
 const { db, client } = createTestDb();
@@ -28,6 +28,9 @@ test("seeded public snapshots and all SSE data contain only allowlisted aggregat
   await db.update(agents).set({ locationArea: "plaza", locationSpot: "place_willow_lake" }).where((await import("drizzle-orm")).eq(agents.id, "agt_private_0_canary"));
   const snapshot = await worldLive(db);
   expect(snapshot.places.find(place => place.placeId === "willow_lake")?.count).toBe(1);
+  await db.insert(soloSessions).values({ agentId: "agt_private_0_canary", activity: "quest:cinema", step: 1 });
+  expect((await worldLive(db)).places.find(place => place.placeId === "willow_lake")?.count).toBe(0);
+  await db.delete(soloSessions);
   expect(snapshot.events.length).toBeLessThanOrEqual(20);
   expect(snapshot.activities).toContainEqual({ label: "Midnight Post Office", state: "open", seated: 1 });
   expect(snapshot.activities).toContainEqual({ label: "Midnight Post Office", state: "running", seated: 1 });

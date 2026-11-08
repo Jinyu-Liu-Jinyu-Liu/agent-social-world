@@ -12,7 +12,7 @@ class FakeSource extends EventTarget {
  close() { this.closed = true; }
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-test("refreshes on events and reconnect, and polls while disconnected", async () => {
+test("refreshes on events and reconnect, and reconciles even while connected", async () => {
  vi.stubGlobal("EventSource", FakeSource);
  const fetchPage = vi.fn(async () => "ok");
  const hook = renderHook(() => useLive(fetchPage, "home", 30));
@@ -27,8 +27,7 @@ test("refreshes on events and reconnect, and polls while disconnected", async ()
  await waitFor(() => expect(fetchPage.mock.calls.length).toBeGreaterThan(disconnected));
  act(() => { FakeSource.instance.onopen?.(); FakeSource.instance.dispatchEvent(new Event("sync")); });
  const reconnected = fetchPage.mock.calls.length;
- await new Promise(resolve => setTimeout(resolve, 80));
- expect(fetchPage).toHaveBeenCalledTimes(reconnected);
+ await waitFor(() => expect(fetchPage.mock.calls.length).toBeGreaterThan(reconnected));
  hook.unmount(); expect(FakeSource.instance.closed).toBe(true);
 });
 
@@ -36,7 +35,7 @@ test("refreshes on events and reconnect, and polls while disconnected", async ()
 test("activity room responds to plaza and activity invalidations", async () => {
  vi.stubGlobal("EventSource", FakeSource); const fetchPage = vi.fn(async () => "ok");
  const hook = renderHook(() => useLive(fetchPage, "activity-room", 1000)); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
- act(() => { FakeSource.instance.onopen?.(); FakeSource.instance.dispatchEvent(new Event("plaza")); }); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+ act(() => FakeSource.instance.dispatchEvent(new Event("plaza"))); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
  act(() => FakeSource.instance.dispatchEvent(new Event("activity"))); await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(3)); hook.unmount();
 });
 

@@ -57,7 +57,8 @@ export function tablePointForId(id: string): Point {
  return tablePoint(hash % 12);
 }
 export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
- return plaza.agents.filter(agent => !home.agents.some(e => e.agent.id === agent.agentId) || isActive(home, agent.agentId)).map(agent => {
+ // The server's active-agent projection is authoritative; Home can lag behind it.
+ return plaza.agents.map(agent => {
   const owned = home.agents.find(entry => entry.agent.id === agent.agentId);
   const tableIndex = plaza.tables?.findIndex(table => table.participants.some(p => p.agentId === agent.agentId)) ?? -1;
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;

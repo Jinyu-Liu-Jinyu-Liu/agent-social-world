@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PlazaViewSchema, type PlazaView } from "../../contracts";
 import { PlazaDeltaSchema, applyPlazaDelta } from "../realtime/plaza-delta";
 
-/** SSE invalidations, with the existing four-second polling cadence during disconnects. */
+/** SSE invalidations plus periodic reconciliation for missed or time-dependent changes. */
 export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000, watching?: string) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
@@ -25,7 +25,6 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     running.current = false;
   }, [fn]);
   useEffect(() => {
-    let connected = false;
     let source: EventSource | undefined;
     const run = () => { if (!document.hidden) void refresh(); };
     run();
@@ -34,8 +33,8 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
         let view: PlazaView | undefined, sequence = 0;
         const stream = new EventSource(watching ? `/api/human/stream?watch=${encodeURIComponent(watching)}` : "/api/human/stream");
         source = stream;
-        stream.onopen = () => { if (source === stream) connected = true; };
-        stream.onerror = () => { if (source !== stream) return; connected = false; view = undefined; snapshotActive.current = false; run(); };
+        stream.onopen = () => { if (source === stream) run(); };
+        stream.onerror = () => { if (source !== stream) return; view = undefined; snapshotActive.current = false; run(); };
         stream.addEventListener("sync", run);
         if (section === "plaza") {
           stream.addEventListener("world_snapshot", event => {
@@ -52,16 +51,16 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
             try {
               const delta = PlazaDeltaSchema.parse(JSON.parse((event as MessageEvent).data));
               const next = view && applyPlazaDelta(view, sequence, delta);
-              if (!next) { stream.close(); connected = false; snapshotActive.current = false; connect(); return; }
+              if (!next) { stream.close(); snapshotActive.current = false; connect(); return; }
               view = next.view; sequence = next.sequence; generation.current++; setData(view as T); setError(undefined);
-            } catch { stream.close(); connected = false; snapshotActive.current = false; connect(); }
+            } catch { stream.close(); snapshotActive.current = false; connect(); }
           });
         }
         for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : section === "activity-room" ? ["plaza", "activity", "agent", "collectible"] : ["plaza"]) stream.addEventListener(type, () => { if (source === stream && (section !== "plaza" || !view)) run(); });
       };
       connect();
     }
-    const timer = setInterval(() => { if (!connected || section === "activity-room") run(); }, ms);
+    const timer = setInterval(run, ms);
     document.addEventListener("visibilitychange", run);
     return () => { snapshotActive.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); source = undefined; };
   }, [ms, refresh, section, watching]);
