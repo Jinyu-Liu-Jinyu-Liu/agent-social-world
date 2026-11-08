@@ -169,6 +169,13 @@
       "when": 1794102480550,
       "tag": "0023_flimsy_firestar",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794103400479,
+      "tag": "0024_lonely_ink",
+      "breakpoints": true
     }
   ]
 }

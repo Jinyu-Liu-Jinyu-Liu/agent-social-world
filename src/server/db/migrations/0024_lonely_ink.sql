@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "coin_payment_session_unique" ON "coin_ledger" USING btree ("key") WHERE "coin_ledger"."reason" = 'payment_test';

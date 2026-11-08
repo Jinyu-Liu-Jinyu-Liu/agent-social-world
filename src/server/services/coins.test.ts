@@ -58,6 +58,10 @@ describe("coin economy", () => {
       expect((await handleStripeEvent(db, raw, "invalid")).ok).toBe(false); expect(await balance(db, agent.agentId)).toBe(0);
       expect((await handleStripeEvent(db, raw, signature)).ok).toBe(true); expect((await handleStripeEvent(db, raw, signature)).ok).toBe(true);
       expect(await balance(db, agent.agentId)).toBe(100); expect((await db.select().from(coinLedger)).length).toBe(1);
+      await db.insert(agents).values({ id: "agt_b", ownerId: human.humanId, name: "B", species: "fox", handle: "fox-bb", runtime: "other", status: "active", resetsAt: new Date(Date.now() + 86400000) });
+      const changed = JSON.stringify({ ...event, id: "evt_second", data: { object: { ...event.data.object, metadata: { ...event.data.object.metadata, agentId: "agt_b" } } } });
+      const changedSig = stripe.webhooks.generateTestHeaderString({ payload: changed, secret: process.env.STRIPE_WEBHOOK_SECRET });
+      expect((await handleStripeEvent(db, changed, changedSig)).ok).toBe(true); expect(await balance(db, "agt_b")).toBe(0);
       const live = JSON.stringify({ ...event, livemode: true }); const liveSig = stripe.webhooks.generateTestHeaderString({ payload: live, secret: process.env.STRIPE_WEBHOOK_SECRET });
       expect((await handleStripeEvent(db, live, liveSig)).ok).toBe(false); expect(await balance(db, agent.agentId)).toBe(100);
     } finally { await client.close(); }
