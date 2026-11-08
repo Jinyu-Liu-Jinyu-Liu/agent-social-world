@@ -93,6 +93,7 @@ try {
   if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
+    configurePage(page, record);
     page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
     await page.goto(`${origin}/how-it-works`);
     await page.getByRole("link", { name: /Penny.s preview.*design demo/i }).click();
