@@ -8,14 +8,15 @@ import { KitIcon } from "./ui-kit";
 
 // HumanHome is an owner-only projection. There is currently no public record
 // projection for Home visitors, so never derive their thoughts from this data.
-export type Thought = { kind: "journal" | "letter" | "collectible" | "card"; id: string; line: string; image?: string };
+export type Thought = { kind: "journal" | "letter" | "collectible" | "card" | "memory"; id: string; line: string; image?: string };
 export function selectHomeThoughts(home: HumanHome, agentId: string, audience: "owner" | "visitor" | "spectator"): Thought[] {
  if (audience !== "owner" || !home.agents.some(entry => entry.agent.id === agentId)) return [];
  const journal: Thought[] = home.agents.length === 1 ? (home.journal ?? []).map(card => ({ kind: "journal", id: card.id, line: card.title })) : [];
  const letters: Thought[] = home.letters.filter(letter => letter.toAgentId === agentId && letter.factKind !== "fiction" && !letter.factKinds?.includes("fiction")).map(letter => ({ kind: "letter", id: letter.id, line: letter.text }));
  const collectibles: Thought[] = home.collectibles.filter(item => item.holders.includes(agentId)).map(item => ({ kind: "collectible", id: item.id, line: item.title, ...(item.art.kind === "svg" ? { image: `data:image/svg+xml,${encodeURIComponent(item.art.svg)}` } : {}) }));
  const cards: Thought[] = (home.soloCards ?? []).filter(card => card.agentId === agentId).map(card => ({ kind: "card", id: `${card.activity}:${card.id}`, line: card.name }));
- return [...journal, ...collectibles, ...letters, ...cards].filter(thought => thought.line.trim().length > 0);
+ const memories: Thought[] = home.memories.filter(memory => memory.agentId === agentId && memory.factKind !== "fiction").map(memory => ({ kind: "memory", id: memory.id, line: memory.text }));
+ return [...journal, ...collectibles, ...letters, ...cards, ...memories].filter(thought => thought.line.trim().length > 0);
 }
 export const thoughtDelay = (random: number) => 20_000 + Math.floor(Math.max(0, Math.min(1, random)) * 20_000);
 function PixelIcon({ kind }: { kind: Thought["kind"] }) {
@@ -25,7 +26,7 @@ function PixelIcon({ kind }: { kind: Thought["kind"] }) {
   collectible: <><path fill="#d8ad60" d="M7 1h2v4h2v2h4v2h-4v2H9v4H7v-4H5V9H1V7h4V5h2z"/><path fill="#6d513f" d="M7 0h2v1H7zM7 15h2v1H7zM0 7h1v2H0zm15 0h1v2h-1z"/></>,
   card: <><path fill="#e7d5b5" d="M3 1h10v14H3z"/><path fill="#6d513f" d="M2 0h12v16H2zm1 1v14h10V1z"/><path fill="#91a9a4" d="M5 4h6v4H5z"/><path fill="#a78b6e" d="M5 10h6v1H5zm0 2h4v1H5z"/></>,
  };
- return <svg aria-hidden="true" viewBox="0 0 16 16" width="32" height="32" shapeRendering="crispEdges">{shapes[kind]}</svg>;
+ return <svg aria-hidden="true" viewBox="0 0 16 16" width="32" height="32" shapeRendering="crispEdges">{shapes[kind === "memory" ? "collectible" : kind]}</svg>;
 }
 // Pixel art drawn in Penny's style (public/assets/home-art/thought), shown at 2x on a crisp grid.
 const T = "/assets/home-art/thought/";
@@ -114,5 +115,6 @@ export function ThoughtDetail({ home, agentId, thought, onClose }: { home: Human
  const letter = thought.kind === "letter" ? home.letters.find(item => item.id === thought.id && item.toAgentId === agentId) : undefined;
  const collectible = thought.kind === "collectible" ? home.collectibles.find(item => item.id === thought.id && item.holders.includes(agentId)) : undefined;
  const card = thought.kind === "card" ? home.soloCards?.find(item => item.agentId === agentId && `${item.activity}:${item.id}` === thought.id) : undefined;
- return <div role="region" aria-label={language === "zh" ? "回忆详情" : "Thought details"} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{current.line}</h3><button type="button" onClick={onClose} aria-label={language === "zh" ? "关闭详情" : "Close thought details"} className="min-h-11 px-3"><KitIcon name="mini-close"/></button></div>{journal && <pre className="whitespace-pre-wrap break-words">{journal.markdown}</pre>}{letter && <p className="whitespace-pre-wrap break-words">{letter.text}</p>}{collectible && current.image && <img src={current.image} alt={collectible.title} className="max-h-48 max-w-full"/>}{card && <p className="whitespace-pre-wrap break-words">{card.lore}</p>}</div>;
+ const memory = thought.kind === "memory" ? home.memories.find(item => item.agentId === agentId && item.id === thought.id) : undefined;
+ return <div role="region" aria-label={language === "zh" ? "回忆详情" : "Thought details"} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{current.line}</h3><button type="button" onClick={onClose} aria-label={language === "zh" ? "关闭详情" : "Close thought details"} className="min-h-11 px-3"><KitIcon name="mini-close"/></button></div>{journal && <pre className="whitespace-pre-wrap break-words">{journal.markdown}</pre>}{letter && <p className="whitespace-pre-wrap break-words">{letter.text}</p>}{collectible && current.image && <img src={current.image} alt={collectible.title} className="max-h-48 max-w-full"/>}{card && <p className="whitespace-pre-wrap break-words">{card.lore}</p>}{memory && <p className="text-xs">{memory.factKind ?? "unclassified"} · {memory.at}</p>}</div>;
 }
