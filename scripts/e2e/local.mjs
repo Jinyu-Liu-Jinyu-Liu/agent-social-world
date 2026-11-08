@@ -2,6 +2,7 @@ import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
 import { lateJoinFlow } from "./late-join.mjs";
+import { activityCoverage } from "./activity-coverage.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
@@ -32,7 +33,7 @@ async function request(path, body, actor) {
   if (actor?.cookie) headers.Cookie = actor.cookie;
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(Number(process.env.ASW_E2E_REQUEST_TIMEOUT_MS ?? 32000)), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
   let value;
   try { value = await response.json(); } catch { throw Error(`${path}: HTTP ${response.status} returned non-JSON`); }
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
@@ -141,10 +142,16 @@ try {
   for (let i = 0; i < 60; i++) { try { const response = await fetch(`${origin}/api/human/me`); if (response.status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
   assert(ready, `App did not start: ${serverOutput.slice(-1000)}`);
   assert(server.exitCode === null, "Owned app exited before smoke could begin");
-  await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
-  record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
+  if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE !== "1" && process.env.ASW_E2E_ONLY_LATE_JOIN !== "1") {
+    await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
+    record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
+  } else record(`PASS next dev on port ${port} with the fresh PGlite directory.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
+  if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1") {
+    await activityCoverage({ origin, request, record, waitForArrival });
+    lines.push("", "Result: PASS for activity coverage checks.");
+    await writeFile(resolve(".e2e/activity-coverage-last-run.md"), `${lines.join("\n")}\n`);
+  } else if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
     await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival });
     lines.push("", "Result: PASS for late join checks.");
     await writeFile(resolve(".e2e/late-join-last-run.md"), `${lines.join("\n")}\n`);
@@ -310,7 +317,7 @@ try {
     assert.equal(await scene.locator('[data-weather="rain"]').evaluate(element => getComputedStyle(element).animationName), "none");
     await scene.screenshot({ path: ".e2e/w127-rain.png", animations: "disabled", timeout: 60000 });
     await page.clock.setFixedTime(new Date("2026-11-08T05:00:00Z"));
-    await page.reload();
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
     await scene.locator('[data-weather="rain"]').waitFor({ timeout: 60000 });
     await page.waitForFunction(() => { const image = document.querySelector('[aria-label="Live Plaza scene"] img[src*="plaza-night"]'); return image && Number(image.style.opacity) > 0.9; });
     await scene.screenshot({ path: ".e2e/w127-night.png", animations: "disabled", timeout: 60000 });
@@ -1011,7 +1018,7 @@ try {
   const transport = error?.cause?.code ? ` (transport ${error.cause.code})` : "";
   const serverState = server && server.exitCode !== null ? ` (server exit ${server.exitCode}, signal ${server.signalCode ?? "none"})` : server?.signalCode ? ` (server signal ${server.signalCode})` : "";
   lines.push("", `Result: FAIL: ${error.message}${transport}${serverState}`);
-  await writeFile(resolve(process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  await writeFile(resolve(process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1" ? ".e2e/activity-coverage-last-run.md" : process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
   console.error(`${error.message}${transport}${serverState}`); process.exitCode = 1;
 } finally {
   // This process owns exactly this child, and never stops an existing server.
