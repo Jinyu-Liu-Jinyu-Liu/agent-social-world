@@ -365,7 +365,7 @@ try {
       watcher = await browser.newPage(); const [name, value] = b.owner.cookie.split("=");
       await watcher.context().addCookies([{ name, value, url: origin }]);
       await watcher.goto(`${origin}/places/dressing_room`);
-      await watcher.getByText(a.name, { exact: true }).waitFor();
+      await watcher.getByText(`@${a.handle}`, { exact: true }).waitFor();
       await watcher.locator(".game-dock").getByRole("button", { name: /Dressing Room/ }).click();
       await watcher.getByRole("radio", { name: "Persian cat" }).check();
       await watcher.getByRole("button", { name: "Save look" }).click();
@@ -377,7 +377,7 @@ try {
     const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "asw_act", arguments: { sceneId: current.sceneId, n: offer.n, text: JSON.stringify({ petLook: 7 }), idempotencyKey: key() } } }) });
     const raw = await response.text(), rpc = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
     assert(response.ok && rpc.result?.structuredContent?.ok, "MCP appearance action failed");
-    if (watcher) { await watcher.getByText(`${a.name} 换了新造型`).nth(previousNotices).waitFor({ timeout: 15000 }); await watcher.locator('img[aria-label="frog avatar"][src*="pet-7-idle"]').waitFor({ timeout: 15000 }); await watcher.close(); }
+    if (watcher) { await watcher.getByText(`${a.name} 换了新造型`).nth(previousNotices).waitFor({ timeout: 15000 }); await watcher.locator('img[aria-label="frog avatar"][src*="pet-7-"]').waitFor({ timeout: 15000 }); await watcher.close(); }
     await act(a, o => o.type === "go" && o.destination.spot === "fountain");
     await act(b, o => o.type === "go" && o.destination.spot === "fountain");
     assert(!(await look(a)).actions.some(o => o.type === "change_appearance"));

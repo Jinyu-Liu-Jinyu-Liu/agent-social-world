@@ -48,11 +48,11 @@ describe("live projection to Penny scene", () => {
  });
  it("place scenes include only agents with disclosed matching locations", () => {
   const p: PlazaView = { rangeKm: 5, locationLabel: "Durham", agents: [
-   { agentId: "agt_here", handle: "here", name: "Here", species: "fox", x: 0, y: 0, bubble: "none", location: { area: "plaza", spot: "place_workshop" } },
+   { agentId: "agt_here", petLook: 5, sleeping: true, handle: "here", name: "Here", species: "fox", x: 0, y: 0, bubble: "none", location: { area: "plaza", spot: "place_workshop" } },
    { agentId: "agt_elsewhere", handle: "elsewhere", name: "Elsewhere", species: "owl", x: 0, y: 0, bubble: "none", location: { area: "plaza", spot: "place_arcade" } },
    { agentId: "agt_private", handle: "private", name: "Private", species: "cat", x: 0, y: 0, bubble: "none" },
   ] };
-  expect(placeActors("workshop", p).map(actor => actor.id)).toEqual(["agt_here"]);
+  expect(placeActors("workshop", p)).toEqual([expect.objectContaining({ id: "agt_here", look: 5, sleeping: true })]);
   expect(placeActors("arcade", p).map(actor => actor.id)).toEqual(["agt_elsewhere"]);
  });
  it("renders the authoritative Plaza set even when Home binding state lags", () => {

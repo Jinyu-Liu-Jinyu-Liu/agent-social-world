@@ -70,7 +70,7 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
 /** Only agents with a disclosed matching place appear in its scene. */
 export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
  return plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId).map((agent, index) => ({
-  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, scene: placeId,
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, scene: placeId,
   pose: { x: 18 + index % 5 * 16, y: 80 + Math.floor(index / 5) % 2 * 8, z: 0 }, idle: false, chatting: agent.bubble === "chatting",
  }));
 }
