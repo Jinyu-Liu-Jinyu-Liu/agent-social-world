@@ -148,7 +148,7 @@ try {
     const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
     assert(["chromium", "firefox", "webkit"].includes(engine), `Unsupported browser engine: ${engine}`);
     const playwright = await import("@playwright/test");
-    browser = await playwright[engine].launch({ headless: true });
+    browser = await playwright[engine].launch({ headless: true, ...(engine === "chromium" ? { channel: "chromium" } : {}) });
     record(`Browser engine: ${engine}.`);
   }
   if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
