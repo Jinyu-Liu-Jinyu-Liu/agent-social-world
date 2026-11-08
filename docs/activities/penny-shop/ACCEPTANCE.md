@@ -20,3 +20,13 @@ These are checks for the future application integration, not results already obt
 
 - [ ] Complete the house wardrobe browsing/details checks in CLOSET-INTEGRATION.md, including private ownership, quantity/ID mapping, same-room return and no implicit equip.
 - [ ] Use ANIMATION-COVERAGE.md to distinguish available pose assets from activated/verified loader support. Unsupported hats/looks remain excluded.
+
+## Integration evidence (2026-11-08)
+
+- The isolated signed-in browser flow opens the Plaza shop, checks the 720px desktop and 358px phone dialogs, filters while retaining selection, opens and backs out of confirmation, closes with Escape, and opens the empty Home wardrobe. It uses the actual app and an isolated PGlite database; no purchase or payment is fabricated by the browser flow.
+- Screenshots: [desktop shop](screenshots/shop-desktop.png), [phone shop](screenshots/shop-phone.png), [desktop empty wardrobe](screenshots/closet-desktop.png), [phone empty wardrobe](screenshots/closet-phone.png). The scenes reflect the local solar phase at capture.
+- Service tests exercise all nine server prices/definition IDs and idempotent purchase replay, as well as owner, foreign-owner, agent-principal, empty and inactive-agent wardrobe reads. Component tests cover selection across filters, lost-response retry with the same key, inventory aggregation, unmapped items and stale agent responses.
+- These checks do **not** establish a funded end-to-end browser purchase, all error states, day and night storefront paths, translated long-label layout, or full keyboard/focus behavior. The available animation files have not been newly activated or validated in motion. The acceptance boxes above remain open until their complete statements are independently verified.
+- The server uses fixed configured prices. There is no transactional expected-price or quote guard; do not enable changing/restock prices without that server-side protection. Owner wardrobe access is read-only and does not authorize equip or move.
+- Browser command: `ASW_WEATHER_OFFLINE=1 ASW_E2E_PORT=32287 ASW_E2E_PENNY_ONLY=1 pnpm -s e2e:browser` passed both viewports. The initial browser run allowed the app's default weather lookup; subsequent verification used offline weather.
+- All 549 `public/assets/penny-kit/` and `public/assets/wardrobe/` files present in the handoff manifest matched their recorded SHA-256 hashes. `verify-overlay.py` itself reports the intentionally updated `ACCEPTANCE.md` as changed; the original handoff manifest remains unchanged.

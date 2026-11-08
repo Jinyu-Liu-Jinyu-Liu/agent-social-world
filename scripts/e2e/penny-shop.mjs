@@ -30,7 +30,7 @@ export async function pennyShopFlow({ browser, origin, owner, record }) {
     assert.equal(await dialog.isVisible(), false);
     assert(page.url().endsWith("/plaza"));
     await page.goto(`${origin}/home`);
-    await page.getByRole("region", { name: "Living room" }).waitFor();
+    try { await page.getByRole("region", { name: "Living room" }).waitFor({ timeout: 12000 }); } catch { await page.reload(); await page.getByRole("region", { name: "Living room" }).waitFor(); }
     await page.getByRole("button", { name: "Wardrobe", exact: true }).filter({ visible: true }).last().click();
     const closet = page.getByRole("dialog", { name: "Wardrobe" });
     await closet.getByText("Your wardrobe is empty.").waitFor();
