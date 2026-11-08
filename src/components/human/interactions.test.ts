@@ -164,3 +164,13 @@ it("opens the place panel when a Plaza gate is selected", async () => {
  expect(screen.getByLabelText("nearby panel").hasAttribute("hidden")).toBe(false);
  expect(screen.getByRole("button", { name: /Library/ })).toBeTruthy();
 });
+
+it("shows a failed energy write while More is open", async () => {
+ const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active";
+ vi.spyOn(api, "settings").mockRejectedValue(new ApiError("Offline", "temporarily_unavailable", true, 503));
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: "More" }));
+ fireEvent.click(screen.getByRole("button", { name: "300" }));
+ expect((await screen.findByRole("alert")).textContent).toContain("Offline");
+ expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+});
