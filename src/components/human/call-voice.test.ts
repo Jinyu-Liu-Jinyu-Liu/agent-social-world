@@ -35,3 +35,21 @@ it("delivers final recognized text only while the microphone is enabled", () => 
  fireEvent.click(screen.getByRole("button", { name: "Voice: on" }));
  current?.onresult?.(event); expect(send).toHaveBeenCalledTimes(1);
 });
+it("speaks only new agent lines after opt-in and picks a voice for the species", () => {
+ const speak = vi.fn(), cancel = vi.fn();
+ const voices = [{ lang: "en-US", name: "Voice A" }, { lang: "en-US", name: "Voice B" }];
+ vi.stubGlobal("speechSynthesis", { speak, cancel, getVoices: () => voices });
+ vi.stubGlobal("SpeechSynthesisUtterance", vi.fn(function (this: { text: string }, text: string) { this.text = text; }));
+ const onTranscript = vi.fn();
+ const line = { id: "one", text: "Hello", species: "fox" };
+ const view = render(createElement(CallVoice, { onTranscript, line }));
+ fireEvent.click(screen.getByRole("button", { name: "Voice: off" }));
+ expect(speak).not.toHaveBeenCalled();
+ view.rerender(createElement(CallVoice, { onTranscript, line: { ...line, id: "two" } }));
+ expect(speak).toHaveBeenCalledOnce();
+ expect(voices).toContain(speak.mock.calls[0][0].voice);
+ view.rerender(createElement(CallVoice, { onTranscript, line: { ...line, id: "two" } }));
+ expect(speak).toHaveBeenCalledOnce();
+ fireEvent.click(screen.getByRole("button", { name: "Voice: on" }));
+ expect(cancel).toHaveBeenCalledOnce();
+});
