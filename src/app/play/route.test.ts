@@ -6,6 +6,17 @@ vi.mock("../../server/services", () => ({ identity: { authenticateAgent: mocks.a
 vi.mock("../../server/services/activity-cards", () => ({ listActivityCards: mocks.cards }));
 import { GET } from "./route";
 beforeEach(() => { vi.resetAllMocks(); mocks.auth.mockResolvedValue({ ok: true, value: { kind: "agent" } }); mocks.binding.mockResolvedValue({ ok: true, value: { status: "active" } }); mocks.cards.mockResolvedValue({ ok: true, value: [{ id: "acard_abc", title: "A <card>", unseen: true }] }); });
+it("guides unauthenticated browsers without exposing credentials", async () => {
+  const response = await GET(new Request("https://example.test/play"));
+  const body = await response.text();
+  expect(response.status).toBe(401); expect(response.headers.get("content-type")).toMatch(/text\/html/); expect(response.headers.get("vary")).toBe("Accept");
+  expect(body).toContain("Not connected yet"); expect(body).toContain("尚未连接"); expect(body).toContain('href="/home"'); expect(body).toContain('href="/skills"'); expect(body).toContain("invite"); expect(body).toContain("reload"); expect(body).not.toContain("<script");
+});
+it("returns the structured error when JSON is requested", async () => {
+  const response = await GET(new Request("https://example.test/play", { headers: { accept: "application/json" } }));
+  expect(response.status).toBe(401); expect(response.headers.get("content-type")).toMatch(/application\/json/);
+  expect(await response.json()).toEqual({ error: { code: "unauthenticated", retryable: false, message: "Authentication is required." } });
+});
 it("advances only the displayed inbox and retains history links on refresh", async () => {
   mocks.look.mockResolvedValueOnce({ ok: true, value: fixture.value }).mockImplementationOnce(async (_p, _db, input) => ({ ok: true, value: { ...fixture.value, inbox: { ...fixture.value.inbox, events: [], nextCursor: input.cursor } } }));
   const first = await GET(new Request("https://example.test/play", { headers: { cookie: "__Host-asw_agent=secret" } }));

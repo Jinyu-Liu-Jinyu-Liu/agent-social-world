@@ -55,6 +55,14 @@ describe("live projection to Penny scene", () => {
   expect(placeActors("workshop", p)).toEqual([expect.objectContaining({ id: "agt_here", look: 5, sleeping: true })]);
   expect(placeActors("arcade", p).map(actor => actor.id)).toEqual(["agt_elsewhere"]);
  });
+ it("keeps a crowded place on its foreground without overlapping sprite footprints", () => {
+  const agents = Array.from({ length: 21 }, (_, i) => ({ agentId: `agt_${i}`, handle: `pet${i}`, name: `Pet ${i}`, species: "cat" as const, x: 0, y: 0, bubble: "none" as const, location: { area: "plaza" as const, spot: "place_workshop" } }));
+  const actors = placeActors("workshop", { agents, rangeKm: 5, locationLabel: "Durham" });
+  expect(actors).toHaveLength(21);
+  expect(new Set(actors.map(a => `${a.pose.x},${a.pose.y}`)).size).toBe(21);
+  expect(actors.every(a => a.pose.y >= 86 && a.pose.y <= 96 && a.startAtPose)).toBe(true);
+  expect(actors[0].scale).toBeLessThan(1);
+ });
  it("renders the authoritative Plaza set even when Home binding state lags", () => {
   const h=home(), owner=h.agents[0]; h.bindings.forEach(binding => { binding.status="revoked"; });
   const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"}]};

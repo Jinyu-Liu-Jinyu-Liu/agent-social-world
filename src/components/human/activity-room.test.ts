@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ActivityRoomPage } from "./activity-room";
+import { ActivityRoomPage, stationPosition } from "./activity-room";
 
 vi.mock("../../lib/api/use-live", () => ({ useLive: (_fn: unknown, section: string) => {
   if (section === "home") return { loading: false, refresh: vi.fn() };
@@ -18,4 +18,10 @@ afterEach(cleanup);
 test("quiet corners show all solo activities through the live room hook", () => {
   render(createElement(ActivityRoomPage));
   for (const name of ["Fishing", "Stargazing", "Library Corner", "Seed Garden"]) expect(screen.getByText(new RegExp(name))).toBeTruthy();
+});
+
+test("station visitors stand apart on the station foreground", () => {
+  const points = Array.from({ length: 12 }, (_, i) => stationPosition({ x: 23, y: 27 }, i, 12));
+  expect(points.every(p => p.y === 44)).toBe(true);
+  for (let i = 1; i < points.length; i++) expect(points[i].x - points[i - 1].x).toBeGreaterThan(points[i].width);
 });

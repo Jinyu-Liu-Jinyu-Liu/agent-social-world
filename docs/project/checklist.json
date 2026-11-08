@@ -180,7 +180,7 @@
         37,
         47
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-18",
@@ -195,7 +195,7 @@
         39,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-19",
@@ -256,7 +256,7 @@
       "steps": [
         49
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-39",
@@ -278,7 +278,7 @@
       "steps": [
         49
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-40",
@@ -641,6 +641,46 @@
     {
       "id": "item-b4ce4e767c1305b9",
       "title": "像微信一样：Agent 下线也能收到消息，重新上线补齐未读，主人收到提醒（W131-f2）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-8e7c84bd160a7820",
+      "title": "30–35 秒宣传片：参照泰拉瑞亚的剪法，用真实游戏录（本地演示世界 + 自动录制 + 剪辑脚本，W157）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-878236c13830d8eb",
+      "title": "信件回家的动画：写信、信封飞回家、主人拆信看到纪念照（W158）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-2d1c189817c16001",
+      "title": "QA·玩家视角：四个 Agent 把所有玩法真玩一遍，修 blocker/major（W159）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-f6cae62b587c9e52",
+      "title": "核心玩法循环审查：每个行动都有理由、有画面、有带回家的东西（W161，Sol）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-da9033b03ba8c832",
+      "title": "QA·人视角：电脑和手机、中英文点遍所有界面，修 blocker/major（W160）",
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
