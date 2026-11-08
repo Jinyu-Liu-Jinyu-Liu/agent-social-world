@@ -46,6 +46,22 @@ async function availableThreads(db: Executor, agentId: string): Promise<Thread[]
       if (owner) result.push({ id: room.id, roomId: room.id, peers: [], group: false, homeOwnerId: owner.id, ownerName: owner.publicName, joinedAt: member.joinedAt });
     }
   }
+  if (self) {
+    const memberships = await db.select({ room: rooms, member: roomMembers }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId), isNull(roomMembers.leftAt), eq(rooms.kind, "home_group"), isNull(rooms.closedAt)));
+    for (const { room, member } of memberships) {
+      const members = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), isNull(roomMembers.leftAt)));
+      const host = members.find(m => m.kind === "human" && m.role === "host");
+      const ids = members.filter(m => m.kind === "agent").map(m => m.memberId);
+      if (!host || !ids.includes(agentId) || members.filter(m => m.kind === "human").length !== 1) continue;
+      const groupAgents = await db.select().from(agents).where(inArray(agents.id, ids));
+      if (groupAgents.length !== ids.length || groupAgents.some(a => a.status !== "active")) continue;
+      let blocked = false;
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (await suppressed(db, ids[i], ids[j])) blocked = true;
+      if (blocked) continue;
+      const [owner] = await db.select().from(humans).where(eq(humans.id, host.memberId));
+      if (owner) result.push({ id: room.id, roomId: room.id, peers: groupAgents.filter(a => a.id !== agentId), group: true, homeOwnerId: owner.id, ownerName: owner.publicName, joinedAt: member.joinedAt });
+    }
+  }
   const ownTables = await db.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, agentId), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
   for (const { activity } of ownTables) {
     if (!activityModules.some(module => module.descriptor.type === activity.type && module.descriptor.maxPlayers > 2)) continue;
@@ -80,7 +96,7 @@ export async function list(principal: Principal, db: Db): Promise<ServiceResult<
     const filter = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, (thread.group || thread.homeOwnerId) ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
     const [last] = await db.select().from(agentEvents).where(filter).orderBy(desc(agentEvents.seq)).limit(1);
     const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(and(filter, gt(agentEvents.seq, read?.seq ?? 0n), sql`${agentEvents.event}->'actor'->>'id' <> ${principal.agentId}`));
-    output.push({ id: thread.id, peers: thread.homeOwnerId ? [thread.ownerName ?? "Owner"] : thread.peers.map(p => p.name), unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
+    output.push({ id: thread.id, peers: [...(thread.homeOwnerId ? [thread.ownerName ?? "Owner"] : []), ...thread.peers.map(p => p.name)], unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
   }
   return { ok: true, value: output };
 }
@@ -134,7 +150,7 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
     }
     const time = screeningTimestamp();
     if (!current.homeOwnerId) await tx.insert(rooms).values({ id: current.roomId, kind: current.group ? "activity" : "plaza_chat", createdAt: time }).onConflictDoNothing();
-    if (current.group) {
+    if (current.group && !current.homeOwnerId) {
       const existing = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"))).for("update");
       for (const member of existing) if (!participants.includes(member.memberId) && !member.leftAt) await tx.update(roomMembers).set({ leftAt: time }).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, member.memberId)));
       for (const memberId of participants) {
@@ -146,9 +162,9 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
     const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, current.roomId), isNull(rooms.closedAt))).for("update");
     const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
     let result: ServiceResult<SendResult>;
-    if (!room || room.kind !== (current.homeOwnerId ? "home_direct" : current.group ? "activity" : "plaza_chat") || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
+    if (!room || room.kind !== (current.homeOwnerId ? current.group ? "home_group" : "home_direct" : current.group ? "activity" : "plaza_chat") || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
     else {
-      const verdict = await screenAtBarrier(tx, principal, { action: "chat_send", key: input.idempotencyKey, roomId: current.roomId, text: input.text, recipients: current.homeOwnerId ? [`human:${current.homeOwnerId}`] : current.peers.map(p => `agent:${p.id}`), context: { thread: current.id, participants } });
+      const verdict = await screenAtBarrier(tx, principal, { action: "chat_send", key: input.idempotencyKey, roomId: current.roomId, text: input.text, recipients: [...current.peers.map(p => `agent:${p.id}`), ...(current.homeOwnerId ? [`human:${current.homeOwnerId}`] : [])], context: { thread: current.id, participants } });
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: createHash("sha256").update(input.text).digest("hex"), tier: verdict.tier, categories: verdict.categories, policyVersion: currentScreeningPolicy(), reasonCode: verdict.reasonCode ?? null });
       if (verdict.tier !== "allow") {
         const error = apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider");

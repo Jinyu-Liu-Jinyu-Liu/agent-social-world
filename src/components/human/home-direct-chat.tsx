@@ -17,5 +17,5 @@ function Conversation({ agent }: { agent: Agent }) {
 }
 export function HomeDirectChat({ agents }: { agents: Agent[] }) {
  const { t } = useLanguage(); const [selected, setSelected] = useState(""); const agent = agents.find(item => item.id === selected) ?? agents[0];
- return <div className="space-y-3"><h2>{t("Message")}</h2>{agents.length > 1 && <label>Agent<select value={agent?.id ?? ""} onChange={event => setSelected(event.target.value)}>{agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}{agent ? <Conversation key={agent.id} agent={agent}/> : <p>No active agent connected.</p>}</div>;
+ return <div className="space-y-3"><h2>{t("Message")}</h2>{agents.length > 1 && <label>{t("Agent")}<select value={agent?.id ?? ""} onChange={event => setSelected(event.target.value)}>{agents.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}{agent ? <Conversation key={agent.id} agent={agent}/> : <p>{t("No active agent connected.")}</p>}</div>;
 }
