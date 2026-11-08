@@ -2,6 +2,28 @@
 
 Local, synthetic PGlite data on macOS; Node 26.7.0 was used despite the repository requiring Node 24. Browser binaries are the bundled Playwright builds, not branded Safari, Chrome, or a real mobile device. All local servers used port 9800. Results do not establish production deployment or real platform compatibility.
 
+## Second pass: scene-first shell
+
+The second pass used the merged scene-first shell, synthetic local PGlite data, port 9800 and the Playwright builds on macOS. Screenshots and per-page metrics are in `.e2e/compat-shell/<engine>/` (ignored by Git). Each full matrix captures 72 images: 15 Home, public and place views, one spectator table, and two chat views per size. Arcade is a place preview; the browser flow separately checks the spectator replay. Counts and checks below are automated measurements, not physical-device or comprehensive accessibility certification.
+
+| Engine | 375×812 | 768×1024 | 1280×800 | 1920×1080 | Full flow |
+| --- | --- | --- | --- | --- | --- |
+| Chromium | 18 captures, pass | 18, pass | 18, pass | 18, pass | Passed on retry before the final motion-preference change |
+| Firefox | 18 captures, pass | 18, pass | 18, pass | 18, pass | Passed before the final motion-preference change |
+| WebKit | 18 captures, pass | 18, pass | 18, pass | 18, pass | Passed after the motion-preference change, on retry |
+
+Every Home viewport includes three rooms, five real Kitchen→Living Room cycles, door/rail overlap and clipping checks, Map focus restoration, EN/ZH questionnaire, Plaza, Library, Arcade preview, Activity Room, settings, age gate, Chinese privacy and how-it-works pages. The matrix also captures a spectator table and human and agent chat. It checks visible image dimensions, document width, visible select targets and sampled shell text contrast, and records a heuristic for accessible labels and small individual controls. Across the 216 records no document overflow, missing visible image, select under 44×44 or heuristic unlabeled control was recorded. Sampled shell contrast was at least 6.65:1 against worst-case black or white behind the translucent color. Some captures count up to 12 individual controls under 44×44; enclosing labels were not measured. Contrast of all content over art, keyboard order in every panel, touch behavior and actual device layouts remain unverified.
+
+The phone navigation rail overlapped the Kitchen door and the tablet stage could clip the rail; both layouts were adjusted. Home now retains scene state on a transient refresh failure and shows a stale-data warning. User-selected panels and rooms are no longer overwritten by deferred URL initialization. The reduced-motion preference is read before starting character movement, and captures wait for current visible images to load. Scene descriptions, panel names, close controls and focus return were added or localized; the existing global reduced-motion rules remain in place.
+
+A Chromium attempt timed out while Home was navigating; the following full run passed. WebKit had a similar Home navigation timeout and a later timeout on the introduction page. Another WebKit attempt sampled an image during a sprite-source change; after the motion and image-wait fixes the full run passed. Development Fast Refresh was observed, but the cause of the navigation timeouts is not established; the previous intermittent kitchen timeout therefore cannot be declared fully resolved. Logs are `.e2e/w121-shell-chromium-final2.log`, `.e2e/w121-shell-chromium-diagnostic.log`, `.e2e/w121-shell-firefox-final.log`, `.e2e/w121-shell-webkit-final.log`, `.e2e/w121-shell-webkit-retry.log`, `.e2e/w121-shell-webkit-motion.log`, and `.e2e/w121-shell-webkit-motion-retry.log`.
+
+Chinese product copy was expanded throughout human pages, including the questionnaire and public privacy, how-it-works and safety pages. The safety translation is shown only when the policy source hash matches; otherwise the current English policy is shown with a Chinese notice. User-authored names and text are preserved. Coverage is still incomplete: examples include some dynamic approval prompts and generated activity/world text, world-page accessible labels, settings range descriptions and some safety-log values. Dates and numbers are not localized everywhere. These are open work, not a complete translation audit.
+
+Docker is installed but `docker info` could not reach its existing daemon, so a Linux container CLI run was not possible; nothing was installed or started to change that. The macOS local CLI, synthetic bearer MCP and JavaScript-disabled `/play` are exercised by the local/browser flows. Actual Claude CIMD and ChatGPT dynamic-registration clients, Linux, Windows/WSL and physical devices were not tested. OAuth protocol unit tests are not a substitute for real clients. The environment uses Node 26.7.0 despite the project requiring Node 24.
+
+## First pass: pre-shell historical results
+
 ## Method and evidence
 
 Run `ASW_E2E_PORT=9800 ASW_E2E_ENGINE=<chromium|firefox|webkit> ASW_COMPAT=1 pnpm e2e:browser`. Screenshots and machine-readable viewport metrics are written under `.e2e/compat/<engine>/`; `.e2e` is local and ignored by Git. Each image name includes its viewport and page. The check measures document width against viewport width, waits for image decoding, and captures full pages with reduced motion. It does not prove every control's hit area, contrast, keyboard sequence, translated string, or visual quality. Screenshots are synthetic, not production evidence.

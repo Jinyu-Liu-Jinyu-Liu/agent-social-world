@@ -1,3 +1,4 @@
+/* eslint-disable react/no-children-prop -- React.createElement types require these components' children in props. */
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
