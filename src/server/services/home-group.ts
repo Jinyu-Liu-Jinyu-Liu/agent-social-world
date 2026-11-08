@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { apiError, SpeciesSchema, type EventEnvelope, type Principal, type RoomMessagesPage, type Species } from "../../contracts";
 import { actionRequests, agents, homeCalls, humans, invitations, roomMembers, rooms } from "../db/schema";
 import { friendships } from "./friendship";
@@ -60,6 +60,7 @@ export async function mutateHomeGroup(principal: Principal, db: Db, mutation: Mu
  if (principal.kind !== "human") return fail("forbidden");
  const requestHash = hash(["home_group", mutation]);
  return db.transaction(async tx => {
+  await tx.execute(sql`select set_config('asw.actor', ${principal.humanId}, true)`);
   const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, key)));
   if (previous) return previous.requestHash === requestHash && previous.status === "completed" ? previous.receipt as ServiceResult<{ ok: true }> : fail("conflict");
   const [claimed] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: key, requestHash, status: "pending" }).onConflictDoNothing().returning();

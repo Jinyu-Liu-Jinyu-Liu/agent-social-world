@@ -448,6 +448,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   if (preOffer?.type === "table_start" || preOffer?.type === "table_join" || preOffer?.type === "activity_join" || preOffer?.type === "activity_leave") { const seated = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, preOffer.activityId)); pairTargets.push(...seated.map(p => p.agentId)); }
   if (preOffer?.type === "confirm_message") { const [pending] = await db.select().from(pendingMessages).where(eq(pendingMessages.id, preOffer.pendingMessageId)); if (pending && Array.isArray(pending.recipients)) pairTargets.push(...pending.recipients.filter((p): p is string => typeof p === "string")); }
   const outcome = await db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     let acceptedOffer: LegalAction | undefined;
     const apply = async () => {
     const participation = await tx.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, principal.agentId), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));

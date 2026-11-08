@@ -196,6 +196,7 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
   if (!candidate) return fail("forbidden");
   const participants = [principal.agentId, ...candidate.peers.map(p => p.id)].sort();
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     await lockEnergyOwners(tx, participants);
     const sender = await active(principal, tx);
     if (!sender) return fail("forbidden");

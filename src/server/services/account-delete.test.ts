@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
+import { stateChanges } from "../db/schema/state-changes";
 import { createTestDb } from "../db/client";
 import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings, coinLedger, coinAllowances, homeCalls, choreographyEvents, liveVersions, worldMovements, worldMovementResults } from "../db/schema";
 import { deleteAccount } from "./account-delete";
@@ -55,6 +56,8 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     const owner = { kind:"human" as const, humanId:"hum_1" };
     expect(await deleteAccount(owner, db, "token", "delete_001")).toEqual({ ok:true, value:{ ok:true } });
     expect(await db.select().from(humans).where(eq(humans.id,"hum_1"))).toHaveLength(0);
+    expect(await db.select().from(stateChanges).where(eq(stateChanges.subjectAgentId, "agt_1"))).toHaveLength(0);
+    expect((await db.select().from(stateChanges).where(eq(stateChanges.subjectAgentId, "agt_2"))).length).toBeGreaterThan(0);
     expect(await db.select().from(humanSessions)).toHaveLength(0);
     expect((await db.select().from(choreographyEvents)).map(row => row.actorId)).toEqual(["agt_2"]);
     expect(await db.select().from(worldMovements)).toHaveLength(0);

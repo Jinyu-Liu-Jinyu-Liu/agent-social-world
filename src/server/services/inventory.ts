@@ -1,6 +1,6 @@
 import { applyAppearance, DRESSING_SPOT } from "./appearance";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { apiError, CollectibleSchema, type InventoryAction, type Principal } from "../../contracts";
 import { SoloPoolSchema } from "../../content/solo";
 import { dropTables, items, recipes } from "../../content/items/catalog";
@@ -121,6 +121,7 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
   const { idempotencyKey, ...command } = input;
   const hash = createHash("sha256").update(JSON.stringify(principal.kind === "agent" ? command : [agentId, command])).digest("hex");
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.kind === "agent" ? principal.agentId : principal.humanId}, true)`);
     const ids = [agentId, ...(command.action === "give" ? [command.recipientId] : [])].sort();
     await lockEnergyOwners(tx, ids);
     const locked = await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update");
