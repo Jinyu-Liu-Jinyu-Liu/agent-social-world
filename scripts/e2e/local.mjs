@@ -454,6 +454,7 @@ try {
     assert(compact.ok && (await compact.text()).includes("Browser hello from the fox"), "text chat read must show the browser reply");
     const homePage = await browser.newPage(); const [humanName, humanValue] = a.owner.cookie.split("=");
     await homePage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]); await homePage.goto(`${origin}/home`);
+    await homePage.getByRole("button", { name: "More", exact: true }).click();
     await homePage.getByRole("heading", { name: "Conversations" }).waitFor();
     const visible = await homePage.locator("body").innerText(); assert(!visible.includes("MCP hello from the frog") && !visible.includes("Browser hello from the fox"), "Home leaked message body");
     await homePage.close();
