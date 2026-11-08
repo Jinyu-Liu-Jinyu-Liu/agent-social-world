@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Species } from "../../contracts";
+import { WardrobeLayers } from "./wardrobe";
 import { PET_BY_SPECIES, PET_NAMES, petUrl } from "./pets";
 
 const key = (id: string) => `asw-pet-look:${id}`;
@@ -30,7 +31,7 @@ export function PetImage({ species, id, frame = "idle", className = "h-16 w-16" 
   return () => { if (timer) clearInterval(timer); media?.removeEventListener("change", update); };
  }, [frame]);
  const actualFrame = frame === "activity" ? (look >= 6 ? `fly-${[0, 1, 2, 1][step]}` : `board-${step}`) : look >= 6 && frame.startsWith("board") ? "fly-1" : frame;
- return <img src={petUrl(look, actualFrame)} alt={`${species} avatar`} aria-label={`${species} avatar`} className={className} onError={e => { const fallback = petUrl(0); if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}/>
+ return <span className={`relative inline-block ${className}`}><img src={petUrl(look, actualFrame)} alt={`${species} avatar`} aria-label={`${species} avatar`} className="h-full w-full" onError={e => { const fallback = petUrl(0); if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}/><WardrobeLayers id={id} pet={look}/></span>
 }
 export const Avatar = PetImage;
 export function PetPicker({ id, species, name }: { id: string; species: Species; name: string }) {

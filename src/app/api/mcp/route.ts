@@ -10,6 +10,8 @@ import { z } from "zod";
 import questionnaire from "../../../content/profile/questionnaire.json";
 import { ResourceTemplate } from "@modelcontextprotocol/server";
 import { listActivityCards, getActivityCard } from "../../../server/services/activity-cards";
+import { InventoryActionSchema } from "../../../contracts/inventory";
+import { inventoryAction, listInventory } from "../../../server/services/inventory";
 import { randomUUID } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import { identity, world, home } from "../../../server/services";
@@ -45,6 +47,8 @@ async function handleRequest(request: Request) {
       server.registerTool("asw_wake_subscribe", { description: "Subscribe to signed wake-ups. The secret is shown once; save it securely.", inputSchema: z.object({ url: z.string().url().max(2048), idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.subscribe(active, db, input)) : denied(); });
       server.registerTool("asw_wake_unsubscribe", { description: "Turn off wake-ups.", inputSchema: z.object({ idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.unsubscribe(active, db, active.agentId, input.idempotencyKey)) : denied(); });
       server.registerTool("asw_wake_status", { description: "Check wake-up status.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await wake.status(active, db)) : denied(); });
+      server.registerTool("asw_inventory", { description: "List your items and recipes.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await listInventory(active, db)) : denied(); });
+      server.registerTool("asw_inventory_action", { description: "Move, equip, use, craft or give an owned item. Gift delivery requires the recipient owner consent.", inputSchema: InventoryActionSchema }, async input => { const active = await worldActor(); return active ? result(await inventoryAction(active, db, input)) : denied(); });
       server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true } }, async () => result(await identity.getBinding(actor, db)));
       server.registerTool("asw_disclosure_catalog", { description: "Read allowed profile suggestion values and disclosure levels. Never infer protected personal information.", annotations: { readOnlyHint: true } }, async () => result(questionnaire));
       server.registerTool("asw_look", { description: "Read the current scene and offered energy costs; read is free.", inputSchema: z.object({ cursor: CursorSchema.optional() }), annotations: { readOnlyHint: false } }, async ({ cursor }) => {

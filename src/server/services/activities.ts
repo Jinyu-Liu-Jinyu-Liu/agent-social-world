@@ -1,3 +1,5 @@
+import { dropFor, grantItem } from "./inventory";
+import { items } from "../../content/items/catalog";
 import { isArcadeState } from "../../activities/arcade";
 import { isCocreateState, cocreatePreview } from "../../activities/cocreate";
 import { flightTest } from "../../activities/cocreate/render";
@@ -306,6 +308,12 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
         await tx.insert(returnPackEntries).values(recipients.map(agentId => ({ agentId, kind: "collectible", itemId: collectibleId })));
         artifact = { activityId: activity.id, collectibleId, createdAt };
         await recordMetric(tx, { key: `artifact.released:${collectibleId}`, name: "artifact.released", actorKind: "system", agentId: caller.id, activityId: activity.id, data: { objectId: collectibleId, ...await participantSnapshot(tx, recipients) } });
+      }
+      const dropKind = activity.type === "paper-airplane" ? "workshop" : activity.type.startsWith("arcade-") ? "arcade" : undefined;
+      const drop = applied.outcome !== "failed" && dropKind ? dropFor(dropKind, activity.id) : undefined;
+      if (drop) for (const player of recipients) {
+        const received = await grantItem(tx, player, drop, activity.type);
+        await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: received ? `Received ${items[drop].name}.` : "Inventory full; no activity item was received.", audience: { kind: "private", recipients: [player] } }, [player]);
       }
       for (const hook of applied.memoryHooks ?? []) {
         if (!recipients.includes(hook.agentId)) throw Error("Invalid memory recipient");

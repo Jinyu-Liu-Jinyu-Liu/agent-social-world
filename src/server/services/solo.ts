@@ -7,6 +7,8 @@ import { apiError, CollectibleSchema, type ActionResult, type LegalAction } from
 import { actionRequests, agents, collectibles, collectibleHolders, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { recordActivityCard } from "./activity-cards";
+import { dropFor, grantItem } from "./inventory";
+import { items } from "../../content/items/catalog";
 import { energyView } from "./energy";
 import type { Db } from "./types";
 
@@ -118,10 +120,16 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     const pool = soloPools[place.activity], id = `draw_${randomUUID()}`, seed = randomBytes(32).toString("hex"), card = drawCard(pool, seed, id);
     await tx.insert(soloDraws).values({ id, agentId: row.id, activity: pool.activity, cardId: card.id, seed, pool });
     Object.assign(data, { drawId: id, cardId: card.id, rarity: card.rarity });
+    const drop = dropFor(place.activity, seed);
+    if (drop) { const received = await grantItem(tx, row.id, drop, place.activity); data.itemDrop = drop; data.itemReceived = String(received); }
     text = place.activity === "kitchen" ? `I cooked ${card.name}.` : place.activity === "music" ? `I listened to ${card.name}.` : place.activity === "short-story" ? `I read ${card.name}.` : `I discovered ${card.name} at ${place.name}.`;
+    if (data.itemDrop) text += data.itemReceived === "true" ? ` Received ${items[data.itemDrop].name}.` : " Inventory full; no item was received.";
     summary = place.activity === "kitchen" ? `cooked ${card.name}` : place.activity === "music" ? `listened to ${card.name}` : `read ${card.name}`;
   }
-  if (event) { text = `${text} ${event.text}${nextEvent ? ` ${nextEvent.text}` : ""}`; Object.assign(data, { worldEvent: event.id, eventEffect: event.effect, ...(nextEvent ? { nextWorldEvent: nextEvent.id, nextEventEffect: nextEvent.effect } : {}) }); }
+  if (event) { text = `${text} ${event.text}${nextEvent ? ` ${nextEvent.text}` : ""}`; Object.assign(data, { worldEvent: event.id, eventEffect: event.effect, ...(nextEvent ? { nextWorldEvent: nextEvent.id, nextEventEffect: nextEvent.effect } : {}) });
+    const reward = dropFor("event", `${session.selection}:${event.id}`);
+    if (reward) { const received = await grantItem(tx, row.id, reward, `event:${event.id}`); text += received ? ` Event reward: ${items[reward].name}.` : " Inventory full; no event reward was received."; }
+  }
   if (place.activity === "bath" || place.activity === "arrange") await tx.insert(homeActivityCompletions).values({ id: `hac_${randomUUID()}`, agentId: row.id, activity: place.activity });
   await tx.delete(soloSessions).where(eq(soloSessions.agentId, row.id));
   const roomId = `room_${randomUUID()}`, eventId = `evt_${randomUUID()}`, memoryId = `mem_${eventId.slice(4)}`;

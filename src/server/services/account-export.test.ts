@@ -14,7 +14,7 @@ test("export is owner-scoped and omits credentials and approval hashes", async (
     const result = await exportAccount({ kind: "human", humanId: "hum_1" }, db);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(Object.keys(result.value).sort()).toEqual(["account", "agents", "approvals", "collectibles", "dreams", "journal", "letters", "memories", "safety", "sharedMemories", "soloCards"]);
+    expect(Object.keys(result.value).sort()).toEqual(["account", "agents", "approvals", "collectibles", "dreams", "giftConsents", "gifts", "inventory", "journal", "letters", "memories", "safety", "sharedMemories", "soloCards"]);
     expect(result.value.account.adultAttestedAt).toBe("2026-11-07T12:00:00.000Z");
     expect(result.value.agents.map(row => row.agent.id)).toEqual(["agt_1"]);
     expect(JSON.stringify(result.value)).not.toMatch(/secret-hash|2@example|Person 2|agt_2/);
