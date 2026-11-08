@@ -10,6 +10,11 @@ import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
 import { VisitRoom } from "./visit";
 
+function openHomePanel(name: string) {
+ const menu = screen.getByRole("button", { name: "Menu", exact: true });
+ if (menu.getAttribute("aria-expanded") !== "true") fireEvent.click(menu);
+ fireEvent.click(within(screen.getByRole("navigation", { name: "Home panels" })).getByRole("button", { name, exact: true }));
+}
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); vi.spyOn(api, "decorations").mockResolvedValue([]); vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => ({ ok: true, json: async () => init?.method === "POST" ? { ok: true } : { logs: [], blocked: [], items: [], friends: [] } }))); });
@@ -18,7 +23,7 @@ describe("human actions", () => {
   const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
   vi.spyOn(api, "saveCard").mockResolvedValue({ agentName: "Fern", ownerPublicName: "Owner", languages: ["English"], interests: [], bio: "", lookingFor: "", version: 1, status: "draft", approvedAt: null });
   render(createElement(HomeView, { home: home(), refresh }));
-  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+  openHomePanel("Cards");
   fireEvent.click(screen.getByLabelText("English"));
   fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   await waitFor(() => expect(approve).toHaveBeenCalledWith("bnd_fern", expect.any(String)));
@@ -28,7 +33,7 @@ describe("human actions", () => {
   const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
   const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active";
   render(createElement(HomeView, { home: h, refresh: vi.fn() }));
-  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  openHomePanel("More");
   fireEvent.click(screen.getByRole("button", { name: "300" }));
   await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 30000, limit: 30000, autoRestAtPercent: 20 } } }, expect.any(String)));
  });
@@ -37,14 +42,14 @@ describe("human actions", () => {
   const h = home(); h.approvals.push(visit);
   const decide = vi.spyOn(api, "decide").mockResolvedValue(visit);
   render(createElement(HomeView, { home: h, refresh: vi.fn() }));
-  fireEvent.click(screen.getByRole("button", { name: "Approvals" }));
+  openHomePanel("Approvals");
   fireEvent.click(screen.getByRole("button", { name: /Allow visit from/ }));
   await waitFor(() => expect(decide).toHaveBeenCalledWith("apr_visit", { decision: "accept" }, expect.any(String)));
  });
  it("retries a failed write with the original key", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockRejectedValueOnce(new ApiError("Offline", "temporarily_unavailable", true, 503)).mockResolvedValue(home().bindings[0]);
   render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
-  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+  openHomePanel("Cards");
   fireEvent.click(screen.getByLabelText("English"));
   fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
@@ -105,7 +110,7 @@ it("marks an opened unread letter as read and refreshes the badge", async () => 
 it("records explicit postcard feedback only after success", async () => {
  const feedback = vi.spyOn(api, "feedback").mockResolvedValue({});
  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
- fireEvent.click(screen.getByRole("button", { name: "Collection" }));
+ openHomePanel("Collection");
  const section = screen.getByText("Collectibles").closest("section")!;
  const button = within(section).getByRole("button", { name: "Worth reading" });
  expect(button.getAttribute("aria-pressed")).toBe("false"); fireEvent.click(button);
@@ -164,13 +169,14 @@ it("shows a pending chat immediately and rolls it back when screening rejects it
 
 it("opens each Home panel, displays badges and navigates the map", () => {
  const h = home(); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: "Menu", exact: true }));
  expect(screen.getByLabelText("1 Letters")).toBeTruthy();
  expect(screen.getByLabelText(`${h.approvals.length} Approvals`)).toBeTruthy();
  for (const [button, panel] of [["Letters","letters"],["Journal","journal"],["Cards","cards"],["Friends","friends"],["Collection","collection"],["Gallery","gallery"],["Approvals","approvals"],["More","more"]]) {
-  fireEvent.click(screen.getByRole("button", { name: button }));
+  openHomePanel(button);
   expect(screen.getByLabelText(`${panel} panel`).hasAttribute("hidden")).toBe(false);
  }
- fireEvent.click(screen.getByRole("button", { name: "More" }));
+ openHomePanel("More");
  expect(within(screen.getByLabelText("more panel")).getByText("Safety")).toBeTruthy();
  fireEvent.click(screen.getByRole("button", { name: /Map/ }));
  expect(screen.getByRole("link", { name: /Plaza/ }).getAttribute("href")).toBe("/plaza");
@@ -191,10 +197,11 @@ it("shows a failed energy write while More is open", async () => {
  const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active";
  vi.spyOn(api, "settings").mockRejectedValue(new ApiError("Offline", "temporarily_unavailable", true, 503));
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
- fireEvent.click(screen.getByRole("button", { name: "More" }));
+ openHomePanel("More");
  fireEvent.click(screen.getByRole("button", { name: "300" }));
- expect((await screen.findByRole("alert")).textContent).toContain("Offline");
- expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+ const status = document.querySelector<HTMLElement>(".game-action-status")!;
+ await waitFor(() => expect(within(status).getByRole("alert").textContent).toContain("Offline"));
+ expect(within(status).getByRole("button", { name: "Retry" })).toBeTruthy();
 });
 
 it("moves the human view through the map and cottage doors without moving the agent", () => {
