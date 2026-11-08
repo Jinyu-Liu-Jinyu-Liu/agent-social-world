@@ -184,6 +184,8 @@ Every route below is inventoried by exact path and source. Agent and human route
 - **Pagination closed**: `src/contracts/output-pages.ts`, `src/server/services/output-pages.ts` and the existing card/pack services now bound interactive output with explicit continuations. Consented chat thread lists also have bounded cursor pages across HTTP, MCP, CLI and no-JS HTML. Card pages preserve database timestamp precision; large private activity states round-trip losslessly and reject mixed versions. Account exports intentionally remain complete owner archives, not paginated interactive lists.
 - **Introduction reads closed**: `src/server/services/world.ts::read` now returns `AgentIntroductionSchema`, with participant/block/integrity checks. It exposes aggregate status only; the human decision channel and membership authorization remain separate.
 
+- **Human room refresh ordering closed**: `src/lib/api/use-poll.ts` ignores obsolete successes and failures after a newer refresh. `src/lib/api/use-poll.test.ts` deterministically reproduced both races before the fix and passes afterward. Browser room sends now assert the actual POST receipt and exact acknowledged text before checking the rendered message.
+
 ## Open
 
 1. **Provider/public protocol schema expansion**: all `/api/human/*` request/response methods are now documented in `src/content/agent-kit/human-openapi.ts` using shared contracts. Provider OAuth, public world and MCP transport protocol descriptions remain separate from this HTTP catalog. Agent-only Actions deliberately exclude human-cookie capabilities.
@@ -231,3 +233,31 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 The continuation order closes introduction reads, human-session OpenAPI schemas and bounded interactive output. The expanded parity scenario covers real pending/active bindings, preapproval and wrong-owner denials, all canonical checkpoint offers, text/JSON equivalence, structured stale/invalid errors, live activity state, spectator access, genuine ratings and human introduction decisions, page-size-one cards/packs, explicit ACK and owner export/delete. The browser invocation reuses the same harness for no-JS play plus real human spectator, export-download and DELETE confirmation controls.
 
 OpenAPI `T` cells mean automated path/method/security/schema publication checks (`kit.test.ts`), not that an agent may call a human-only endpoint. Human lifecycle HTTP/browser receipts come from `interface-parity.mjs`; service-only evidence remains identified in each row. External client UIs and production integration gates remain unverified.
+
+
+## 本轮最终验收 — 2026-11-07
+
+Validated implementation and drivers: `98126a6`, incorporating `main` at `cb98b4a` (consented chat and basis-point energy). Final checks ran after merging main; all implementation changes were committed before this run. The remaining change is this validation record.
+
+- `TMPDIR="$PWD/.e2e/tmp" VITEST_MAX_WORKERS=2 pnpm -s check`: **PASS**, exit 0; **155 test files passed, 1 skipped; 1068 tests passed, 5 skipped**. Vitest 177.49 s; production compilation 1.361 s. ESLint: 0 errors, 30 warnings. The request-sequence cleanup intentionally invalidates outstanding reads and produces one additional ref-cleanup lint warning; existing warnings remain.
+- `ASW_E2E_PORT=9700 TMPDIR="$PWD/.e2e/tmp" pnpm e2e:local`: **PASS**, exit 0; complete scripted day plus **68 equivalent checkpoints for each of HTTP, CLI, MCP and no-JS /play** (272 total). Final parity receipt: 224283 ms. Includes pending/active binding, frozen offers and charges, consented chat, solo/co-creation/arcade, introduction reads, cursor pages, explicit ACK, spectator privacy and owner-only export/delete.
+- `ASW_E2E_PORT=9700 TMPDIR="$PWD/.e2e/tmp" pnpm e2e:browser`: **PASS**, exit 0; complete Chromium run plus the same 68-checkpoint play scenario. Real spectator access, message POST receipts and visible messages, export download, disabled-until-confirmed DELETE, session/key revocation and partner account isolation. Final receipt: 141287 ms.
+- The long scripted scenarios now follow return-pack continuations before asserting all artifacts or acknowledging. Unit tests separately verify the default 25-row page and explicit 50-row maximum; no timeout or behavioral assertion was weakened.
+- Poll ordering regression: both obsolete-success and obsolete-error cases failed before the request-sequence guard and pass afterward. An earlier browser room-display timeout prompted this investigation; final full browser verification passed with the guard and explicit send-receipt assertions.
+
+Final check tail:
+
+```text
+ Test Files  155 passed | 1 skipped (156)
+      Tests  1068 passed | 5 skipped (1073)
+   Duration  177.49s
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+Local evidence: `.e2e/w120-resumed-check.log`, `.e2e/w120-resumed-local.log`, `.e2e/w120-resumed-browser.log`, `.e2e/w120-poll-race-before.log`, `.e2e/w120-poll-race-after.log`. These ignored artifacts contain only local test receipts; credentials are not committed. The generated `next-env.d.ts` development-path difference was restored after testing.
+
+Matrix counts: **69 operations, 576 supported, 6 partial, 251 automated evidence, 582 documented**. The requested introduction, human OpenAPI and output-pagination gaps are closed. Remaining larger boundaries are listed under Open; actual external client UIs and production integrations remain unverified. Node `26.7.0` still differs from the requested `24.x` engine. No new dependency, root configuration change or push. No additional change request is needed for the requested closures.
+
+Continuation implementation commits: `a545c0f` (reads, shared human schemas and pagination), `06ccc17` (chat paging/CLI/parity), `ec05b65` and `63661eb` (explicit page-limit regression checks), `9b1ddcd` (complete smoke pagination), `98126a6` (latest refresh ordering and browser send receipts). Main integration: `b2bd572`.
