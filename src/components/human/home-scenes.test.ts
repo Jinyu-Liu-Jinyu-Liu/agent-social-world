@@ -41,7 +41,7 @@ describe("interactive cottage", () => {
   const data = mapSceneObjects(h, []); expect(data.stove[0].summary).toBe("cooked soup"); expect(data.tub[0].summary).toBe("took a bath"); expect(data.sofa[0].summary).toBe("played music");
  });
  it("shows the avatar only in its own current room", () => {
-  const h=home(); const entry=h.agents[0]; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
+  const h=home(); const entry=h.agents[0]; entry.agent.status="active"; h.bindings[0].status="active"; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
   render(createElement(HomeScenes, {home: h})); expect(screen.queryByLabelText(`${entry.agent.name} is in the Living room`)).toBeNull(); fireEvent.click(screen.getByRole("tab",{name:"Kitchen"})); expect(screen.getByLabelText(`${entry.agent.name} is in the Kitchen`)).toBeTruthy();
  });
 });
