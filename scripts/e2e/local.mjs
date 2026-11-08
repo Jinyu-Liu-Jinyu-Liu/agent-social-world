@@ -175,7 +175,7 @@ try {
   }
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
-  for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
+  for (const [index, email] of (process.env.ASW_E2E_PENNY_ONLY === "1" ? ["jl@example.test"] : ["jl@example.test", "penny@example.test"]).entries()) {
     const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie, id: login.value?.human.id };
     assert(owner.cookie);
@@ -265,6 +265,7 @@ try {
   }
   const [a, b] = actors;
   if (browserMode && !attach) await pennyShopFlow({ browser, origin, owner: a.owner, record });
+  if (process.env.ASW_E2E_PENNY_ONLY !== "1") {
   if (browserMode && !attach) {
     {
     const context = await browser.newContext({ javaScriptEnabled: false });
@@ -847,6 +848,7 @@ try {
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
   if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
   if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  }
   }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);

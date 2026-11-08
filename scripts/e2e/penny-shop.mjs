@@ -11,14 +11,15 @@ export async function pennyShopFlow({ browser, origin, owner, record }) {
     await context.addCookies([{ name, value, url: origin }]);
     const page = await context.newPage();
     await page.goto(`${origin}/plaza`);
-    await page.getByLabel("Live Plaza scene").waitFor();
+    try { await page.getByLabel("Live Plaza scene").waitFor(); } catch (error) { await page.screenshot({ path: `${screenshots}/debug-${label}.png` }); console.error("Plaza load:", (await page.locator("body").innerText()).slice(0, 600)); throw error; }
     const shop = page.getByRole("button", { name: "Shop", exact: true }).filter({ visible: true });
-    await shop.click();
+    await (label === "phone" ? shop.last() : shop.first()).click();
     const dialog = page.getByRole("dialog", { name: /Little Shop/ });
     await dialog.getByRole("button", { name: "Bucket hat ₳25" }).waitFor();
     assert.equal(await dialog.locator('[aria-pressed]').count(), 14);
     const box = await dialog.boundingBox();
     assert(Math.abs(box.width - (label === "desktop" ? 720 : 358)) < 2, `Unexpected shop width ${box.width}`);
+    await dialog.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
     await page.screenshot({ path: `${screenshots}/shop-${label}.png` });
     await dialog.getByRole("button", { name: "Accessories", exact: true }).click();
     assert.equal(await dialog.getByRole("button", { name: "Buy for ₳25" }).count(), 1);

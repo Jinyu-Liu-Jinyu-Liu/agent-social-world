@@ -13,7 +13,7 @@ import { SafetyMenu } from "./safety";
 import { Card, EmptyState, State, input } from "./common";
 import { useLanguage } from "./language";
 import { SceneCharacter } from "./scene-character";
-import { PENNY_ART, placePoint, placeActors, plazaActors, supports, tablePointForId } from "./world-scene";
+import { PENNY_ART, placePoint, placeActors, plazaActors, tablePointForId } from "./world-scene";
 import { WeatherEffects, useWeather } from "./weather-effects";
 import { ActivityRoomArt, PlaceArt, placeArt, useNight } from "./place-scene";
 import { GamePanel, GamePanelTrigger, GameShell, useGamePanels } from "./game-shell";
@@ -35,7 +35,7 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  <span className="absolute bottom-1 left-1 rounded bg-[#fffbeded] px-2 text-[10px]">⌂ {t("Home")}</span><span className="absolute bottom-1 right-1 rounded bg-[#fffbeded] px-2 text-[10px]">✦ {t("Activity Room")}</span>
  {(plaza.tables ?? []).map((table,index)=>{const point=tablePointForId(table.activityId); return <a key={table.activityId} href={`/activity-room/${encodeURIComponent(table.activityId)}`} data-activity-id={table.activityId} aria-label={`${t("Watch table")} ${index+1}`} className="absolute z-[100] inline-flex min-h-11 min-w-11 items-center justify-center rounded-[50%] border-2 border-[#816248] bg-[#d5b88a] px-2 text-xs shadow" style={{left:`${point.x}%`,top:`${point.y}%`,transform:"translate(-50%,-50%)"}}>✦</a>;})}
  {actors.map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}
- <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:supports.bench.front,zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>
+ <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{maskImage:"url(/assets/penny-kit/shop/bench-foreground-mask.png)",maskSize:"100% 100%",maskRepeat:"no-repeat",zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>
  </div><button type="button" onClick={()=>open("shop")} className="absolute bottom-16 left-3 z-[140] min-h-11 rounded-lg border border-[#816248] bg-[#fffbed] px-3 min-[701px]:hidden">{t("Shop")}</button></div>;
 }
 export function PlazaPage() {
