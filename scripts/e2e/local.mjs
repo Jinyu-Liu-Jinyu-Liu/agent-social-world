@@ -1,3 +1,4 @@
+import { pennyShopFlow } from "./penny-shop.mjs";
 import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
@@ -263,6 +264,7 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (browserMode && !attach) await pennyShopFlow({ browser, origin, owner: a.owner, record });
   if (browserMode && !attach) {
     {
     const context = await browser.newContext({ javaScriptEnabled: false });

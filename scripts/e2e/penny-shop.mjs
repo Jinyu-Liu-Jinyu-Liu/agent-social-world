@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+
+// Screenshots and assertions use an isolated signed-in owner created by local.mjs.
+export async function pennyShopFlow({ browser, origin, owner, record }) {
+  const screenshots = "docs/activities/penny-shop/screenshots";
+  await mkdir(screenshots, { recursive: true });
+  for (const [label, viewport] of [["desktop", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+    const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    const [name, value] = owner.cookie.split("=");
+    await context.addCookies([{ name, value, url: origin }]);
+    const page = await context.newPage();
+    await page.goto(`${origin}/plaza`);
+    await page.getByLabel("Live Plaza scene").waitFor();
+    const shop = page.getByRole("button", { name: "Shop", exact: true }).filter({ visible: true });
+    await shop.click();
+    const dialog = page.getByRole("dialog", { name: /Little Shop/ });
+    await dialog.getByRole("button", { name: "Bucket hat ₳25" }).waitFor();
+    assert.equal(await dialog.locator('[aria-pressed]').count(), 14);
+    const box = await dialog.boundingBox();
+    assert(Math.abs(box.width - (label === "desktop" ? 720 : 358)) < 2, `Unexpected shop width ${box.width}`);
+    await page.screenshot({ path: `${screenshots}/shop-${label}.png` });
+    await dialog.getByRole("button", { name: "Accessories", exact: true }).click();
+    assert.equal(await dialog.getByRole("button", { name: "Buy for ₳25" }).count(), 1);
+    await dialog.getByRole("button", { name: "Buy for ₳25" }).click();
+    await dialog.getByRole("button", { name: "Confirm", exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Back", exact: true }).click();
+    await page.keyboard.press("Escape");
+    assert.equal(await dialog.isVisible(), false);
+    assert(page.url().endsWith("/plaza"));
+    await page.goto(`${origin}/home`);
+    await page.getByRole("region", { name: "Living room" }).waitFor();
+    await page.getByRole("button", { name: "Wardrobe", exact: true }).filter({ visible: true }).last().click();
+    const closet = page.getByRole("dialog", { name: "Wardrobe" });
+    await closet.getByText("Your wardrobe is empty.").waitFor();
+    await page.screenshot({ path: `${screenshots}/closet-${label}.png` });
+    await page.keyboard.press("Escape");
+    assert.equal(await closet.isVisible(), false);
+    await context.close();
+    record(`PASS Penny shop and empty wardrobe ${label}: live authenticated app, modal/filter/confirmation/escape.`);
+  }
+}
