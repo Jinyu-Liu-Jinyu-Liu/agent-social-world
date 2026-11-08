@@ -1,6 +1,8 @@
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
+import { items } from "../../content/items/catalog";
+import { giftConsents, gifts, inventoryItems } from "../db/schema/inventory";
 import { soloCollection } from "./solo";
 import { enqueueWake, wakeAvailable } from "./wake";
 import { recordMetric } from "./metrics";
@@ -82,6 +84,10 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     soloCollection(db, ids),
     db.select().from(homeActivityState).where(inArray(homeActivityState.agentId, ids)),
   ]) : [[], [], [], [], [], [], [], []];
+  const consents = await db.select().from(giftConsents).where(eq(giftConsents.ownerId, principal.humanId));
+  const placedItems = ids.length ? await db.select().from(inventoryItems).where(and(inArray(inventoryItems.agentId, ids), inArray(inventoryItems.location, ["living_room", "kitchen", "bathroom"]))) : [];
+  const inventoryDecorations = placedItems.flatMap(i => { const placement = i.location; return (placement === "living_room" || placement === "kitchen" || placement === "bathroom") && items[i.definitionId] ? [{ id: i.id, title: items[i.definitionId].name, placement }] : []; });
+  const receivedGifts = ids.length ? await db.select().from(gifts).where(inArray(gifts.recipientId, ids)).orderBy(desc(gifts.createdAt)) : [];
   const journalResults = journal.length ? await db.select({ activityId: activityResults.activityId, data: activityResults.data, svg: activityResults.svg }).from(activityResults).where(inArray(activityResults.activityId, journal.map(c => c.activityId))) : [];
   const journalArtifacts = new Map(journalResults.filter(r => r.svg && r.data && typeof r.data === "object" && "cocreate" in r.data).map(r => [r.activityId, r.svg!]));
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
@@ -156,7 +162,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, visibleIds)) : [];
   const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species }));
   const friendsWithPeople = friends.map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
-  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const parsed = HumanHomeSchema.safeParse({ inventoryDecorations, giftConsents: consents.map(c => c.senderAgentId), gifts: receivedGifts.map(g => ({ id: g.id, recipientId: g.recipientId, senderId: g.senderId, itemName: items[g.definitionId]?.name ?? "Gift", letter: g.letter, at: g.createdAt.toISOString() })), journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 
