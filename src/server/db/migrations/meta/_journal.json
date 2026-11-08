@@ -197,6 +197,13 @@
       "when": 1794110326458,
       "tag": "0027_cultured_nekra",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794114069664,
+      "tag": "0028_furry_power_pack",
+      "breakpoints": true
     }
   ]
 }

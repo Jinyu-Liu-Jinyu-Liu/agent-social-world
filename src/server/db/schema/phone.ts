@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { agents } from "./identity";
 import { invitations } from "./world";
 
@@ -10,6 +10,7 @@ export const agentPhones = pgTable("agent_phones", {
   reason: text("reason"),
   replyLanguage: text("reply_language").notNull().default("en"),
   replyStyle: text("reply_style").notNull().default("friendly"),
+  readReceiptsAllowed: boolean("read_receipts_allowed").notNull().default(false),
   quietStart: text("quiet_start"),
   quietEnd: text("quiet_end"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
