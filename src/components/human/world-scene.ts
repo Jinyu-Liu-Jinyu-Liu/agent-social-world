@@ -64,7 +64,8 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;
   const point = table ? tablePointForId(table.activityId) : tablePoint(tableIndex);
   // Prefer the shared disclosed location; fall back to owner presence and then the disk projection.
-  const placement = agent.location ? locationPoint(agent.location) : owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
+  const destination = agent.movement?.path.at(-1);
+  const placement = destination ? { scene:"plaza", pose:{ x:destination.x, y:destination.y, z:destination.z } } : agent.location ? locationPoint(agent.location) : owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
   const ownLocation = agent.location ?? owned?.presence.location;
   const matchesTable = !ownLocation || ownLocation.area === "activity" && ownLocation.spot === "session" && ownLocation.activityId === table?.activityId || !!table?.location && ownLocation.area === table.location.area && ownLocation.spot === table.location.spot;

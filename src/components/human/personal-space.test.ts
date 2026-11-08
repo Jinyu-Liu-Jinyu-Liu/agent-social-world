@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { personalSpace } from "./personal-space";
+import { walkable } from "./world-scene";
 import type { SceneActor } from "./world-scene";
 
 const actor = (n: number): SceneActor => ({ id:`agent-${n}`, name:`@frog-with-a-long-name-${n}`, species:"frog", scene:"plaza", pose:{x:48,y:78,z:0}, idle:false });
 describe("personal space", () => {
+ it("keeps twelve at the fountain on walkable ground", () => {
+  const actors=Array.from({length:12},(_,i)=>actor(i));
+  const slots=personalSpace(actors,1000,562.5,80,(_,x,y)=>walkable("plaza",x,y));
+  expect(slots).toHaveLength(12);
+  expect(slots.every(slot=>walkable("plaza",slot.x,slot.y))).toBe(true);
+  for (const [width,height] of [[1200,675],[390,844],[390,220]]) {
+   const boxes=slots.map(slot=>({x:slot.x*width/100,y:slot.y*height/100,body:slot.body*width/1000,tag:slot.tag*width/1000}));
+   for (const [index,a] of boxes.entries()) for (const b of boxes.slice(index+1)) {
+    const dx=Math.abs(a.x-b.x), dy=Math.abs(a.y-b.y);
+    expect(dx >= (a.body+b.body)/2 || dy >= (a.body+b.body)/2).toBe(true);
+    expect(dx >= (a.tag+b.tag)/2 || dy >= 18).toBe(true);
+   }
+  }
+ });
  for (const [width,height] of [[1200,675],[390,844],[200,133]]) {
   it(`separates bodies and labels for 1–12 agents at ${width}×${height}`, () => {
    for (let count=1; count<=12; count++) {

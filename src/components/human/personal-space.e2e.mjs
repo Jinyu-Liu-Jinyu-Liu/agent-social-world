@@ -21,19 +21,19 @@ try {
  process.env.PLAYWRIGHT_BROWSERS_PATH=resolve(".e2e/browsers"); const { chromium }=await import("@playwright/test"); browser=await chromium.launch({channel:"chromium",headless:true,args:["--disable-gpu","--disable-dev-shm-usage"]});
  const context=await browser.newContext({viewport:{width:1200,height:900},reducedMotion:"reduce"}); await context.addCookies([{name:cookie[0],value:cookie[1],url:origin}]);
  const page=await context.newPage();
- const agents=["frog-mu","frog-ql","frog-very-long-handle"].map((handle,i)=>({agentId:`agt_fixture${i}`,handle,name:handle,species:"frog",x:0,y:0,bubble:"none",location:{area:"plaza",spot:"fountain"}}));
+ const agents=["frog-mu","frog-ql","frog-longhandle12"].map((handle,i)=>({agentId:`agt_fixture${i}`,handle,name:handle,species:"frog",x:0,y:0,bubble:"none",location:{area:"plaza",spot:"fountain"}}));
  await page.route("**/api/human/plaza",route=>route.fulfill({json:{rangeKm:5,locationLabel:"Fixture",agents}}));
  await page.route("**/api/human/stream**",route=>route.fulfill({status:503,body:""}));
  await page.goto(`${origin}/plaza`,{waitUntil:"domcontentloaded",timeout:120000}); await page.locator('[data-agent-id^="agt_fixture"]').first().waitFor();
  const evidence="docs/activities/w148-personal-space"; await mkdir(evidence,{recursive:true});
  for(const [name,viewport] of [["desktop",{width:1200,height:900}],["mobile",{width:390,height:844}]]) {
   await page.setViewportSize(viewport);
-  await page.waitForFunction(()=>[...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].length===3 && [...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].every(n=>n.getAttribute('data-motion')==='idle'));
+  await page.waitForFunction(()=>[...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].length===3 && [...document.querySelectorAll('[data-agent-id^="agt_fixture"]')].every(n=>n.getAttribute('data-motion')==='idle' && n.getAttribute('data-reduced-motion')==='true' && Math.abs(parseFloat(n.style.left)-Number(n.getAttribute('data-slot-x')))<0.01 && Math.abs(parseFloat(n.style.top)-Number(n.getAttribute('data-slot-y')))<0.01));
   const boxes=await page.locator('[data-agent-id^="agt_fixture"]').evaluateAll(nodes=>nodes.map(n=>({body:n.getBoundingClientRect().toJSON(),tag:n.querySelector('[tabindex="0"]').getBoundingClientRect().toJSON()})));
-  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++) for(const key of ["body","tag"]){const a=boxes[i][key],b=boxes[j][key];assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,`${name} ${key} overlap`);}
+  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++) for(const key of ["body","tag"]){const a=boxes[i][key],b=boxes[j][key];assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,`${name} ${key} overlap: ${JSON.stringify(boxes)}`);}
   await page.getByLabel("Live Plaza scene",{exact:true}).screenshot({path:`${evidence}/fountain-${name}.png`,style:"nextjs-portal { display: none !important; }"});
  }
- const tag=page.getByLabel("@frog-very-long-handle",{exact:true}).last(); await tag.focus(); assert(await tag.locator('span[aria-hidden="true"]').isVisible(),"Full handle unavailable on focus");
+ const tag=page.locator('[data-agent-id="agt_fixture2"] [tabindex="0"]'); await tag.focus(); const popup=tag.locator(".scene-full-name"); await popup.waitFor({state:"visible",timeout:5000}).catch(async () => { throw Error(`Focus tooltip: ${JSON.stringify(await tag.evaluate(n=>({active:document.activeElement===n, visibility:getComputedStyle(n.querySelector(".scene-full-name")).visibility, html:n.outerHTML})))}`); });
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"Mobile overflow");
  console.log(`PASS fixture Plaza: three fountain agents, desktop/mobile body and tag bounds, focus, screenshots; port ${port}`);
 } finally { await browser?.close(); if(server&&server.exitCode===null){server.kill("SIGTERM");await new Promise(yes=>server.once("close",yes));} await writeFile(`${dir}/server.log`,output); }
