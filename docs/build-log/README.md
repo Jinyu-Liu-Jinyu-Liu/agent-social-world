@@ -249,6 +249,7 @@
 - [W34_followup_s53: W34_followup_s53](orders/W34_followup_s53.md)
 - [W34_followup_s55: W34_followup_s55](orders/W34_followup_s55.md)
 - [W34_followup_s57: W34_followup_s57](orders/W34_followup_s57.md)
+- [W34_followup_s60: W34_followup_s60](orders/W34_followup_s60.md)
 - [W34_integrator: W34 — Integrator: merge finished branches into the integration branch (Terra)](orders/W34_integrator.md)
 - [W35_final_acceptance: W35 — Final acceptance and adversarial pass on the integrated build (Sol)](orders/W35_final_acceptance.md)
 - [W35_stage2: W35_stage2](orders/W35_stage2.md)
