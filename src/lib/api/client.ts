@@ -68,6 +68,8 @@ export const api = {
   decorations: () => request("/api/human/decorations", z.array(z.object({ id: z.string(), placement: z.enum(["living_room", "kitchen", "bathroom"]) }))),
   moveDecoration: (id: string, placement: "living_room" | "kitchen" | "bathroom", idempotencyKey: string) => request("/api/human/decorations", z.object({ ok: z.literal(true) }), "POST", { id, placement }, idempotencyKey),
   closeRoom: (id: string, idempotencyKey: string) => request(`/api/human/rooms/${encodeURIComponent(id)}/close`, z.object({ ok: z.literal(true) }), "POST", {}, idempotencyKey),
+  homeMessages: (id: string) => request(`/api/human/agents/${encodeURIComponent(id)}/home-chat`, RoomMessagesPageSchema),
+  sendHomeMessage: (id: string, text: string, idempotencyKey: string) => request(`/api/human/agents/${encodeURIComponent(id)}/home-chat`, EventEnvelopeSchema, "POST", { text }, idempotencyKey),
   messages: (id: string) => request(path(API_ROUTES.human.roomMessages, id), RoomMessagesPageSchema.refine(page => page.roomId === id)),
   sendMessage: (id: string, text: string, idempotencyKey: string) => request(path(API_ROUTES.human.roomMessages, id), EventEnvelopeSchema, "POST", { text }, idempotencyKey),
 };

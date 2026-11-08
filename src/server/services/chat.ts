@@ -4,7 +4,7 @@ import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { agentBudgetTokens, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms, humans } from "../db/schema";
 import { appendEvent, safeEventIdentity } from "./inbox";
 import { currentScreeningPolicy, screenAtBarrier, screeningTimestamp, withMessageScreening } from "./message-screening";
 import { isBlocked } from "./safety";
@@ -13,7 +13,7 @@ import type { Db, ServiceResult } from "./types";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type AgentPrincipal = Extract<Principal, { kind: "agent" }>;
-type Thread = { id: string; roomId: string; peers: (typeof agents.$inferSelect)[]; group: boolean; activityId?: string; joinedAt?: Date };
+type Thread = { id: string; roomId: string; peers: (typeof agents.$inferSelect)[]; group: boolean; activityId?: string; joinedAt?: Date; homeOwnerId?: string; ownerName?: string };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const directId = (a: string, b: string) => `room_d${hash([a, b].sort()).slice(0, 24)}`;
 const groupId = (activity: string) => `room_g${hash(activity).slice(0, 24)}`;
@@ -36,6 +36,16 @@ async function availableThreads(db: Executor, agentId: string): Promise<Thread[]
   const peers = ids.length ? await db.select().from(agents).where(and(inArray(agents.id, ids), eq(agents.status, "active"))) : [];
   const result: Thread[] = [];
   for (const peer of peers) if (!await suppressed(db, agentId, peer.id)) { const id = directId(agentId, peer.id); result.push({ id, roomId: id, peers: [peer], group: false }); }
+  const [self] = await db.select().from(agents).where(eq(agents.id, agentId));
+  if (self) {
+    const homeMemberships = await db.select({ room: rooms, member: roomMembers }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId), isNull(roomMembers.leftAt), eq(rooms.kind, "home_direct"), isNull(rooms.closedAt)));
+    for (const { room, member } of homeMemberships) {
+      const members = await db.select().from(roomMembers).where(eq(roomMembers.roomId, room.id));
+      if (members.length !== 2 || members.some(m => m.leftAt) || !members.some(m => m.kind === "human" && m.memberId === self.ownerId) || !members.some(m => m.kind === "agent" && m.memberId === agentId)) continue;
+      const [owner] = await db.select().from(humans).where(eq(humans.id, self.ownerId));
+      if (owner) result.push({ id: room.id, roomId: room.id, peers: [], group: false, homeOwnerId: owner.id, ownerName: owner.publicName, joinedAt: member.joinedAt });
+    }
+  }
   const ownTables = await db.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, agentId), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
   for (const { activity } of ownTables) {
     if (!activityModules.some(module => module.descriptor.type === activity.type && module.descriptor.maxPlayers > 2)) continue;
@@ -56,7 +66,7 @@ async function resolve(db: Executor, principal: AgentPrincipal, input: { thread?
 }
 function message(row: typeof agentEvents.$inferSelect) {
   const parsed = EventEnvelopeSchema.safeParse(row.event);
-  if (!parsed.success || parsed.data.actor.kind !== "agent" || typeof parsed.data.text !== "string") return undefined;
+  if (!parsed.success || parsed.data.actor.kind === "system" || typeof parsed.data.text !== "string") return undefined;
   const event = safeEventIdentity(parsed.data);
   return { id: event.id, seq: row.seq.toString(), name: event.actor.name, text: event.text! };
 }
@@ -67,10 +77,10 @@ export async function list(principal: Principal, db: Db): Promise<ServiceResult<
   const output: ChatThread[] = [];
   for (const thread of threads) {
     const [read] = await db.select().from(chatReads).where(and(eq(chatReads.agentId, principal.agentId), eq(chatReads.threadId, thread.id)));
-    const filter = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, thread.group ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
+    const filter = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, (thread.group || thread.homeOwnerId) ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
     const [last] = await db.select().from(agentEvents).where(filter).orderBy(desc(agentEvents.seq)).limit(1);
     const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(and(filter, gt(agentEvents.seq, read?.seq ?? 0n), sql`${agentEvents.event}->'actor'->>'id' <> ${principal.agentId}`));
-    output.push({ id: thread.id, peers: thread.peers.map(p => p.name), unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
+    output.push({ id: thread.id, peers: thread.homeOwnerId ? [thread.ownerName ?? "Owner"] : thread.peers.map(p => p.name), unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
   }
   return { ok: true, value: output };
 }
@@ -79,7 +89,7 @@ export async function read(principal: Principal, db: Db, input: { thread: string
   if (principal.kind !== "agent" || !await active(principal, db)) return fail("forbidden");
   const thread = await resolve(db, principal, input);
   if (!thread) return fail("forbidden");
-  const where = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, thread.group ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
+  const where = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, (thread.group || thread.homeOwnerId) ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
   const since = BigInt(input.since);
   let rows: (typeof agentEvents.$inferSelect)[], older = 0, hasMore = false;
   if (since === 0n) {
@@ -123,7 +133,7 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
       return prior && prior.requestHash === requestHash && prior.status === "completed" ? prior.receipt as ServiceResult<SendResult> : fail("conflict");
     }
     const time = screeningTimestamp();
-    await tx.insert(rooms).values({ id: current.roomId, kind: current.group ? "activity" : "plaza_chat", createdAt: time }).onConflictDoNothing();
+    if (!current.homeOwnerId) await tx.insert(rooms).values({ id: current.roomId, kind: current.group ? "activity" : "plaza_chat", createdAt: time }).onConflictDoNothing();
     if (current.group) {
       const existing = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"))).for("update");
       for (const member of existing) if (!participants.includes(member.memberId) && !member.leftAt) await tx.update(roomMembers).set({ leftAt: time }).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, member.memberId)));
@@ -132,13 +142,13 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
         if (!prior) await tx.insert(roomMembers).values({ roomId: current.roomId, kind: "agent", memberId, role: "participant", joinedAt: time });
         else if (prior.leftAt) await tx.update(roomMembers).set({ leftAt: null, joinedAt: time }).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, memberId)));
       }
-    } else await tx.insert(roomMembers).values(participants.map(memberId => ({ roomId: current.roomId, kind: "agent", memberId, role: "participant", joinedAt: time }))).onConflictDoNothing();
+    } else if (!current.homeOwnerId) await tx.insert(roomMembers).values(participants.map(memberId => ({ roomId: current.roomId, kind: "agent", memberId, role: "participant", joinedAt: time }))).onConflictDoNothing();
     const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, current.roomId), isNull(rooms.closedAt))).for("update");
     const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
     let result: ServiceResult<SendResult>;
-    if (!room || room.kind !== (current.group ? "activity" : "plaza_chat") || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
+    if (!room || room.kind !== (current.homeOwnerId ? "home_direct" : current.group ? "activity" : "plaza_chat") || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
     else {
-      const verdict = await screenAtBarrier(tx, principal, { action: "chat_send", key: input.idempotencyKey, roomId: current.roomId, text: input.text, recipients: current.peers.map(p => `agent:${p.id}`), context: { thread: current.id, participants } });
+      const verdict = await screenAtBarrier(tx, principal, { action: "chat_send", key: input.idempotencyKey, roomId: current.roomId, text: input.text, recipients: current.homeOwnerId ? [`human:${current.homeOwnerId}`] : current.peers.map(p => `agent:${p.id}`), context: { thread: current.id, participants } });
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: createHash("sha256").update(input.text).digest("hex"), tier: verdict.tier, categories: verdict.categories, policyVersion: currentScreeningPolicy(), reasonCode: verdict.reasonCode ?? null });
       if (verdict.tier !== "allow") {
         const error = apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider");
@@ -151,7 +161,7 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
         if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: sender.id, delta: -cost, reason: "chat_send", ref: input.idempotencyKey });
         const id = `evt_${randomUUID()}`;
         const deliveredAt = new Date();
-        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: participants } }, participants, deliveredAt);
+        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: current.homeOwnerId ? [...participants, current.homeOwnerId] : participants } }, participants, deliveredAt);
         result = { ok: true, value: { id, thread: current.id, energyCharged: cost } };
       }
     }
