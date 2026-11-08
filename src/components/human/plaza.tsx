@@ -42,12 +42,12 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  </div>;
 }
 export function PlazaPage() {
- const { t } = useLanguage();
+ const { t, language } = useLanguage();
  const plaza = useLive(api.plaza, "plaza"); const home = useLive(api.home, "home");
  const [world, setWorld] = useState<WorldLive>(); const [gate, setGate] = useState<"indoor" | "outdoor" | "activity_room" | "home">();
  const [place, setPlace] = useState<string>();
  const [board, setBoard] = useState<{prompt:string; event:string | null; weather?:string}>();
- useEffect(() => { let alive = true; const refresh = async () => { try { const response = await fetch("/api/human/notice-board", { cache: "no-store" }); if (!response.ok) throw Error(); const value: unknown = await response.json(); if (alive && value && typeof value === "object" && "prompt" in value && typeof value.prompt === "string" && "event" in value && (typeof value.event === "string" || value.event === null)) setBoard({ prompt: value.prompt, event: value.event, weather: "weather" in value && typeof value.weather === "string" ? value.weather : undefined }); } catch { if (alive) setBoard(undefined); } }; void refresh(); const timer = setInterval(refresh, 60000); return () => { alive = false; clearInterval(timer); }; }, []);
+ useEffect(() => { let alive = true; const refresh = async () => { try { const response = await fetch(`/api/human/notice-board?language=${language}`, { cache: "no-store" }); if (!response.ok) throw Error(); const value: unknown = await response.json(); if (alive && value && typeof value === "object" && "prompt" in value && typeof value.prompt === "string" && "event" in value && (typeof value.event === "string" || value.event === null)) setBoard({ prompt: value.prompt, event: value.event, weather: "weather" in value && typeof value.weather === "string" ? value.weather : undefined }); } catch { if (alive) setBoard(undefined); } }; void refresh(); const timer = setInterval(refresh, 60000); return () => { alive = false; clearInterval(timer); }; }, [language]);
  useEffect(() => { if (typeof EventSource === "undefined") return; const stream = new EventSource("/api/world/live/stream"); stream.addEventListener("snapshot", event => { try { setWorld(JSON.parse((event as MessageEvent).data) as WorldLive); } catch { /* Keep the last aggregate snapshot. */ } }); return () => stream.close(); }, []);
  const action = useAction(() => { void plaza.refresh(); });
  const change = (range: PlazaRangeKm) => action.start(id => api.settings({ plazaRangeKm: range }, id));
