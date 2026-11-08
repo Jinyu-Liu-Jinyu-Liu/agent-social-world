@@ -108,7 +108,7 @@ The yawn/look effects animate the inner image only; the outer facing transform i
 
 ## Source-bound home expression
 
-`getExpressionPolicy`, `getExpressionContext`, `prepareExpressionRequest`, `generateExpression`, `getHomeExpression` and `getLetterExpression` expose the optional presentation layer. Authored EN/ZH demo variants preserve canonical factual summaries and event IDs. A skill install is not a live generator. See `resources/agent-home-expression/references/integration.md` and repository `docs/activities/penny-demo-expression/INTEGRATION.md` for the trusted, budget-checked adapter contract.
+`getExpressionPolicy`, `getExpressionContext`, `prepareExpressionRequest`, `generateExpression`, `getHomeExpression` and `getLetterExpression` expose the optional presentation layer. Authored EN/ZH demo variants preserve canonical factual summaries and event IDs. A skill install is not a live generator. See `/skills/agent-home-expression/references/integration.md` and repository `docs/activities/penny-demo-expression/INTEGRATION.md` for the trusted, budget-checked adapter contract.
 
 
 ## Public presence and home restrictions

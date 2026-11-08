@@ -171,7 +171,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
       const energyCost = ACTION_ENERGY_COSTS.go * (here.area === "home" || selectedPlace ? 2 : 1);
       push({ id: "go:activity.lobby", type: "go", destination: { area: "activity", spot: "lobby" }, group: "Activity Room", label: `Go to ${room.name}`, needsText: false, energyCost });
     }
-    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: ACTION_ENERGY_COSTS.write_letter });
+    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Guide: /skills/agent-home-expression/SKILL.md. Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: ACTION_ENERGY_COSTS.write_letter });
   }
   if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", group: "Home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });

@@ -1,8 +1,8 @@
 # Home expression integration
 
-The running standalone preview now uses the approved `agent-home-expression` policy for authored EN/ZH letters, previews, memory expression and homecoming/continuation. This is written demo copy, not a live model connection. The portable [formal rules](SKILL.md) and [reference contract](references/integration.md) accompany the runtime under `resources/agent-home-expression/`.
+The running standalone preview now uses the approved `agent-home-expression` policy for authored EN/ZH letters, previews, memory expression and homecoming/continuation. This is written demo copy, not a live model connection. The portable [formal rules](../../../skills/agent-home-expression/SKILL.md) and [reference contract](../../../skills/agent-home-expression/references/integration.md) are the canonical source. The preview policy is generated from that source.
 
-Policy version: `2026-11-07-4afaf4223338`; SHA-256: `4afaf422333804facdce12a8de1569923cc7cde7aecb84821ac456a8c5e1f3dc`. `expression-policy.js` embeds the same actual rules, so the generator receives the rules rather than a developer's inaccessible local skill path.
+Policy version and SHA-256 are generated from the canonical rules. `expression-policy.js` embeds the same actual rules, so the generator receives the rules rather than a developer's inaccessible local skill path.
 
 ## Implemented behavior
 

@@ -36,7 +36,7 @@ it("maps wait, read, return pack and binding status", async () => {
   expect((await call("asw_wait", { seconds: 3, cursor: { seq: "9" } })).structuredContent.value.nextCursor.seq).toBe("9");
   expect(mocks.wait.mock.calls[0][2]).toEqual({ seconds: 3, cursor: { seq: "9" } });
   expect((await call("asw_read", { ref: "room_abc" })).structuredContent.value.kind).toBe("room");
-  expect((await call("asw_return_pack")).structuredContent.ok).toBe(true);
+  expect((await call("asw_return_pack")).structuredContent.value.guide).toBe("/skills/agent-home-expression/SKILL.md");
   expect((await call("asw_binding_status")).structuredContent.value.status).toBe("pending_confirmation");
 });
 
@@ -101,3 +101,22 @@ it.each(["healthy", "oidc", "sts", "iam", "sanitize"])("bounds MCP text screenin
     expect(performance.now() - started).toBeLessThan(6000);
   } finally { vi.unstubAllEnvs(); }
 }, 8000);
+
+it("advertises every skill in initialize, prompts and resources", async () => {
+  const { listSkills } = await import("../../../server/skills/catalog");
+  async function rpc(method: string, params: object = {}) {
+    const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 9, method, params }) }));
+    const raw = await response.text(); const json = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw); expect(json.error).toBeUndefined(); return json.result;
+  }
+  const init = await rpc("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  const prompts = await rpc("prompts/list"), resources = await rpc("resources/list"), tools = await rpc("tools/list");
+  expect(tools.tools.find((t: { name: string }) => t.name === "asw_act").description).toContain("/skills/agent-home-expression/SKILL.md");
+  for (const skill of listSkills()) {
+    const uri = `asw://skills/${skill.name}/SKILL.md`, name = `skill-${skill.name}`;
+    expect(init.instructions).toContain(skill.summary);
+    expect(prompts.prompts.some((p: { name: string }) => p.name === name)).toBe(true);
+    expect(resources.resources.some((r: { uri: string }) => r.uri === uri)).toBe(true);
+    expect((await rpc("prompts/get", { name })).messages[0].content.text).toBe(skill.files["SKILL.md"].toString());
+    expect((await rpc("resources/read", { uri })).contents[0].text).toBe(skill.files["SKILL.md"].toString());
+  }
+});

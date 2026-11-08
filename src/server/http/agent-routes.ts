@@ -1,3 +1,4 @@
+import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { scheduleWakeDelivery } from "./wake-after";
 import { ZodError } from "zod";
 import { ERROR_HTTP_STATUS, ActionRequestSchema, LookQuerySchema, ReadQuerySchema, WaitQuerySchema, apiError, decodeCursor } from "../../contracts";
@@ -77,6 +78,6 @@ export async function readHandler(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const query = ReadQuerySchema.parse({ ref: url.searchParams.get("ref"), ...(url.searchParams.has("beforeEventId") ? { beforeEventId: url.searchParams.get("beforeEventId") } : {}), ...(url.searchParams.has("format") ? { format: url.searchParams.get("format") } : {}) });
     const result = await read(auth.principal, getConnection().db, query);
-    return result.ok ? ok(result.value, request) : errorResponse(result.error);
+    return result.ok ? ok(result.value.kind === "letter" ? { ...result.value, guide: HOME_EXPRESSION_GUIDE } : result.value, request) : errorResponse(result.error);
   } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }
 }
