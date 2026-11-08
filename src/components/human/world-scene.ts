@@ -1,6 +1,6 @@
 import type { HumanHome, Movement, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
-import { isActive, PET_BY_SPECIES, defaultPetLook } from "./pets";
+import { isActive, defaultPetLook } from "./pets";
 import { sceneObjects } from "./scene-objects";
 
 export const PENNY_ART = "/assets/penny-demo/assets/";
