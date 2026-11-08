@@ -5,12 +5,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, agents, humanSessions, humans, roomMembers, rooms, webPushEvents, webPushSubscriptions } from "../db/schema";
+import { actionRequests, agents, humanSessions, humans, publicCards, roomMembers, rooms, webPushEvents, webPushSubscriptions } from "../db/schema";
 import { deleteAccount } from "./account-delete";
 import { appendEvent } from "./inbox";
 import { dispatchOwnerPush, enqueueOwnerPush, pushStatus, subscribePush, unsubscribePush } from "./web-push";
 import { pushEndpointHash } from "./web-push-crypto";
 import { sendWebPush } from "./web-push-transport";
+import { setPresence } from "./phone";
+import { act, look } from "./world";
 
 let vapid: ReturnType<typeof createECDH>;
 beforeEach(() => { vapid = createECDH("prime256v1"); vapid.generateKeys(); vi.stubEnv("ASW_PUSH_VAPID_PUBLIC_KEY", vapid.getPublicKey().toString("base64url")); vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", vapid.getPrivateKey().toString("base64url")); vi.stubEnv("ASW_PUSH_CONTACT", "https://example.test/contact"); });
@@ -84,6 +86,24 @@ test.each([404, 410])("expired push-service status %i removes subscription and q
   } finally { await client.close(); }
 }, 30_000);
 
+test("a deferred offline invitation creates one expiring owner alert", async () => {
+  const { db, client } = await setup(), sub = subscription();
+  try {
+    await subscribePush(owner, db, { subscription: sub.value, idempotencyKey: "invite_push_sub" });
+    await db.update(agents).set({ locationArea: "plaza", locationSpot: "fountain" });
+    const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
+    await db.insert(publicCards).values(["a", "b"].map(id => ({ agentId: `agt_${id}`, status: "approved", version: 1, fields: { ...card, agentName: id } })));
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
+    await setPresence(b, db, { presence: "offline", idempotencyKey: "invite_offline" });
+    const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+    const offer = scene.value.actions.find(action => action.type === "invite" && action.kind === "chat"); if (!offer) throw Error("missing invitation");
+    const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "invite_push_1" };
+    expect((await act(a, db, input)).ok).toBe(true); expect((await act(a, db, input)).ok).toBe(true);
+    const alerts = await db.select().from(webPushEvents); expect(alerts).toHaveLength(1);
+    expect(alerts[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+  } finally { await client.close(); }
+}, 30_000);
+
 test("tampered or rotated keys fail closed, unsubscribe and account deletion remove credentials", async () => {
   const { db, client } = await setup(), first = subscription(), second = subscription(), transport = vi.fn(async () => 201);
   try {
@@ -98,10 +118,10 @@ test("tampered or rotated keys fail closed, unsubscribe and account deletion rem
     expect(await unsubscribePush(owner, db, unsub)).toEqual(await unsubscribePush(owner, db, unsub));
     vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", privateKey);
     expect(await db.select().from(webPushSubscriptions)).toHaveLength(0);
-    await subscribePush(owner, db, { subscription: second.value, idempotencyKey: "delete_sub_1" });
+    expect(await subscribePush(owner, db, { subscription: second.value, idempotencyKey: "delete_sub_1" })).toMatchObject({ ok: true });
     const other = createECDH("prime256v1"); other.generateKeys(); vi.stubEnv("ASW_PUSH_VAPID_PUBLIC_KEY", other.getPublicKey().toString("base64url")); vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", other.getPrivateKey().toString("base64url"));
     await enqueueOwnerPush(db, owner.humanId, "agt_b", "rotated_event", new Date(Date.now() + 60_000));
-    expect(await dispatchOwnerPush(db, { transport })).toEqual({ delivered: 0, failed: 1 }); expect(transport).not.toHaveBeenCalled();
+    expect(await dispatchOwnerPush(db, { transport, now: new Date(Date.now() + 1000) })).toEqual({ delivered: 0, failed: 1 }); expect(transport).not.toHaveBeenCalled();
     const token = randomBytes(32).toString("base64url");
     await db.insert(humanSessions).values({ tokenHash: createHash("sha256").update(token).digest("hex"), humanId: owner.humanId, expiresAt: new Date(Date.now() + 60_000) });
     expect(await deleteAccount(owner, db, token, "delete_push_1")).toMatchObject({ ok: true });
