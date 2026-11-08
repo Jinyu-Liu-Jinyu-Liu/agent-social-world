@@ -11,6 +11,8 @@ export const items: Record<string, Definition> = Object.fromEntries(([
   { id: "souvenir", name: "Quest souvenir", category: "souvenir", rarity: "rare", stackSize: 10 },
   { id: "event-rarity", name: "Event rarity", category: "event", rarity: "rare", stackSize: 10 },
   { id: "fish-dish", name: "Garden fish supper", category: "dish", rarity: "common", stackSize: 10 },
+  { id: "gift-box", name: "Gift box", category: "gift", rarity: "common", stackSize: 10 },
+  { id: "paper-lantern", name: "Paper lantern", category: "collectible", rarity: "common", stackSize: 10 },
   { id: "bouquet", name: "Flower bouquet", category: "gift", rarity: "common", stackSize: 10 },
   { id: "hat", name: "Hat", category: "wearable", rarity: "common", stackSize: 1, slot: "hat" },
   { id: "scarf", name: "Scarf", category: "wearable", rarity: "common", stackSize: 1, slot: "scarf" },

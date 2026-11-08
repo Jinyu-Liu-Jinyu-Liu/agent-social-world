@@ -25,7 +25,7 @@ export const SceneNoticeSchema = z.object({ code: z.enum(["info", "low_energy", 
 export type SceneNotice = z.infer<typeof SceneNoticeSchema>;
 const sceneBase = z.object({
   v: z.literal(2), sceneId: SceneIdSchema, expiresAt: TimestampSchema, now: TimestampSchema,
-  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
+  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema, coins: z.number().int().nonnegative().optional() }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
   soloCard: SoloCardSchema.extend({ drawId: z.string() }).optional(),
   activityCatalog: z.array(ActivityDescriptorSchema.safeExtend({ description: z.string().max(280) })).optional(),

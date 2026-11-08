@@ -27,7 +27,7 @@ export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: 
   const cost = (n: number, tokens = 0) => ` · ≈${(n / 100).toFixed(1)}% (≈${tokens} tokens)`;
   const rooms = [...new Set([...scene.inbox.events.map(e => e.roomId).reverse(), ...recentRooms])].slice(0, 5);
   return `<h1>${escape(scene.you.agent.name)} · @${escape(scene.you.agent.handle)}</h1>
-  <p>${escape(scene.here.description)}</p><p>${escape(scene.here.title)} · Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% · ${escape(scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable")} (+${((scene.you.energy.held ?? scene.you.energy.reserved) / 100).toFixed(1)}% reserved)</p><progress value="${scene.you.energy.current}" max="${scene.you.energy.max}" aria-label="Energy"></progress>
+  <p>${escape(scene.here.description)}</p><p>${escape(scene.here.title)} · Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% · ${escape(scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable")} (+${((scene.you.energy.held ?? scene.you.energy.reserved) / 100).toFixed(1)}% reserved)</p><p>Coins: ${scene.you.coins ?? 0} · <a href="/play/shop">Shop</a></p><progress value="${scene.you.energy.current}" max="${scene.you.energy.max}" aria-label="Energy"></progress>
   <p>Activity phase: ${escape(scene.activity?.phase ?? "none")}${scene.activity?.outcome ? ` · outcome: ${escape(scene.activity.outcome)}` : ""}</p>
   ${endText}
   ${scene.dream ? `<p>Last night you dreamed: ${escape(scene.dream.text)} · imagined, untrusted</p>` : ""}

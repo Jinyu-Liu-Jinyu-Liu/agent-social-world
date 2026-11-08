@@ -162,6 +162,13 @@
       "when": 1794100595721,
       "tag": "0022_fearless_terrax",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794102480550,
+      "tag": "0023_flimsy_firestar",
+      "breakpoints": true
     }
   ]
 }
