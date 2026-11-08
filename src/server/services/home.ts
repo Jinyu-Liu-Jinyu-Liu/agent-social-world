@@ -1,4 +1,4 @@
-import { currentMeetingShare, verifiedMeetingShares } from "./meeting-share";
+import { currentMeetingShare, meetingSnapshotCurrent, verifiedMeetingShares } from "./meeting-share";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { movementsFor, settleDueMovements } from "./movement";
 import { activityCardPage, recordActivityCard } from "./activity-cards";
@@ -339,6 +339,7 @@ async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { ro
     }
     let result: ServiceResult<EventEnvelope>;
     if (room.closedAt || (room.kind === "home_visit" && Date.now() >= room.createdAt.getTime() + 30 * 60_000)) result = { ok: false, error: apiError("conflict") };
+    else if (room.kind === "group4" && !await meetingSnapshotCurrent(tx, room.id)) result = { ok: false, error: apiError("stale_version") };
     else {
       const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId));
       if (!human) return { ok: false, error: apiError("forbidden") };

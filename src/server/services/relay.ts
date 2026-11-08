@@ -1,3 +1,4 @@
+import { meetingSnapshotCurrent } from "./meeting-share";
 import { withMessageScreening, screenAtBarrier, currentScreeningPolicy, isScreeningEnabled } from "./message-screening";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
@@ -20,7 +21,7 @@ async function authorizedRoom(tx: Tx, agentId: string, roomId: string, recipient
   await expireHomeVisits(tx);
   for (const recipient of recipients) if (await isBlocked(tx, agentId, recipient)) return false;
   const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, roomId), isNull(rooms.closedAt))).for("update");
-  if (!room) return false;
+  if (!room || (room.kind === "group4" && !await meetingSnapshotCurrent(tx, roomId))) return false;
   const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, roomId), isNull(roomMembers.leftAt)));
   const ids = members.filter(m => m.kind === "agent").map(m => m.memberId);
   if (!ids.includes(agentId) || recipients.length === 0 || new Set(recipients).size !== recipients.length || !recipients.every(id => id !== agentId && ids.includes(id))) return false;

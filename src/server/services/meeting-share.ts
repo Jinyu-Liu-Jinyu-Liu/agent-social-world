@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { DisclosureFieldsSchema, MeetingShareSchema, PublicCardSchema, snapshotHash } from "../../contracts";
-import { agents, humans, ownerDisclosures, publicCards } from "../db/schema";
+import { DisclosureFieldsSchema, IntroProposalSchema, MeetingShareSchema, PublicCardSchema, snapshotHash } from "../../contracts";
+import { agents, humans, introductionProposals, ownerDisclosures, publicCards } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import { containsMeetingContact } from "./meeting-contact";
 import { projectDisclosure, projectPublicCard } from "./owner-disclosure";
@@ -43,4 +43,17 @@ export async function verifiedMeetingShares(value: unknown, hashes: readonly str
 export async function currentMeetingShare(db: Executor, saved: z.infer<typeof MeetingShareSchema>) {
   const current = await meetingShare(db, saved.agentId);
   return current && await snapshotHash(current) === await snapshotHash(saved) ? saved : undefined;
+}
+
+/** New rooms stop sending if either owner changes a consent-bound share. */
+export async function meetingSnapshotCurrent(db: Executor, roomId: string) {
+  const [stored] = await db.select().from(introductionProposals).where(sql`${introductionProposals.data}->>'roomId' = ${roomId}`);
+  // Existing rooms predate share commitments and retain their previous behavior.
+  if (!stored) return true;
+  const proposal = IntroProposalSchema.safeParse(stored.data);
+  if (!proposal.success || proposal.data.roomId !== roomId || await snapshotHash(proposal.data.snapshot) !== proposal.data.snapshotHash) return false;
+  if (!proposal.data.snapshot.shareHashes) return true;
+  if (!proposal.data.decisions.every(decision => decision.decision === "accepted")) return false;
+  const shares = await verifiedMeetingShares(stored.shares, proposal.data.snapshot.shareHashes, proposal.data.agentIds);
+  return !!shares && (await Promise.all(shares.map(share => currentMeetingShare(db, share)))).every(Boolean);
 }

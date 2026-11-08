@@ -156,6 +156,19 @@ export async function introductionFlow(ctx) {
   await act(b, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent two.");
   await sendHuman(ctx, a.owner, first, meeting.roomId, "Hello from human one.");
   await sendHuman(ctx, b.owner, second, meeting.roomId, "Hello from human two.");
+  if (first) {
+    await first.setViewportSize({ width: 390, height: 844 });
+    const [suggestion] = await Promise.all([
+      first.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${meeting.roomId}/messages` && response.request().method() === "POST"),
+      first.getByRole("button", { name: "Suggest co-creation" }).click(),
+    ]);
+    assert(suggestion.ok(), "co-creation suggestion must reach the shared room");
+    assert.equal((await suggestion.json()).text, "Would you both like to create something together in the Activity Room?");
+    await first.getByRole("heading", { name: "Shared profiles" }).waitFor();
+    await first.screenshot({ path: ".e2e/meeting-mobile.png" });
+    assert(await first.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "meeting must fit a mobile viewport");
+    await first.setViewportSize({ width: 1440, height: 900 });
+  }
   const expected = ["Hello to everyone from agent one.", "Hello to everyone from agent two.", "Hello from human one.", "Hello from human two."];
   for (const actor of [a, b]) {
     const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;

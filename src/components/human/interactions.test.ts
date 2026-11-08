@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
+import { HumanHomeSchema, MeetingShareSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
 import { SafetyMenu } from "./safety";
@@ -160,6 +160,16 @@ it("shows a pending chat immediately and rolls it back when screening rejects it
  expect((await screen.findByRole("alert")).textContent).toContain("Message blocked");
  expect(screen.queryByText("Sending…")).toBeNull();
  expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
+});
+
+it("sends a shared co-creation suggestion through the room message API", async () => {
+ const page = RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null });
+ vi.spyOn(api, "messages").mockResolvedValue(page);
+ const send = vi.spyOn(api, "sendMessage").mockResolvedValue({} as never);
+ render(createElement(VisitRoom, { id: "room_visit", title: "Meeting", onLeave: vi.fn(), shares: [MeetingShareSchema.parse(examples.MeetingShareSchema)] }));
+ fireEvent.click(screen.getByRole("button", { name: "Suggest co-creation" }));
+ await waitFor(() => expect(send).toHaveBeenCalledWith("room_visit", "Would you both like to create something together in the Activity Room?", expect.any(String)));
+ expect(screen.getByRole("link", { name: "Find a co-creation activity" }).getAttribute("href")).toBe("/activity-room");
 });
 
 it("opens each Home panel, displays badges and navigates the map", () => {

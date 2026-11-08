@@ -4,7 +4,7 @@ import { createTestDb } from "../db/client";
 import { activityCards, agents, approvals, encounters, humans, letters, memories, ownerDisclosures, publicCards, ratings, roomMembers, rooms } from "../db/schema";
 import { friendshipStars } from "../db/schema/home-extra";
 import { act, look } from "./world";
-import { closeHomeVisit, decideApproval, getHumanHome, returnPack } from "./home";
+import { closeHomeVisit, decideApproval, getHumanHome, returnPack, sendHumanMessage } from "./home";
 
 for (const acceptBoth of [false, true]) test(`introduction ${acceptBoth ? "opens only after both approvals" : "cannot open after a decline"}`, async () => {
   const { db, client } = createTestDb();
@@ -71,6 +71,10 @@ for (const acceptBoth of [false, true]) test(`introduction ${acceptBoth ? "opens
       expect(changed.ok && changed.value.activeRooms?.[0].shares).toHaveLength(1);
       expect(JSON.stringify(changed)).not.toContain("Serious relationship");
       const room = (await db.select().from(rooms))[0];
+      expect(await sendHumanMessage({ kind: "human", humanId: "hum_1" }, db, { roomId: room.id, text: "Hello after a profile change", idempotencyKey: "intro_stale_message" })).toMatchObject({ ok: false, error: { code: "stale_version" } });
+      const staleScene = await look(host, db, { cursor: { seq: "0" } }); if (!staleScene.ok) throw Error("scene");
+      const say = staleScene.value.actions.find(action => action.type === "say" && action.id.startsWith("say:room.")); if (!say) throw Error("room offer");
+      expect((await act(host, db, { sceneId: staleScene.value.sceneId, n: say.n, text: "Hello after a profile change", idempotencyKey: "intro_stale_agent" })).ok).toBe(false);
       const input = { roomId: room.id, idempotencyKey: "intro_end" };
       const closed = await closeHomeVisit({ kind: "human", humanId: "hum_2" }, db, input);
       expect(closed.ok).toBe(true);
