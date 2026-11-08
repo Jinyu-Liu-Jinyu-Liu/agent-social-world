@@ -30,7 +30,8 @@ describe("skin slots", () => {
   for (const path of ["/assets/absent.svg", "/assets/../good.svg", "/assets/good.gif", "/assets/large.svg", "/assets/fake.png", "/assets/escape.svg"]) expect(() => validateSkin({ ...empty, "avatar.frog": path }, root)).toThrow(/Skin manifest/);
  });
  it("renders Penny's idle sprite instead of an old avatar slot", () => {
-  expect(renderToStaticMarkup(createElement(Avatar, { species: "frog" }))).toContain('src="/assets/penny-demo/assets/animation/pet-6-idle.png"');
+  expect(renderToStaticMarkup(createElement(Avatar, { species: "frog", id: "agt_example" }))).toMatch(/src="\/assets\/penny-demo\/assets\/animation\/pet-[0-8]-idle\.png"/);
+  expect(renderToStaticMarkup(createElement(Avatar, { species: "frog", id: "agt_example", look: 6 }))).toContain('src="/assets/penny-demo/assets/animation/pet-6-idle.png"');
  });
  it("does not change the postcard artifact or its hash when skins change", () => {
   const make = () => JSON.stringify({ kind: "postcard", svg: renderArtifactSvg({ title: "Midnight Post Office", destination: "Old Station", date: "2026-11-07", lines: [] }) });

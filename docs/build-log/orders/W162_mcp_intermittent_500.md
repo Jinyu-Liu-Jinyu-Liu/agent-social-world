@@ -1,0 +1,5 @@
+# W162 — Root-cause the intermittent MCP 500 / "Unexpected end of JSON input"
+
+Several workers saw, during full e2e runs under parallel load, `/api/mcp` return HTTP 500 or Next.js "Unexpected end of JSON input" (also on `/home` in dev), while isolated retries pass (reports: W113, W121-f1, W153). Real agents use MCP in production, so this matters.
+Reproduce it with a stress script (many concurrent MCP sessions doing initialize, tools/list, look, act, wait, plus `subscriptions/listen`), on a production-like build (`next build` + `next start`), not only dev. Find the cause (a request body read twice, a stream consumed early, a race in session or OAuth token parsing, an unawaited write, a shared mutable cache, a JSON response cut by a timeout) and fix it with a regression test. Check production logs patterns if useful (`vercel logs` is available to the coordinator only; ask in your report if you need specific lines).
+Start from `origin/main`. Full `pnpm -s check` (rerun a file that fails only under load, and say so) + e2e on free ports + the stress script passing 3 times. Commit on branch `w162-mcp-500`. Report ≤5 lines with the root cause in one sentence.

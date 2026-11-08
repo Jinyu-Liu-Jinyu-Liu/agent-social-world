@@ -41,3 +41,10 @@ test("cloud safety blocks human text before delivery", async () => {
  expect(await sendHomeDirect(owner, fixture.db, { agentId: agent.agentId, text: "Unsafe", idempotencyKey: "direct_block_1" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
  expect(await fixture.db.select().from(agentEvents)).toHaveLength(0);
 }, 20000);
+test("first owner message is visible to the owner and delivered to the agent without cloud screening", async () => {
+ vi.stubEnv("MODEL_ARMOR_ENABLED", "0");
+ const sent = await sendHomeDirect(owner, fixture.db, { agentId: agent.agentId, text: "First owner message", idempotencyKey: "first_direct_001" });
+ expect(sent.ok).toBe(true);
+ expect(await readHomeDirect(owner, fixture.db, agent.agentId)).toMatchObject({ ok: true, value: { events: [{ text: "First owner message" }] } });
+ expect(await wait(agent, fixture.db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { events: [{ text: "First owner message" }] } });
+}, 20000);
