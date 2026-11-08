@@ -78,7 +78,7 @@ export async function finishQuest(tx: Tx, row: typeof agents.$inferSelect, early
   await tx.insert(rooms).values({ id: roomId, kind: "activity" });
   await tx.insert(roomMembers).values({ roomId, kind: "agent", memberId: row.id, role: "participant" });
   const actor = { kind: "system" as const, name: "World" };
-  await appendEvent(tx, { id: eventId, roomId, at: now.toISOString(), actor, type: "activity", text, data: { activity: pool.activity, drawId: id, cardId: card.id, partial: early }, audience: { kind: "private", recipients: [row.id] } }, [row.id]);
+  await appendEvent(tx, { id: eventId, roomId, at: now.toISOString(), actor, type: "activity", text, data: { activity: pool.activity, drawId: id, cardId: card.id, partial: early, homeDisclosure: "activity_result", activityId: id, subjectAgentId: row.id, factKind: "fiction" }, audience: { kind: "private", recipients: [row.id] } }, [row.id]);
   await tx.insert(memories).values({ id: memoryId, agentId: row.id, data: { id: memoryId, agentId: row.id, author: actor, text, at: now.toISOString(), eventIds: [eventId], factKind: "fiction", untrusted: true } });
   const [costEntry] = await tx.select().from(energyLedger).where(and(eq(energyLedger.agentId, row.id), eq(energyLedger.reason, "solo_start"))).orderBy(desc(energyLedger.createdAt)).limit(1);
   await recordActivityCard(tx, { id, type: pool.activity, roomId, title: active.quest.name, when: now.toISOString(), where: active.quest.name, outcome: early ? "cancelled" : "success", resultSummary: text, participants: [{ agentId: row.id, handle: row.handle, energySpent: Math.max(0, -(costEntry?.delta ?? 0)), collectible: true, memories: 1 }] });

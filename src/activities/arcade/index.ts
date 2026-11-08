@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SpeciesSchema } from "../../contracts/accounts";
-import { PET_BY_SPECIES } from "../../contracts/pets";
+import { defaultPetLook } from "../../lib/pet-look";
 import { z } from "zod";
 import type { ScenarioModule, ScenarioState } from "../scenario-engine";
 
@@ -55,7 +55,7 @@ export function replaySvg(s: Pick<ArcadeState, "players" | "arcade">): string {
   const characters = s.players.map((p, i) => {
     const species = SpeciesSchema.safeParse(s.arcade.species[p]);
     const chosen = s.arcade.looks?.[p];
-    const skin = Number.isInteger(chosen) && chosen! >= 0 && chosen! <= 8 ? chosen! : species.success ? PET_BY_SPECIES[species.data] : 0;
+    const skin = Number.isInteger(chosen) && chosen! >= 0 && chosen! <= 8 ? chosen! : species.success ? defaultPetLook(species.data, p) : 0;
     const sprite = spriteData(skin);
     const xs = frames.length ? frames.map(f => s.arcade.game === "arcade-race" ? 8 + f.positions[i] / 75 * 80 : 15 + (f.positions[i] - 1) * 30) : [8];
     const y = 20 + i * 18;

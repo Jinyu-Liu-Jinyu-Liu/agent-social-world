@@ -119,12 +119,13 @@ export async function enqueueWake(tx: Executor, agentId: string, type: WakeType,
   await tx.insert(wakeEvents).values({ id: `wev_${randomUUID()}`, agentId, eventType: type, sourceId }).onConflictDoNothing();
 }
 
-export async function dispatchWakes(db: Db, options: { now?: Date; transport?: typeof sendWake } = {}) {
+export async function dispatchWakes(db: Db, options: { now?: Date; transport?: typeof sendWake; signal?: AbortSignal } = {}) {
   if (!wakeAvailable()) return;
   const now = options.now ?? new Date();
   const origin = publicOrigin(); if (!origin) return;
   const due = await db.select({ agentId: wakeEvents.agentId }).from(wakeEvents).where(and(isNull(wakeEvents.deliveredAt), lte(wakeEvents.dueAt, now), or(isNull(wakeEvents.claimUntil), lte(wakeEvents.claimUntil, now)))).orderBy(asc(wakeEvents.createdAt)).limit(100);
   for (const agentId of [...new Set(due.map(row => row.agentId))]) {
+    if (options.signal?.aborted) return;
     const claim = await db.transaction(async tx => {
       const [subscription] = await tx.select().from(wakeSubscriptions).where(and(eq(wakeSubscriptions.agentId, agentId), isNull(wakeSubscriptions.disabledAt))).for("update");
       const [agent] = await tx.select({ status: agents.status, wakeAllowed: agents.wakeAllowed }).from(agents).where(eq(agents.id, agentId));
@@ -144,6 +145,7 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
     const timestamp = Math.floor(now.getTime() / 1000).toString();
     let ok = false;
     try { await (options.transport ?? sendWake)(claim.subscription.url, body, { id: claim.event.id, timestamp, signature: signWake(claim.event.id, timestamp, body, secret) }); ok = true; } catch { /* Record a sanitized failure only. */ }
+    if (options.signal?.aborted) return;
     const completedAt = options.now ?? new Date();
     await db.transaction(async tx => {
       const [current] = await tx.select().from(wakeSubscriptions).where(eq(wakeSubscriptions.agentId, agentId)).for("update");

@@ -6,6 +6,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { ChatListQuerySchema, type ChatListQuery, apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms, humans, homeCalls } from "../db/schema";
 import { appendEvent, safeEventIdentity } from "./inbox";
+import { recordChoreography } from "./choreography";
 import { currentScreeningPolicy, screenAtBarrier, screeningTimestamp, withMessageScreening } from "./message-screening";
 import { isBlocked } from "./safety";
 import type { Db, ServiceResult } from "./types";
@@ -203,6 +204,8 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
         const deliveredAt = new Date();
         await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true, ...(current.call ? { call: true } : {}) }, audience: { kind: "private", recipients: current.homeOwnerId ? [...participants, current.homeOwnerId] : participants } }, participants, deliveredAt);
         if (current.call) await tx.update(homeCalls).set({ lastActivityAt: deliveredAt }).where(eq(homeCalls.roomId, current.roomId));
+        // Direct chat is private: only the sender owner receives this text-free cue.
+        await recordChoreography(tx, sender.id, sender.ownerId, { type: "say", ...(current.activityId ? { activityId: current.activityId } : {}) } as import("../../contracts").LegalAction, sender.locationArea, sender.locationArea === "home" ? sender.homeRoom : sender.locationSpot);
         result = { ok: true, value: { id, thread: current.id, energyCharged: cost } };
       }
     }

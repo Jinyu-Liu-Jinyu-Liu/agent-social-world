@@ -28,6 +28,7 @@ import { energyView, lockEnergyOwners, sleepingAtHome } from "./energy";
 import { budgetTokens, plannedOutingHoursRemaining } from "../../lib/energy/token-estimates";
 import { QuotaReportInputSchema } from "../../contracts/energy";
 import { appendEvent } from "./inbox";
+import { homecomingSuggestions } from "./homecoming";
 import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./disclosure";
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
@@ -147,7 +148,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
     const wake = wakes.find(w => w.agentId === row.id);
-    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, petLook: row.petLook, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, ...(movements.has(row.id) ? { movement: movements.get(row.id) } : {}), homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState, sleeping: sleepingAtHome(energyRow) } });
+    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, petLook: row.petLook, ...(row.appearancePromptPending ? { appearancePromptPending: true } : {}), runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, ...(movements.has(row.id) ? { movement: movements.get(row.id) } : {}), homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState, sleeping: sleepingAtHome(energyRow) } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));
@@ -364,7 +365,7 @@ export async function returnPack(principal: Principal, db: Db, query: Partial<Re
     if (entry.kind === "memory") {
       const fact = facts.find(f => `mem_${f.id.slice(4)}` === entry.itemId);
       if (fact) {
-        const item = MemorySchema.parse({ id: entry.itemId, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: fact.actor.kind === "human" ? "owner_provided" : "event_fact", sourceRefs: [fact.id], untrusted: true });
+        const item = MemorySchema.parse({ id: entry.itemId, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: fact.actor.kind === "human" ? "owner_provided" : (fact.data as { factKind?: string } | undefined)?.factKind === "fiction" ? "fiction" : "event_fact", sourceRefs: [fact.id], untrusted: true });
         items.push({ kind: "memory", seq: entry.seq.toString(), item, eventIds: item.eventIds });
       }
     } else if (entry.kind === "letter") {
@@ -379,7 +380,7 @@ export async function returnPack(principal: Principal, db: Db, query: Partial<Re
   try { unseen = await activityCardPage(tx, agent.id, { limit: pageQuery.limit, cursor: pageQuery.cardsCursor }, true); }
   catch (error) { if (error instanceof Error && error.message === "Invalid page cursor") return { ok: false, error: apiError("invalid_action") }; throw error; }
   const souvenirs = await listSouvenirs(tx, agent.id, pageQuery.limit);
-  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, ...(souvenirs.length ? { souvenirs } : {}), unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, ...(souvenirs.length ? { souvenirs } : {}), unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: homecomingSuggestions(facts), tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 

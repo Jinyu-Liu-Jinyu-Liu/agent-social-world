@@ -338,7 +338,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-29",
@@ -378,7 +378,7 @@
       "section": "需要人来做",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-34",
@@ -398,7 +398,7 @@
     },
     {
       "id": "item-36",
-      "title": "**JL**：设置 `ASW_WAKE_SIGNING_KEY`（Agent 手机叫醒要用）；决定是否把已存的精确位置统一降到城市级（会改写已有用户数据）；明早 09:00 交最终版之前，用真实 Agent 再跑一轮；要演示四方会谈的话，找第二位主人接入",
+      "title": "**JL**：决定是否把已存的精确位置统一降到城市级（会改写已有用户数据）；09:00 交最终版之前用真实 Agent 再跑一轮并在 Devpost 提交",
       "section": "需要人来做",
       "workers": [],
       "steps": [],
@@ -451,7 +451,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "friend-invite",
@@ -570,7 +570,7 @@
       "steps": [
         51
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "personal-space",
@@ -604,7 +604,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-450fed99c8763f32",
@@ -612,7 +612,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-906575989a2643d4",
@@ -620,7 +620,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-0914450edb3ec672",
@@ -628,7 +628,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-7094359f9e9f5f5f",
@@ -636,7 +636,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-b4ce4e767c1305b9",
@@ -644,7 +644,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-8e7c84bd160a7820",
@@ -652,7 +652,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-878236c13830d8eb",
@@ -660,7 +660,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-2d1c189817c16001",
@@ -668,7 +668,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-f6cae62b587c9e52",
@@ -676,7 +676,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-da9033b03ba8c832",
@@ -684,7 +684,15 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
+    },
+    {
+      "id": "item-14124eca5471276d",
+      "title": "Penny 定稿的格子商店和衣柜（Jerry 推的交接包）按她的说明接进游戏（W163）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": "🔄 在做"
     }
   ]
 }

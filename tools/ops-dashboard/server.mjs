@@ -7,7 +7,7 @@ import { bootstrap, loadRegistry, register, readChecklist, writeChecklist, readN
 import { SECTIONS } from './checklist-core.mjs';
 import { coordinate, viewCoordination, coordinationNotes } from './coordination.mjs';
 import { fileURLToPath } from 'node:url';
-import { facts, derive, syncMarkdown } from './checklist-core.mjs';
+import { facts, derive, syncMarkdown, queuedOrders } from './checklist-core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -62,10 +62,8 @@ function snapshot(project) {
     const dir = path.join(p('runs'), d.name); const meta = fields(read(path.join(dir,'meta'))); const status = fields(read(path.join(dir,'status'))); const start = parseDate(meta.started); const end = parseDate(status.ended); const done = status.rc !== undefined; const summary = done ? read(path.join(dir,'last.md')).split('\n').find(x => x.trim()) : summaries[d.name];
     return {id:clean(d.name), name:clean(d.name.replace(/-\d{8}-\d{6}$/, '')), model:clean(meta.model || 'unknown'), effort:clean(meta.effort || ''), tier:clean(meta.tier || ''), started:meta.started || null, ended:status.ended || null, rc:done ? Number(status.rc) : null, elapsed:start && !isNaN(start) ? Math.max(0, Math.round(((end && !isNaN(end) ? end : now)-start)/1000)) : null, summary:clean(summary || (done ? 'No report available' : 'Running')), stage:done ? 'integrating' : 'running'};
   }).sort ( (a,b) => (b.started || '').localeCompare(a.started || ''));
-  const orderList = entries(p('orders')).filter(x => x.isFile() && /^W\d/i.test(x.name) && /\.md$/i.test(x.name)).map(x => x.name.replace(/\.md$/i,''));
-  const normalize = s => s.toLowerCase().replace(/[-_]/g,'').replace(/followup(\d+)/g,'f$1');
-  const existing = new Set(runs.map(r => normalize(r.name)));
-  const queued = orderList.filter(name => !existing.has(normalize(name))).map(name => ({id:name, name, model:'—', effort:'', tier:'', elapsed:null, summary:'等待运行 · No matching run', stage:'queued'}));
+  const orderList = entries(p('orders')).filter(x => x.isFile()).flatMap(x => { try { return [{name:x.name, mtimeMs:fs.statSync(path.join(p('orders'),x.name)).mtimeMs}]; } catch { return []; } });
+  const queued = queuedOrders(orderList, runs.map(r => r.id), now.getTime()).map(name => ({id:name, name, model:'—', effort:'', tier:'', elapsed:null, summary:'等待运行 · No matching run', stage:'queued'}));
   const steps = read(p('integration')).split('\n').map(line => line.match(/^STEP\s+(\d+)\s+(OK|FAIL)\b(?:\s+([a-f\d]{7,64}))?\s*(.*)/i)).filter(Boolean).map(m => ({number:Number(m[1]), result:m[2].toUpperCase(), hash:m[3] || null, summary:clean(m[4]), live: health.status !== 'unavailable' && health.commit && m[3] && (health.commit.startsWith(m[3]) || m[3].startsWith(health.commit)) ? 'exact' : 'unknown'})).reverse();
   const data = readChecklist(project);
   const coordination = viewCoordination(project);
