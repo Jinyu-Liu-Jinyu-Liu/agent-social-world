@@ -12,9 +12,9 @@ import { sleepingAtHome } from "./energy";
 
 import { friendships } from "./friendship";
 
-export async function getPlazaView(principal: Principal, db: Db): Promise<ServiceResult<PlazaView>> {
+export async function getPlazaView(principal: Principal, db: Db, options?: { readOnly?: boolean }): Promise<ServiceResult<PlazaView>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
-  await settleDueMovements(db);
+  if (!options?.readOnly) await settleDueMovements(db);
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const [pairs, ownedRows, relevantBlocks, relations, groups, recent] = await Promise.all([
@@ -39,7 +39,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const snapshots = anchorIds.length ? await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, anchorIds))) : [];
   const snapshotMap = new Map(snapshots.map(row => [row.actorId, row.receipt as DiscoveryAnchor]));
   const missingLegacy = legacy.filter(p => !snapshotMap.has(`legacy:${p.agent.id}`));
-  if (missingLegacy.length) {
+  if (missingLegacy.length && !options?.readOnly) {
     await db.insert(actionRequests).values(missingLegacy.map(p => ({ actorKind: "discovery_anchor", actorId: `legacy:${p.agent.id}`, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(p.human) }))).onConflictDoNothing();
     const created = await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, missingLegacy.map(p => `legacy:${p.agent.id}`))));
     for (const row of created) snapshotMap.set(row.actorId, row.receipt as DiscoveryAnchor);

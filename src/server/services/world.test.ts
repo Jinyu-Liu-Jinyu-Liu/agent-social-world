@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { abuseBudgets, agents, humans, outings, memories, dreams, auditLog } from "../db/schema";
+import { abuseBudgets, agents, humans, outings, memories, dreams, auditLog, choreographyEvents } from "../db/schema";
 import { act, look, wait } from "./world";
 import { movementsFor, settleDueMovements } from "./movement";
 import type { Db } from "./types";
@@ -28,6 +28,7 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     expect(retries[0]).toMatchObject({ ok: true, energy: { current: 9960 }, energyCharged: 40 });
     expect(await act(principal, db, input)).toMatchObject({ ok: true, energy: { current: 9960 } });
     expect(await db.select().from(auditLog).where(eq(auditLog.action, "trace.action"))).toHaveLength(1);
+    expect(await db.select().from(choreographyEvents).where(eq(choreographyEvents.actorId, "agt_a"))).toHaveLength(1);
     expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(9960);

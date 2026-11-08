@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings } from "../db/schema";
+import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings, choreographyEvents, liveVersions } from "../db/schema";
 import { deleteAccount } from "./account-delete";
 
 test("deletion removes personal rows, revokes the agent, and preserves the partner's shared line", async () => {
@@ -13,6 +13,8 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     await db.insert(humans).values([1,2].map(i => ({ id:`hum_${i}`, email:`${i}@example.test`, passwordHash:"private", publicName:`Person ${i}`, latitude:36, longitude:-78.9, placeLabel:"Durham", plazaRangeKm:5 })));
     await db.insert(agents).values([1,2].map(i => ({ id:`agt_${i}`, ownerId:`hum_${i}`, name:i === 1 ? "Fox" : "Frog", species:"fox", handle:i === 1 ? "fox-aa" : "frog-bb", runtime:"muse", status:"active", resetsAt:new Date(Date.now()+86400000) })));
     await db.insert(humanSessions).values({ humanId:"hum_1", tokenHash:createHash("sha256").update("token").digest("hex"), expiresAt:new Date(Date.now()+86400000) });
+    await db.insert(choreographyEvents).values([{ viewerId:"hum_1", cursor:1n, room:"plaza", seq:1n, actorId:"agt_1", at:new Date(), cue:{} }, { viewerId:"hum_2", cursor:1n, room:"plaza", seq:1n, actorId:"agt_1", at:new Date(), cue:{} }, { viewerId:"hum_2", cursor:2n, room:"plaza", seq:2n, actorId:"agt_2", at:new Date(), cue:{} }]);
+    await db.insert(liveVersions).values([{ key:"choreography:cursor:hum_1", version:"1" }, { key:"choreography:room:hum_1:plaza", version:"1" }, { key:"choreography:cursor:hum_2", version:"2" }]);
     await db.insert(wakeSubscriptions).values([{agentId:"agt_1", id:"wake_1", url:"https://example.test/private", requestKey:"sub_1"}, {agentId:"agt_2", id:"wake_2", url:"https://example.test/partner", requestKey:"sub_2"}]);
     await db.insert(wakeEvents).values([{id:"wev_1", agentId:"agt_1", eventType:"chat_request", sourceId:"source_1"}, {id:"wev_2", agentId:"agt_2", eventType:"chat_request", sourceId:"source_2"}]);
     await db.insert(wakeAttempts).values([{id:"wat_1", agentId:"agt_1", subscriptionId:"wake_1", eventId:"wev_1", outcome:"failed"}, {id:"wat_2", agentId:"agt_2", subscriptionId:"wake_2", eventId:"wev_2", outcome:"failed"}]);
@@ -49,6 +51,8 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     expect(await deleteAccount(owner, db, "token", "delete_001")).toEqual({ ok:true, value:{ ok:true } });
     expect(await db.select().from(humans).where(eq(humans.id,"hum_1"))).toHaveLength(0);
     expect(await db.select().from(humanSessions)).toHaveLength(0);
+    expect((await db.select().from(choreographyEvents)).map(row => row.actorId)).toEqual(["agt_2"]);
+    expect((await db.select().from(liveVersions)).some(row => row.key.includes("choreography:") && row.key.includes("hum_1"))).toBe(false);
     expect(await db.select().from(letters)).toHaveLength(0);
     for (const table of [oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityRatings]) expect(await db.select().from(table)).toHaveLength(0);
     expect(await db.select().from(oauthClients)).toHaveLength(1);

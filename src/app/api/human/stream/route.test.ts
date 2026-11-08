@@ -32,7 +32,8 @@ test("sends only typed owner invalidations and no letter text", async () => {
  expect(response.headers.get("content-type")).toContain("text/event-stream");
  const reader = response.body!.getReader(), decoder = new TextDecoder();
  expect(decoder.decode((await reader.read()).value)).toContain("retry: 1000");
- expect(decoder.decode((await reader.read()).value)).toContain('event: sync');
+ const sync = decoder.decode((await reader.read()).value);
+ expect(sync).toContain('event: sync'); expect(sync).toContain('id: 0');
  expect(decoder.decode((await reader.read()).value)).toContain('event: world_snapshot');
  // Let the initial plaza projection finish before producing changes.
  await new Promise(resolve => setTimeout(resolve, 700));
@@ -128,4 +129,21 @@ test("stream observes a timed arrival without another model request", async () =
   expect(arrival).toContain('"previous":1');
   expect((await db.select().from(agents).where(eq(agents.id,"agt_streammove")))[0].locationSpot).toBe("fountain");
  } finally { await reader.cancel(); }
+}, 15000);
+
+test("replays owner cues after a cursor without including authored text", async () => {
+ const { recordChoreography } = await import("../../../../server/services/choreography");
+ const { db } = connection;
+ await db.transaction(tx => recordChoreography(tx, "agt_a", "hum_a", { type: "say" } as import("../../../../contracts").LegalAction, "home", "living_room"));
+ await db.transaction(tx => recordChoreography(tx, "agt_a", "hum_a", { type: "rest" } as import("../../../../contracts").LegalAction, "home", "living_room"));
+ await db.insert(humanSessions).values({ tokenHash: hash("choreography-token"), humanId: "hum_a", expiresAt: new Date(Date.now() + 60000) });
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: "asw_human=choreography-token", "last-event-id": "1" } }));
+ const reader = response.body!.getReader(), decoder = new TextDecoder();
+ let result = "";
+ for (let i = 0; i < 5 && !result.includes("event: choreography"); i++) result += decoder.decode((await reader.read()).value);
+ expect(result).toContain("id: 2\nevent: choreography");
+ expect(result).toContain('"action":"rest"');
+ expect(result).not.toContain('"action":"say"');
+ expect(result).not.toContain('"text"');
+ await reader.cancel();
 }, 15000);

@@ -4,3 +4,7 @@
 }
 .pet-idle { transform-origin: center bottom; animation: pet-breathe 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .pet-idle { animation: none; } }
+
+@keyframes choreography-pop { from { opacity: 0; transform: translateY(4px) scale(.7); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.choreography-bubble { animation: choreography-pop 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .choreography-bubble { animation: none; } }

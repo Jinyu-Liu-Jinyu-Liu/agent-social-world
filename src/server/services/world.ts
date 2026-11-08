@@ -1,3 +1,4 @@
+import { recordChoreography } from "./choreography";
 import { beginMovement, movementFailure, movementsFor, scheduleMovementSettlement, settleDueMovements } from "./movement";
 import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
 import { gardenStage } from "./garden";
@@ -786,6 +787,10 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       const text = result.value.ok && acceptedOffer.type !== "wake_subscribe" && (!candidate || !detectOutgoing(candidate).categories.includes("credentials")) ? input.text : undefined;
       const traceId = `trace_${createHash("sha256").update(`${principal.agentId}:${input.idempotencyKey}`).digest("hex")}`;
       await tx.insert(auditLog).values({ id: traceId, actor: principal.agentId, action: "trace.action", data: { sceneId: input.sceneId, offer: acceptedOffer, ...(text === undefined ? {} : { text }), ok: result.value.ok, energyCharged: result.value.energyCharged } }).onConflictDoNothing();
+      if (result.value.ok) {
+        const [actor] = await tx.select({ ownerId: agents.ownerId, area: agents.locationArea, spot: agents.locationSpot }).from(agents).where(eq(agents.id, principal.agentId));
+        if (actor) await recordChoreography(tx, principal.agentId, actor.ownerId, acceptedOffer, actor.area, actor.spot, result.value.createdEventIds);
+      }
     }
     return result;
   });

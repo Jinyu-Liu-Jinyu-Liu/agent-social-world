@@ -1,0 +1,25 @@
+import { z } from "zod";
+import { ActionTypeSchema } from "./legal-action";
+import { AgentIdSchema } from "./ids";
+import { TimestampSchema } from "./common";
+import { InboxSeqSchema } from "./events";
+
+/** Viewer-scoped, text-free animation cue. Sequences are ordered within each viewer's room. */
+export const ChoreographyEventSchema = z.object({
+  cursor: InboxSeqSchema.refine(value => value !== "0"),
+  room: z.string().regex(/^(plaza|home:(living_room|kitchen|bathroom)|place:[a-z0-9_]+|activity:(lobby|act_[A-Za-z0-9_-]+))$/).max(100),
+  seq: InboxSeqSchema.refine(value => value !== "0"),
+  at: TimestampSchema,
+  actorId: AgentIdSchema,
+  action: ActionTypeSchema,
+  activity: z.enum(["fishing", "stargazing", "library-corner", "seed-garden", "kitchen", "music", "short-story", "bath", "arrange", "arcade", "cocreate", "craft", "gift", "other"]).optional(),
+  step: z.number().int().min(0).max(2).optional(),
+  choice: z.number().int().min(0).max(127).optional(),
+  public: z.boolean(),
+}).strict().superRefine((cue, ctx) => {
+  if (cue.public && (cue.activity !== undefined || cue.step !== undefined || cue.choice !== undefined || !(cue.action === "say" && cue.room === "plaza" || cue.action === "activity_move" && cue.room.startsWith("activity:act_")))) ctx.addIssue({ code: "custom", message: "Public cues cannot reveal private action details" });
+  if ((cue.step !== undefined || cue.choice !== undefined) && cue.action !== "solo_step") ctx.addIssue({ code: "custom", message: "Only solo steps have step metadata" });
+  if (!cue.public && (cue.action === "solo_start" || cue.action === "solo_step") && !cue.activity) ctx.addIssue({ code: "custom", message: "Solo cues need an activity" });
+  if (!cue.public && cue.action === "solo_step" && (cue.step === undefined || cue.choice === undefined)) ctx.addIssue({ code: "custom", message: "Solo step metadata is required" });
+});
+export type ChoreographyEvent = z.infer<typeof ChoreographyEventSchema>;

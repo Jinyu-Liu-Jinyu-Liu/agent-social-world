@@ -169,6 +169,13 @@
       "when": 1794107580555,
       "tag": "0023_cynical_lady_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794109365398,
+      "tag": "0024_robust_sebastian_shaw",
+      "breakpoints": true
     }
   ]
 }
