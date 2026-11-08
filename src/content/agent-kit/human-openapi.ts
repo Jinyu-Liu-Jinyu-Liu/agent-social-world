@@ -24,6 +24,9 @@ export function humanPaths(encode: Encode) {
   const formKey = c.HumanWriteKeyRequestSchema.extend({ next: z.string().optional() });
   const signupForm = c.HumanSignUpRequestSchema.omit({ location: true, plazaRangeKm: true, adultAttested: true }).extend({ location: z.string().describe("JSON-encoded HumanLocation"), plazaRangeKm: z.enum(["0.5", "5", "50", "500"]), adultAttested: z.literal("on"), next: z.string().optional() });
   return {
+    "/api/human/agents/{id}/quiet-hours": { post: op("humanQuietHours", z.unknown(), { ...write, params: [id], request: c.QuietHoursSchema }) },
+    "/api/human/phone": { get: op("humanPhone", z.unknown()), post: op("humanPhoneReply", z.unknown(), { request: z.object({ agentId: c.AgentIdSchema, language: z.enum(["en", "zh"]), style: z.enum(["friendly", "brief"]), idempotencyKey: c.IdempotencyKeySchema }).strict() }) },
+    "/api/human/push/key": { get: op("humanPushKey", z.unknown()) },
     "/api/human/appearance": {
       get: op("humanReadAppearance", z.unknown(), { params: [{ ...parameter("agentId", c.AgentIdSchema, "query"), required: true }] }),
       patch: op("humanUpdateAppearance", z.object({ changed: z.boolean() }).strict(), { ...write, request: z.object({ agentId: c.AgentIdSchema, change: c.AppearanceChangeSchema.optional(), dismissPrompt: z.boolean().optional() }).strict() }),

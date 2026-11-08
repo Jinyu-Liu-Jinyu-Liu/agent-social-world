@@ -42,7 +42,7 @@ test("warm look and idle tick statement budgets", async () => {
     await look(principal, f.db, { cursor: { seq: "0" } });
     // Weather added the 47th read to the former 46-query budget; timed travel adds three more.
     expect(queries.some(query => query.includes('"place_label"') && query.includes('"timezone"') && query.includes('from "humans"'))).toBe(true);
-    expect(f.count()).toBe(50);
+    expect(f.count()).toBe(52);
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);

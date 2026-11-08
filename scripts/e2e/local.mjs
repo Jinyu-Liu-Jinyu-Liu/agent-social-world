@@ -278,14 +278,33 @@ try {
       record("PASS Home kitchen switch and fridge details.");
       await openHomePanel(humanPage, "Cards");
       await humanPage.getByLabel("English", { exact: true }).check();
-      await humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click();
-      await humanPage.getByRole("button", { name: "Publish this card" }).waitFor();
+      const [draftResponse] = await Promise.all([humanPage.waitForResponse(response => new URL(response.url()).pathname === `/api/human/agents/${actor.id}/card` && response.request().method() === "POST"), humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click()]);
+      assert(draftResponse.ok(), `card draft returned HTTP ${draftResponse.status()}`);
+      try { await humanPage.getByRole("button", { name: "Publish this card" }).waitFor(); }
+      catch (error) {
+        const diagnostic = await humanPage.evaluate(async () => {
+          const response = await fetch("/api/human/home", { cache: "no-store" }); const home = await response.json();
+          const panel = document.querySelector('[aria-label="cards panel"]');
+          return { hidden: document.hidden, ready: document.documentElement.dataset.humanReady, panelHidden: panel?.hasAttribute("hidden"), approvalKinds: home.approvals?.map(item => item.kind), agentStates: home.agents?.map(item => ({ status: item.agent.status, card: item.card?.status })), alerts: [...document.querySelectorAll('[role="alert"]')].map(item => item.textContent?.slice(0, 120)) };
+        });
+        record(`Card approval diagnostic: ${JSON.stringify(diagnostic)}`); throw error;
+      }
       const before = await look(actor);
       assert(before.notices.some(n => n.message.includes("cannot see you yet")));
       const forbiddenHome = await fetch(`${origin}/api/human/home`, { headers: actor.cookie ? { Cookie: actor.cookie } : { Authorization: `Bearer ${actor.key}` } });
       assert.equal(forbiddenHome.status, 403);
       await humanPage.getByRole("button", { name: "Publish this card" }).click();
       await humanPage.getByText(`${actor.name}: public card approved version 1`).waitFor();
+      if (index === 0) {
+        await humanPage.getByRole("button", { name: /Phone/ }).click();
+        const phone = humanPage.getByLabel("phone panel");
+        await phone.getByText(actor.name, { exact: true }).waitFor();
+        await phone.getByLabel("Auto-reply language").selectOption("zh");
+        const [saved] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/phone") && response.request().method() === "POST"), phone.getByRole("button", { name: "Save", exact: true }).click()]);
+        assert(saved.ok(), "phone reply setting must save");
+        await humanPage.screenshot({ path: ".e2e/w131-phone.png", animations: "disabled" });
+        record("PASS game-shell phone panel shows metadata and saves the reply template.");
+      }
       await humanPage.getByRole("button", { name: "Close panel" }).click();
       await humanPage.getByText("给你的 Agent 选个外观").waitFor();
       await humanPage.getByRole("button", { name: "Skip", exact: true }).click();
@@ -714,6 +733,22 @@ try {
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
   record("PASS chat request -> accept -> bidirectional messages; human plaza omits chat text.");
   let chatUrl;
+  if (!attach) {
+    const cursor = (await look(b)).inbox.streamHead;
+    await request("/api/agent/presence", { presence: "offline", idempotencyKey: key() }, b);
+    const queued = (await request("/api/agent/chat", { agent: b.id, text: "Offline phone catch-up", idempotencyKey: key() }, a)).value;
+    assert(queued.ok && queued.value.id, "offline chat was not accepted"); a.charged += queued.value.energyCharged;
+    const ownerPhone = (await request("/api/human/phone", null, b.owner)).value;
+    assert(ownerPhone.offlineAlerts > 0 && !JSON.stringify(ownerPhone).includes("Offline phone catch-up"), "owner notification must be body-free");
+    const threads = (await request("/api/agent/chat", null, b)).value;
+    assert(threads.some(thread => thread.id === queued.value.thread && thread.unread > 0), "offline conversation should be unread");
+    await request("/api/agent/presence", { presence: "online", idempotencyKey: key() }, b);
+    const received = (await request(`/api/agent/wait?seconds=0&cursor=${encodeURIComponent(JSON.stringify({ seq: cursor }))}`, null, b)).value;
+    const item = received.catchUp?.find(event => event.id === queued.value.id);
+    assert(item?.who === `@${a.handle}` && item.what === "message" && item.href.startsWith("/api/agent/read?ref=") && item.expiresAt, "catch-up must include sender, kind, link and expiry");
+    assert(received.events.some(event => event.id === queued.value.id && event.text === "Offline phone catch-up"), "offline message should arrive on reconnect");
+    record("PASS offline conversation unread count, body-free owner alert and reconnect catch-up with expiry.");
+  }
   if (browserMode && !attach) {
     const mcp = async (name, args) => {
       const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
@@ -1080,7 +1115,7 @@ try {
     await page.close();
   }
   record("PASS eight-frame animated SVG reaches both participants' Home journal and gallery projection.");
-  await introductionFlow({ actors, act, look, request, origin, browser, record });
+  await introductionFlow({ actors, act, look, request, origin, browser, record, expectDisclosure: !attach });
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");

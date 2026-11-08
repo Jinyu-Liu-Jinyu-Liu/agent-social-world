@@ -1,10 +1,10 @@
 import { applyAppearance } from "./appearance";
 import { screenPublicAtBarrier, withMessageScreening } from "./message-screening";
 import { createHash } from "node:crypto";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { HumanSchema, apiError, type Human, type Principal } from "../../contracts";
-import { actionRequests, agents, humans } from "../db/schema";
+import { actionRequests, agents, humans, wakeEvents } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import { nextLocalMidnight } from "./budget";
 import type { Db, ServiceResult, WriteOptions } from "./types";
@@ -21,6 +21,11 @@ async function updateHomeSettingsAttempt(principal: Principal, db: Db, input: z.
     const [rawHuman] = await tx.select().from(humans).where(eq(humans.id, principal.humanId)).for("update");
     if (!rawHuman) return { ok: false, error: apiError("forbidden") };
     const human = { ...rawHuman, latitude: Math.round(rawHuman.latitude * 10) / 10, longitude: Math.round(rawHuman.longitude * 10) / 10 };
+    if ((parsed.data.location?.timezone ?? parsed.data.timezone) && (parsed.data.location?.timezone ?? parsed.data.timezone) !== human.timezone) {
+      const owned = await tx.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, human.id)).orderBy(asc(agents.id)).for("update");
+      const [inFlight] = owned.length ? await tx.select({ id: wakeEvents.id }).from(wakeEvents).where(and(inArray(wakeEvents.agentId, owned.map(a => a.id)), isNull(wakeEvents.deliveredAt), gt(wakeEvents.claimUntil, new Date()))).limit(1) : [];
+      if (inFlight) return { ok: false, error: { ...apiError("temporarily_unavailable"), message: "A wake-up is in progress; retry the timezone change shortly." } };
+    }
     const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: human.id, idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
     if (!claim) {
       const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, human.id), eq(actionRequests.idempotencyKey, idempotencyKey)));

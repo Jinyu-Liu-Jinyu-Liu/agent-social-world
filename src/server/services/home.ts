@@ -1,7 +1,8 @@
 import { listSouvenirs } from "./souvenirs";
+import { currentMeetingShare, meetingSnapshotCurrent, verifiedMeetingShares } from "./meeting-share";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { movementsFor, settleDueMovements } from "./movement";
-import { activityCardPage } from "./activity-cards";
+import { activityCardPage, recordActivityCard } from "./activity-cards";
 import { cardPosition } from "./output-pages";
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
@@ -20,7 +21,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, soloDraws, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, soloDraws, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activities, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -120,10 +121,24 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     .leftJoin(humans, and(eq(roomMembers.kind, "human"), eq(humans.id, roomMembers.memberId)))
     .leftJoin(agents, and(ne(roomMembers.kind, "human"), eq(agents.id, roomMembers.memberId)))
     .where(and(inArray(roomMembers.roomId, roomIds), isNull(roomMembers.leftAt))) : [];
-  const activeRooms = eligibleRooms.filter(({ room }) => members.filter(({ member }) => member.roomId === room.id && member.kind !== "human").every(({ agentStatus }) => agentStatus === "active")).map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
-    const name = member.kind === "human" ? humanName : agentName;
-    return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
-  }), openedAt: room.createdAt.toISOString() }));
+  const activeRooms = await Promise.all(eligibleRooms.filter(({ room }) => members.filter(({ member }) => member.roomId === room.id && member.kind !== "human").every(({ agentStatus }) => agentStatus === "active")).map(async ({ room }) => {
+    let shares: import("zod").infer<typeof import("../../contracts").MeetingShareSchema>[] | undefined;
+    let boundNames = false;
+    if (room.kind === "group4") {
+      const [stored] = await db.select().from(introductionProposals).where(sql`${introductionProposals.data}->>'roomId' = ${room.id}`);
+      const proposal = IntroProposalSchema.safeParse(stored?.data);
+      if (proposal.success && proposal.data.snapshot.shareHashes) boundNames = true;
+      if (proposal.success && proposal.data.snapshot.shareHashes && proposal.data.decisions.every(d => d.decision === "accepted") && proposal.data.decisions.some(d => d.humanId === principal.humanId) && await snapshotHash(proposal.data.snapshot) === proposal.data.snapshotHash && await canIntroduce(db, proposal.data.agentIds, [proposal.data.decisions[0].humanId, proposal.data.decisions[1].humanId])) {
+        const saved = await verifiedMeetingShares(stored.shares, proposal.data.snapshot.shareHashes, proposal.data.agentIds);
+        if (saved) shares = (await Promise.all(saved.map(share => currentMeetingShare(db, share)))).filter((share): share is NonNullable<typeof share> => !!share);
+      }
+    }
+    return { roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
+      const shared = shares?.find(share => member.kind === "human" ? share.ownerId === member.memberId : share.agentId === member.memberId);
+      const name = boundNames ? (shared ? member.kind === "human" ? shared.ownerName : shared.agentName : "Name withheld") : member.kind === "human" ? humanName : agentName;
+      return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
+    }), ...(shares ? { shares } : {}), openedAt: room.createdAt.toISOString() };
+  }));
   const cardAndDisclosure = ids.length ? await db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(inArray(agents.id, ids)) : [];
   const disclosureRows = cardAndDisclosure.flatMap(item => item.disclosure ? [item.disclosure] : []);
   const cardRows = cardAndDisclosure.flatMap(item => item.card ? [item.card] : []);
@@ -175,7 +190,14 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const proposal = IntroProposalSchema.safeParse(row?.data);
     if (!proposal.success || proposal.data.snapshotHash !== approval.snapshotHash || await snapshotHash(proposal.data.snapshot) !== approval.snapshotHash) return { ok: false, error: apiError("temporarily_unavailable") };
     if (new Date(proposal.data.expiresAt) <= new Date() || proposal.data.decisions.some(d => d.decision === "declined") || !proposal.data.decisions.some(d => d.humanId === principal.humanId && d.decision === "pending")) continue;
-    introApprovals.push({ kind: "introduction", id: approval.id, proposal: proposal.data });
+    let ownShare;
+    if (proposal.data.snapshot.shareHashes) {
+      const saved = await verifiedMeetingShares(row?.shares, proposal.data.snapshot.shareHashes, proposal.data.agentIds);
+      const index = proposal.data.decisions.findIndex(d => d.humanId === principal.humanId);
+      if (!saved || index < 0) return { ok: false, error: apiError("temporarily_unavailable") };
+      ownShare = saved[index];
+    }
+    introApprovals.push({ kind: "introduction", id: approval.id, proposal: proposal.data, ...(ownShare ? { ownShare } : {}) });
   }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
   const visibleIds = [...new Set([...ids, ...friends.flatMap(f => f.agentIds), ...visitApprovals.flatMap(a => [a.request.hostAgentId, a.request.guestAgentId])])];
@@ -256,6 +278,10 @@ async function decideApprovalAttempt(principal: Principal, db: Db, input: { appr
         const current = proposal.decisions[index];
         if (!current || current.decision !== "pending" || proposal.decisions.some(d => d.decision === "declined") || new Date(proposal.expiresAt) <= new Date()) result = { ok: false, error: apiError("conflict") };
         else if (input.decision.decision === "accept" && !await canIntroduce(tx, proposal.agentIds, [proposal.decisions[0].humanId, proposal.decisions[1].humanId])) result = { ok: false, error: apiError("forbidden") };
+        else if (input.decision.decision === "accept" && proposal.snapshot.shareHashes && !(await (async () => {
+          const shares = await verifiedMeetingShares(stored.shares, proposal.snapshot.shareHashes!, proposal.agentIds);
+          return !!shares && (await Promise.all(shares.map(share => currentMeetingShare(tx, share)))).every(Boolean);
+        })())) result = { ok: false, error: apiError("stale_version") };
         else {
           const decisions = proposal.decisions.map((d, i) => i === index ? { ...d, decision: input.decision.decision === "accept" ? "accepted" as const : "declined" as const, decidedAt: new Date().toISOString() } : d) as typeof proposal.decisions;
           const bothAccepted = decisions.every(d => d.decision === "accepted");
@@ -295,7 +321,6 @@ async function decideApprovalAttempt(principal: Principal, db: Db, input: { appr
 /** Human-only: verify three/four-party room membership; author and mark text untrusted. */
 async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { roomId: string; text: string } & WriteOptions): Promise<ServiceResult<EventEnvelope>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
-  if (detectOutgoing(input.text).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   if (!input.text.trim() || input.text.length > 1000) return { ok: false, error: apiError("invalid_action") };
   const hash = createHash("sha256").update(JSON.stringify(["human_message", input.roomId, input.text])).digest("hex");
   return db.transaction(async tx => {
@@ -316,6 +341,7 @@ async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { ro
     }
     let result: ServiceResult<EventEnvelope>;
     if (room.closedAt || (room.kind === "home_visit" && Date.now() >= room.createdAt.getTime() + 30 * 60_000)) result = { ok: false, error: apiError("conflict") };
+    else if (room.kind === "group4" && !await meetingSnapshotCurrent(tx, room.id)) result = { ok: false, error: apiError("stale_version") };
     else {
       const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId));
       if (!human) return { ok: false, error: apiError("forbidden") };
@@ -327,7 +353,7 @@ async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { ro
       }
       const verdict = await screenAtBarrier(tx, principal, { action: "human_message", key: input.idempotencyKey, roomId: room.id, text: input.text, recipients: members.map(m => `agent:${m.memberId}`), context: { room, member } });
       if (verdict.tier !== "allow") {
-        result = { ok: false, error: apiError("relay_blocked") };
+        result = { ok: false, error: apiError(verdict.tier === "reconsider" ? "relay_reconsider" : "relay_blocked") };
         await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
         return result;
       }
@@ -439,6 +465,9 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const hash = createHash("sha256").update(JSON.stringify(["close_home_visit", input.roomId])).digest("hex");
   return db.transaction(async tx => {
+    // Match message sends: lock participating agents before the room.
+    const participants = await tx.select({ agent: agents }).from(roomMembers).innerJoin(agents, eq(agents.id, roomMembers.memberId)).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt))).orderBy(asc(agents.id));
+    if (participants.length) await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, participants.map(p => p.agent.id))).orderBy(asc(agents.id)).for("update");
     const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, input.roomId), inArray(rooms.kind, ["home_visit", "group4"]))).for("update");
     const [host] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
     if (!room || !host || host.leftAt || (room.kind === "home_visit" && host.role !== "host")) return { ok: false, error: apiError("forbidden") };
@@ -447,7 +476,27 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
       const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return previous && previous.requestHash === hash && previous.status === "completed" ? previous.receipt as ServiceResult<{ ok: true }> : { ok: false, error: apiError("conflict") };
     }
-    if (!room.closedAt) await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, room.id));
+    if (!room.closedAt) {
+      const now = new Date();
+      await tx.update(rooms).set({ closedAt: now }).where(eq(rooms.id, room.id));
+      if (room.kind === "group4" && participants.length === 2) {
+        const id = `evt_${randomUUID()}`, actor = { kind: "system" as const, name: "World" }, text = "Your four-party meeting ended.";
+        const event = EventEnvelopeSchema.parse({ id, roomId: room.id, at: now.toISOString(), actor, type: "system", text, audience: { kind: "room" } });
+        await appendEvent(tx, event, participants.map(p => p.agent.id));
+        const activityId = `act_${randomUUID()}`;
+        await recordActivityCard(tx, { id: activityId, type: "four-party-meeting", roomId: room.id, title: "Four-party meeting", when: now.toISOString(), where: "Meeting room", outcome: "success", resultSummary: text, participants: participants.map(({ agent }) => ({ agentId: agent.id, handle: agent.handle, energySpent: 0, collectible: false, memories: 1 })) });
+        await tx.update(activities).set({ state: { done: { summary: text } } }).where(eq(activities.id, activityId));
+        for (const { agent } of participants) {
+          const memoryEventId = `evt_${randomUUID()}`, memoryId = `mem_${memoryEventId.slice(4)}`, letterId = `let_${randomUUID()}`;
+          await appendEvent(tx, EventEnvelopeSchema.parse({ id: memoryEventId, roomId: room.id, at: now.toISOString(), actor, type: "system", text, data: { homeDisclosure: "activity_result", activityId, subjectAgentId: agent.id }, audience: { kind: "private", recipients: [agent.id] } }), [agent.id]);
+          const memory = MemorySchema.parse({ id: memoryId, agentId: agent.id, author: actor, text, at: now.toISOString(), eventIds: [memoryEventId], factKind: "event_fact", untrusted: true });
+          const letter = LetterSchema.parse({ id: letterId, author: actor, toAgentId: agent.id, text, at: now.toISOString(), eventIds: [id], factKind: "event_fact", untrusted: true, readAt: null });
+          await tx.insert(memories).values({ id: memoryId, agentId: agent.id, data: memory, createdAt: now });
+          await tx.insert(letters).values({ id: letterId, agentId: agent.id, data: letter, createdAt: now });
+          await tx.insert(returnPackEntries).values({ agentId: agent.id, kind: "letter", itemId: letterId });
+        }
+      }
+    }
     const result: ServiceResult<{ ok: true }> = { ok: true, value: { ok: true } };
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;

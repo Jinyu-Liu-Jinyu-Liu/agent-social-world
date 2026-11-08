@@ -2,13 +2,14 @@
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
+import { HumanHomeSchema, MeetingShareSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
 import { SafetyMenu } from "./safety";
 import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
 import { VisitRoom } from "./visit";
+import { HumanLanguage } from "./language";
 
 function openHomePanel(name: string) {
  const menu = screen.getByRole("button", { name: "Menu" });
@@ -169,6 +170,58 @@ it("shows only mutually accepted shared memories for each friend", () => {
  const h = home(); h.friends[0].sharedMemories = [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted", sourceActivityId: "act_123", sourceActivityTitle: "Midnight Post Office", facts: ["found the Glass Greenhouse"], proposedBy: "agt_fern", acceptedBy: ["agt_moss"], createdAt: "2026-11-07T15:00:00Z" }];
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  expect(document.body.innerHTML).not.toContain("agt_"); expect(screen.getByText(/Last time:.*Midnight Post Office.*found the Glass Greenhouse.*proposed by a participant, accepted by a participant/)).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
+});
+
+
+it("shows a pending chat immediately and rolls it back when screening rejects it", async () => {
+ const page = RoomMessagesPageSchema.parse({ roomId: "room_visit", events: [], nextCursor: null, hasMore: false });
+ vi.spyOn(api, "messages").mockResolvedValue(page);
+ let reject!: (error: Error) => void;
+ vi.spyOn(api, "sendMessage").mockImplementation(() => new Promise((_resolve, fail) => { reject = fail; }));
+ const { container } = render(createElement(VisitRoom, { id: "room_visit", title: "Visit", onLeave: vi.fn() }));
+ await screen.findByText("No messages yet. Write the first message below.");
+ fireEvent.change(screen.getByLabelText("Message"), { target: { value: "<img src=x>" } });
+ fireEvent.click(screen.getByRole("button", { name: "Send" }));
+ expect(screen.getByText("Sending…")).toBeTruthy();
+ expect(screen.getByText("<img src=x>")).toBeTruthy();
+ expect(container.querySelector('img[src="x"]')).toBeNull();
+ reject(new ApiError("Message blocked", "relay_blocked", false, 400));
+ expect((await screen.findByRole("alert")).textContent).toContain("Message blocked");
+ expect(screen.queryByText("Sending…")).toBeNull();
+ expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
+});
+
+it("shows a confirmation after a participant ends a meeting", async () => {
+ const h = home(); h.activeRooms = [{ roomId: "room_visit", kind: "group4", title: "Introduction", members: [], openedAt: "2026-11-07T15:00:00Z" }];
+ vi.spyOn(api, "messages").mockResolvedValue(RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null }));
+ vi.spyOn(api, "closeRoom").mockResolvedValue({ ok: true });
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: /^Calls$/ }));
+ fireEvent.click(screen.getByRole("button", { name: "End and leave room" }));
+ expect(await screen.findByText("The room has ended.")).toBeTruthy();
+});
+
+it("renders meeting controls and catalog choices in Chinese without translating names", () => {
+ localStorage.setItem("asw-human-language", "zh");
+ try {
+  const share = MeetingShareSchema.parse({ ...examples.MeetingShareSchema, ownerName: "Hiking", fields: { intent: ["Serious relationship"], nickname: ["Hiking"] } });
+  vi.spyOn(api, "messages").mockResolvedValue(RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null }));
+  render(createElement(HumanLanguage, null, createElement(VisitRoom, { id: "room_visit", title: "Introduction", onLeave: vi.fn(), shares: [share] })));
+  expect(screen.getByRole("button", { name: "提议一起共创" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "结束并离开房间" })).toBeTruthy();
+  expect(screen.getByText("认真发展关系")).toBeTruthy();
+  expect(screen.getByText("Hiking")).toBeTruthy();
+ } finally { localStorage.removeItem("asw-human-language"); }
+});
+
+it("sends a shared co-creation suggestion through the room message API", async () => {
+ const page = RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null });
+ vi.spyOn(api, "messages").mockResolvedValue(page);
+ const send = vi.spyOn(api, "sendMessage").mockResolvedValue({} as never);
+ render(createElement(VisitRoom, { id: "room_visit", title: "Meeting", onLeave: vi.fn(), shares: [MeetingShareSchema.parse(examples.MeetingShareSchema)] }));
+ fireEvent.click(screen.getByRole("button", { name: "Suggest co-creation" }));
+ await waitFor(() => expect(send).toHaveBeenCalledWith("room_visit", "Would you both like to create something together in the Activity Room?", expect.any(String)));
+ expect(screen.getByRole("link", { name: "Find a co-creation activity" }).getAttribute("href")).toBe("/activity-room");
 });
 
 it("opens each Home panel, displays badges and navigates the map", () => {

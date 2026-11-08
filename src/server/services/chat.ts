@@ -2,13 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { activityModules } from "../../activities/modules";
 import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { agentBudgetTokens, lockEnergyOwners, ownerCanSpend } from "./energy";
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
-import { ChatListQuerySchema, type ChatListQuery, apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms, humans, homeCalls } from "../db/schema";
-import { appendEvent, safeEventIdentity } from "./inbox";
+import { and, asc, desc, eq, gt, lte, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { ChatListQuerySchema, type ChatListQuery, apiError, ChatSendRequestSchema, EventEnvelopeSchema, IdempotencyKeySchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
+import { actionRequests, activities, activityPlayers, agentEvents, agentPhones, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms, humans, homeCalls } from "../db/schema";
+import { appendEvent, markPhoneDelivered, visibleEvent, safeEventIdentity } from "./inbox";
 import { recordChoreography } from "./choreography";
 import { currentScreeningPolicy, screenAtBarrier, screeningTimestamp, withMessageScreening } from "./message-screening";
 import { isBlocked } from "./safety";
+import { friendships } from "./friendship";
 import type { Db, ServiceResult } from "./types";
 import { CALL_IDLE_MS } from "./home-call-constants";
 
@@ -104,8 +106,9 @@ async function resolve(db: Executor, principal: AgentPrincipal, input: { thread?
 function message(row: typeof agentEvents.$inferSelect) {
   const parsed = EventEnvelopeSchema.safeParse(row.event);
   if (!parsed.success || parsed.data.actor.kind === "system" || typeof parsed.data.text !== "string") return undefined;
-  const event = safeEventIdentity(parsed.data);
-  return { id: event.id, seq: row.seq.toString(), name: event.actor.name, text: event.text! };
+  const event = visibleEvent(parsed.data, row.agentId);
+  const data = event.data && typeof event.data === "object" && !Array.isArray(event.data) ? event.data : undefined;
+  return { id: event.id, seq: row.seq.toString(), name: event.actor.name, text: event.text!, at: event.at, ...(typeof data?.expiresAt === "string" ? { expiresAt: data.expiresAt } : {}) };
 }
 
 export async function list(principal: Principal, db: Db, query: Partial<ChatListQuery> = {}): Promise<ServiceResult<ChatThread[]> & { hasMore?: boolean; nextCursor?: string }> {
@@ -115,15 +118,45 @@ export async function list(principal: Principal, db: Db, query: Partial<ChatList
   const position = parsed.data.cursor ? threads.findIndex(thread => thread.id === parsed.data.cursor) : -1;
   if (parsed.data.cursor && position < 0) return fail("invalid_action");
   const page = threads.slice(position + 1, position + 1 + parsed.data.limit), hasMore = position + 1 + page.length < threads.length;
+  const [ownPhone] = await db.select().from(agentPhones).where(eq(agentPhones.agentId, principal.agentId));
+  const friends = ownPhone?.readReceiptsAllowed ? (await friendships(db)).filter(pair => pair.stars > 0 && pair.agentIds.includes(principal.agentId)) : [];
   const output: ChatThread[] = [];
   for (const thread of page) {
     const [read] = await db.select().from(chatReads).where(and(eq(chatReads.agentId, principal.agentId), eq(chatReads.threadId, thread.id)));
     const filter = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, (thread.group || thread.homeOwnerId) ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
     const [last] = await db.select().from(agentEvents).where(filter).orderBy(desc(agentEvents.seq)).limit(1);
-    const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(and(filter, gt(agentEvents.seq, read?.seq ?? 0n), sql`${agentEvents.event}->'actor'->>'id' <> ${principal.agentId}`));
-    output.push({ id: thread.id, peers: [...(thread.homeOwnerId ? [thread.ownerName ?? "Owner"] : []), ...thread.peers.map(p => p.name)], unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
+    const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(and(filter, gt(agentEvents.seq, read?.seq ?? 0n), sql`${agentEvents.event}->'actor'->>'id' <> ${principal.agentId}`, sql`not (coalesce(${agentEvents.event}->'data'->>'phoneQueued', 'false') = 'true' and ${agentEvents.event}->'data'->>'phoneDeliveredAt' is null and coalesce(${agentEvents.event}->'data'->>'expiresAt', '') <= ${new Date().toISOString()})`));
+    let readThrough: string | null | undefined;
+    const peer = !thread.group && !thread.homeOwnerId ? thread.peers[0] : undefined;
+    if (peer && friends.some(pair => pair.agentIds.includes(peer.id))) {
+      const [peerPhone] = await db.select().from(agentPhones).where(eq(agentPhones.agentId, peer.id));
+      if (peerPhone?.readReceiptsAllowed) {
+        const [peerRead] = await db.select().from(chatReads).where(and(eq(chatReads.agentId, peer.id), eq(chatReads.threadId, thread.id)));
+        const [lastRead] = peerRead ? await db.select({ id: agentEvents.eventId }).from(agentEvents).where(and(eq(agentEvents.agentId, peer.id), eq(agentEvents.roomId, thread.id), lte(agentEvents.seq, peerRead.seq), chatFilter, sql`${agentEvents.event}->'actor'->>'id' = ${principal.agentId}`, sql`not (coalesce(${agentEvents.event}->'data'->>'phoneQueued', 'false') = 'true' and ${agentEvents.event}->'data'->>'phoneDeliveredAt' is null and coalesce(${agentEvents.event}->'data'->>'expiresAt', '') <= ${new Date().toISOString()})`)).orderBy(desc(agentEvents.seq)).limit(1) : [];
+        readThrough = lastRead?.id ?? null;
+      }
+    }
+    output.push({ id: thread.id, peers: [...(thread.homeOwnerId ? [thread.ownerName ?? "Owner"] : []), ...thread.peers.map(p => p.name)], unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60), ...(readThrough !== undefined ? { readThrough } : {}) });
   }
   return { ok: true, value: output, hasMore, ...(hasMore ? { nextCursor: page[page.length - 1].id } : {}) };
+}
+
+const receiptPreference = z.object({ allowed: z.boolean(), idempotencyKey: IdempotencyKeySchema }).strict();
+export async function setReadReceipts(principal: Principal, db: Db, raw: unknown): Promise<ServiceResult<{ allowed: boolean }>> {
+  const input = receiptPreference.safeParse(raw);
+  if (!input.success) return fail("invalid_action");
+  if (principal.kind !== "agent" || !await active(principal, db)) return fail("forbidden");
+  const requestHash = hash(["chat_receipt_preference", input.data.allowed]);
+  return db.transaction(async tx => {
+    const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
+    if (!agent) return fail("forbidden");
+    const [old] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, principal.agentId), eq(actionRequests.idempotencyKey, input.data.idempotencyKey)));
+    if (old) return old.requestHash === requestHash && old.status === "completed" ? old.receipt as ServiceResult<{ allowed: boolean }> : fail("conflict");
+    await tx.insert(agentPhones).values({ agentId: agent.id, readReceiptsAllowed: input.data.allowed }).onConflictDoUpdate({ target: agentPhones.agentId, set: { readReceiptsAllowed: input.data.allowed, updatedAt: new Date() } });
+    const result = { ok: true as const, value: { allowed: input.data.allowed } };
+    await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.data.idempotencyKey, requestHash, status: "completed", receipt: result });
+    return result;
+  });
 }
 
 export async function read(principal: Principal, db: Db, input: { thread: string; since: string }): Promise<ServiceResult<ChatReadResult>> {
@@ -145,6 +178,7 @@ export async function read(principal: Principal, db: Db, input: { thread: string
     const selected = await db.select().from(agentEvents).where(and(where, gt(agentEvents.seq, since))).orderBy(asc(agentEvents.seq)).limit(21);
     hasMore = selected.length > 20; rows = selected.slice(0, 20);
   }
+  rows = await markPhoneDelivered(db, principal.agentId, rows);
   const messages = rows.flatMap(row => { const value = message(row); return value ? [value] : []; });
   const next = messages.at(-1)?.seq ?? input.since;
   if (messages.length) await db.insert(chatReads).values({ agentId: principal.agentId, threadId: thread.id, seq: BigInt(next) }).onConflictDoUpdate({ target: [chatReads.agentId, chatReads.threadId], set: { seq: sql`greatest(${chatReads.seq}, ${BigInt(next)})` } });
@@ -202,7 +236,9 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
         if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: sender.id, delta: -cost, reason: "chat_send", ref: input.idempotencyKey });
         const id = `evt_${randomUUID()}`;
         const deliveredAt = new Date();
-        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true, ...(current.call ? { call: true } : {}) }, audience: { kind: "private", recipients: current.homeOwnerId ? [...participants, current.homeOwnerId] : participants } }, participants, deliveredAt);
+        // Seven days bounds offline delivery; history retains the expired marker.
+        const expiresAt = new Date(deliveredAt.getTime() + 7 * 24 * 60 * 60_000).toISOString();
+        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true, expiresAt, ...(current.call ? { call: true } : {}) }, audience: { kind: "private", recipients: current.homeOwnerId ? [...participants, current.homeOwnerId] : participants } }, participants, deliveredAt);
         if (current.call) await tx.update(homeCalls).set({ lastActivityAt: deliveredAt }).where(eq(homeCalls.roomId, current.roomId));
         // Direct chat is private: only the sender owner receives this text-free cue.
         await recordChoreography(tx, sender.id, sender.ownerId, { type: "say", ...(current.activityId ? { activityId: current.activityId } : {}) } as import("../../contracts").LegalAction, sender.locationArea, sender.locationArea === "home" ? sender.homeRoom : sender.locationSpot);

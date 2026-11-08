@@ -51,6 +51,7 @@ async function approve(ctx, actor, kind, page, companion = false) {
       assert.equal(new URL(page.url()).pathname, "/plaza", "approval must not leave the immersive scene");
     } else {
       await page.getByRole("button", { name: "Approvals", exact: true }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/approvals/${approval.id}/decision` && response.request().method() === "POST"), page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click()]);
       assert(response.ok(), `${kind} approval returned HTTP ${response.status()}`);
     }
@@ -84,10 +85,18 @@ async function sendHuman(ctx, owner, page, id, text) {
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
 }
 async function close(ctx, owner, page, id) {
-  if (page) { await page.getByRole("button", { name: "End and leave room" }).click(); await page.getByText("The room has ended.").waitFor(); }
+  if (page) {
+    const [response] = await Promise.all([page.waitForResponse(result => new URL(result.url()).pathname === `/api/human/rooms/${id}/close` && result.request().method() === "POST"), page.getByRole("button", { name: "End and leave room" }).click()]);
+    assert(response.ok(), `room close returned HTTP ${response.status()}`);
+    assert.equal((await response.json()).ok, true, "room close must acknowledge success");
+  }
   else await ctx.request(`/api/human/rooms/${id}/close`, {}, owner);
-  const home = (await ctx.request("/api/human/home", null, owner)).value;
-  assert(!home.activeRooms?.some(item => item.roomId === id));
+  let home;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try { home = (await ctx.request("/api/human/home", null, owner)).value; break; }
+    catch (error) { if (attempt === 4) throw error; await new Promise(resolve => setTimeout(resolve, 500)); }
+  }
+  assert(home && !home.activeRooms?.some(item => item.roomId === id));
 }
 export async function visitFlow(ctx, screenshot = false) {
   const { actors: [a, b], act, request, origin, browser, record } = ctx;
@@ -139,21 +148,59 @@ export async function introductionFlow(ctx) {
   const home = (await request("/api/human/home", null, a.owner)).value;
   assert.equal(home.friends[0].stars, 2, "second mutual activity should unlock level 2");
   await act(a, offer => offer.type === "propose_intro" && offer.targetHandle === b.handle, "We enjoyed two activities together.");
+  if (ctx.expectDisclosure) {
+    const proposalA = (await request("/api/human/home", null, a.owner)).value.approvals.find(item => item.kind === "introduction");
+    const proposalB = (await request("/api/human/home", null, b.owner)).value.approvals.find(item => item.kind === "introduction");
+    assert.deepEqual(proposalA.ownShare.fields.intent, ["Serious relationship"]);
+    assert(!JSON.stringify(proposalB).includes("Serious relationship"), "other owner must not see visit fields before consent");
+    assert(!proposalA.ownShare.fields.chronotype && !proposalA.ownShare.fields.mbti, "matching/private fields must remain hidden");
+  }
   const [first, second] = await Promise.all([humanPage(browser, origin, a.owner), humanPage(browser, origin, b.owner)]);
   await approve(ctx, a, "introduction", first);
   assert(!(await request("/api/human/home", null, a.owner)).value.activeRooms?.some(item => item.kind === "group4"), "one human cannot open an introduction");
   await approve(ctx, b, "introduction", second);
   const meeting = await room(ctx, a.owner, "group4");
-  assert.equal((await room(ctx, b.owner, "group4")).roomId, meeting.roomId);
+  const otherMeeting = await room(ctx, b.owner, "group4");
+  assert.equal(otherMeeting.roomId, meeting.roomId);
+  if (ctx.expectDisclosure) {
+    const share = otherMeeting.shares.find(item => item.agentId === a.id);
+    assert.deepEqual(share?.fields.intent, ["Serious relationship"]);
+    assert(!share.fields.chronotype && !share.fields.mbti);
+  }
   await act(a, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent one.");
   await act(b, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent two.");
   await sendHuman(ctx, a.owner, first, meeting.roomId, "Hello from human one.");
   await sendHuman(ctx, b.owner, second, meeting.roomId, "Hello from human two.");
+  if (first) {
+    await first.setViewportSize({ width: 390, height: 844 });
+    const [suggestion] = await Promise.all([
+      first.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${meeting.roomId}/messages` && response.request().method() === "POST"),
+      first.getByRole("button", { name: "Suggest co-creation" }).click(),
+    ]);
+    assert(suggestion.ok(), "co-creation suggestion must reach the shared room");
+    assert.equal((await suggestion.json()).text, "Would you both like to create something together in the Activity Room?");
+    await first.getByRole("heading", { name: "Shared profiles" }).waitFor();
+    await first.screenshot({ path: ".e2e/meeting-mobile.png" });
+    assert(await first.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "meeting must fit a mobile viewport");
+    await first.getByLabel("Menu").click();
+    await first.getByRole("button", { name: "中文", exact: true }).click();
+    await first.getByRole("button", { name: "提议一起共创" }).waitFor();
+    await first.getByRole("button", { name: "结束并离开房间" }).waitFor();
+    await first.getByText("Hello from human one.", { exact: false }).waitFor();
+    await first.screenshot({ path: ".e2e/meeting-mobile-zh.png" });
+    await first.getByRole("button", { name: "EN", exact: true }).click();
+    await first.getByLabel("Menu").click();
+    await first.setViewportSize({ width: 1440, height: 900 });
+  }
   const expected = ["Hello to everyone from agent one.", "Hello to everyone from agent two.", "Hello from human one.", "Hello from human two."];
   for (const actor of [a, b]) {
     const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;
     for (const text of expected) assert(events.some(event => event.text === text), `missing ${text}`);
   }
+  const contact = await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { method: "POST", headers: { Origin: origin, Cookie: a.owner.cookie, "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ text: "wechat: example_handle" }) });
+  const blockedContact = await contact.json();
+  assert.equal(blockedContact.error?.code, "relay_reconsider", "contact details must be held for reconsideration");
+  assert(!contact.ok, "contact details must not be sent");
   const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
   assert.equal((await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { headers: { Cookie: outsider.cookie } })).status, 403);
   await close(ctx, a.owner, first, meeting.roomId); await first?.close(); await second?.close();

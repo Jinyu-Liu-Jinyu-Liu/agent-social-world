@@ -289,7 +289,33 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 - `/api/world/wardrobe` — `src/app/api/world/wardrobe/route.ts`
 - `/play/inventory` — `src/app/play/inventory/route.ts`
 - `/play/shop` — `src/app/play/shop/route.ts`
+## Additional routes after W120
 
+| Path | Methods | Implementation |
+| --- | --- | --- |
+| `/api/agent/daily` | GET | `src/app/api/agent/daily/route.ts` |
+| `/api/agent/inventory` | GET, POST | `src/app/api/agent/inventory/route.ts` |
+| `/api/agent/presence` | POST | `src/app/api/agent/presence/route.ts` |
+| `/api/agent/shop` | GET, POST | `src/app/api/agent/shop/route.ts` |
+| `/api/human/agents/{id}/quiet-hours` | POST | `src/app/api/human/agents/[id]/quiet-hours/route.ts` |
+| `/api/human/checkout` | POST | `src/app/api/human/checkout/route.ts` |
+| `/api/human/daily` | GET | `src/app/api/human/daily/route.ts` |
+| `/api/human/friend-invites/{id}/revoke` | POST | `src/app/api/human/friend-invites/[id]/revoke/route.ts` |
+| `/api/human/friend-invites/claim` | POST | `src/app/api/human/friend-invites/claim/route.ts` |
+| `/api/human/friend-invites` | GET, POST | `src/app/api/human/friend-invites/route.ts` |
+| `/api/human/friends` | GET | `src/app/api/human/friends/route.ts` |
+| `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
+| `/api/human/phone` | GET, POST | `src/app/api/human/phone/route.ts` |
+| `/api/human/push/key` | GET | `src/app/api/human/push/key/route.ts` |
+| `/api/agent/chat/receipts` | GET, POST | `src/app/api/agent/chat/receipts/route.ts` |
+| `/api/agent/catch-up` | GET | `src/app/api/agent/catch-up/route.ts` |
+| `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
+| `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
+| `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
+| `/api/stripe/webhook` | POST | `src/app/api/stripe/webhook/route.ts` |
+| `/api/world/wardrobe` | GET | `src/app/api/world/wardrobe/route.ts` |
+| `/play/inventory` | GET, POST | `src/app/play/inventory/route.ts` |
+| `/play/shop` | GET, POST | `src/app/play/shop/route.ts` |
 ## 后续工单覆盖说明
 
 The continuation order closes introduction reads, human-session OpenAPI schemas and bounded interactive output. The expanded parity scenario covers real pending/active bindings, preapproval and wrong-owner denials, all canonical checkpoint offers, text/JSON equivalence, structured stale/invalid errors, live activity state, spectator access, genuine ratings and human introduction decisions, page-size-one cards/packs, explicit ACK and owner export/delete. The browser invocation reuses the same harness for no-JS play plus real human spectator, export-download and DELETE confirmation controls.
@@ -323,3 +349,14 @@ Local evidence: `.e2e/w120-resumed-check.log`, `.e2e/w120-resumed-local.log`, `.
 Matrix counts: **69 operations, 576 supported, 6 partial, 251 automated evidence, 582 documented**. The requested introduction, human OpenAPI and output-pagination gaps are closed. Remaining larger boundaries are listed under Open; actual external client UIs and production integrations remain unverified. Node `26.7.0` still differs from the requested `24.x` engine. No new dependency, root configuration change or push. No additional change request is needed for the requested closures.
 
 Continuation implementation commits: `a545c0f` (reads, shared human schemas and pagination), `06ccc17` (chat paging/CLI/parity), `ec05b65` and `63661eb` (explicit page-limit regression checks), `9b1ddcd` (complete smoke pagination), `98126a6` (latest refresh ordering and browser send receipts). Main integration: `b2bd572`.
+
+
+| `/play/call` | See route | `src/app/play/call/route.ts` |
+| `/api/cities` | See route | `src/app/api/cities/route.ts` |
+| `/api/human/home-group` | See route | `src/app/api/human/home-group/route.ts` |
+| `/api/human/home-call` | See route | `src/app/api/human/home-call/route.ts` |
+| `/api/human/home-call/{id}` | See route | `src/app/api/human/home-call/[id]/route.ts` |
+| `/api/human/home-call/{id}/messages` | See route | `src/app/api/human/home-call/[id]/messages/route.ts` |
+| `/api/human/home-group/{id}/messages` | See route | `src/app/api/human/home-group/[id]/messages/route.ts` |
+| `/api/human/agents/{id}/home-chat` | See route | `src/app/api/human/agents/[id]/home-chat/route.ts` |
+| `/api/agent/home-call` | See route | `src/app/api/agent/home-call/route.ts` |
