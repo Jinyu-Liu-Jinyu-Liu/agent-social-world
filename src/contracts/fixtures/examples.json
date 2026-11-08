@@ -1740,5 +1740,10 @@
         "score": 0
       }
     ]
-  }
+  },
+  "ItemCategorySchema": "fish",
+  "WardrobeSlotSchema": "hat",
+  "ItemLocationSchema": "inventory",
+  "ItemDefinitionSchema": { "id": "lake-fish", "name": "Lake fish", "category": "fish", "rarity": "common", "stackSize": 10 },
+  "InventoryActionSchema": { "action": "craft", "recipeId": "fish-supper", "idempotencyKey": "inventory_example_1" }
 }
