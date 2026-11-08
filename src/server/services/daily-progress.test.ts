@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, dailyRewards, friendshipStars, humans, placeVisits } from "../db/schema";
+import { placeCollection } from "./collection-book";
 import { dailyBoard, earnDailyReward, recordFirstPlace, recordFriendCreation } from "./daily-progress";
 
 test("daily receipts are unique, local-midnight bounded and require a real new place or friend", async () => {
@@ -13,6 +14,10 @@ test("daily receipts are unique, local-midnight bounded and require a real new p
   const before = new Date("2026-11-01T03:30:00Z"); // Before the autumn DST transition.
   await db.transaction(async tx => { await recordFirstPlace(tx, "agt_a", "school", before); await recordFirstPlace(tx, "agt_a", "school", before); await recordFriendCreation(tx, ["agt_a", "agt_b"], before); await earnDailyReward(tx, "agt_a", "story", before); await earnDailyReward(tx, "agt_a", "story", before); });
   expect(await db.select().from(placeVisits)).toHaveLength(1);
+  const books = await placeCollection(db, "hum_a");
+  expect(books[0].pages.find(p => p.id === "school")?.visited).toBe(true);
+  expect(books[0].allPlaces).toBe(false);
+  expect(await placeCollection(db, "hum_other")).toEqual([]);
   expect(await db.select().from(dailyRewards)).toHaveLength(2);
   let [board] = await dailyBoard(db, "hum_a", before);
   expect(board.resetsAt).toBe("2026-11-01T04:00:00.000Z");

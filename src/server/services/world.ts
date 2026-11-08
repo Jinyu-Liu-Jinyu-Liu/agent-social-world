@@ -745,6 +745,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     const target = selected.type === "go" ? selected.destination : { area: "home" as const, spot: "living_room" as const, homeOf: row.ownerId };
     const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
     if (selected.type === "go" && target.area === "plaza" && target.spot.startsWith("place_")) await recordFirstPlace(tx, row.id, target.spot.slice(6));
+    if (selected.type === "go" && target.area === "activity" && target.spot === "lobby") await recordFirstPlace(tx, row.id, "activity_room");
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
       await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());

@@ -1,3 +1,5 @@
+import { placeCollection } from "@/server/services/collection-book";
+import { PlaceBook } from "@/components/human/place-book";
 import { dailyBoard } from "@/server/services/daily-progress";
 import { DailyBoard } from "@/components/human/daily-board";
 import { requireHuman } from "../require-human";
@@ -7,6 +9,6 @@ import { conversations } from "@/server/services/chat-human";
 export default async function Home() {
   const human = await requireHuman("/home");
   const db = getConnection().db;
-  const [items, board] = await Promise.all([conversations(human, db), dailyBoard(db, human.humanId)]);
-  return <><DailyBoard agents={board}/><HomePage/><section aria-labelledby="conversations-title" className="mx-auto max-w-6xl rounded-3xl border border-[#bbae8f] bg-[#fffbed] p-4 text-[#604331]"><h2 id="conversations-title" className="font-serif text-xl font-bold">Conversations</h2>{items.length ? <ul>{items.map((item, index) => <li key={index}>{item.agentName} with {item.peers.join(", ")} · {item.count} messages · last activity <time dateTime={item.lastAt}>{item.lastAt}</time></li>)}</ul> : <p>No conversations yet.</p>}</section></>;
+  const [items, board, collection] = await Promise.all([conversations(human, db), dailyBoard(db, human.humanId), placeCollection(db, human.humanId)]);
+  return <><DailyBoard agents={board}/><PlaceBook agents={collection}/><HomePage/><section aria-labelledby="conversations-title" className="mx-auto max-w-6xl rounded-3xl border border-[#bbae8f] bg-[#fffbed] p-4 text-[#604331]"><h2 id="conversations-title" className="font-serif text-xl font-bold">Conversations</h2>{items.length ? <ul>{items.map((item, index) => <li key={index}>{item.agentName} with {item.peers.join(", ")} · {item.count} messages · last activity <time dateTime={item.lastAt}>{item.lastAt}</time></li>)}</ul> : <p>No conversations yet.</p>}</section></>;
 }
