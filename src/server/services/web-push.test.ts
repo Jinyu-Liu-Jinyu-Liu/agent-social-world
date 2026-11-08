@@ -14,8 +14,9 @@ import { sendWebPush } from "./web-push-transport";
 import { setPresence } from "./phone";
 import { act, look } from "./world";
 
+const privateKey32 = (key: ReturnType<typeof createECDH>) => { const raw = key.getPrivateKey(); return Buffer.concat([Buffer.alloc(32 - raw.length), raw]).toString("base64url"); };
 let vapid: ReturnType<typeof createECDH>;
-beforeEach(() => { vapid = createECDH("prime256v1"); vapid.generateKeys(); vi.stubEnv("ASW_PUSH_VAPID_PUBLIC_KEY", vapid.getPublicKey().toString("base64url")); vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", vapid.getPrivateKey().toString("base64url")); vi.stubEnv("ASW_PUSH_CONTACT", "https://example.test/contact"); });
+beforeEach(() => { vapid = createECDH("prime256v1"); vapid.generateKeys(); vi.stubEnv("ASW_PUSH_VAPID_PUBLIC_KEY", vapid.getPublicKey().toString("base64url")); vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", privateKey32(vapid)); vi.stubEnv("ASW_PUSH_CONTACT", "https://example.test/contact"); });
 afterEach(() => vi.unstubAllEnvs());
 const owner = { kind: "human" as const, humanId: "hum_b" };
 async function setup() {
@@ -89,7 +90,7 @@ test.each([404, 410])("expired push-service status %i removes subscription and q
 test("a deferred offline invitation creates one expiring owner alert", async () => {
   const { db, client } = await setup(), sub = subscription();
   try {
-    await subscribePush(owner, db, { subscription: sub.value, idempotencyKey: "invite_push_sub" });
+    expect(await subscribePush(owner, db, { subscription: sub.value, idempotencyKey: "invite_push_sub" })).toMatchObject({ ok: true });
     await db.update(agents).set({ locationArea: "plaza", locationSpot: "fountain" });
     const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
     await db.insert(publicCards).values(["a", "b"].map(id => ({ agentId: `agt_${id}`, status: "approved", version: 1, fields: { ...card, agentName: id } })));
@@ -119,7 +120,7 @@ test("tampered or rotated keys fail closed, unsubscribe and account deletion rem
     vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", privateKey);
     expect(await db.select().from(webPushSubscriptions)).toHaveLength(0);
     expect(await subscribePush(owner, db, { subscription: second.value, idempotencyKey: "delete_sub_1" })).toMatchObject({ ok: true });
-    const other = createECDH("prime256v1"); other.generateKeys(); vi.stubEnv("ASW_PUSH_VAPID_PUBLIC_KEY", other.getPublicKey().toString("base64url")); vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", other.getPrivateKey().toString("base64url"));
+    const other = createECDH("prime256v1"); other.generateKeys(); vi.stubEnv("ASW_PUSH_VAPID_PUBLIC_KEY", other.getPublicKey().toString("base64url")); vi.stubEnv("ASW_PUSH_VAPID_PRIVATE_KEY", privateKey32(other));
     await enqueueOwnerPush(db, owner.humanId, "agt_b", "rotated_event", new Date(Date.now() + 60_000));
     expect(await dispatchOwnerPush(db, { transport, now: new Date(Date.now() + 1000) })).toEqual({ delivered: 0, failed: 1 }); expect(transport).not.toHaveBeenCalled();
     const token = randomBytes(32).toString("base64url");
@@ -142,3 +143,8 @@ test("missing configuration and private network destinations fail closed", async
     expect(await db.select().from(webPushSubscriptions)).toHaveLength(0);
   } finally { await client.close(); }
 }, 30_000);
+
+test("VAPID fixture pads short P-256 private keys to 32 bytes", () => {
+  const key = createECDH("prime256v1"); key.setPrivateKey(Buffer.from([1]));
+  expect(Buffer.from(privateKey32(key), "base64url")).toHaveLength(32);
+});
