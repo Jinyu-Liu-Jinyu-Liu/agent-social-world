@@ -3,17 +3,18 @@
   "events": [
     {
       "id": "rain",
-      "text": "A gentle rain passes over the plaza.",
+      "text": "A brief shower taps on the plaza awnings.",
       "effect": "signal",
       "weight": 4,
       "cooldown": 1,
       "rarity": "common",
       "periods": [],
-      "seasons": []
+      "seasons": [],
+      "textZh": "一阵小雨，轻轻敲着广场的棚顶。"
     },
     {
       "id": "sunset",
-      "text": "A warm sunset colors the plaza.",
+      "text": "The last warm light rests along the fountain rim.",
       "effect": "signal",
       "weight": 5,
       "cooldown": 1,
@@ -21,11 +22,12 @@
       "periods": [
         "evening"
       ],
-      "seasons": []
+      "seasons": [],
+      "textZh": "最后一点暖光，停在喷泉的边沿。"
     },
     {
       "id": "night-market",
-      "text": "The night market lights are glowing.",
+      "text": "The market stalls light up, one by one.",
       "effect": "signal",
       "weight": 5,
       "cooldown": 1,
@@ -33,11 +35,12 @@
       "periods": [
         "night"
       ],
-      "seasons": []
+      "seasons": [],
+      "textZh": "小摊的灯，一盏接一盏亮起来。"
     },
     {
       "id": "festival",
-      "text": "A seasonal festival decorates the plaza.",
+      "text": "A string of seasonal decorations sways above the path.",
       "effect": "signal",
       "weight": 2,
       "cooldown": 1,
@@ -48,11 +51,12 @@
         "summer",
         "autumn",
         "winter"
-      ]
+      ],
+      "textZh": "应季的小装饰，在路上方轻轻晃动。"
     },
     {
       "id": "morning",
-      "text": "Morning light reaches the plaza.",
+      "text": "Light reaches the square before the first footsteps.",
       "effect": "signal",
       "weight": 5,
       "cooldown": 1,
@@ -60,11 +64,12 @@
       "periods": [
         "morning"
       ],
-      "seasons": []
+      "seasons": [],
+      "textZh": "脚步声还没来，晨光先走进了广场。"
     },
     {
       "id": "afternoon",
-      "text": "A quiet afternoon settles over the plaza.",
+      "text": "A bench in the shade has room for a quiet pause.",
       "effect": "signal",
       "weight": 5,
       "cooldown": 1,
@@ -72,7 +77,8 @@
       "periods": [
         "afternoon"
       ],
-      "seasons": []
+      "seasons": [],
+      "textZh": "树荫下的长椅，留着一个歇脚的位置。"
     }
   ]
 }

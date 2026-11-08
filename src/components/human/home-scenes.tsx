@@ -3,11 +3,13 @@ import { useGameAudio } from "../ui/audio/provider";
 import { useEffect, useState } from "react";
 import type { HumanHome } from "../../contracts";
 import { SceneCharacter } from "./scene-character";
+import { ThoughtDetail, type Thought } from "./home-thoughts";
 import { isActive } from "./pets";
 import { HomeRoom, homeActors, PENNY_ART, roomArt, supports, thoughtfulFinds } from "./world-scene";
 import { UI, useLanguage } from "./language";
 import { WeatherEffects, useWeather } from "./weather-effects";
 import { lightColors, lightPhase, solarPosition } from "./solar";
+import { sceneImage } from "./place-scene";
 
 type Room = HomeRoom;
 type ObjectName = "desk" | "mailbox" | "board" | "bookshelf" | "music" | "sofa" | "window" | "fridge" | "stove" | "table" | "tub" | "mirror" | "shelf";
@@ -46,29 +48,31 @@ export function HomeScenes({home, decorations = [], room: controlledRoom, onRoom
  const weather=useWeather(home.human.location.label);
  const [localRoom,setLocalRoom]=useState<Room>("living_room"); const room = controlledRoom ?? localRoom; const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null);
  const { play } = useGameAudio();
+ const [selectedThought, setSelectedThought] = useState<{agentId: string; thought: Thought} | null>(null);
  const selectObject = (object: ObjectName | null) => { play(object ? "panelOpen" : "panelClose"); setSelected(object); };
  useEffect(() => { const tick=()=>setNow(new Date()); tick(); const timer=window.setInterval(tick,60000); return ()=>window.clearInterval(timer); },[]);
- const change=(next: Room)=>{ play("footstep"); if (onRoomChange) onRoomChange(next); else setLocalRoom(next); setSelected(null); };
+ const change=(next: Room)=>{ play("footstep"); if (onRoomChange) onRoomChange(next); else setLocalRoom(next); setSelected(null); setSelectedThought(null); };
  const index=rooms.findIndex(r=>r.id===room);
  const position=solarPosition(now ?? new Date("2026-01-01T12:00:00Z"),home.human.location.lat,home.human.location.lng);
  const phase=lightPhase(position.elevation,position.rising); const colors=lightColors(position.elevation);
  const night=1-Math.max(0,Math.min(1,(position.elevation+6)/18));
  const time=now ? new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en",{timeZone:home.human.timezone,hour:"numeric",minute:"2-digit"}).format(now) : "Local time";
  const active=objects[room].find(o=>o.id===selected); const actors=homeActors(home); const finds=thoughtfulFinds(home);
- const background=(mode:string)=>`${PENNY_ART}${roomArt[room]}-${mode}.webp`;
+ const background=(mode: "day" | "night")=>room === "bathroom" ? sceneImage("bathroom", mode) : `${PENNY_ART}${roomArt[room]}-${mode}.webp`;
  return <section aria-label="Interactive cottage" className="overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#fffbed]">
  <div id="cottage-scene" role="region" aria-label={t(rooms[index].label)} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall}}>
  {rooms.filter(r => r.id !== room).map((r, i) => <button key={r.id} type="button" aria-label={`Go to ${r.label}`} onClick={() => change(r.id)} className="absolute z-[130] min-h-11 rounded-xl border border-[#b89770] bg-[#fffbedee] px-2 text-xs font-semibold shadow" style={{left: i === 0 ? "3%" : undefined, right: i === 1 ? "3%" : undefined, top:"45%"}}>🚪 {t(r.label)}</button>)}
- <img src={background("day")} alt="" className="pointer-events-none absolute inset-0 h-full w-full"/>
- <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full" style={{opacity:night}}/>
+ <img src={background("day")} alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]"/>
+ <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/>
  {room === "living_room" && <WeatherEffects kind={weather} windowView/>}
  {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
- {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} visible={actor.scene===room} label={`${actor.name} is in the ${rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene}`}/></div>)}
- {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>)}
+ {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} thoughtHome={home} onThought={thought => { setSelected(null); setSelectedThought({ agentId: actor.id, thought }); }} visible={actor.scene===room} label={`${actor.name} is in the ${rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene}`}/></div>)}
+ {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>)}
  {room === "living_room" && finds.length > 0 && <a href="#thoughtful-finds" aria-label={t("Thoughtful finds")} className="absolute left-[53%] top-[51%] z-[120] rounded bg-[#fffbed] px-2 text-sm shadow">▱ <span className="sr-only">{t("Thoughtful finds")}</span></a>}
  </div>
  {room !== "living_room" && <div className="flex flex-wrap gap-2 border-b border-[#d3b795] px-3 py-2">{objects[room].map(o=><button key={o.id} type="button" aria-label={t(collectionLabels[o.id] ?? o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="min-h-11 rounded-full border border-[#d4c4a3] px-3 text-xs">{t(o.label)}</button>)}</div>}
  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-[#72523f]"><span>{t(rooms[index].label)} · {t(now ? phase : "checking the sky")}</span><span>{t("Explore the room")}</span></div>
+ {selectedThought && <ThoughtDetail home={home} agentId={selectedThought.agentId} thought={selectedThought.thought} onClose={() => setSelectedThought(null)}/>}
  {active && <div role="region" aria-label={`${active.label} details`} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="mb-2 flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{t(active.label)}</h3><button type="button" onClick={()=>selectObject(null)} aria-label={t("Close details")} className="min-h-11 rounded px-3">✕</button></div><ObjectContent name={active.id} home={home} phase={phase} time={time} weather={weather} decorations={decorations}/></div>}
  </section>;
 }

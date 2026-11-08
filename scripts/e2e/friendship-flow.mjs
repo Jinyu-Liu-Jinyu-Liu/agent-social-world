@@ -33,6 +33,7 @@ async function approve(ctx, actor, kind, page, companion = false) {
   const approval = home.approvals.find(item => item.kind === kind); assert(approval, `missing ${kind} approval`);
   if (page) {
     await page.reload();
+    await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
     if (companion) {
       await page.getByRole("button", { name: /Companion/ }).click();
       const channel = page.getByRole("region", { name: "Companion channel" });

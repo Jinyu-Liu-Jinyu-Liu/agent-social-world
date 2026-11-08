@@ -5,6 +5,7 @@ import type { InventoryAction, ItemDefinitionSchema } from "../../contracts/inve
 import { recipes } from "../../content/items/catalog";
 import { petUrl } from "./pets";
 import { orderedWardrobeLayers, WardrobeAccessory } from "./wardrobe";
+import { sceneImage } from "./place-scene";
 
 type Definition = z.infer<typeof ItemDefinitionSchema>;
 export type InventoryPanelItem = { id: string; location: string; quantity: number; definitionId: string; equippedSlot: string | null; source?: string; sourceActivity?: string; definition: Definition | null };
@@ -16,7 +17,7 @@ export function InventoryPanel({ items, pet, onAction }: { items: InventoryPanel
   const send = async (action: InventoryAction) => { setBusy(true); setError(""); try { await onAction(action); setRetryAction(null); } catch { setRetryAction(action); setError("The action could not be confirmed. Retry the same request."); } finally { setBusy(false); } };
   const key = () => crypto.randomUUID();
   return <section aria-label="Inventory and wardrobe"><h2>Inventory and wardrobe</h2>
-    <div aria-label="Wardrobe preview" className="relative w-40" style={{ aspectRatio: "128 / 96" }}><img alt="Pet wardrobe preview" src={petUrl(pet)} style={{ width: "100%", height: "100%", imageRendering: "pixelated" }}/>{equipped.map(layer => <WardrobeAccessory key={`${pet}:${layer.slot}:${layer.definitionId}`} layer={layer} pet={pet} preview/>)}</div>
+    <div aria-label="Wardrobe preview" className="relative w-40" style={{ aspectRatio: "128 / 96" }}><img alt="" src={sceneImage("dressing_room")} className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img alt="Pet wardrobe preview" src={petUrl(pet)} className="relative" style={{ width: "100%", height: "100%", imageRendering: "pixelated" }}/>{equipped.map(layer => <WardrobeAccessory key={`${pet}:${layer.slot}:${layer.definitionId}`} layer={layer} pet={pet} preview/>)}</div>
     <p>Accessories are hidden while sleeping.</p>{error && <p role="alert">{error} {retryAction && <button type="button" disabled={busy} onClick={() => void send(retryAction)}>Retry</button>}</p>}
     <label>Friend agent ID <input value={recipient} onChange={event => setRecipient(event.target.value)}/></label>
     <ul>{items.map(item => <li key={item.id}><strong>{item.definition?.name ?? "Unknown"}</strong> ×{item.quantity} · {item.location} · {item.definition?.rarity ?? "unknown"}{item.source && ` · from ${item.sourceActivity ?? item.source}`}{item.equippedSlot ? ` · ${item.equippedSlot}` : ""}

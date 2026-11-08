@@ -14,6 +14,7 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "respond") { drive = "social"; score = 90; reason = "An invitation is waiting for your decision."; }
     else if (action.type === "solo_step") { score = 85; reason = "Continue what you started."; }
     else if (action.type === "table_start" || action.type === "table_join") { drive = "social"; score = 80; reason = "A collaborative table is ready."; }
+    else if (action.type === "activity_join") { drive = "social"; score = 80; reason = "A nearby collaboration has room for another player."; }
     else if (action.type === "solo_start" && action.activity !== options.recentActivity) { score = 60; reason = "Try an activity different from your last one."; }
     else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { drive = "social"; score = 58; reason = "A friend is nearby."; }
     else if (action.type === "propose_intro") { drive = "social"; score = 62; reason = "Your friendship has grown; you can ask both owners about meeting."; }

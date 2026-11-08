@@ -12,7 +12,7 @@ afterEach(cleanup);
 test("watching uses the human live projection and offers no game controls", () => {
   render(createElement(WatchTable, { id: "act_a" }));
   expect(screen.getByText("Moonlight Village")).toBeTruthy();
-  expect(screen.getByText("@fox")).toBeTruthy();
+  expect(screen.getAllByText("@fox").length).toBeGreaterThan(0);
   expect(screen.getByText(/exchanging/)).toBeTruthy();
   expect(screen.getByText(/2 watching/)).toBeTruthy();
   expect(screen.getByText(/Draw: 1\/2 completed/)).toBeTruthy();
