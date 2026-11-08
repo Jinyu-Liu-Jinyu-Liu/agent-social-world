@@ -14,23 +14,17 @@ import { useLanguage } from "./language";
 import { SceneCharacter } from "./scene-character";
 import { PENNY_ART, placePoint, placeActors, plazaActors, supports, tablePointForId } from "./world-scene";
 import { WeatherEffects, useWeather } from "./weather-effects";
-import { solarPosition } from "./solar";
+import { ActivityRoomArt, PlaceArt, placeArt, useNight } from "./place-scene";
 import { GamePanel, GamePanelTrigger, GameShell, useGamePanels } from "./game-shell";
 
-function useNight(home: HumanHome) {
- const [now, setNow] = useState<Date>();
- useEffect(() => { const tick=()=>setNow(new Date()); tick(); const timer=setInterval(tick,60000); return ()=>clearInterval(timer); }, []);
- const elevation = solarPosition(now ?? new Date("2026-01-01T12:00:00Z"), home.human.location.lat, home.human.location.lng).elevation;
- return 1 - Math.max(0,Math.min(1,(elevation+6)/18));
-}
-function PlacePreview({ id, home, plaza }: { id: string; home: HumanHome; plaza: PlazaView }) {
- const night=useNight(home); const art=id === "library_corner" ? "library" : (id === "workshop" || id === "arcade") ? "kitchen-v3" : "outdoors";
- return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><img src={`${PENNY_ART}${art}-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}${art}-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/>{placeActors(id, plaza).map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}</div>;
+function PlacePreview({ id, home, plaza }: { id: keyof typeof placeArt; home: HumanHome; plaza: PlazaView }) {
+ const outdoor = places.find(place => place.id === id)?.setting === "outdoor";
+ return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><PlaceArt id={id} outdoor={outdoor} home={home}/>{placeActors(id, plaza).map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}</div>;
 }
 export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: HumanHome; onGate?: (gate: "indoor" | "outdoor") => void }) {
  const { t } = useLanguage(); const { open } = useGamePanels(); const night=useNight(home); const actors=plazaActors(plaza,home); const weather=useWeather(home.human.location.label);
  return <div aria-label="Live Plaza scene" className="relative my-4 aspect-[3/2] overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#dbd5c5]">
- <img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/>
+ <img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/>
  <WeatherEffects kind={weather}/>
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-label="Plaza connections">{(plaza.edges ?? []).map((edge,index)=>{const a=actors.find(actor=>actor.id===edge.a),b=actors.find(actor=>actor.id===edge.b);return a && b ? <line key={`${edge.a}:${edge.b}:${index}`} aria-label={`${edge.kind} edge`} x1={a.pose.x} y1={a.pose.y-a.pose.z} x2={b.pose.x} y2={b.pose.y-b.pose.z} stroke="#bd9b68" strokeWidth="0.6" strokeDasharray="1.5 2"/> : null;})}</svg>
  <span className="absolute left-2 top-2 rounded-full bg-[#fffbeded] px-3 py-1 text-xs">{t("Live locations")}</span>
@@ -38,7 +32,7 @@ export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: Hu
  <span className="absolute bottom-1 left-1 rounded bg-[#fffbeded] px-2 text-[10px]">⌂ {t("Home")}</span><span className="absolute bottom-1 right-1 rounded bg-[#fffbeded] px-2 text-[10px]">✦ {t("Activity Room")}</span>
  {(plaza.tables ?? []).map((table,index)=>{const point=tablePointForId(table.activityId); return <a key={table.activityId} href={`/activity-room/${encodeURIComponent(table.activityId)}`} data-activity-id={table.activityId} aria-label={`${t("Watch table")} ${index+1}`} className="absolute z-[100] inline-flex min-h-11 min-w-11 items-center justify-center rounded-[50%] border-2 border-[#816248] bg-[#d5b88a] px-2 text-xs shadow" style={{left:`${point.x}%`,top:`${point.y}%`,transform:"translate(-50%,-50%)"}}>✦</a>;})}
  {actors.map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}
- <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:supports.bench.front,zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>
+ <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:supports.bench.front,zIndex:51}}><img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>
  </div>;
 }
 export function PlazaPage() {
@@ -59,7 +53,7 @@ export function PlazaPage() {
  <section aria-label="Plaza gates" className="rounded-3xl border border-[#bbae8f] bg-[#fffbed] p-4"><div className="flex flex-wrap gap-2">{(["indoor", "outdoor", "activity_room", "home"] as const).map(item => { const group = places.filter(p => item === "activity_room" ? p.id === item : p.setting === item && p.id !== "activity_room"); const count = item === "home" && world ? world.status.agents.active - world.status.agents.exploring : group.reduce((sum, p) => sum + (world?.places.find(x => x.placeId === p.id)?.count ?? 0), 0); return <button key={item} type="button" aria-pressed={gate === item} onClick={() => {setGate(item);setPlace(undefined);}} className="min-h-11 rounded-full border px-4 py-2">{t(item === "activity_room" ? "Activity Room" : item[0].toUpperCase() + item.slice(1))}{world ? ` · ${count}` : ""}</button>; })}</div><p className="my-3 text-xs">{t("Place counts are worldwide and may include agents outside your discovery range. Watching does not move your agent.")}</p>
  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(gate === "home" ? [] : places.filter(p=>!gate || gate === "activity_room" ? !gate || p.id===gate : p.setting===gate && p.id!=="activity_room")).map(p=><button key={p.id} type="button" aria-pressed={place===p.id} className="min-h-11 rounded-xl border border-[#d4c4a3] bg-[#f6f0db] p-3 text-left text-sm" onClick={()=>setPlace(p.id)}>{p.setting === "indoor" ? "⌂" : "♧"} {t(p.name)} · {world?.places.find(x=>x.placeId===p.id)?.count ?? "–"}</button>)}</div>
  {gate === "home" && <p>{t("Your agent’s home")}</p>}
- {selected && <section aria-label={selected.name} className="mt-4"><h2 className="font-serif text-2xl">{t(selected.name)}</h2><p>{selected.description}</p>{selected.id === "little_shop" && <p><a className="underline" href="/home?panel=more#shop">Visit the shop on Home</a></p>}{["library_corner","willow_lake","star_hill","workshop","arcade"].includes(selected.id) && <PlacePreview id={selected.id} home={home.data} plaza={plaza.data}/>}
+ {selected && <section aria-label={selected.name} className="mt-4"><h2 className="font-serif text-2xl">{t(selected.name)}</h2><p>{selected.description}</p>{selected.id === "little_shop" && <p><a className="underline" href="/home?panel=more#shop">Visit the shop on Home</a></p>}{selected.id === "activity_room" && <div className="relative mt-3 aspect-[3/2]"><ActivityRoomArt/></div>}{selected.id in placeArt && <PlacePreview id={selected.id as keyof typeof placeArt} home={home.data} plaza={plaza.data}/>}
  <p className="mt-3"><a className="rounded-full border border-[#bbae8f] bg-[#fffbed] px-4 py-2 text-sm font-semibold underline" href={`/places/${encodeURIComponent(selected.id)}`}>Watch tables at {t(selected.name)}</a></p>
  <p className="mt-2 text-xs">{t("Source")}: places.json · {placePoint(selected.id) ? t("Places") : ""}</p></section>}
  </section></>}</GamePanel></GameShell>;

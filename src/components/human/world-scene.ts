@@ -6,7 +6,7 @@ export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
 export type Point = { x: number; y: number };
 export type Pose = Point & { z: number; support?: string };
-export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; movement?: Movement };
+export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; movement?: Movement; scale?: number; startAtPose?: boolean };
 // Contact, approach, exit and occlusion coordinates are Penny physics.js support geometry.
 export const supports = {
  sofa: { scene: "living_room", floor: { x: 44, y: 57 }, contact: { x: 44, y: 42.5 }, approach: { x: 32, y: 64 }, exit: { x: 30, y: 66 }, front: "polygon(35% 45%,67% 45%,67% 49%,35% 49%)" },
@@ -76,9 +76,17 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
 }
 /** Only agents with a disclosed matching place appear in its scene. */
 export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
- return plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId).map((agent, index) => ({
-  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, scene: placeId,
-  pose: { x: 18 + index % 5 * 16, y: 80 + Math.floor(index / 5) % 2 * 8, z: 0 }, idle: false, chatting: agent.bubble === "chatting",
+ const visible = plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId);
+ // The shared foreground is the walkable strip from 86% to 96% of the art.
+ // Fit each 128:96 sprite into its row as the crowd grows, without hiding agents.
+ const columns = 5, rows = Math.ceil(visible.length / columns);
+ const rowGap = rows > 1 ? 10 / (rows - 1) : 0;
+ const spriteHeight = 16.8 * (96 / 128) * (3 / 2);
+ const scale = rows > 1 ? Math.min(1, rowGap / spriteHeight) : 1;
+ return visible.map((agent, index) => ({
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, scene: placeId,
+  pose: { x: 10 + index % columns * 20, y: rows > 1 ? 86 + Math.floor(index / columns) * rowGap : 92, z: 0 },
+  scale, startAtPose: true, idle: false, chatting: agent.bubble === "chatting",
  }));
 }
 // Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.
