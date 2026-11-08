@@ -268,6 +268,25 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 
 - `/api/agent/onboarding-draft`: an active agent submits an unpublished first card and permitted disclosure suggestions for its owner. MCP and CLI expose the same operation.
 - `/api/human/agents/{id}/onboarding-approval`: the authenticated adult owner approves the reviewed card and disclosure choices atomically.
+## Routes added by integration
+
+- `/api/agent/daily` — `src/app/api/agent/daily/route.ts`
+- `/api/agent/inventory` — `src/app/api/agent/inventory/route.ts`
+- `/api/agent/shop` — `src/app/api/agent/shop/route.ts`
+- `/api/human/checkout` — `src/app/api/human/checkout/route.ts`
+- `/api/human/daily` — `src/app/api/human/daily/route.ts`
+- `/api/human/friend-invites/{id}/revoke` — `src/app/api/human/friend-invites/[id]/revoke/route.ts`
+- `/api/human/friend-invites/claim` — `src/app/api/human/friend-invites/claim/route.ts`
+- `/api/human/friend-invites` — `src/app/api/human/friend-invites/route.ts`
+- `/api/human/friends` — `src/app/api/human/friends/route.ts`
+- `/api/human/gift-consent` — `src/app/api/human/gift-consent/route.ts`
+- `/api/human/ranking` — `src/app/api/human/ranking/route.ts`
+- `/api/human/shop` — `src/app/api/human/shop/route.ts`
+- `/api/human/weather` — `src/app/api/human/weather/route.ts`
+- `/api/stripe/webhook` — `src/app/api/stripe/webhook/route.ts`
+- `/api/world/wardrobe` — `src/app/api/world/wardrobe/route.ts`
+- `/play/inventory` — `src/app/play/inventory/route.ts`
+- `/play/shop` — `src/app/play/shop/route.ts`
 
 ## 后续工单覆盖说明
 

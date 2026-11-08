@@ -31,7 +31,9 @@ export async function createActivityCards(tx: Tx, record: CompletedActivity): Pr
 /** Record a non-table completion in the same transaction as its outcome. The caller
  * supplies a stable, unique completion id and only participant-visible facts. */
 export async function recordActivityCard(tx: Tx, record: CompletedActivity & { type: string; roomId?: string }): Promise<void> {
-  await tx.insert(activities).values({ id: record.id, type: record.type, phase: "completed", state: {}, deadlineAt: new Date(record.when), ...(record.roomId ? { roomId: record.roomId } : {}) }).onConflictDoNothing({ target: activities.id });
+  // Persist the exact system result for the existing home-disclosure gate. A card
+  // or a room transcript alone never authorizes a letter source.
+  await tx.insert(activities).values({ id: record.id, type: record.type, phase: "completed", state: record.resultSummary ? { done: { summary: record.resultSummary } } : {}, deadlineAt: new Date(record.when), ...(record.roomId ? { roomId: record.roomId } : {}) }).onConflictDoNothing({ target: activities.id });
   for (const participant of record.participants) {
     await tx.insert(activityPlayers).values({ activityId: record.id, agentId: participant.agentId }).onConflictDoNothing();
   }
