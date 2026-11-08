@@ -95,7 +95,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     push({ id: "report_quota:self", type: "report_quota", label: "Report your platform quota", needsText: true, maxTextLength: 1000, energyCost: 0 });
     return result;
   }
-  if (!activity && !context.expiredOuting) for (const offer of await lateJoinOffers(db, row)) push(offer);
+  if (!activity && !context.expiredOuting && (here.area !== "home" || context.invitations.some(invite => invite.kind === "activity"))) for (const offer of await lateJoinOffers(db, row, budget)) push(offer);
   if (disclosureRow === undefined ? await mayPropose(db, row.id) : canPropose(disclosureRow)) push({ id: "propose_disclosure:self", type: "propose_disclosure", label: "Suggest your owner’s profile card", textHint: "JSON mapping field IDs to {value: [catalog IDs], reason: short explanation}.", needsText: true, maxTextLength: 4000, energyCost: 0 });
   // Offer the oldest undecided proposal first so both choices fit the bounded scene.
   const proposals = await db.select().from(sharedMemories).where(eq(sharedMemories.status, "proposed")).orderBy(asc(sharedMemories.createdAt), asc(sharedMemories.id));

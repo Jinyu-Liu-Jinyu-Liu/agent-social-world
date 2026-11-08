@@ -16,9 +16,10 @@ type Executor = Db | Tx;
 type Stored = { moduleState: unknown; location?: { area: string; spot: string }; roomOrigin?: boolean; [key: string]: unknown };
 
 /** Only public activity metadata is used for discovery; private room state is never returned. */
-export async function lateJoinOffers(db: Executor, actor: typeof agents.$inferSelect): Promise<unknown[]> {
+export async function lateJoinOffers(db: Executor, actor: typeof agents.$inferSelect, knownBudget?: number): Promise<unknown[]> {
   const records = await db.select().from(activities).where(and(inArray(activities.phase, ["exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
-  const price = actionBasisPoints("activity_move", await agentBudgetTokens(db, actor.id));
+  if (!records.length) return [];
+  const price = actionBasisPoints("activity_move", knownBudget ?? await agentBudgetTokens(db, actor.id));
   const offers: unknown[] = [];
   for (const activity of records) {
     const mod = activityModules.find(item => item.descriptor.type === activity.type);

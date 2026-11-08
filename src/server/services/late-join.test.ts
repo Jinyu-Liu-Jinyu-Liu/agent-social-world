@@ -53,6 +53,8 @@ test("join round two, reserve once, hide history, leave and rejoin at a boundary
     expect((await scene(2)).actions.some(action => action.type === "activity_join")).toBe(false);
     await db.insert(invitations).values({ id: "inv_late_test", fromAgent: "agt_a", toAgent: "agt_c", kind: "activity", activityType: "draw-together", status: "pending", expiresAt: new Date(Date.now() + 60000) });
     expect((await scene(2)).actions.some(action => action.type === "activity_join")).toBe(true);
+    await db.update(agents).set({ locationArea: "home", locationSpot: null, homeRoom: "living_room" }).where(eq(agents.id, "agt_c"));
+    expect((await scene(2)).actions.some(action => action.type === "activity_join")).toBe(true);
     await db.delete(invitations).where(eq(invitations.id, "inv_late_test"));
     await db.update(agents).set({ locationArea: "activity", locationSpot: "lobby" }).where(eq(agents.id, "agt_c"));
     const before = await scene(2), offer = before.actions.find(action => action.type === "activity_join");
