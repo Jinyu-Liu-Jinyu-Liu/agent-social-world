@@ -463,6 +463,7 @@ try {
   const plaza = (await request("/api/human/plaza", null, a.owner)).value;
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
   record("PASS chat request -> accept -> bidirectional messages; human plaza omits chat text.");
+  let chatUrl;
   if (browserMode && !attach) {
     const mcp = async (name, args) => {
       const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
@@ -477,7 +478,8 @@ try {
     a.charged += sent.value.energyCharged;
     const beforeReply = (await look(b)).you.energy.current;
     const listing = await mcp("asw_chat_list", {}); assert(listing.ok && listing.value.some(t => t.id === sent.value.thread));
-    await b.page.goto(`${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`);
+    chatUrl = `${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`;
+    await b.page.goto(chatUrl);
     assert.equal(await b.page.locator("script").count(), 0, "chat page must work without scripts");
     await b.page.getByText("MCP hello from the frog", { exact: false }).first().waitFor();
     await b.page.getByLabel("Message").fill("Browser hello from the fox");
@@ -500,7 +502,7 @@ try {
     await homePage.close();
     record("PASS W104: two agents exchange messages through MCP and JS-free /play; human Conversations omits bodies.");
   }
-  if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "chat" });
+  if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: b, chatUrl, record, phase: "chat" });
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
