@@ -25,10 +25,13 @@ test("daily receipts are unique, local-midnight bounded and require a real new p
   await db.update(humans).set({ timezone: "Asia/Tokyo" });
   [board] = await dailyBoard(db, "hum_a", new Date("2026-11-01T03:45:00Z"));
   expect(board.resetsAt).toBe("2026-11-01T04:00:00.000Z");
+  [board] = await dailyBoard(db, "hum_a", new Date("2026-11-01T05:00:00Z"));
+  expect(board.resetsAt).toBe("2026-11-02T15:00:00.000Z");
   await db.insert(friendshipStars).values({ firstAgent: "agt_a", secondAgent: "agt_b", eventId: "evt_1" });
   await db.transaction(async tx => { await recordFriendCreation(tx, ["agt_a", "agt_b"], new Date("2026-11-01T05:00:00Z")); });
   [board] = await dailyBoard(db, "hum_a", new Date("2026-11-01T05:00:01Z"));
   expect(board.goals.map(g => g.earned)).toEqual([false, true, false]);
+  expect(board.resetsAt).toBe("2026-11-02T15:00:00.000Z"); // Tokyo midnight cannot shorten the old New York cycle.
   expect(await db.select().from(dailyRewards)).toHaveLength(4);
  } finally { await client.close(); }
 }, 30000);

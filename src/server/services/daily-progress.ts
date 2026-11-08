@@ -9,6 +9,16 @@ export type DailyGoal = "explore" | "create" | "story";
 // W130 can extend this single reward mapping and receipt with a currency grant.
 export const DAILY_REWARDS: Record<DailyGoal, "badge" | "sticker"> = { explore: "sticker", create: "badge", story: "sticker" };
 
+function nextCycleReset(now: Date, timezone: string, previous?: { resetsAt: Date; timezone: string }) {
+ let resetsAt = nextLocalMidnight(now, timezone);
+ if (previous && previous.timezone !== timezone) {
+  // Keep the first changed-zone cycle at least as long as the old-zone day.
+  const earliest = nextLocalMidnight(previous.resetsAt, previous.timezone);
+  while (resetsAt < earliest) resetsAt = nextLocalMidnight(resetsAt, timezone);
+ }
+ return resetsAt;
+}
+
 /** Call only inside the same transaction as an already-authorized successful action. */
 export async function earnDailyReward(tx: Tx, agentId: string, goal: DailyGoal, now = new Date()) {
  const [agent] = await tx.select({ timezone: humans.timezone }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.id, agentId)).for("update");
@@ -16,7 +26,8 @@ export async function earnDailyReward(tx: Tx, agentId: string, goal: DailyGoal, 
  await tx.insert(dailyCycles).values({ agentId, startedAt: now, resetsAt: nextLocalMidnight(now, agent.timezone), timezone: agent.timezone }).onConflictDoNothing();
  let [cycle] = await tx.select().from(dailyCycles).where(eq(dailyCycles.agentId, agentId)).for("update");
  if (now >= cycle.resetsAt) {
-  [cycle] = await tx.update(dailyCycles).set({ startedAt: cycle.resetsAt, resetsAt: nextLocalMidnight(now, agent.timezone), timezone: agent.timezone }).where(eq(dailyCycles.agentId, agentId)).returning();
+  const resetsAt = nextCycleReset(now, agent.timezone, cycle);
+  [cycle] = await tx.update(dailyCycles).set({ startedAt: cycle.resetsAt, resetsAt, timezone: agent.timezone }).where(eq(dailyCycles.agentId, agentId)).returning();
  }
  await tx.insert(dailyRewards).values({ agentId, cycleStart: cycle.startedAt, goal, rewardKind: DAILY_REWARDS[goal], earnedAt: now }).onConflictDoNothing();
 }
@@ -40,8 +51,9 @@ export async function dailyBoard(db: Db, ownerId: string, now = new Date()) {
  const cycles = ids.length ? await db.select().from(dailyCycles).where(inArray(dailyCycles.agentId, ids)) : [];
  const rewards = ids.length ? await db.select().from(dailyRewards).where(inArray(dailyRewards.agentId, ids)) : [];
  return owned.map(agent => {
-  const cycle = cycles.find(c => c.agentId === agent.id && c.resetsAt > now);
+  const previous = cycles.find(c => c.agentId === agent.id);
+  const cycle = previous && previous.resetsAt > now ? previous : undefined;
   const goals = (Object.keys(DAILY_REWARDS) as DailyGoal[]).map(goal => ({ goal, reward: DAILY_REWARDS[goal], earned: !!cycle && rewards.some(r => r.agentId === agent.id && r.cycleStart.getTime() === cycle.startedAt.getTime() && r.goal === goal) }));
-  return { id: agent.id, name: agent.name, resetsAt: (cycle?.resetsAt ?? nextLocalMidnight(now, agent.timezone)).toISOString(), timezone: cycle?.timezone ?? agent.timezone, goals };
+  return { id: agent.id, name: agent.name, resetsAt: (cycle?.resetsAt ?? nextCycleReset(now, agent.timezone, previous)).toISOString(), timezone: cycle?.timezone ?? agent.timezone, goals };
  });
 }
