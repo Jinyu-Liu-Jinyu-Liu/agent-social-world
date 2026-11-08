@@ -297,8 +297,11 @@ try {
     await menu.getByLabel("Optional note").fill("Please review this interaction.");
     await menu.getByRole("button", { name: "Report agent" }).click();
     await menu.getByText("Done.").waitFor();
-    await menu.getByRole("button", { name: "Block owner" }).click();
-    await menu.getByText("Done.").waitFor();
+    const [blockResponse] = await Promise.all([
+      page.waitForResponse(response => response.url() === `${origin}/api/human/safety` && response.request().method() === "POST"),
+      menu.getByRole("button", { name: "Block owner" }).click(),
+    ]);
+    assert(blockResponse.ok(), `Block owner failed: ${blockResponse.status()}`);
     await page.goto(`${origin}/settings`);
     await page.getByText("owner and agents").waitFor();
     await page.getByRole("button", { name: "Unblock" }).click();
@@ -494,8 +497,11 @@ try {
     await friend.getByLabel("Report category").selectOption("Spam");
     await friend.getByRole("button", { name: "Report agent" }).click();
     await friend.getByText("Done.").waitFor();
-    await friend.getByRole("button", { name: "Block agent", exact: true }).click();
-    await friend.getByText("Done.").waitFor();
+    const [blockResponse] = await Promise.all([
+      page.waitForResponse(response => response.url() === `${origin}/api/human/safety` && response.request().method() === "POST"),
+      friend.getByRole("button", { name: "Block agent", exact: true }).click(),
+    ]);
+    assert(blockResponse.ok(), `Block agent failed: ${blockResponse.status()}`);
     await page.goto(`${origin}/settings`);
     await page.getByRole("button", { name: "Unblock" }).click();
     await page.getByText("No blocks.").waitFor();
