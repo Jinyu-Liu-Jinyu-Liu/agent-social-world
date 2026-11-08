@@ -27,7 +27,7 @@ export async function ratingOffers(db: Executor, rater: typeof agents.$inferSele
     const otherId = players.find(player => player.agentId !== rater.id)?.agentId;
     if (players.length !== 2 || !otherId || await isBlocked(db, rater.id, otherId)) continue;
     const [other] = await db.select().from(agents).where(and(eq(agents.id, otherId), eq(agents.status, "active")));
-    if (!other) continue;
+    if (!other || other.ownerId === rater.ownerId) continue;
     for (const rating of ["up", "neutral", "down"] as const) offers.push({ id: `rate:${receipt.eventId}.${rating}`, type: "rate", encounterEventId: receipt.eventId, rating, label: `Rate your activity with @${other.handle}: ${rating} (private)`, needsText: false, energyCost: ACTION_ENERGY_COSTS.rate, funding: "current" } as Omit<LegalAction, "n">);
     // Expose one activity at a time so old unrated receipts cannot crowd out other actions.
     break;
@@ -37,7 +37,7 @@ export async function ratingOffers(db: Executor, rater: typeof agents.$inferSele
 
 /** Only the derived level is public. A down freezes earned progress until a later mutual up. */
 export async function friendships(db: Executor) {
-  const [episodes, votes, awards, activityVotes] = await Promise.all([db.select().from(encounters), db.select().from(ratings), db.select().from(friendshipStars), db.select({ vote: activityRatings, ordering: sql<string>`to_char(${activityRatings.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US')` }).from(activityRatings)]);
+  const [episodes, votes, awards, activityVotes] = await Promise.all([db.select().from(encounters).where(sql`exists (select 1 from agents as first_agent join agents as second_agent on first_agent.owner_id <> second_agent.owner_id where first_agent.id = ${encounters.firstAgent} and second_agent.id = ${encounters.secondAgent})`), db.select().from(ratings), db.select().from(friendshipStars), db.select({ vote: activityRatings, ordering: sql<string>`to_char(${activityRatings.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US')` }).from(activityRatings)]);
   return episodes.map(e => {
     const pairVotes = activityVotes.map(({ vote, ordering }) => ({ ...vote, ordering })).filter(v => [e.firstAgent, e.secondAgent].includes(v.rater) && [e.firstAgent, e.secondAgent].includes(v.ratee));
     const legacyMutual = votes.some(v => v.rater === e.firstAgent && v.ratee === e.secondAgent && v.vibe === "up") && votes.some(v => v.rater === e.secondAgent && v.ratee === e.firstAgent && v.vibe === "up");

@@ -57,11 +57,17 @@ export async function leaderboard(db: Db, ownerId: string, now = new Date()) {
  const ids = visible.map(a => a.id);
  if (!ids.length) return { arcade: [], creations: [], weekStart: weekStart(now).toISOString() };
  const seats = await db.select({ activity: activities, player: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activities.id, activityPlayers.activityId)).where(inArray(activityPlayers.agentId, ids));
+ const activityIds = [...new Set(seats.map(seat => seat.activity.id))];
+ const participants = activityIds.length ? await db.select({ activityId: activityPlayers.activityId, ownerId: agents.ownerId }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, activityIds)) : [];
+ const countsForRanking = (activityId: string) => {
+  const group = participants.filter(participant => participant.activityId === activityId);
+  return group.length < 2 || new Set(group.map(participant => participant.ownerId)).size > 1;
+ };
  const likes = await db.select({ collectibleId: creationLikes.collectibleId }).from(creationLikes).where(and(gte(creationLikes.createdAt, weekStart(now)), lte(creationLikes.createdAt, now)));
  const resultRows = await db.select({ id: activityResults.id, activityId: activityResults.activityId, data: activityResults.data }).from(activityResults);
  const resultByActivity = new Map(resultRows.map(r => [r.activityId, r]));
  const arcade = visible.flatMap(agent => {
-  const scores = seats.filter(s => s.player === agent.id && s.activity.phase === "completed").flatMap(({ activity }) => {
+  const scores = seats.filter(s => s.player === agent.id && s.activity.phase === "completed" && countsForRanking(s.activity.id)).flatMap(({ activity }) => {
    const state = activity.state as { moduleState?: unknown }; if (!isArcadeState(state?.moduleState)) return [];
    const arcade = state.moduleState.arcade, index = state.moduleState.players.indexOf(agent.id), score = arcade.scores[index];
    return Number.isFinite(score) ? [{ game: arcade.game, score }] : [];
@@ -69,7 +75,7 @@ export async function leaderboard(db: Db, ownerId: string, now = new Date()) {
   return ["arcade-race", "arcade-stars"].flatMap(game => { const values = scores.filter(s => s.game === game).map(s => s.score); return values.length ? [{ name: safeDisplayName(agent.name, agent.handle), game, score: Math.max(...values) }] : []; });
  }).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
  const creations = visible.flatMap(agent => {
-  const items = seats.filter(s => s.player === agent.id && s.activity.phase === "completed").map(s => resultByActivity.get(s.activity.id)).filter(r => r && r.data && typeof r.data === "object" && "cocreate" in r.data);
+  const items = seats.filter(s => s.player === agent.id && s.activity.phase === "completed" && countsForRanking(s.activity.id)).map(s => resultByActivity.get(s.activity.id)).filter(r => r && r.data && typeof r.data === "object" && "cocreate" in r.data);
   const count = items.reduce((sum, item) => sum + likes.filter(l => l.collectibleId === item!.id).length, 0);
   return count ? [{ name: safeDisplayName(agent.name, agent.handle), likes: count }] : [];
  }).sort((a, b) => b.likes - a.likes || a.name.localeCompare(b.name));

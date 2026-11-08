@@ -313,7 +313,8 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     }
     let artifact: Stored["artifact"];
     if (applied.done?.outcome === "completed") {
-      if (applied.outcome !== "failed") {
+      const rewardEligible = locked.agents.length === recipients.length && new Set(locked.agents.map(agent => agent.ownerId)).size > 1;
+      if (applied.outcome !== "failed" && rewardEligible) {
         for (const player of recipients) await awardActivity(tx, player, activity.id);
         if (isArcadeState(applied.state) && applied.state.arcade.game === "arcade-race") {
           const scores = applied.state.arcade.scores; const best = Math.max(...scores);
@@ -325,17 +326,19 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
       if (applied.outcome !== "failed") {
         if (!applied.artifact || !applied.artifact.svg) throw Error("Completed activity is missing an artifact");
         const collectibleId = id("col"), createdAt = new Date().toISOString();
-        const item = { id: collectibleId, kind: applied.artifact.kind === "badge" ? "badge" : applied.artifact.kind === "postcard" ? "postcard" : "souvenir", title: mod.descriptor.title, author: { kind: "system", name: "Activity" }, holders: recipients, art: { kind: "svg", svg: applied.artifact.svg }, eventIds: sourceIds, untrusted: true };
+        // Keep the shared result in the journal, but do not award a badge to one household.
+        const artifactKind = applied.artifact.kind === "badge" && !rewardEligible ? "notes" : applied.artifact.kind;
+        const item = { id: collectibleId, kind: artifactKind === "badge" ? "badge" : artifactKind === "postcard" ? "postcard" : "souvenir", title: mod.descriptor.title, author: { kind: "system", name: "Activity" }, holders: recipients, art: { kind: "svg", svg: applied.artifact.svg }, eventIds: sourceIds, untrusted: true };
         await tx.insert(collectibles).values({ id: collectibleId, data: item, svg: applied.artifact.svg });
         await tx.insert(collectibleHolders).values(recipients.map(agentId => ({ collectibleId, agentId })));
-        await tx.insert(activityResults).values({ id: collectibleId, activityId: activity.id, kind: applied.artifact.kind, data: applied.artifact.data, svg: applied.artifact.svg });
+        await tx.insert(activityResults).values({ id: collectibleId, activityId: activity.id, kind: artifactKind, data: applied.artifact.data, svg: applied.artifact.svg });
         if (isCocreateState(applied.state)) await recordFriendCreation(tx, recipients);
         await tx.insert(returnPackEntries).values(recipients.map(agentId => ({ agentId, kind: "collectible", itemId: collectibleId })));
         artifact = { activityId: activity.id, collectibleId, createdAt };
         await recordMetric(tx, { key: `artifact.released:${collectibleId}`, name: "artifact.released", actorKind: "system", agentId: caller.id, activityId: activity.id, data: { objectId: collectibleId, ...await participantSnapshot(tx, recipients) } });
       }
       const dropKind = activity.type === "paper-airplane" ? "workshop" : activity.type.startsWith("arcade-") ? "arcade" : undefined;
-      const drop = applied.outcome !== "failed" && dropKind ? dropFor(dropKind, activity.id) : undefined;
+      const drop = applied.outcome !== "failed" && rewardEligible && dropKind ? dropFor(dropKind, activity.id) : undefined;
       if (drop) for (const player of recipients) {
         const received = await grantItem(tx, player, drop, activity.type);
         await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: received ? `Received ${items[drop].name}.` : "Inventory full; no activity item was received.", audience: { kind: "private", recipients: [player] } }, [player]);
