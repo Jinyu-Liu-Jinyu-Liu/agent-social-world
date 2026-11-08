@@ -28,18 +28,26 @@ async function humanPage(browser, origin, owner) {
   await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
   return page;
 }
-async function approve(ctx, actor, kind, page) {
+async function approve(ctx, actor, kind, page, companion = false) {
   const home = (await ctx.request("/api/human/home", null, actor.owner)).value;
   const approval = home.approvals.find(item => item.kind === kind); assert(approval, `missing ${kind} approval`);
   if (page) {
     await page.reload();
-    await page.getByRole("button", { name: "Approvals", exact: true }).click();
-    await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
-    const [response] = await Promise.all([
-      page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/approvals/${approval.id}/decision` && response.request().method() === "POST"),
-      page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click(),
-    ]);
-    assert(response.ok(), `${kind} approval returned HTTP ${response.status()}`);
+    if (companion) {
+      await page.getByRole("button", { name: /Companion/ }).click();
+      const channel = page.getByRole("region", { name: "Companion channel" });
+      await channel.getByRole("button", { name: /Allow visit from/ }).waitFor();
+      if (ctx.expectDisclosure) await channel.getByText("Should we explore together?").waitFor();
+      await page.screenshot({ path: ".e2e/companion-desktop.png" });
+      const [decision] = await Promise.all([page.waitForResponse(response => response.url().includes(`/approvals/${approval.id}/decision`) && response.request().method() === "POST"), channel.getByRole("button", { name: /Allow visit from/ }).click()]);
+      assert(decision.ok(), `companion approval returned ${decision.status()}`);
+      assert.equal(new URL(page.url()).pathname, "/plaza", "approval must not leave the immersive scene");
+    } else {
+      await page.getByRole("button", { name: "Approvals", exact: true }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
+      const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/approvals/${approval.id}/decision` && response.request().method() === "POST"), page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click()]);
+      assert(response.ok(), `${kind} approval returned HTTP ${response.status()}`);
+    }
   } else {
     await ctx.request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", ...(kind === "introduction" ? { snapshotHash: approval.proposal.snapshotHash } : {}) } }, actor.owner);
   }
@@ -86,7 +94,9 @@ export async function visitFlow(ctx, screenshot = false) {
   home = (await request("/api/human/home", null, a.owner)).value;
   assert(!home.activeRooms?.length, "guest acceptance alone must not open the visit");
   const page = await humanPage(browser, origin, a.owner);
-  await approve(ctx, a, "home_visit", page);
+  if (page) await page.goto(`${origin}/plaza`);
+  await approve(ctx, a, "home_visit", page, !!page);
+  if (page) { record("PASS owner approves a visit through the companion channel without leaving the Plaza."); await page.goto(`${origin}/home`); }
   const visit = await room(ctx, a.owner, "home_visit");
   if (ctx.expectDisclosure) {
     const seen = (await ctx.look(b)).visitDisclosure;
