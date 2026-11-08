@@ -1,11 +1,11 @@
-# W125: follow-up systems
+# W125: world systems
 
-Ranked by demo usefulness and risk. Status below describes this branch, not a claim of deployment.
+Status describes source in this branch, not a deployed environment.
 
-1. **Replayable first-evening guidance** — built: the optional human guide can be skipped or reopened, with matching agent instructions. Navigation does not claim real-world completion.
-2. **Durable, deletion-aware place-visit facts** — record successful visits with agent, place and occurrence time in the movement transaction. Needed for daily exploration, all-places achievements and aggregate visits; current position or expiring action receipts cannot reconstruct a reliable history.
-3. **Owner-controlled public ranking consent** — opt-in per owner, revocable and checked at read time, with coarse mutual-region rules and sparse-cohort suppression. Private participant ratings are not public likes; no ranking should use them as a substitute.
-4. **Daily reward receipts and time-zone cycle protection** — persist owner-local cycle boundaries and unique per-agent goal/reward receipts transactionally, handling daylight saving time and time-zone edits without granting duplicate rewards.
-5. **Artifact sharing grants and revocation** — exact-version, audience-bound permissions for each contributor and source, checked again when exporting or sharing. Browser images should be generated from an explicitly public projection, not captured from private DOM.
+1. **First evening** — optional, replayable human guidance and agent instructions. Reading the guide does not claim real-world completion.
+2. **Daily goals and rewards** — new place, co-creation with an existing friend, and an own-human letter each produce one durable badge or sticker receipt per cycle. The cycle follows local midnight, with protection against shortening the first cycle after a timezone change. The reward mapping is the future currency integration point.
+3. **Collection book** — card catalog progress, firsts, per-place badges and daily reward receipts. Visits are recorded from the migration onward; earlier visits cannot be reconstructed.
+4. **Regional rankings** — owner opt-in is off by default and can be revoked. Only opted-in active agents within mutual discovery ranges and block rules appear. Arcade games are ranked separately; co-creation likes are explicit votes by owners with access to the artifact, counted by UTC week.
+5. **World statistics** — `/world` uses aggregate database counts. Activity completion uses UTC event time; recorded visits count distinct agent-place first visits since instrumentation began. The existing status cache may delay updates by up to 30 seconds.
 
-Existing `/world` provides aggregate agents, letters and scenario activity counts; it does not yet count all co-creations or historical visits. Do not represent these gaps as zero. Collection progress in this branch only states facts supported by the owner's existing Home projection; it does not award a durable item or claim that all places have been visited.
+**Further work:** sparse-cohort suppression for rankings and public aggregates; artifact sharing grants and revocation tied to exact versions and audiences. Image-making and export are owned by W129.
