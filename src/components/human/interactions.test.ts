@@ -11,9 +11,9 @@ import { HomePage, HomeView } from "./home";
 import { VisitRoom } from "./visit";
 
 function openHomePanel(name: string) {
- const menu = screen.getByRole("button", { name: "Menu", exact: true });
+ const menu = screen.getByRole("button", { name: "Menu" });
  if (menu.getAttribute("aria-expanded") !== "true") fireEvent.click(menu);
- fireEvent.click(within(screen.getByRole("navigation", { name: "Home panels" })).getByRole("button", { name, exact: true }));
+ fireEvent.click(within(screen.getByRole("navigation", { name: "Home panels" })).getByRole("button", { name }));
 }
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -169,7 +169,7 @@ it("shows a pending chat immediately and rolls it back when screening rejects it
 
 it("opens each Home panel, displays badges and navigates the map", () => {
  const h = home(); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
- fireEvent.click(screen.getByRole("button", { name: "Menu", exact: true }));
+ fireEvent.click(screen.getByRole("button", { name: "Menu" }));
  expect(screen.getByLabelText("1 Letters")).toBeTruthy();
  expect(screen.getByLabelText(`${h.approvals.length} Approvals`)).toBeTruthy();
  for (const [button, panel] of [["Letters","letters"],["Journal","journal"],["Cards","cards"],["Friends","friends"],["Collection","collection"],["Gallery","gallery"],["Approvals","approvals"],["More","more"]]) {
