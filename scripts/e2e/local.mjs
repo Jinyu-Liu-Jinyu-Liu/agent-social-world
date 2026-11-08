@@ -328,6 +328,8 @@ try {
     } catch (error) {
       const state = await humanPage.evaluate(() => ({ ready: document.readyState, humanReady: document.documentElement.dataset.humanReady ?? null, panels: document.querySelectorAll('nav[aria-label="Home panels"]').length, alerts: document.querySelectorAll('[role="alert"]').length }));
       record(`Home loading state: ${JSON.stringify(state)}`);
+      const assets = await humanPage.evaluate(() => performance.getEntriesByType("resource").filter(entry => new URL(entry.name).pathname.startsWith("/_next/")).map(entry => ({ path: new URL(entry.name).pathname, duration: Math.round(entry.duration), size: entry.transferSize })));
+      record(`Home framework assets: ${JSON.stringify(assets)}`);
       throw error;
     }
     const panel = humanPage.getByLabel("call panel");
