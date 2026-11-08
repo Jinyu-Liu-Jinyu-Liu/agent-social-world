@@ -249,3 +249,4 @@ Keys client-generated, sent once, sha256 stored. Energy: activity moves 1 (Midni
 - 20:44 step 37 593d96d NOT FF (main has a4810f5 Armor fix); ships inside step 38 (integrator merges main first)
 - 21:11 pushed b3763c5 (tested 4602bf7, W137 repo archive + sync script (docs/tools only; node tests 7/7)) via push_tested.sh
 - 21:47 BIG-BANG: JL 「已经做好的全部都上线」. Stopped step queue (f38 killed after compat merge 83cd680; waiters 40-44 killed). Integrator resumed with orders/W34_followup_bigbang.md → STEP 45 (fast gate) then STEP 46 (unit suite on Windows). NOTE: workers' 'git merge main' uses stale LOCAL main; always tell them origin/main.
+- 22:12 pushed 56cefd9 (tested 0935990, W144 readiness hotfix: deadlines, lock/statement timeouts, low-energy text) via push_tested.sh
