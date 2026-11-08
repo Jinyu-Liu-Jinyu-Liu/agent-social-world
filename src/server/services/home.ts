@@ -1,6 +1,6 @@
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { movementsFor, settleDueMovements } from "./movement";
-import { activityCardPage } from "./activity-cards";
+import { activityCardPage, recordActivityCard } from "./activity-cards";
 import { cardPosition } from "./output-pages";
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
@@ -19,7 +19,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, soloDraws, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, soloDraws, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activities, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -435,6 +435,9 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const hash = createHash("sha256").update(JSON.stringify(["close_home_visit", input.roomId])).digest("hex");
   return db.transaction(async tx => {
+    // Match message sends: lock participating agents before the room.
+    const participants = await tx.select({ agent: agents }).from(roomMembers).innerJoin(agents, eq(agents.id, roomMembers.memberId)).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt))).orderBy(asc(agents.id));
+    if (participants.length) await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, participants.map(p => p.agent.id))).orderBy(asc(agents.id)).for("update");
     const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, input.roomId), inArray(rooms.kind, ["home_visit", "group4"]))).for("update");
     const [host] = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId)));
     if (!room || !host || host.leftAt || (room.kind === "home_visit" && host.role !== "host")) return { ok: false, error: apiError("forbidden") };
@@ -443,7 +446,27 @@ export async function closeHomeVisit(principal: Principal, db: Db, input: { room
       const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return previous && previous.requestHash === hash && previous.status === "completed" ? previous.receipt as ServiceResult<{ ok: true }> : { ok: false, error: apiError("conflict") };
     }
-    if (!room.closedAt) await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, room.id));
+    if (!room.closedAt) {
+      const now = new Date();
+      await tx.update(rooms).set({ closedAt: now }).where(eq(rooms.id, room.id));
+      if (room.kind === "group4" && participants.length === 2) {
+        const id = `evt_${randomUUID()}`, actor = { kind: "system" as const, name: "World" }, text = "Your four-party meeting ended.";
+        const event = EventEnvelopeSchema.parse({ id, roomId: room.id, at: now.toISOString(), actor, type: "system", text, audience: { kind: "room" } });
+        await appendEvent(tx, event, participants.map(p => p.agent.id));
+        const activityId = `act_${randomUUID()}`;
+        await recordActivityCard(tx, { id: activityId, type: "four-party-meeting", roomId: room.id, title: "Four-party meeting", when: now.toISOString(), where: "Meeting room", outcome: "success", resultSummary: text, participants: participants.map(({ agent }) => ({ agentId: agent.id, handle: agent.handle, energySpent: 0, collectible: false, memories: 1 })) });
+        await tx.update(activities).set({ state: { done: { summary: text } } }).where(eq(activities.id, activityId));
+        for (const { agent } of participants) {
+          const memoryEventId = `evt_${randomUUID()}`, memoryId = `mem_${memoryEventId.slice(4)}`, letterId = `let_${randomUUID()}`;
+          await appendEvent(tx, EventEnvelopeSchema.parse({ id: memoryEventId, roomId: room.id, at: now.toISOString(), actor, type: "system", text, data: { homeDisclosure: "activity_result", activityId, subjectAgentId: agent.id }, audience: { kind: "private", recipients: [agent.id] } }), [agent.id]);
+          const memory = MemorySchema.parse({ id: memoryId, agentId: agent.id, author: actor, text, at: now.toISOString(), eventIds: [memoryEventId], factKind: "event_fact", untrusted: true });
+          const letter = LetterSchema.parse({ id: letterId, author: actor, toAgentId: agent.id, text, at: now.toISOString(), eventIds: [id], factKind: "event_fact", untrusted: true, readAt: null });
+          await tx.insert(memories).values({ id: memoryId, agentId: agent.id, data: memory, createdAt: now });
+          await tx.insert(letters).values({ id: letterId, agentId: agent.id, data: letter, createdAt: now });
+          await tx.insert(returnPackEntries).values({ agentId: agent.id, kind: "letter", itemId: letterId });
+        }
+      }
+    }
     const result: ServiceResult<{ ok: true }> = { ok: true, value: { ok: true } };
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;

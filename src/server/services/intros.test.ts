@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, approvals, encounters, humans, publicCards, ratings, roomMembers, rooms } from "../db/schema";
+import { activityCards, agents, approvals, encounters, humans, letters, memories, publicCards, ratings, roomMembers, rooms } from "../db/schema";
 import { friendshipStars } from "../db/schema/home-extra";
 import { act, look } from "./world";
-import { decideApproval, getHumanHome } from "./home";
+import { closeHomeVisit, decideApproval, getHumanHome, returnPack } from "./home";
 
 for (const acceptBoth of [false, true]) test(`introduction ${acceptBoth ? "opens only after both approvals" : "cannot open after a decline"}`, async () => {
   const { db, client } = createTestDb();
@@ -36,5 +36,21 @@ for (const acceptBoth of [false, true]) test(`introduction ${acceptBoth ? "opens
     expect(second.ok).toBe(acceptBoth);
     expect(await db.select().from(rooms)).toHaveLength(acceptBoth ? 1 : 0);
     expect(await db.select().from(roomMembers)).toHaveLength(acceptBoth ? 4 : 0);
+    if (acceptBoth) {
+      const room = (await db.select().from(rooms))[0];
+      const input = { roomId: room.id, idempotencyKey: "intro_end" };
+      const closed = await closeHomeVisit({ kind: "human", humanId: "hum_2" }, db, input);
+      expect(closed.ok).toBe(true);
+      expect(await closeHomeVisit({ kind: "human", humanId: "hum_2" }, db, input)).toEqual(closed);
+      const [cards, notes, mail] = await Promise.all([db.select().from(activityCards), db.select().from(memories), db.select().from(letters)]);
+      expect(cards).toHaveLength(2); expect(notes).toHaveLength(2); expect(mail).toHaveLength(2);
+      for (const i of [1, 2]) {
+        const pack = await returnPack({ kind: "agent", agentId: `agt_${i}`, ownerId: `hum_${i}` }, db);
+        expect(pack.ok && pack.value.items.some(item => item.kind === "memory" && item.item.text === "Your four-party meeting ended.")).toBe(true);
+        expect(pack.ok && pack.value.items.some(item => item.kind === "letter" && item.item.text === "Your four-party meeting ended.")).toBe(true);
+        expect(pack.ok && pack.value.unseenCards?.some(card => card.title === "Four-party meeting")).toBe(true);
+      }
+      expect(JSON.stringify(mail)).not.toContain("Person 1"); expect(JSON.stringify(mail)).not.toContain("Person 2");
+    }
   } finally { await client.close(); }
 });
