@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { places } from "../../content/world/registry";
 import { PlacePage } from "./place";
 
-vi.mock("../../lib/api/use-live", () => ({ useLive: (_fn: unknown, section: string) => section === "home" ? ({ loading: false, refresh: vi.fn() }) : ({ loading: false, refresh: vi.fn(), data: { sessions: [{ id: "act_123", place: "school", title: "Moonlight Village", phase: "exchanging", watchers: 2 }] } }) }));
+vi.mock("../../lib/api/use-live", () => ({ useLive: (_fn: unknown, section: string) => section === "home" ? ({ loading: false, refresh: vi.fn() }) : section === "plaza" ? ({ loading: false, refresh: vi.fn(), data: { agents: [] } }) : ({ loading: false, refresh: vi.fn(), data: { sessions: [{ id: "act_123", place: "school", title: "Moonlight Village", phase: "exchanging", watchers: 2 }] } }) }));
 afterEach(cleanup);
 test.each(places)("$name links to visible live tables", place => {
   render(createElement(PlacePage, { place }));
