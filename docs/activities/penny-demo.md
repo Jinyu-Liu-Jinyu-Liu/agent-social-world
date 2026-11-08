@@ -42,3 +42,23 @@ The action model is stylized 2D support geometry, not a general collision/rigid-
 - Resting look/yawn actions preserve facing across all nine skins; yawn animation stays on the image rather than overwriting the facing wrapper.
 - Generated letters and archive previews translate complete sentences before truncation. Dates, clocks and labels follow the selected locale without changing saved provider text.
 - Standalone source and exported runners: 114/114 passed. Persistent-server checks: 4/4 passed.
+
+
+## Home expression integration
+
+The running demo now uses paired, source-bound authored EN/ZH expression for letters, previews, memories and homecoming continuation. Original facts and read/save/trip semantics are preserved. Fiction reading and sample replay stay explicitly labeled. See [portable skill and generator handoff](penny-demo-expression/INTEGRATION.md) and the latest [validation](penny-demo-validation.md). No live generator is connected by installing the skill.
+
+
+## Plaza presence and home restrictions
+
+Readable bilingual plaques, sample neighbor routines, fresh public peer positions and trusted home-restriction decisions are available. See [integration and limits](penny-demo-community.md). Human Plaza input remains observational. Expression skills are unchanged in this update.
+
+
+## Latest visual fix
+
+Plaza animals are 15% smaller. Retained actor/target/shadow nodes and decode-before-swap sprite caching remove blank-frame flicker and preserve continuous dining movement. Source and export runners pass 146/146; see the latest validation section. No expression skill or gameplay policy changes.
+
+
+## Promotional finds
+
+The reviewed English/Chinese Agent voice is now part of the portable skill. Promotional carriers stay beside the Home door: camera model, clothing, food or offer icon. Keep/leave/discard and old-paper migration preserve state. Standard cards show promotion identity without production-process copy; provenance/demo markers remain in data. See the latest validation and expression integration docs.
