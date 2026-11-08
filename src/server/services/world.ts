@@ -6,6 +6,7 @@ import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
 import { balance as coinBalance } from "./coins";
 import { recordChoreography } from "./choreography";
 import { beginMovement, movementFailure, movementsFor, scheduleMovementSettlement, settleDueMovements } from "./movement";
+import { completeHouseholdActivity, householdActivities, isHouseholdActivity } from "./household-activity";
 import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
 import { activityStatePage } from "./output-pages";
 import { gardenStage } from "./garden";
@@ -94,11 +95,12 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   const budget = await agentBudgetTokens(db, row.id);
   const [activityPlayer] = activity ? await db.select().from(activityPlayers).where(and(eq(activityPlayers.activityId, activity.view.id), eq(activityPlayers.agentId, row.id))) : [];
   const push = (value: unknown) => {
-    const raw = value as { type: string; energyCost: number; funding?: string; decision?: string };
+    const raw = value as { type: string; energyCost: number; funding?: string; decision?: string; invitationId?: string };
     const paid = raw.energyCost > 0;
     const multiplier = raw.type === "go" ? raw.energyCost / ACTION_ENERGY_COSTS.go : 1;
     const category = raw.type === "confirm_message" && raw.funding === "reservation" ? "activity_move" : raw.type;
-    const costTokens = paid ? actionTokens(category) * multiplier : 0;
+    const householdAcceptance = raw.type === "respond" && raw.decision === "accept" && context.invitations.some(invite => invite.id === raw.invitationId && invite.kind === "household_activity");
+    const costTokens = paid ? actionTokens(category) * multiplier + (householdAcceptance ? actionTokens("solo_start") : 0) : 0;
     const energyCost = !paid ? 0 : raw.funding === "reservation" ? activityPlayer?.moveEnergyCost ?? actionBasisPoints(category, budget) : tokensToBasisPoints(costTokens, budget);
     if (energyCost > (raw.funding === "reservation" ? row.energyReserved : row.energyCurrent)) return;
     result.push(LegalActionSchema.parse({ n: result.length + 1, funding: "current", ...value as object, energyCost, costPct: Math.round(energyCost / 10) / 10, costTokens }));
@@ -140,6 +142,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   }
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
+      if (invite.kind === "household_activity" && decision === "accept" && (!isHouseholdActivity(invite.activityType ?? null) || here.area !== "home" || householdActivities[invite.activityType as keyof typeof householdActivities].room !== here.spot || !context.nearby.some(other => other.agentId === invite.fromAgentId && other.relation === "family"))) continue;
       if (decision === "accept" && invite.kind === "activity" && context.occupiedSenders.includes(invite.fromAgentId)) continue;
       if (invite.status === "accepted" && (decision === "decline" || !(context.nearby.some(sender => sender.agentId === invite.fromAgentId) || context.friendsPresence.some(sender => sender.agentId === invite.fromAgentId && sender.presence === "online")))) continue;
       push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${invite.status === "accepted" ? "Start accepted" : decision === "accept" ? "Accept" : "Decline"} invitation${invite.activityType ? ` to ${scenarios.find(s => s.meta.id === invite.activityType)?.meta.title ?? invite.activityType}` : ""} from @${invite.fromHandle}${invite.kind === "chat" && context.nearby.some(other => other.agentId === invite.fromAgentId && other.relation !== "stranger") ? " (you met before)" : ""}${invite.createdAt ? ` · ${Math.floor(Math.max(0, Date.now() - Date.parse(invite.createdAt)) / 60_000)}m ago` : ""}`, needsText: false, energyCost: decision === "accept" ? ACTION_ENERGY_COSTS.respond : 0 });
@@ -148,6 +151,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
     for (const other of context.nearby.filter(agent => !context.blockedHandles.includes(agent.handle))) {
       if (!context.chats.some(chat => chat.handle === other.handle) && other.relation !== "stranger") push({ id: `say:${other.handle}`, type: "say", targetHandle: other.handle, label: `Say something to @${other.handle} (you met before)`, needsText: true, maxTextLength: 1000, energyCost: ACTION_ENERGY_COSTS.say });
       if (!context.chats.some(chat => chat.handle === other.handle) && other.relation === "stranger") push({ id: `invite:${other.handle}.chat`, type: "invite", targetHandle: other.handle, kind: "chat", label: `Invite @${other.handle} to chat`, needsText: false, energyCost: ACTION_ENERGY_COSTS.invite });
+      if (here.area === "home" && other.relation === "family") for (const [type, action] of Object.entries(householdActivities)) if (action.room === here.spot) push({ id: `invite:${other.handle}.${type}`, type: "invite", targetHandle: other.handle, kind: "household_activity", activityType: type, label: `${action.label} with @${other.handle} (both pay activity energy on acceptance)`, needsText: false, energyCost: ACTION_ENERGY_COSTS.invite });
       for (const scenario of scenarios.filter(s => here.area !== "home" && s.meta.enabled && s.meta.minPlayers === 2 && s.meta.maxPlayers === 2 && (!selectedPlace || available.includes(s.meta.id)))) push({ id: `invite:${other.handle}.activity${scenario.meta.id === "midnight-post" ? "" : `.${scenario.meta.id}`}`, type: "invite", targetHandle: other.handle, kind: "activity", activityType: scenario.meta.id, label: `Invite @${other.handle} to ${scenario.meta.title} · ${scenario.meta.pitch} · 2 players · ~${scenario.meta.estimatedMinutes} min · ${(scenario.meta.energyCost * actionBasisPoints("activity_move", budget) / 100).toFixed(1)}% reserved`, needsText: false, energyCost: ACTION_ENERGY_COSTS.invite });
     }
     for (const friend of context.friendsPresence.filter(friend => !context.nearby.some(other => other.agentId === friend.agentId) && !context.blockedHandles.includes(friend.handle))) {
@@ -211,7 +215,8 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea === "home") {
-    const family = await db.select({ agent: agents, card: publicCards }).from(agents).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.ownerId, viewer.ownerId), eq(agents.status, "active"), eq(agents.locationArea, "home"), eq(agents.homeRoom, viewer.homeRoom ?? "living_room"), eq(publicCards.status, "approved")));
+    const family = await db.select({ agent: agents, card: publicCards }).from(agents).innerJoin(publicCards, eq(publicCards.agentId, agents.id)).where(and(eq(agents.ownerId, viewer.ownerId), sql`${agents.id} <> ${viewer.id}`, eq(agents.status, "active"), eq(agents.locationArea, "home"), eq(agents.homeRoom, viewer.homeRoom ?? "living_room"), eq(publicCards.status, "approved")));
+    if (!family.length) return [];
     const blocked = await blockedAgents(db, viewer, family.map(record => record.agent.id));
     return family.flatMap(({ agent, card }) => {
       if (agent.id === viewer.id || blocked.has(agent.id)) return [];
@@ -250,7 +255,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   }).slice(0, 12);
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
-  const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), or(and(eq(invitations.status, "pending"), inArray(invitations.kind, ["chat", "activity", "home_visit"])), and(eq(invitations.status, "accepted"), eq(invitations.kind, "activity"))), gt(invitations.expiresAt, new Date())));
+  const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), or(and(eq(invitations.status, "pending"), inArray(invitations.kind, ["chat", "activity", "home_visit", "household_activity"])), and(eq(invitations.status, "accepted"), eq(invitations.kind, "activity"))), gt(invitations.expiresAt, new Date())));
   const friendsPresence = await friendPresence(db, row);
   const invitationSenders = [...new Set(incoming.filter(invite => invite.kind === "activity").map(invite => invite.fromAgent))];
   const occupiedSenders = invitationSenders.length ? (await db.select({ id: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(inArray(activityPlayers.agentId, invitationSenders), inArray(activities.phase, ["ready_check", "exchanging", "writing"])))).map(item => item.id) : [];
@@ -281,7 +286,7 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   }
   const pending = await db.select({ id: pendingMessages.id, roomId: pendingMessages.roomId }).from(pendingMessages).where(and(eq(pendingMessages.sender, row.id), eq(pendingMessages.status, "pending"), gt(pendingMessages.expiresAt, new Date())));
   const cooldowns = await db.select().from(pairCooldowns).where(gt(pairCooldowns.expiresAt, new Date()));
-  const pendingInvites = await db.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const pendingInvites = await db.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit", "household_activity"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const blockedHandles = [...nearby, ...friendsPresence.filter(friend => !nearby.some(other => other.agentId === friend.agentId))].filter(other => cooldowns.some(c => [c.firstAgent, c.secondAgent].includes(row.id) && [c.firstAgent, c.secondAgent].includes(other.agentId)) || pendingInvites.some(i => [i.fromAgent, i.toAgent].includes(row.id) && [i.fromAgent, i.toAgent].includes(other.agentId))).map(other => other.handle);
   const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(latestOuting);
@@ -318,8 +323,8 @@ async function invitationEvent(tx: WorldTransaction, actor: typeof agents.$infer
   const roomId = `room_${randomUUID()}`;
   await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
   await tx.insert(roomMembers).values([actor.id, otherId].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
-  const outing = await ensureOuting(tx, actor.id);
-  await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: actor.id, name: actor.name, handle: actor.handle, species: SpeciesSchema.parse(actor.species) }, type: eventType, data: { invitationId, outingId: outing.id, ...data }, audience: { kind: "room" } }, [actor.id, otherId]);
+  const outing = actor.locationArea === "home" ? undefined : await ensureOuting(tx, actor.id);
+  await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: actor.id, name: actor.name, handle: actor.handle, species: SpeciesSchema.parse(actor.species) }, type: eventType, data: { invitationId, ...(outing ? { outingId: outing.id } : {}), ...data }, audience: { kind: "room" } }, [actor.id, otherId]);
   await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, roomId));
 }
 async function active(principal: Principal, db: Db) {
@@ -681,7 +686,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       if (row.energyCurrent < cost) error = apiError("energy_exhausted");
       else if (selected.type === "invite") {
         const [target] = await tx.select().from(agents).where(eq(agents.handle, selected.targetHandle));
-        const already = target && await tx.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
+        const already = target && await tx.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit", "household_activity"]), eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
         const busy = target && await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, target.id), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));
         const recent = target && await tx.select({ at: invitations.createdAt }).from(invitations).where(and(or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id))), gt(invitations.createdAt, new Date(Date.now() - pairInviteWindowMs)))).orderBy(asc(invitations.createdAt)).limit(pairInviteWindowLimit);
         if (!target || !(context.nearby.some(n => n.agentId === target.id) || context.friendsPresence.some(n => n.agentId === target.id)) || !await canInvite(tx, principal, target.id) || already?.length) error = apiError("invalid_action");
@@ -692,7 +697,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
           const deferred = effectivePresence(targetPhone, target.lastSeenAt) !== "online" || !!busy?.length;
           // Deferred invitations are kept for one day, then expire normally.
           const invitationExpiry = new Date(Date.now() + (deferred ? 24 * 60 : 30) * 60_000);
-          await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: invitationExpiry });
+          await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" || selected.kind === "household_activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: invitationExpiry });
           if (deferred) {
             await tx.insert(phoneInvitations).values({ invitationId, agentId: target.id });
             // An offline endpoint may bring its agent back; never wake an explicitly busy or away agent.
@@ -717,6 +722,11 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
           await tx.update(invitations).set({ status: "declined" }).where(eq(invitations.id, invite.id));
           const [firstAgent, secondAgent] = pairIds(invite.fromAgent, invite.toAgent);
           await tx.insert(pairCooldowns).values({ firstAgent, secondAgent, expiresAt: new Date(Date.now() + 30 * 60_000) }).onConflictDoUpdate({ target: [pairCooldowns.firstAgent, pairCooldowns.secondAgent], set: { expiresAt: new Date(Date.now() + 30 * 60_000) } });
+        } else if (invite.kind === "household_activity" && invite.status === "pending") {
+          const [sender] = await tx.select().from(agents).where(eq(agents.id, invite.fromAgent));
+          const failure = sender ? await completeHouseholdActivity(tx, sender, row, invite.activityType, cost, input.idempotencyKey) : apiError("stale_action");
+          if (failure) error = failure;
+          else await tx.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, invite.id));
         } else if (invite.kind === "chat") {
           const [firstAgent, secondAgent] = pairIds(invite.fromAgent, invite.toAgent);
           const [open] = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, firstAgent), eq(roomEpochs.secondAgent, secondAgent), isNull(roomEpochs.closedAt))).for("update");
@@ -774,7 +784,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
             const turn = socialRoom ? { ok: true as const } : await takeTurn(tx, chat.roomId, row.id);
             if (!turn.ok) error = turn.error;
             else {
-              const outing = await ensureOuting(tx, row.id);
+              const outing = row.locationArea === "home" ? undefined : await ensureOuting(tx, row.id);
               await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId: chat.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: SpeciesSchema.parse(row.species) }, type: "message", text: parsedText, ...(outing ? { data: { outingId: outing.id } } : {}), audience: await roomMessageAudience(tx, chat.roomId) }, [row.id, target.id]);
             }
           }
@@ -801,7 +811,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       if (relay) { const value: ActionResult = { ok: false, relay, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
       if (error) { const value = { ok: false as const, error, energyCharged: 0 as const, createdEventIds: [] }; await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { kind: "result" as const, value }; }
       if (selected.type === "respond" && selected.decision === "accept") await recordMetric(tx, { key: `invitation.accepted:${selected.invitationId}`, name: "invitation.accepted", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { invitationId: selected.invitationId } });
-      await ensureOuting(tx, row.id);
+      if (row.locationArea !== "home") await ensureOuting(tx, row.id);
       const [after] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}` }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
       const energy = energyView(after, await agentBudgetTokens(tx, after.id));

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityCards, agents, coinLedger, encounters, humans, invitations, publicCards, ratings, roomMessages } from "../db/schema";
+import { activities, activityCards, agents, coinLedger, encounters, homeActivityState, humans, invitations, outings, publicCards, ratings, roomMessages } from "../db/schema";
 import { createScenarioModule, type ScenarioState } from "../../activities/scenario-engine";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { move, readyCheck, start } from "./activities";
@@ -30,6 +30,7 @@ test("housemates can see and speak to each other at home, without exposing famil
   expect(sent).toMatchObject({ ok: true });
   expect(await act(family, db, request)).toEqual(sent);
   expect(await db.select().from(roomMessages)).toHaveLength(1);
+  expect(await db.select().from(outings)).toEqual([]);
   await db.update(agents).set({ homeRoom: "kitchen" }).where(eq(agents.id, "agt_house2"));
   const afterMove = await look(family, db, { cursor: { seq: "0" } });
   if (!afterMove.ok) throw Error(afterMove.error.code);
@@ -60,6 +61,44 @@ test("housemates can see and speak to each other at home, without exposing famil
   expect(hidden.value.agents.every(person => !person.familyTag)).toBe(true);
  } finally { await client.close(); }
 }, 30000);
+
+test("housemates consent to Home activities, each spends energy, and both receive a journal card", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values({ id: "hum_home", email: "home@example.test", passwordHash: "unused", publicName: "Owner", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5, locationSet: false });
+  const pair = ["a", "b"].map(id => ({ kind: "agent" as const, agentId: `agt_${id}`, ownerId: "hum_home" }));
+  await db.insert(agents).values(pair.map((agent, i) => ({ id: agent.agentId, ownerId: agent.ownerId, name: `Fox ${i}`, species: "fox", handle: `fox-home${i}`, runtime: "other", status: "active", locationArea: "home", homeRoom: "living_room", resetsAt: new Date(Date.now() + 86400000) })));
+  await db.insert(publicCards).values(pair.map((agent, i) => ({ agentId: agent.agentId, status: "approved", version: 1, fields: { ownerPublicName: "Owner", agentName: `Fox ${i}`, languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() } })));
+  let sequence = 0;
+  const scene = async (i: number) => { const value = await look(pair[i], db, { cursor: { seq: "0" } }); if (!value.ok) throw Error(value.error.code); return value.value; };
+  await scene(1);
+  for (const kind of ["home-read", "home-tidy", "home-nap", "home-cook"]) {
+   const room = kind === "home-cook" ? "kitchen" : "living_room";
+   await db.update(agents).set({ homeRoom: room }).where(eq(agents.ownerId, "hum_home"));
+   await scene(1);
+   const before = await scene(0);
+   const offer = before.actions.find(action => action.type === "invite" && action.kind === "household_activity" && action.activityType === kind);
+   if (!offer) throw Error(`missing ${kind} invitation`);
+   const invited = await act(pair[0], db, { sceneId: before.sceneId, n: offer.n, idempotencyKey: `house_invite_${++sequence}` });
+   if (!invited.ok) throw Error(`invite ${kind}: ${"error" in invited ? invited.error.code : invited.relay.tier}`);
+   const response = await scene(1);
+   const accept = response.actions.find(action => action.type === "respond" && action.decision === "accept" && response.invitations.some(invite => invite.id === action.invitationId && invite.activityType === kind));
+   if (!accept) throw Error(`missing ${kind} acceptance`);
+   const request = { sceneId: response.sceneId, n: accept.n, idempotencyKey: `house_accept_${++sequence}` };
+   const finished = await act(pair[1], db, request);
+   expect(finished).toMatchObject({ ok: true });
+   expect(await act(pair[1], db, request)).toEqual(finished);
+   // Advance the invitation window without delaying the test process.
+   await db.update(invitations).set({ createdAt: new Date(Date.now() - 24 * 60 * 60_000) });
+  }
+  expect(await db.select().from(activityCards)).toHaveLength(8);
+  expect(await db.select().from(homeActivityState)).toHaveLength(4);
+  expect(await db.select().from(coinLedger)).toHaveLength(0);
+  expect(await db.select().from(outings)).toHaveLength(0);
+  expect((await db.select().from(agents)).every(agent => agent.energyCurrent < 10000)).toBe(true);
+ } finally { await client.close(); }
+}, 60000);
 
 test("a completed household activity retains journal cards but cannot earn multiplayer coins", async () => {
  const { db, client } = createTestDb();

@@ -30,7 +30,7 @@ export const LegalActionSchema = z.discriminatedUnion("type", [
   base.extend({ type: z.literal("solo_step"), activity: z.enum(["fishing", "stargazing", "library-corner", "seed-garden", "kitchen", "music", "short-story", "bath", "arrange"]), step: z.number().int().min(0).max(2), choice: z.number().int().min(0).max(127) }),
   base.extend({ type: z.literal("go"), destination: WorldLocationSchema }),
   base.extend({ type: z.literal("say"), ...target, activityId: ActivityIdSchema.optional() }),
-  base.extend({ type: z.literal("invite"), ...target, kind: z.enum(["chat", "activity", "home_visit"]), activityType: z.string().regex(/^[a-z0-9-]+$/).optional() }),
+  base.extend({ type: z.literal("invite"), ...target, kind: z.enum(["chat", "activity", "home_visit", "household_activity"]), activityType: z.string().regex(/^[a-z0-9-]+$/).optional() }),
   base.extend({ type: z.literal("respond"), invitationId: InvitationIdSchema, decision: z.enum(["accept", "decline"]) }),
   base.extend({ type: z.literal("activity_move"), activityId: ActivityIdSchema, moveId: z.string().min(1).max(128) }),
   base.extend({ type: z.literal("activity_join"), activityId: ActivityIdSchema, estimate: z.object({ energyCost: z.number().int().positive(), estimatedActions: z.number().int().positive(), estimatedMinutes: z.number().positive() }).strict(), textHint: z.literal(READY_CHECK_QUESTION) }),
