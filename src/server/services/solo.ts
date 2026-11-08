@@ -184,8 +184,9 @@ export async function saveSoloReceipt(tx: Tx, agentId: string, key: string, resu
 export async function collectionPicture(db: Db, humanId: string, agentId: string, activity: string, cardId: string): Promise<string | undefined> {
   const [owner] = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.id, agentId), eq(agents.ownerId, humanId)));
   if (!owner) return undefined;
-  const draws = await db.select({ draw: soloDraws, claim: legacyCardOwners }).from(soloDraws)
+  const draws = await db.select({ draw: soloDraws, claim: legacyCardOwners, result: activityResults.data }).from(soloDraws)
     .leftJoin(legacyCardOwners, eq(legacyCardOwners.drawId, soloDraws.id))
+    .leftJoin(activityResults, eq(activityResults.activityId, soloDraws.id))
     .where(and(eq(soloDraws.activity, activity), eq(soloDraws.cardId, cardId), or(eq(legacyCardOwners.ownerId, agentId), and(isNull(legacyCardOwners.drawId), eq(soloDraws.agentId, agentId)))))
     .orderBy(asc(soloDraws.createdAt), asc(soloDraws.id)).limit(1);
   const draw = draws[0]?.draw;
@@ -194,6 +195,12 @@ export async function collectionPicture(db: Db, humanId: string, agentId: string
   if (!pool.success) return undefined;
   const card = pool.data.cards.find(c => c.id === draw.cardId);
   if (!card || !['stargazing', 'fishing', 'seed-garden', 'library-corner', 'short-story', 'kitchen', 'music', 'cinema', 'story-corner', 'mountain-trail', 'night-sky-walk', 'museum'].includes(pool.data.activity)) return undefined;
+  // A gift transfers the card, not the original owner's private weather snapshot.
+  if (draw.agentId === agentId) {
+    const data = draws[0].result;
+    const saved = SouvenirRecordSchema.safeParse(data && typeof data === "object" && "outcome" in data ? data.outcome : undefined);
+    if (saved.success && "card" in saved.data && saved.data.card.id === card.id && (saved.data.kind === pool.data.activity || saved.data.kind === "solo" && saved.data.activity === pool.data.activity)) return renderSouvenir(saved.data);
+  }
   const base = { seed: draw.seed, card: { id: card.id, name: card.name, rarity: card.rarity } };
   const raw = pool.data.activity === "stargazing" ? { kind: "stargazing", ...base } : pool.data.activity === "fishing" ? { kind: "fishing", ...base, fishCaught: card.id } : pool.data.activity === "seed-garden" ? { kind: "seed-garden", ...base, growthStage: "unknown" } : { kind: "solo", activity: pool.data.activity, ...base };
   const record = SouvenirRecordSchema.safeParse(raw);

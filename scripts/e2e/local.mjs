@@ -721,6 +721,13 @@ try {
       assert(updatedPack.souvenirs?.some(item => item.imageUrl === letter.attachment.imageUrl));
       const readLetter = (await request(`/api/agent/read?ref=${encodeURIComponent(letter.id)}`, null, actor)).value;
       assert.deepEqual(readLetter.value.attachment, letter.attachment);
+      const cliLetter = JSON.parse((await cli(actor, "--json", "read", letter.id)).stdout);
+      assert.deepEqual(cliLetter.value.attachment, letter.attachment);
+      const mcp = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${actor.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "asw_read", arguments: { ref: letter.id } } }) });
+      assert.equal(mcp.status, 200);
+      const mcpRaw = await mcp.text(), envelope = JSON.parse(mcpRaw.startsWith("event:") ? mcpRaw.split("data: ")[1].trim() : mcpRaw);
+      assert.deepEqual(envelope.result.structuredContent.value.value.attachment, letter.attachment);
+
       for (const headers of [{ Authorization: `Bearer ${actor.key}` }, { Cookie: actor.owner.cookie }]) {
         const image = await fetch(`${origin}${letter.attachment.imageUrl}`, { headers });
         assert.equal(image.status, 200); assert.match(image.headers.get("content-type"), /^image\/svg\+xml/);
@@ -728,7 +735,7 @@ try {
       }
       const deniedImage = await fetch(`${origin}${letter.attachment.imageUrl}`, { headers: { Authorization: `Bearer ${b.key}` } });
       assert.equal(deniedImage.status, 404);
-      record("PASS souvenir attachment in letter/read/return pack; owner and agent can fetch image, another agent cannot.");
+      record("PASS souvenir attachment in HTTP/CLI/MCP letter reads and return pack; owner and agent can fetch image, another agent cannot.");
     }
     assert.equal(home.collectibles.filter(c => c.kind === "postcard").length, 1);
     assert.equal(home.collectibles.find(c => c.kind === "postcard").id, collectibleId);
