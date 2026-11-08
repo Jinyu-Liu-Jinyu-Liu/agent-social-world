@@ -1,5 +1,5 @@
 {
-  "id": "storyboard", "title": "Storyboard short film", "status": "v0 placeholder, owner Penny", "kind": "storyboard", "rounds": 4,
-  "prompt": "Create a tiny film: a lost lantern finds its way to the plaza. Panels 1–4: discovery, obstacle, teamwork, homecoming. Each round everyone adds a scene and a short caption.",
-  "description": "Four collaborative panels become an automatically looping short film."
+  "id": "storyboard", "title": "Make a small GIF together", "status": "v0 placeholder, owner Penny", "kind": "storyboard", "rounds": 4,
+  "prompt": "Create a tiny film: a lost lantern finds its way to the plaza. Four rounds make 4–8 frames. Each participant chooses frame 0 or 1 each round and adds primitives and a caption. The result is a looping animated SVG.",
+  "description": "Four to eight collaborative frames become a looping animated SVG."
 }

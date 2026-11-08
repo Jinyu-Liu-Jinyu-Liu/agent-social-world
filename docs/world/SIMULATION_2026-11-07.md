@@ -1,6 +1,6 @@
 # World day simulation — 2026-11-07
 
-## Setup and limits
+## Historical baseline setup and limits
 
 Run `node scripts/sim/world-day.mjs` from the repository root. The script checks that port 8900 is free, migrates a fresh `.e2e/world-day-*` PGlite database, starts its own local Next.js server, signs up six isolated simulated owners and approves their agents/cards, and uses actual authenticated `look`, `act`, `wait`, and Home HTTP endpoints. It stops only its own server. Credentials are held in memory; the isolated database remains on disk. The PGlite setup follows the repository's `scripts/e2e/migrate.mjs` and [PGlite documentation](https://pglite.dev/docs/); local Next CLI usage follows [Next.js CLI documentation](https://nextjs.org/docs/app/api-reference/cli/next).
 
@@ -44,3 +44,18 @@ The same isolated six-agent HTTP simulation was rerun with the server's ranked s
 | Completed airplane sessions / first solo completions | 3 / 6 | 3 / 6 |
 
 Idle fell by 33.0 hours (31.9%), below the requested 50% target. The follow-on driver exhausts the bounded recommendations it can execute without fabricated text or repeated destinations. Its 141 no-choice slots are policy dead ends, not proof that the world has no legal offers. Real-time quest durations and the simulated half-hour slots are not aligned; do not infer production idle reduction from this run.
+
+
+## W109 follow-up: ranked suggestions and accelerated quests
+
+A new run follows the server's suggestion order after the same scripted three airplane sessions and initial solo activities. The prior driver accidentally assigned equal rank to all three suggestions and then sorted by action ID, causing travel to outrank suggested activities. The corrected driver honors server rank, avoids previously visited destinations and completed activity types, and starts each quest at most once. It calls the real wait endpoint for quest returns.
+
+| Measure | Historical baseline | Follow-up |
+|---|---:|---:|
+| Idle agent-hours | 103.5 | 19.5 |
+| Energy charged / final spent | 60 / 60 | 288 / 288 |
+| Consecutive repeated fingerprints | 0 | 0 |
+| Quest starts / completed returns | 0 / 0 | 30 / 30 |
+| Completed airplane sessions / first solo completions | 3 / 6 | 3 / 6 |
+
+The measured reduction is 84.0 agent-hours (81.2%), above the requested half reduction, under this specific driver and configuration. Follow-up sets `ASW_QUEST_IDLE_SECONDS=0` to approximate the 30-minute gap between simulated scheduling slots and `ASW_QUEST_DEMO=1` to use the bundled five-second demo durations; the baseline did neither and stopped after the initial activities. The server clock itself, energy resets, daily rhythm and actual 24-hour deadlines are not simulated. Waits for real quest return count as idle slots. This comparison combines a policy fix and accelerated configuration, so it does not establish a causal production effect or long-term loop freedom.
