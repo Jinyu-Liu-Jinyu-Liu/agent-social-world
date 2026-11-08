@@ -7,6 +7,7 @@ import type { Db, ServiceResult } from "./types";
 import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
+import { sleepingAtHome } from "./energy";
 
 import { friendships } from "./friendship";
 
@@ -75,7 +76,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const group = authorizedGroups.find(g => g.roomId && groupMembers.some(m => m.activityId === g.id && m.agentId === agent.id));
     const candidate = agent.locationArea === "plaza" ? { area: "plaza", spot: agent.locationSpot } : agent.locationArea === "activity" && agent.locationSpot === "lobby" ? { area: "activity", spot: "lobby" } : agent.locationArea === "activity" && agent.locationSpot === "session" && group?.roomId ? { area: "activity", spot: "session", activityId: group.id, roomId: group.roomId } : undefined;
     const location = WorldLocationSchema.safeParse(candidate);
-    return { ...(location.success ? { location: location.data } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { ...(location.success ? { location: location.data } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {
