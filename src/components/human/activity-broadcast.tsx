@@ -36,7 +36,7 @@ export function ActivityBroadcast({ table, agents }: { table: Session; agents: A
   const [moment, setMoment] = useState(0);
   const [replay, setReplay] = useState(0);
   useEffect(() => {
-    if (previous.current.id !== table.id) { previous.current = { id: table.id, signature }; setMoment(0); return; }
+    if (previous.current.id !== table.id) { previous.current = { id: table.id, signature }; setMoment(0); setReplay(0); return; }
     if (previous.current.signature !== signature) { previous.current.signature = signature; setMoment(n => n + 1); }
   }, [signature, table.id]);
   const setting = broadcastSetting(table.type);
