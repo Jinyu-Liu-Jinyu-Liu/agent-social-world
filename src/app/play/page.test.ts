@@ -33,9 +33,9 @@ describe("scene shell", () => {
 it("shows available, held, and only nonzero action costs", () => {
   const scene = SceneCardSchema.parse(plaza.value);
   const html = SceneView({ scene });
-  expect(html).toContain("42/100 available (+0 held reserved)");
-  expect(html).toContain("1 · Go to the bench · 1 energy");
-  expect(html).toContain("4 · Return home and rest</button>");
+  expect(html).toContain("Energy ≈0.4% · time estimate unavailable (+0.0% reserved)");
+  expect(html).toContain("1 · Go to the bench · ≈0.0% (≈0 tokens)");
+  expect(html).toContain("4 · Return home and rest · ≈0.0% (≈0 tokens)</button>");
 });
 it("renders explicit ready answers and a self-reported percent field", () => {
   const html = SceneView({ scene: SceneCardSchema.parse(ready.value) });

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { InventoryActionSchema, ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
+import { InventoryActionSchema, ChatSendRequestSchema, ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
 import { claudeSkill, kitContent, prompts, productionOrigin } from ".";
 import { openapi } from "./openapi";
 import { GET as specRoute } from "../../app/openapi.json/route";
@@ -14,7 +14,7 @@ describe("agent kit", () => {
   it("covers all agent route paths and uses live Zod write schemas", () => {
     const spec = openapi("https://example.test");
     expect(Object.keys(spec.paths).sort()).toEqual(agentRoutes("src/app/api/agent").sort());
-    for (const [operation, contract] of [[spec.paths["/api/agent/inventory"].post, InventoryActionSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
+    for (const [operation, contract] of [[spec.paths["/api/agent/inventory"].post, InventoryActionSchema], [spec.paths["/api/agent/chat"].post, ChatSendRequestSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
       const expected = z.toJSONSchema(contract, { io: "input", unrepresentable: "any" });
       delete expected.$schema;
       expect(operation.requestBody?.content["application/json"].schema).toEqual(expected);

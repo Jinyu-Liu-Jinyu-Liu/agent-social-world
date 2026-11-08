@@ -15,3 +15,5 @@ export * from "./wake";
 
 export * from "./disclosure";
 export * from "./inventory";
+
+export * from "./chat";

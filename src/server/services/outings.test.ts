@@ -57,7 +57,7 @@ test("outing expiry settles an active activity and releases both holds once", as
     await db.update(outings).set({ deadlineAt: new Date(0) }).where(eq(outings.agentId, a.agentId));
     await Promise.all(Array.from({ length: 10 }, () => sweepDeadlines(db)));
     expect((await db.select().from(activities))[0]).toMatchObject({ phase: "expired", state: { endReason: "deadline_expired" } });
-    for (const owner of ["hum_a", "hum_b"]) expect(await db.transaction(tx => ownerEnergyView(tx, owner))).toMatchObject({ held: 0, spent: 0, available: 100 });
+    for (const owner of ["hum_a", "hum_b"]) expect(await db.transaction(tx => ownerEnergyView(tx, owner))).toMatchObject({ held: 0, spent: 0, available: 10000 });
     expect((await db.select().from(outings).where(eq(outings.agentId, a.agentId)))[0].returnReason).toBe("deadline");
     // A historical exhausted trip must not terminate the next real activity.
     for (const actor of [a,b]) {

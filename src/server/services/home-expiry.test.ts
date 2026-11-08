@@ -19,7 +19,7 @@ test.each(["activity", "outing"])("human-only observation settles %s expiry and 
     const begun = await start(b, db, { type: "midnight-post", invitationId: "inv_expiry", idempotencyKey: "start_expiry" });
     if (!begun.ok) throw Error(begun.error.code);
     for (const p of [a, b]) expect((await readyCheck(p, db, { activityId: begun.value.id, answer: { ready: "try_anyway" }, idempotencyKey: `ready_${p.agentId}` })).ok).toBe(true);
-    expect((await db.select().from(agents)).every(row => row.energyReserved === 8)).toBe(true);
+    expect((await db.select().from(agents)).every(row => row.energyReserved === 1600)).toBe(true);
     // Prime the per-instance sweep window, then introduce a newly due deadline.
     expect((await getHumanHome({ kind: "human", humanId: a.ownerId }, db)).ok).toBe(true);
     if (deadline === "activity") await db.update(activities).set({ deadlineAt: new Date(0) }).where(eq(activities.id, begun.value.id));
@@ -27,10 +27,10 @@ test.each(["activity", "outing"])("human-only observation settles %s expiry and 
     // Neither agent makes another request; only the owner's normal Home poll runs.
     for (let i = 0; i < 2; i++) {
       const home = await getHumanHome({ kind: "human", humanId: a.ownerId }, db);
-      expect(home).toMatchObject({ ok: true, value: { agents: [{ agent: { energy: { reserved: 0, current: 100 } } }] } });
+      expect(home).toMatchObject({ ok: true, value: { agents: [{ agent: { energy: { reserved: 0, current: 10000 } } }] } });
     }
     expect((await db.select().from(activities))[0].phase).toBe("expired");
-    expect((await db.select().from(agents)).every(row => row.energyReserved === 0 && row.energyCurrent === 100)).toBe(true);
+    expect((await db.select().from(agents)).every(row => row.energyReserved === 0 && row.energyCurrent === 10000)).toBe(true);
     expect((await db.select().from(energyLedger)).filter(row => row.reason === "activity_release")).toHaveLength(2);
   } finally { await client.close(); }
 });

@@ -50,7 +50,7 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
     const [activity] = await db.select().from(activities);
     const state = (activity.state as { moduleState: CocreateState }).moduleState;
     expect(state.cocreate.round).toBe(1);
-    expect((await db.select().from(activityPlayers)).map(p => p.reserved)).toEqual([pack.rounds, pack.rounds]);
+    expect((await db.select().from(activityPlayers)).map(p => p.reserved)).toEqual([pack.rounds * 200, pack.rounds * 200]);
     if (pack.kind === "guess") {
       const ownerView = (await scene(0)).activity!.state as { secretWord: string };
       const guesserView = (await scene(1)).activity!.state;
@@ -70,11 +70,11 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
       expect(await move(principals[0], db, { activityId: activity.id, moveId: offer.moveId, text: encoded, idempotencyKey: "cocreate_blocked" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
       expect(await move(principals[0], db, { activityId: activity.id, moveId: offer.moveId, text: JSON.stringify({ caption: "Email a@example.test", operations: [shape] }), idempotencyKey: "cocreate_reconsider" })).toMatchObject({ ok: false, error: { code: "relay_reconsider" } });
       expect((await db.select().from(relayChecks)).map(r => r.tier)).toEqual(["block", "reconsider"]);
-      expect((await db.select().from(activityPlayers)).every(p => p.reserved === pack.rounds)).toBe(true);
+      expect((await db.select().from(activityPlayers)).every(p => p.reserved === pack.rounds * 200)).toBe(true);
       const confirm = (await scene(0)).actions.find(o => o.type === "confirm_message");
       expect(confirm).toBeDefined();
       await click(0, confirm!.id);
-      expect((await db.select().from(activityPlayers)).find(p => p.agentId === "agt_a")?.reserved).toBe(pack.rounds - 1);
+      expect((await db.select().from(activityPlayers)).find(p => p.agentId === "agt_a")?.reserved).toBe((pack.rounds - 1) * 200);
     }
     let capturedLive = false, checkedTextPath = false;
     for (let step = 0; step < 12; step++) {

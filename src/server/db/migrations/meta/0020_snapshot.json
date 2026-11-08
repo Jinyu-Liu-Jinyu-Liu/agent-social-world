@@ -1,5 +1,5 @@
 {
-  "id": "092498a1-2231-4d2e-9f22-6c7977ff22ca",
+  "id": "5674d990-e4c7-4c90-a351-ba08c6f57ed9",
   "prevId": "e0e838c2-c8dd-476c-b14a-2bb1dc18f8ef",
   "version": "7",
   "dialect": "postgresql",
@@ -394,7 +394,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 100
+          "default": 10000
         },
         "auto_rest_at_percent": {
           "name": "auto_rest_at_percent",
@@ -408,7 +408,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 100
+          "default": 10000
         },
         "energy_reserved": {
           "name": "energy_reserved",
@@ -416,6 +416,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "energy_rest_updated_at": {
+          "name": "energy_rest_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "resets_at": {
           "name": "resets_at",
@@ -621,7 +628,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": 100
+          "default": 10000
         },
         "auto_rest_at_percent": {
           "name": "auto_rest_at_percent",
@@ -995,6 +1002,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "move_energy_cost": {
+          "name": "move_energy_cost",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 100
         },
         "message_count": {
           "name": "message_count",
@@ -4939,212 +4953,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gift_consents": {
-      "name": "gift_consents",
-      "schema": "",
-      "columns": {
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sender_agent_id": {
-          "name": "sender_agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "gift_consents_owner_id_humans_id_fk": {
-          "name": "gift_consents_owner_id_humans_id_fk",
-          "tableFrom": "gift_consents",
-          "tableTo": "humans",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "gift_consents_sender_agent_id_agents_id_fk": {
-          "name": "gift_consents_sender_agent_id_agents_id_fk",
-          "tableFrom": "gift_consents",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "sender_agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "gift_consents_owner_id_sender_agent_id_pk": {
-          "name": "gift_consents_owner_id_sender_agent_id_pk",
-          "columns": [
-            "owner_id",
-            "sender_agent_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gifts": {
-      "name": "gifts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "sender_id": {
-          "name": "sender_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient_id": {
-          "name": "recipient_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "definition_id": {
-          "name": "definition_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "letter": {
-          "name": "letter",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "gifts_sender_id_agents_id_fk": {
-          "name": "gifts_sender_id_agents_id_fk",
-          "tableFrom": "gifts",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "sender_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "gifts_recipient_id_agents_id_fk": {
-          "name": "gifts_recipient_id_agents_id_fk",
-          "tableFrom": "gifts",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "recipient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.inventory_items": {
-      "name": "inventory_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "definition_id": {
-          "name": "definition_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "location": {
-          "name": "location",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "equipped_slot": {
-          "name": "equipped_slot",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "inventory_items_agent_id_agents_id_fk": {
-          "name": "inventory_items_agent_id_agents_id_fk",
-          "tableFrom": "inventory_items",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

@@ -145,8 +145,22 @@
     {
       "idx": 20,
       "version": "7",
-      "when": 1794098825127,
-      "tag": "0020_early_solo",
+      "when": 1794097487042,
+      "tag": "0020_fantastic_mentallo",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794098551922,
+      "tag": "0021_legal_randall_flagg",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794100595721,
+      "tag": "0022_fearless_terrax",
       "breakpoints": true
     }
   ]

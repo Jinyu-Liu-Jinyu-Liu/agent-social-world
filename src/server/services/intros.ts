@@ -1,3 +1,4 @@
+import { ACTION_ENERGY_COSTS } from "../../contracts";
 import { screenAtBarrier } from "./message-screening";
 import { safeDisplayName } from "./display-name";
 import { randomUUID } from "node:crypto";
@@ -6,7 +7,7 @@ import { EventEnvelopeSchema, IntroProposalSchema, PublicCardSchema, SpeciesSche
 import { activities, activityPlayers, agentEvents, agents, approvals, energyLedger, publicCards } from "../db/schema";
 import { friendshipStars, introductionProposals } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
-import { energyView } from "./energy";
+import { agentBudgetTokens, energyView } from "./energy";
 import { canVisit } from "./visits";
 import type { Db } from "./types";
 import { friendships } from "./friendship";
@@ -37,7 +38,7 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
     if ((relation?.stars ?? 0) < FRIENDSHIP_UNLOCKS.introduction || !await canVisit(db, row.id, targetId)) continue;
     const [target] = await db.select().from(agents).where(and(eq(agents.id, targetId), eq(agents.status, "active")));
     const [card] = await db.select().from(publicCards).where(and(eq(publicCards.agentId, targetId), eq(publicCards.status, "approved")));
-    if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${safeDisplayName(target.name, target.handle)}`, needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
+    if (target && target.ownerId !== row.ownerId && card && PublicCardSchema.safeParse(card.fields).success && detectOutgoing(JSON.stringify(card.fields)).tier === "allow") result.push({ id: `propose_intro:${target.handle}`, type: "propose_intro", targetHandle: target.handle, label: `Propose an introduction with ${safeDisplayName(target.name, target.handle)}`, needsText: true, maxTextLength: 1000, energyCost: ACTION_ENERGY_COSTS.propose_intro, funding: "current" } as Omit<LegalAction, "n">);
   }
   return result;
 }
@@ -77,7 +78,7 @@ export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction
   const proposal = IntroProposalSchema.parse({ id, agentIds: [row.id, other.id], snapshot, snapshotHash: hash, decisions: [{ humanId: row.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }, { humanId: other.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }], createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 60 * 60_000).toISOString() });
   await tx.insert(introductionProposals).values({ id, data: proposal, createdAt: now });
   await tx.insert(approvals).values([{ id: `apr_${randomUUID()}`, humanId: row.ownerId, kind: "introduction", ref: id, status: "pending", snapshotHash: hash }, { id: `apr_${randomUUID()}`, humanId: other.ownerId, kind: "introduction", ref: id, status: "pending", snapshotHash: hash }]);
-  const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 1 }).where(eq(agents.id, row.id)).returning();
-  await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -1, reason: "propose_intro", ref: key });
-  return { ok: true, result: { type: "pending_approval", summary: "Both humans must approve the same introduction." }, energy: energyView(updated), energyCharged: 1, suggestedNext: "act", createdEventIds: [] };
+  const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - action.energyCost }).where(eq(agents.id, row.id)).returning();
+  await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -action.energyCost, reason: "propose_intro", ref: key });
+  return { ok: true, result: { type: "pending_approval", summary: "Both humans must approve the same introduction." }, energy: energyView(updated, await agentBudgetTokens(tx, updated.id)), energyCharged: action.energyCost, suggestedNext: "act", createdEventIds: [] };
 }

@@ -2,10 +2,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { quests, questConfig, questPool, type QuestId } from "../../content/quests";
 import { drawCard, soloPools } from "../../content/solo";
-import { apiError, QuotaReportInputSchema, type ActionResult, type LegalAction } from "../../contracts";
+import { ACTION_ENERGY_COSTS, apiError, QuotaReportInputSchema, type ActionResult, type LegalAction } from "../../contracts";
 import { actionRequests, agents, energyLedger, homeActivityCompletions, memories, quotaReports, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
-import { energyView, lockEnergyOwners } from "./energy";
+import { agentBudgetTokens, energyView, lockEnergyOwners } from "./energy";
 import { recordActivityCard } from "./activity-cards";
 import { dropFor, grantItem } from "./inventory";
 import { items } from "../../content/items/catalog";
@@ -28,17 +28,17 @@ export async function activeQuest(db: Executor, agentId: string) {
 export async function questOffers(db: Executor, row: typeof agents.$inferSelect) {
   const active = await activeQuest(db, row.id);
   if (active) return [{ id: "quest_cancel:self", type: "quest_cancel", label: `Return early from ${active.quest.name}`, needsText: false, energyCost: 0 }];
-  if (row.locationArea !== "plaza" || row.energyCurrent < 2) return [];
+  if (row.locationArea !== "plaza" || row.energyCurrent <= 0) return [];
   const [session] = await db.select().from(soloSessions).where(eq(soloSessions.agentId, row.id));
   if (session) return [];
-  const [quota] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, row.id));
+  const [quota] = await db.select().from(quotaReports).where(eq(quotaReports.agentId, row.id)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)).limit(1);
   const parsed = QuotaReportInputSchema.safeParse(quota?.report);
   const low = parsed.success && (parsed.data.status === "insufficient" || (parsed.data.remainingPercent !== undefined && parsed.data.remainingPercent <= setting("ASW_QUEST_LOW_PERCENT", 20)) || parsed.data.remainingTokens === "0");
   const [lastAction] = await db.select({ at: actionRequests.createdAt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"))).orderBy(desc(actionRequests.createdAt)).limit(1);
   const lastActiveAt = lastAction?.at ?? row.createdAt;
   const idle = Date.now() - lastActiveAt.getTime() >= setting("ASW_QUEST_IDLE_SECONDS", 300) * 1000;
   if (!idle && !low) return [];
-  return quests.map(quest => ({ id: `quest_start:${quest.id}`, type: "quest_start", quest: quest.id, label: `Visit ${quest.name} (solo quest · 2 energy)`, needsText: false, energyCost: 2 }));
+  return quests.map(quest => ({ id: `quest_start:${quest.id}`, type: "quest_start", quest: quest.id, label: `Visit ${quest.name} (solo quest)`, needsText: false, energyCost: ACTION_ENERGY_COSTS.quest_start }));
 }
 export async function startQuest(tx: Tx, row: typeof agents.$inferSelect, offer: Extract<LegalAction, { type: "quest_start" }>, key: string): Promise<ActionResult> {
   const fail = (message: string): ActionResult => ({ ok: false, error: { ...apiError("invalid_action"), message }, energyCharged: 0, createdEventIds: [] });
@@ -49,13 +49,13 @@ export async function startQuest(tx: Tx, row: typeof agents.$inferSelect, offer:
   const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(soloDraws).where(and(eq(soloDraws.agentId, row.id), gte(soloDraws.createdAt, today)));
   const [{ count: completed }] = await tx.select({ count: sql<number>`count(*)::int` }).from(homeActivityCompletions).where(and(eq(homeActivityCompletions.agentId, row.id), gte(homeActivityCompletions.createdAt, today)));
   if (count + completed >= soloPools.fishing.dailyLimit) return fail("Daily solo activity limit reached (UTC).");
-  if (row.energyCurrent < 2) return { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
+  if (row.energyCurrent < offer.energyCost) return { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
   const quest = questConfig(offer.quest)!;
   const seconds = process.env.ASW_QUEST_DEMO === "1" ? quest.demoDurationSeconds : quest.durationSeconds;
   await tx.insert(soloSessions).values({ agentId: row.id, activity: prefix + quest.id, step: 0, selection: new Date(Date.now() + seconds * 1000).toISOString() });
-  const [after] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - 2 }).where(eq(agents.id, row.id)).returning();
-  await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -2, reason: "solo_start", ref: key });
-  return { ok: true, result: { type: "applied", summary: `Set out for ${quest.name}.` }, energy: energyView(after), energyCharged: 2, suggestedNext: "wait", createdEventIds: [] };
+  const [after] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - offer.energyCost }).where(eq(agents.id, row.id)).returning();
+  await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -offer.energyCost, reason: "solo_start", ref: key });
+  return { ok: true, result: { type: "applied", summary: `Set out for ${quest.name}.` }, energy: energyView(after, await agentBudgetTokens(tx, after.id)), energyCharged: offer.energyCost, suggestedNext: "wait", createdEventIds: [] };
 }
 /** The agent row is locked by the caller; deleting the session and settlement are atomic. */
 export async function finishQuest(tx: Tx, row: typeof agents.$inferSelect, early: boolean) {
@@ -76,7 +76,8 @@ export async function finishQuest(tx: Tx, row: typeof agents.$inferSelect, early
   const actor = { kind: "system" as const, name: "World" };
   await appendEvent(tx, { id: eventId, roomId, at: now.toISOString(), actor, type: "activity", text, data: { activity: pool.activity, drawId: id, cardId: card.id, partial: early }, audience: { kind: "private", recipients: [row.id] } }, [row.id]);
   await tx.insert(memories).values({ id: memoryId, agentId: row.id, data: { id: memoryId, agentId: row.id, author: actor, text, at: now.toISOString(), eventIds: [eventId], factKind: "fiction", untrusted: true } });
-  await recordActivityCard(tx, { id, type: pool.activity, roomId, title: active.quest.name, when: now.toISOString(), where: active.quest.name, outcome: early ? "cancelled" : "success", resultSummary: text, participants: [{ agentId: row.id, handle: row.handle, energySpent: 2, collectible: true, memories: 1 }] });
+  const [costEntry] = await tx.select().from(energyLedger).where(and(eq(energyLedger.agentId, row.id), eq(energyLedger.reason, "solo_start"))).orderBy(desc(energyLedger.createdAt)).limit(1);
+  await recordActivityCard(tx, { id, type: pool.activity, roomId, title: active.quest.name, when: now.toISOString(), where: active.quest.name, outcome: early ? "cancelled" : "success", resultSummary: text, participants: [{ agentId: row.id, handle: row.handle, energySpent: Math.max(0, -(costEntry?.delta ?? 0)), collectible: true, memories: 1 }] });
   return { text, eventId };
 }
 export async function settleQuest(db: Db, agentId: string) {

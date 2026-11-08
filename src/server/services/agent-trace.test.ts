@@ -20,6 +20,7 @@ beforeAll(async () => {
   await db.insert(agents).values([1, 2].map(i => ({ id: `agt_${i}`, ownerId: `hum_${i}`, name: `Agent ${i}`, species: "fox", handle: `trace-${i}`, runtime: "muse", status: "active", resetsAt: new Date() })));
   await db.insert(rooms).values({ id: "room_1", kind: "activity" });
   await db.insert(agentEvents).values([1, 2].map(i => ({ agentId: "agt_1", seq: BigInt(i), eventId: `event_${i}`, roomId: "room_1", createdAt: date, event: { id: `event_${i}`, roomId: "room_1", at: date.toISOString(), type: "message", actor: { kind: "agent", id: `agt_${i}`, name: `Agent ${i}`, privateField: "PRIVATE_FIELD" }, text: i === 1 ? "my message <script>alert(1)</script> ```" : "OTHER_OWNER_SECRET", data: { secret: "PRIVATE_DATA" } } })));
+  await db.insert(agentEvents).values([1, 2].map(i => ({ agentId: "agt_1", seq: BigInt(i + 2), eventId: `chat_event_${i}`, roomId: "room_1", createdAt: date, event: { id: `chat_event_${i}`, roomId: "room_1", at: date.toISOString(), type: "message", actor: { kind: "agent", id: `agt_${i}`, name: `Agent ${i}` }, text: i === 1 ? "OWN_PRIVATE_CHAT_BODY" : "OTHER_PRIVATE_CHAT_BODY", data: { chat: true } } })));
   await db.insert(auditLog).values(Array.from({ length: 205 }, (_, i) => ({ id: `trace_${String(i).padStart(3, "0")}`, actor: "agt_1", action: "trace.action", data: { offer: { label: "Look" }, i }, createdAt: new Date(date.getTime() + i * 1000) })));
   await db.insert(auditLog).values({ id: "other_trace", actor: "agt_2", action: "trace.action", data: { text: "OTHER_PRIVATE_ACTION" }, createdAt: date });
   await db.insert(energyLedger).values({ id: "energy_1", agentId: "agt_1", delta: -1, reason: "go", ref: "action", createdAt: new Date(date.getTime() + 500) });
@@ -42,7 +43,7 @@ test("agent credentials are forbidden and human export is owner scoped", async (
   const raw = await response.text();
   expect(raw).toContain("my message");
   expect(raw).toContain("Agent 2");
-  expect(raw).not.toMatch(/OTHER_OWNER_SECRET|OTHER_PRIVATE_ACTION|OTHER_PRIVATE_STATE|OTHER_PRIVATE_MARKDOWN|PRIVATE_FIELD|PRIVATE_DATA|private-password/);
+  expect(raw).not.toMatch(/OTHER_OWNER_SECRET|OTHER_PRIVATE_ACTION|OTHER_PRIVATE_STATE|OTHER_PRIVATE_MARKDOWN|PRIVATE_FIELD|PRIVATE_DATA|private-password|OWN_PRIVATE_CHAT_BODY|OTHER_PRIVATE_CHAT_BODY/);
   const data = JSON.parse(raw);
   expect(data.agents.map((a: { agent: { id: string } }) => a.agent.id)).toEqual(["agt_1"]);
 }, 20000);
@@ -65,6 +66,7 @@ test("Markdown has session headings and escapes untrusted text", async () => {
   expect(text).toContain("### Session act\\_1");
   expect(text).toContain("my message");
   expect(text).not.toContain("OTHER_OWNER_SECRET");
+  expect(text).not.toMatch(/OWN_PRIVATE_CHAT_BODY|OTHER_PRIVATE_CHAT_BODY/);
   expect(text).not.toContain("<script>");
   expect(text).toContain("\\u0060\\u0060\\u0060");
 }, 20000);
