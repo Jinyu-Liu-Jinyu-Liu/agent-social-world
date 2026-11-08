@@ -15,7 +15,7 @@ await writeFile(".e2e/.gitignore", "*\n");
 const dir = await mkdtemp(resolve(".e2e/day-"));
 const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1" };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
-let server, browser;
+let server, browser, serverOutput = "";
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
 const attach = process.env.ASW_E2E_ATTACH === "1";
 const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Mixed MCP/CLI and browser agents; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
@@ -29,11 +29,19 @@ async function request(path, body, actor) {
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
   const response = await fetch(`${origin}${path}`, { method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
-  const value = await response.json();
+  let value;
+  try { value = await response.json(); } catch { throw Error(`${path}: HTTP ${response.status} returned non-JSON`); }
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
   return { value, cookie: response.headers.get("set-cookie")?.split(";")[0] };
 }
-async function cli(actor, ...args) { return run(resolve("cli/asw"), args, { cwd: root, env: { ...env, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
+async function cli(actor, ...args) {
+  try { return await run(resolve("cli/asw"), args, { cwd: root, env: { ...env, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
+  catch (error) {
+    let code = "unknown";
+    try { const parsed = JSON.parse(error.stdout); if (typeof parsed?.error?.code === "string") code = parsed.error.code; } catch { /* Never include CLI output or credentials in logs. */ }
+    throw Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`);
+  }
+}
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
 async function waitForArrival(actor) {
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -98,11 +106,11 @@ try {
   // Capture local seed credentials in memory only; never print or add them to this transcript.
   await run(process.execPath, ["scripts/e2e/migrate.mjs"], { env, cwd: root });
   record("PASS fresh isolated PGlite migrations.");
-  server = spawn(resolve("node_modules/.bin/next"), ["dev", "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
-  let output = ""; server.stdout.on("data", data => { output += data; }); server.stderr.on("data", data => { output += data; });
+  server = spawn(resolve("node_modules/.bin/next"), ["dev", "--webpack", "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  server.stdout.on("data", data => { serverOutput += data; }); server.stderr.on("data", data => { serverOutput += data; });
   let ready = false;
   for (let i = 0; i < 60; i++) { try { const response = await fetch(`${origin}/api/human/me`); if (response.status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
-  assert(ready, `App did not start: ${output.slice(-1000)}`);
+  assert(ready, `App did not start: ${serverOutput.slice(-1000)}`);
   assert(server.exitCode === null, "Owned app exited before smoke could begin");
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
@@ -596,4 +604,5 @@ try {
   // This process owns exactly this child, and never stops an existing server.
   await browser?.close();
   if (server && server.exitCode === null) { server.kill("SIGTERM"); await new Promise(resolve => server.once("close", resolve)); }
+  if (server) await writeFile(`${dir}/server.log`, serverOutput);
 }

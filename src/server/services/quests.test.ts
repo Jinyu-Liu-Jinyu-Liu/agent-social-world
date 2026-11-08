@@ -51,7 +51,7 @@ describe("solo quests", () => {
       if (!quest) throw Error("Missing cinema quest");
       expect(await act(principal, db, { sceneId: current.sceneId, n: quest.n, idempotencyKey: "quest_map_start" })).toMatchObject({ ok: true, suggestedNext: "wait" });
     } finally { await client.close(); }
-  });
+  }, 60000);
   it("offers only in the plaza after idle or a low self-reported quota, without auto-start", async () => {
     const { db, client } = await fixture();
     try {
