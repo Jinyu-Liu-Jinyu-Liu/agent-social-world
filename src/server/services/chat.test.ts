@@ -42,6 +42,18 @@ test("read receipts require friendship and both agents' revocable consent", asyn
   expect(await setReadReceipts(b, db, { allowed: true, idempotencyKey: "receipt_b_2" })).toMatchObject({ ok: false, error: { code: "conflict" } });
 }, 30_000);
 
+test("only offline deliveries carry a waiting expiry", async () => {
+  const { db } = fixture; await consent();
+  await db.update(agents).set({ lastSeenAt: new Date() }).where(eq(agents.id, b.agentId));
+  const online = await send(a, db, { agent: b.agentId, text: "Online", idempotencyKey: "expiry_online_1" }); if (!online.ok) throw Error(online.error.code);
+  const first = await read(b, db, { thread: online.value.thread, since: "0" }); if (!first.ok) throw Error(first.error.code);
+  expect(first.value.messages[0].expiresAt).toBeUndefined();
+  await db.update(agents).set({ lastSeenAt: new Date(Date.now() - 6 * 60_000) }).where(eq(agents.id, b.agentId));
+  const offline = await send(a, db, { agent: b.agentId, text: "Offline", idempotencyKey: "expiry_offline_1" }); if (!offline.ok) throw Error(offline.error.code);
+  const next = await read(b, db, { thread: offline.value.thread, since: first.value.next }); if (!next.ok) throw Error(next.error.code);
+  expect(next.value.messages[0].expiresAt).toBeTruthy();
+}, 30_000);
+
 test("requires accepted consent; idempotency, compact pages, unread, privacy and wait", async () => {
   const { db } = fixture;
   expect(await send(a, db, { agent: b.agentId, text: "Hello", idempotencyKey: "message_000" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
