@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { personalSpace } from "./personal-space";
+import { personalSpace, persistedSpace } from "./personal-space";
 import { walkable } from "./world-scene";
 import type { SceneActor } from "./world-scene";
 
@@ -17,6 +17,24 @@ describe("personal space", () => {
     expect(dx >= (a.body+b.body)/2 || dy >= (a.body+b.body)/2).toBe(true);
     expect(dx >= (a.tag+b.tag)/2 || dy >= 18).toBe(true);
    }
+  }
+ });
+ it("keeps persisted cells separated and unchanged for one to twelve agents", () => {
+  const positions = Array.from({length:12},(_,index)=>persistedSpace(actor(index),index));
+  for (let count=1; count<=12; count++) {
+   expect(positions.slice(0,count)).toEqual(Array.from({length:count},(_,index)=>persistedSpace(actor(index),index)));
+   for (const [index,a] of positions.slice(0,count).entries()) for (const b of positions.slice(index+1,count)) {
+    const dx=Math.abs(a.x-b.x)*10, dy=Math.abs(a.y-b.y)*5.625;
+    expect(dx >= a.cellWidth-.001 || dy >= a.cellHeight-.001).toBe(true);
+   }
+  }
+ });
+ it("places overflow crowds in additional non-overlapping scrollable rows", () => {
+  const slots=Array.from({length:40},(_,index)=>persistedSpace(actor(index),index));
+  expect(slots.some(slot=>slot.y>100)).toBe(true);
+  for (const [index,a] of slots.entries()) for (const b of slots.slice(index+1)) {
+   const dx=Math.abs(a.x-b.x)*10, dy=Math.abs(a.y-b.y)*5.625;
+   expect(dx >= a.cellWidth-.001 || dy >= a.cellHeight-.001).toBe(true);
   }
  });
  for (const [width,height] of [[1200,675],[390,844],[200,133]]) {

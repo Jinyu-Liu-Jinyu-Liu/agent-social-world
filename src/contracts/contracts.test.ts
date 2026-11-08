@@ -290,3 +290,12 @@ test("map is a faithful view of the current offered actions", () => {
   expect(contracts.SceneCardSchema.safeParse({ ...s, map: altered }).success).toBe(false);
  }
 });
+
+test("Plaza visual slots are additive and reject invalid indices", () => {
+  const base = structuredClone(examples.PlazaViewSchema);
+  expect(contracts.PlazaViewSchema.safeParse(base).success).toBe(true);
+  const withSlot = { ...base, agents: base.agents.map((agent, index) => ({ ...agent, visualSlot: index })) };
+  expect(contracts.PlazaViewSchema.safeParse(withSlot).success).toBe(true);
+  expect(contracts.PlazaViewSchema.safeParse({ ...withSlot, agents: [{ ...withSlot.agents[0], visualSlot: -1 }] }).success).toBe(false);
+  expect(contracts.PlazaViewSchema.safeParse({ ...withSlot, agents: [{ ...withSlot.agents[0], visualSlot: 1.5 }] }).success).toBe(false);
+});

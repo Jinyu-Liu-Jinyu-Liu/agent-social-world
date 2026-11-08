@@ -197,6 +197,13 @@
       "when": 1794110749502,
       "tag": "0027_misty_dexter_bennett",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794110955427,
+      "tag": "0028_minor_morlocks",
+      "breakpoints": true
     }
   ]
 }

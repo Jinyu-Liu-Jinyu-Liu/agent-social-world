@@ -9,7 +9,7 @@ export async function GET(request: Request): Promise<Response> {
   const auth = await humanPrincipal(request);
   if (!auth.ok) return errorResponse(auth.error);
   try {
-    const result = await getPlazaView(auth.principal, getConnection().db);
+    const result = await getPlazaView(auth.principal, getConnection().db, { visualSlots: new URL(request.url).searchParams.get("visual_slots") === "1" });
     return result.ok ? Response.json(result.value, { headers: { "Cache-Control": "no-store" } }) : errorResponse(result.error);
   } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }

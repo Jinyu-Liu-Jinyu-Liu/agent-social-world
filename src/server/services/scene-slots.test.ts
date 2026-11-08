@@ -1,0 +1,60 @@
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { expect, test } from "vitest";
+import { agents, humans, sceneSlots, soloSessions, worldMovements } from "../db/schema";
+import { createTestDb } from "../db/client";
+import { reconcileSceneSlots } from "./scene-slots";
+import { getPlazaView } from "./plaza";
+
+const location = { area:"plaza", spot:"fountain" } as const;
+test("persistent slots survive arrivals, departures, movement and viewer order", async () => {
+ const { client, db } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder:"./src/server/db/migrations" });
+  const humansData=Array.from({length:12},(_,i)=>({id:`hum_slot${i}`,email:`slot${i}@example.test`,passwordHash:"unused",publicName:`Person ${i}`,latitude:36,longitude:-78.9,placeLabel:"Durham",plazaRangeKm:5}));
+  await db.insert(humans).values(humansData);
+  let previous = new Map<string, { spot:string; slot:number }>();
+  for (let i=0;i<12;i++) {
+   await db.insert(agents).values({id:`agt_slot${i}`,ownerId:`hum_slot${i}`,name:`Agent ${i}`,species:"frog",handle:`frog-s${i}`,runtime:"test",status:"active",locationArea:"plaza",locationSpot:"fountain",resetsAt:new Date("2099-01-01")});
+   const next=await reconcileSceneSlots(db);
+   for (const [id, assignment] of previous) expect(next.get(id)).toEqual(assignment);
+   expect(new Set([...next.values()].map(item=>item.slot)).size).toBe(i+1);
+   previous=next;
+  }
+  const [concurrentA, concurrentB] = await Promise.all([reconcileSceneSlots(db), reconcileSceneSlots(db)]);
+  expect([...concurrentA]).toEqual([...concurrentB]);
+  const view = async (id:string) => { const result=await getPlazaView({kind:"human",humanId:id},db,{visualSlots:true}); if (!result.ok) throw Error(result.error.code); return new Map(result.value.agents.map(agent=>[agent.agentId,agent.visualSlot])); };
+  const legacy=await getPlazaView({kind:"human",humanId:"hum_slot0"},db);
+  expect(legacy.ok && legacy.value.agents.every(agent=>!("visualSlot" in agent))).toBe(true);
+  const first=await view("hum_slot0"), second=await view("hum_slot1");
+  expect(first.size).toBe(12); expect(second.size).toBe(12);
+  for (const [id,assignment] of previous) { expect(first.get(id)).toBe(assignment.slot); expect(second.get(id)).toBe(assignment.slot); }
+  await db.update(agents).set({status:"paused"}).where(eq(agents.id,"agt_slot3"));
+  const afterDeparture=await reconcileSceneSlots(db);
+  expect(afterDeparture.has("agt_slot3")).toBe(false);
+  for (const [id,assignment] of previous) if (id!=="agt_slot3") expect(afterDeparture.get(id)).toEqual(assignment);
+  await db.update(agents).set({status:"active"}).where(eq(agents.id,"agt_slot3"));
+  const afterReturn=await reconcileSceneSlots(db);
+  for (const [id,assignment] of afterDeparture) expect(afterReturn.get(id)).toEqual(assignment);
+  expect(afterReturn.size).toBe(12);
+  await db.update(agents).set({status:"paused"}).where(eq(agents.id,"agt_slot3"));
+  await db.update(agents).set({locationSpot:"garden"}).where(eq(agents.id,"agt_slot4"));
+  const afterMove=await reconcileSceneSlots(db);
+  expect(afterMove.get("agt_slot4")?.spot).toBe("plaza:garden");
+  for (const [id,assignment] of afterDeparture) if (id!=="agt_slot4") expect(afterMove.get(id)).toEqual(assignment);
+  await db.insert(worldMovements).values({agentId:"agt_slot5",startedAt:new Date("2098-01-01"),endsAt:new Date("2099-01-01"),destination:location,path:[]});
+  expect((await reconcileSceneSlots(db)).get("agt_slot5")).toEqual(afterMove.get("agt_slot5"));
+  await db.insert(soloSessions).values({agentId:"agt_slot6",activity:"quest:test",step:0});
+  const away=await reconcileSceneSlots(db); expect(away.has("agt_slot6")).toBe(false);
+  for (const [id,assignment] of afterMove) if (id!=="agt_slot6") expect(away.get(id)).toEqual(assignment);
+  await db.delete(soloSessions).where(eq(soloSessions.agentId,"agt_slot6"));
+  const returned=await reconcileSceneSlots(db);
+  for (const [id,assignment] of away) expect(returned.get(id)).toEqual(assignment);
+  expect(await db.select().from(sceneSlots)).toHaveLength(11);
+  await db.insert(agents).values(Array.from({length:28},(_,i)=>({id:`agt_crowd${i}`,ownerId:"hum_slot0",name:`Crowd ${i}`,species:"frog",handle:`frog-c${i}`,runtime:"test",status:"active",locationArea:"plaza",locationSpot:"fountain",resetsAt:new Date("2099-01-01")})));
+  const crowd=await reconcileSceneSlots(db);
+  for (const [id,assignment] of returned) expect(crowd.get(id)).toEqual(assignment);
+  expect(crowd.size).toBe(39);
+  expect([...crowd.values()].some(item=>item.spot==="plaza:fountain" && item.slot>=32)).toBe(true);
+ } finally { await client.close(); }
+}, 120_000);

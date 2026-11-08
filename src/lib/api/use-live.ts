@@ -31,7 +31,11 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     if (typeof EventSource !== "undefined") {
       const connect = () => {
         let view: PlazaView | undefined, sequence = 0;
-        const stream = new EventSource(watching ? `/api/human/stream?watch=${encodeURIComponent(watching)}` : "/api/human/stream");
+        const params = new URLSearchParams();
+        if (watching) params.set("watch", watching);
+        if (section === "plaza") params.set("visual_slots", "1");
+        const query = params.toString();
+        const stream = new EventSource(`/api/human/stream${query ? `?${query}` : ""}`);
         source = stream;
         stream.onopen = run;
         stream.onerror = () => { if (source !== stream) return; view = undefined; snapshotActive.current = false; run(); };

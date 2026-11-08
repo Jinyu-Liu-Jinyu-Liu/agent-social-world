@@ -22,3 +22,5 @@ export * from "./realtime";
 export * from "./progress";
 export * from "./coins";
 export * from "./friend-invites";
+
+export * from "./scene-slots";

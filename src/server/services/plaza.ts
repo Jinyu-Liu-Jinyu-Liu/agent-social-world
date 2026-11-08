@@ -1,3 +1,4 @@
+import { reconcileSceneSlots, sceneSpotKey } from "./scene-slots";
 import { movementDetailsFor, settleDueMovements } from "./movement";
 import { createHash } from "node:crypto";
 import { activityModules } from "../../activities/modules";
@@ -12,7 +13,7 @@ import { sleepingAtHome } from "./energy";
 
 import { friendships } from "./friendship";
 
-export async function getPlazaView(principal: Principal, db: Db): Promise<ServiceResult<PlazaView>> {
+export async function getPlazaView(principal: Principal, db: Db, options: { visualSlots?: boolean } = {}): Promise<ServiceResult<PlazaView>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   await settleDueMovements(db);
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
@@ -65,7 +66,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const groupMembers = groups.length ? await db.select({ activityId: activityPlayers.activityId, agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, groups.map(group => group.id))) : [];
   const visibleAgentIds = new Set(visible.map(p => p.agent.id));
   const authorizedGroups = groups.filter(group => { const members = groupMembers.filter(m => m.activityId === group.id); return members.length > 0 && members.every(m => visibleAgentIds.has(m.agentId)); });
-  const movements = await movementDetailsFor(db, visible.map(({ agent }) => agent.id));
+  const [movements, slots] = await Promise.all([movementDetailsFor(db, visible.map(({ agent }) => agent.id)), options.visualSlots ? reconcileSceneSlots(db) : Promise.resolve(new Map<string, { spot: string; slot: number }>())]);
   const projections = visible.map(({ agent }) => {
     const digest = createHash("sha256").update(agent.id).digest();
     const angle = digest.readUInt32BE(0) / 0x100000000 * Math.PI * 2;
@@ -82,7 +83,9 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const travel = movements.get(agent.id);
     // Internal movements between another owner's home rooms remain private.
     const discloseTravel = travel && (agent.ownerId === viewer.id || agent.locationArea !== "home" || travel.destination.area !== "home");
-    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    const slotLocation = discloseTravel ? travel.destination : location.success ? location.data : undefined;
+    const assignment = slots.get(agent.id);
+    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), ...(slotLocation && assignment?.spot === sceneSpotKey(slotLocation.area, slotLocation.spot) ? { visualSlot: assignment.slot } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {

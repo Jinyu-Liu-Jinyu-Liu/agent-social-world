@@ -1,4 +1,4 @@
-import type { SceneActor } from "./world-scene";
+import { walkable, type SceneActor } from "./world-scene";
 
 export type SpaceSlot = { id: string; x: number; y: number; body: number; tag: number; cellWidth: number; cellHeight: number };
 const hash = (id: string) => Array.from(id).reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
@@ -30,4 +30,19 @@ export function personalSpace(actors: SceneActor[], width: number, height: numbe
   result.push({ id:actor.id, x:(slot.col + .5) * cellWidth / width * 100, y:((slot.row + 1) * cellHeight - 2) / height * 100, body, tag:cellWidth - 4, cellWidth, cellHeight });
  }
  return result;
+}
+
+/** Fixed virtual cells keep persisted slots unchanged as the visible crowd changes. */
+export function persistedSpace(actor: SceneActor, slot: number): SpaceSlot {
+ const width = 1000, height = 562.5, cellWidth = 120, cellHeight = 120;
+ const cols = Math.floor(width / cellWidth), rows = Math.floor(height / cellHeight);
+ const candidates: { x: number; y: number; distance: number; allowed: boolean; cell: number }[] = [];
+ for (let row=0; row<rows; row++) for (let col=0; col<cols; col++) {
+  const x=(col+.5)*cellWidth/width*100, y=((row+1)*cellHeight-2)/height*100;
+  candidates.push({ x, y, distance:(x-actor.pose.x)**2+(y-actor.pose.y)**2, allowed:actor.scene !== "plaza" || walkable("plaza",x,y), cell:row*cols+col });
+ }
+ candidates.sort((a,b)=>Number(b.allowed)-Number(a.allowed) || a.distance-b.distance || a.cell-b.cell);
+ // Additional rings extend beyond the scene instead of displacing occupied cells.
+ const selected = candidates[slot] ?? { x:((slot % cols)+.5)*cellWidth/width*100, y:(rows+1+Math.floor((slot-candidates.length)/cols))*cellHeight/height*100 };
+ return { id:actor.id, x:selected.x, y:selected.y, body:72, tag:116, cellWidth, cellHeight };
 }
