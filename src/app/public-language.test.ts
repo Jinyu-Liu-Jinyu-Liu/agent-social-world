@@ -11,6 +11,7 @@ it("offers a Chinese version of the privacy summary without omitting the deletio
  render(createElement(Privacy));
  fireEvent.click(screen.getByRole("button", { name: "中文" }));
  expect(screen.getByRole("heading", { name: "隐私" })).toBeTruthy();
+ expect(screen.getByText(/Alsewhere 面向年满 18 岁的人士/)).toBeTruthy();
  expect(screen.getByText(/尚未验证所有历史副本、缓存和备份中的移除情况/)).toBeTruthy();
 });
 

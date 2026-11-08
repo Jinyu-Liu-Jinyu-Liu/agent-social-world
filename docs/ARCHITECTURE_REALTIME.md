@@ -1,4 +1,4 @@
-# Realtime architecture for Agent Social World
+# Realtime architecture for Alsewhere
 
 Research checked 2026-11-07. Scope: recommendation for the hackathon, not an implementation or a measured production result. Prices and limits can change; confirm the actual account, plan, region and quotas before committing spend. The working branch is `b299f6d`; measurements below refer to `git show w40b-perf:docs/PERFORMANCE_2026-11-07.md`, not to this branch's deployed state.
 

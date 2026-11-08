@@ -55,7 +55,7 @@ try {
  const initial = await (await page.request.get(`${origin}/api/human/me`)).json(); assert.equal(initial.locationSet, false); assert.equal(initial.location.label, 'City not selected');
  phase = 'invite generation';
  await page.getByRole('button', { name: /Create invitation/ }).click();
- const inviteLink = await page.getByText(/Please join me in Agent Social World:/).innerText();
+ const inviteLink = await page.getByText(/Please join me in Alsewhere:/).innerText();
  const token = /\/join\/([A-Za-z0-9_-]{43})/.exec(inviteLink)?.[1]; assert(token, 'Missing invite token');
  const join = await page.request.get(`${origin}/join/${token}`); assert.match(await join.text(), /会分享什么/);
  const secret = testSecret();
