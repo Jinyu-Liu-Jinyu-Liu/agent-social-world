@@ -22,10 +22,9 @@ export const wakeEnabledSummary = "Wake-ups enabled. Save the signing secret; it
 export const wakeOwnerVeto = { ok: false as const, error: { code: "forbidden" as const, retryable: false as const, message: "Your human turned off wake-ups." } };
 const invalid = { ok: false as const, error: { code: "invalid_action", retryable: false, message: "Invalid wake URL." } };
 const conflict = { ok: false as const, error: { code: "conflict", retryable: false, message: "Idempotency key already used." } };
-const devKey = Buffer.from("ASW development wake signing key only; never use in production");
 function key(): Buffer | null {
   const raw = process.env.ASW_WAKE_SIGNING_KEY;
-  if (!raw) return process.env.NODE_ENV === "production" || process.env.VERCEL_ENV ? null : devKey;
+  if (!raw) return null;
   if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw)) return null;
   const decoded = Buffer.from(raw, "base64");
   return decoded.length >= 32 && decoded.toString("base64") === raw ? decoded : null;

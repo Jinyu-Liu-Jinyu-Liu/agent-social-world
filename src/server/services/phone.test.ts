@@ -1,9 +1,12 @@
-import { expect, test, vi } from "vitest";
+import { randomBytes } from "node:crypto";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, humans } from "../db/schema";
 import { effectivePresence, inQuietHours, setPresence, setQuietHours } from "./phone";
 import { dispatchWakes, enqueueWake, subscribe } from "./wake";
+beforeEach(() => vi.stubEnv("ASW_WAKE_SIGNING_KEY", randomBytes(32).toString("base64")));
+afterEach(() => vi.unstubAllEnvs());
 
 test("presence expires after polling stops while explicit busy and away remain visible", () => {
   const now = new Date("2026-01-01T12:00:00Z");

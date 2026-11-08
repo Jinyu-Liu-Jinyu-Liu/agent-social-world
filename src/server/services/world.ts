@@ -37,7 +37,7 @@ import { recordProvenance } from "./provenance";
 import { closeOuting, countOutingAction, latestOuting, outingExhausted } from "./outings";
 import { agentBudgetTokens, energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { cardTextAllowed } from "./cards";
-import { appendEvent, readInbox, safeEventIdentity } from "./inbox";
+import { appendEvent, markPhoneDelivered, readInbox, safeEventIdentity, visibleEvent } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage, roomMessageAudience } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
@@ -287,7 +287,7 @@ async function deliverPhoneInvitations(db: Db, recipient: typeof agents.$inferSe
     const roomId = `room_${randomUUID()}`;
     await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
     await tx.insert(roomMembers).values([sender.id, recipient.id].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
-    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "invite", data: { invitationId: current.id, kind: current.kind, createdAt: current.createdAt.toISOString() }, audience: { kind: "private", recipients: [recipient.id] } }, [recipient.id]);
+    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "invite", data: { invitationId: current.id, kind: current.kind, createdAt: current.createdAt.toISOString(), expiresAt: current.expiresAt.toISOString() }, audience: { kind: "private", recipients: [recipient.id] } }, [recipient.id]);
     await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Phone" }, type: "system", text: `@${recipient.handle} is available; your invitation is waiting.`, data: { invitationId: current.id, availability: "online" }, audience: { kind: "private", recipients: [sender.id] } }, [sender.id]);
     await enqueueWake(tx, sender.id, "partner_acted", `invitation-free:${current.id}`);
     await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, roomId));
@@ -642,7 +642,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
           const [targetPhone] = await tx.select().from(agentPhones).where(eq(agentPhones.agentId, target.id));
           const deferred = effectivePresence(targetPhone, target.lastSeenAt) !== "online" || !!busy?.length;
           // Deferred invitations are kept for one day, then expire normally.
-          await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: new Date(Date.now() + (deferred ? 24 * 60 : 30) * 60_000) });
+          const invitationExpiry = new Date(Date.now() + (deferred ? 24 * 60 : 30) * 60_000);
+          await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: invitationExpiry });
           if (deferred) {
             await tx.insert(phoneInvitations).values({ invitationId, agentId: target.id });
             // An offline endpoint may bring its agent back; never wake an explicitly busy or away agent.
@@ -653,7 +654,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
             await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "system", name: target.handle }, type: "invite_response", text: busyReply(targetPhone?.replyLanguage ?? "en", targetPhone?.replyStyle ?? "friendly"), data: { invitationId, automatic: true }, audience: { kind: "private", recipients: [row.id] } }, [row.id]);
             await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, roomId));
           } else {
-            await invitationEvent(tx, row, target.id, invitationId, "invite", { kind: selected.kind });
+            await invitationEvent(tx, row, target.id, invitationId, "invite", { kind: selected.kind, expiresAt: invitationExpiry.toISOString() });
             await enqueueWake(tx, target.id, selected.kind === "chat" ? "chat_request" : "invitation_received", invitationId);
           }
           const snapshot = await participantSnapshot(tx, [row.id, target.id]);
@@ -921,7 +922,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   const [current, lastOutings] = await Promise.all([currentActivity(principal, db), db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1)]);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(lastOutings[0]);
   const returnHome = row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) || expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase);
-  return { ok: true, value: { status: page.events.length ? "events" : signal ? "signal" : "timeout", ...(signal && !page.events.length ? { signal } : {}), events: page.events, nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length || signal ? "act" : "wait", retryAfterSeconds: page.events.length || signal ? 0 : 1 } };
+  return { ok: true, value: { status: page.events.length ? "events" : signal ? "signal" : "timeout", ...(signal && !page.events.length ? { signal } : {}), events: page.events, ...(page.catchUp ? { catchUp: page.catchUp } : {}), nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length || signal ? "act" : "wait", retryAfterSeconds: page.events.length || signal ? 0 : 1 } };
 }
 export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, "format">): Promise<ServiceResult<ReadResult>> {
   if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };
@@ -938,8 +939,8 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
       before = cursor.seq;
     }
     const rows = await db.select().from(agentEvents).where(before !== undefined ? and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), gte(agentEvents.createdAt, membership.joinedAt), ...(membership.leftAt ? [lte(agentEvents.createdAt, membership.leftAt)] : []), lt(agentEvents.seq, before)) : and(eq(agentEvents.agentId, agentId), eq(agentEvents.roomId, input.ref), gte(agentEvents.createdAt, membership.joinedAt), ...(membership.leftAt ? [lte(agentEvents.createdAt, membership.leftAt)] : []))).orderBy(desc(agentEvents.seq)).limit(21);
-    const visible = rows.slice(0, 20);
-    const events = visible.map(row => { const event = safeEventIdentity(EventEnvelopeSchema.parse(row.event)); return { ...event, untrusted: event.actor.kind !== "system" }; }).reverse();
+    const visible = await markPhoneDelivered(db, agentId, rows.slice(0, 20));
+    const events = visible.map(row => { const event = visibleEvent(EventEnvelopeSchema.parse(row.event), agentId); return { ...event, untrusted: event.actor.kind !== "system" }; }).reverse();
     return { ok: true, value: { kind: "room", value: { events, ...(rows.length > 20 ? { beforeEventId: events[0].id } : {}), hasMore: rows.length > 20 } } };
   }
   if (input.ref.startsWith("agt_")) {
