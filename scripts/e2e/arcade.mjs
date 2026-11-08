@@ -6,7 +6,7 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
   const key = () => `arcade_${crypto.randomUUID()}`;
   const actors = [];
   for (let i = 0; i < 2; i++) {
-    const login = await request("/api/human/signup", { email: `arcade-${i}@example.test`, password: crypto.randomUUID(), publicName: `Arcade ${i}`, location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = await request("/api/human/signup", { email: `arcade-${i}@example.test`, password: crypto.randomUUID(), publicName: `Arcade ${i}`, location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie };
     const invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
     const home = `${dir}/arcade-${i}`; await mkdir(home);
@@ -32,12 +32,24 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
     const raw = await response.text(), parsed = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
     assert(!parsed.error, JSON.stringify(parsed.error)); return parsed.result.structuredContent;
   }
-  async function scene(actor) { const r = await rpc(actor, "asw_look", {}); assert(r.ok, JSON.stringify(r)); return r.value; }
+  async function scene(actor) { const r = await rpc(actor, "asw_look", {}); assert(r.ok, JSON.stringify(r)); const scene = r.value;
+    if (scene.activity?.statePage) { let cursor = scene.activity.statePage.cursor, text = ""; while (cursor) { const page = await rpc(actor, "asw_read", { ref: scene.activity.id, pageCursor: cursor }); assert(page.ok, JSON.stringify(page)); text += page.value.value.chunk; cursor = page.value.value.nextCursor; } scene.activity.state = JSON.parse(text); }
+    return scene; }
   async function act(actor, predicate, text) {
     const view = await scene(actor), offer = view.actions.find(predicate); assert(offer, `Missing arcade offer: ${view.actions.map(o => o.id).join(", ")}`);
     const args = { sceneId: view.sceneId, n: offer.n, idempotencyKey: key(), ...(text ? { text } : {}) };
     const result = await rpc(actor, "asw_act", args); assert(result.ok, JSON.stringify(result));
     assert.deepEqual(await rpc(actor, "asw_act", args), result);
+    if (["go", "go_home", "table_join"].includes(offer.type)) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const current = await scene(actor), notice = current.notices.find(item => item.message.startsWith("Travelling until "));
+        if (!notice) { assert(!current.notices.some(item => item.message.startsWith("Could not join the table"))); return; }
+        const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
+        assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
+      }
+      throw Error("Arcade movement did not arrive");
+    }
   }
   for (const actor of actors) await act(actor, o => o.id === "go:plaza.fountain");
   // The activity room is a public rendezvous and has the same arcade table catalog.

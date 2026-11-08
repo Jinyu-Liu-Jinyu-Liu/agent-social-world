@@ -1,23 +1,27 @@
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { ActivityIdSchema, apiError } from "../../../../contracts";
+import { ActivityIdSchema, apiError, type PlazaView } from "../../../../contracts";
 import { getConnection } from "../../../../server/db/client";
 import { humanPrincipal } from "../../../../server/http/human";
 import { cookieName, errorResponse, getCookie } from "../../../../server/http/helpers";
 import { getPlazaView } from "../../../../server/services/plaza";
 import { getActivityRoomView } from "../../../../server/services/activity-room";
+import { plazaDelta } from "../../../../lib/realtime/plaza-delta";
+import { settleDueMovements } from "../../../../server/services/movement";
+import { subscribeLive } from "../../../../server/services/live-notify";
 import { renewSpectating, startSpectating, stopSpectating } from "../../../../server/services/spectators";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const kinds = ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] as const;
-const tickMs = 500, lifetimeMs = 55_000;
+const fallbackMs = 500, reconcileMs = 1000, lifetimeMs = 55_000;
 
 export async function GET(request: Request): Promise<Response> {
   const auth = await humanPrincipal(request);
   if (!auth.ok) return errorResponse(auth.error);
-  const db = getConnection().db;
+  const connection = getConnection();
+  const db = connection.db;
   const tokenHash = createHash("sha256").update(getCookie(request, cookieName("human"))!).digest("hex");
   const watch = new URL(request.url).searchParams.get("watch");
   const watchId = watch === null ? undefined : ActivityIdSchema.safeParse(watch);
@@ -42,10 +46,14 @@ export async function GET(request: Request): Promise<Response> {
     start(controller) {
       const started = Date.now();
       let versions = new Map<string, string>();
-      let plazaSnapshot: string | undefined;
+      let plazaSnapshot: PlazaView | undefined;
+      let sequence = 0;
+      let nextArrival = Infinity;
       let initialized = false;
       let lastLeaseRenewal = Date.now();
-      const close = () => { if (stopped) return; stopped = true; if (timer) clearTimeout(timer); request.signal.removeEventListener("abort", close); if (leaseId) void stopSpectating(db, leaseId).catch(() => {}); try { controller.close(); } catch { /* already closed */ } };
+      let unsubscribe: (() => Promise<void>) | undefined;
+      let connected = false, running = false, pending = false;
+      const close = () => { if (stopped) return; stopped = true; if (timer) clearTimeout(timer); if (unsubscribe) void unsubscribe().catch(() => {}); request.signal.removeEventListener("abort", close); if (leaseId) void stopSpectating(db, leaseId).catch(() => {}); try { controller.close(); } catch { /* already closed */ } };
       finish = close;
       request.signal.addEventListener("abort", close, { once: true });
       if (request.signal.aborted) { close(); return; }
@@ -53,8 +61,12 @@ export async function GET(request: Request): Promise<Response> {
       controller.enqueue(encoder.encode("retry: 1000\n\n"));
       const run = async () => {
         if (stopped) return;
-        if (Date.now() - started >= lifetimeMs) { close(); return; }
+        if (running) { pending = true; return; }
+        running = true;
+        if (timer) clearTimeout(timer);
+        if (Date.now() - started >= lifetimeMs) { close(); running = false; return; }
         try {
+          if (Date.now() >= nextArrival) { nextArrival = Infinity; await settleDueMovements(db); }
           // Validate the session and read all version keys in one indexed query.
           const result = await db.execute(sql`select
             exists(select 1 from human_sessions where token_hash = ${tokenHash} and human_id = ${auth.principal.humanId} and expires_at > now()) as valid,
@@ -78,16 +90,37 @@ export async function GET(request: Request): Promise<Response> {
           if (plazaSnapshot === undefined || versions.get("plaza") !== next.get("plaza")) {
             const result = await getPlazaView(auth.principal, db);
             if (!result.ok) throw new Error("plaza unavailable");
-            const snapshot = JSON.stringify(result.value);
-            if (plazaSnapshot !== undefined && plazaSnapshot !== snapshot) send("plaza");
+            const snapshot = result.value;
+            nextArrival = Math.min(Infinity, ...snapshot.agents.flatMap(agent => agent.movement ? [Date.parse(agent.movement.endsAt)] : []));
+            if (plazaSnapshot === undefined) {
+              controller.enqueue(encoder.encode(`event: world_snapshot\ndata: ${JSON.stringify({ seq: sequence, view: snapshot })}\n\n`));
+            } else {
+              const delta = plazaDelta(plazaSnapshot, snapshot, sequence);
+              if (delta) {
+                sequence = delta.seq;
+                controller.enqueue(encoder.encode(`event: world_delta\ndata: ${JSON.stringify(delta)}\n\n`));
+                send("plaza");
+              }
+            }
             plazaSnapshot = snapshot;
           }
           versions = next;
           initialized = true;
-          if (!stopped) timer = setTimeout(run, tickMs);
         } catch { close(); }
+        finally {
+          running = false;
+          if (!stopped) {
+            if (pending) { pending = false; void run(); }
+            else timer = setTimeout(run, Math.min(connected ? reconcileMs : fallbackMs, Math.max(0, nextArrival - Date.now())));
+          }
+        }
       };
-      void run();
+      void subscribeLive(connection, key => { if (keys.includes(key)) void run(); }, () => { connected = false; void run(); }).then(stop => {
+        if (stopped) { void stop(); return; }
+        unsubscribe = stop; connected = true;
+        // LISTEN commits before reading versions, closing the subscription race.
+        void run();
+      }).catch(() => { connected = false; void run(); });
     },
     cancel() { finish(); },
   });

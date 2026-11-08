@@ -25,7 +25,7 @@ test("friend link joins a new adult account only after binding approval and noti
   expect(await inspectFriendInvite(db, token)).toEqual({ name: "Host <x>", agent: "Fox", species: "fox" });
   expect(await createFriendInvite(host, db, token, "friend_create_123")).toEqual(created);
   expect((await createFriendInvite({ kind: "agent", agentId: "agt_host", ownerId: "hum_host" }, db, "Y".repeat(43), "friend_agent_123")).ok).toBe(false);
-  const signup = await signUpHuman(null, db, { email: "friend@example.test", password: "password123", publicName: "Friend", adultAttested: true, location: { lat: 36, lng: -79, label: "Test" }, plazaRangeKm: 5, idempotencyKey: "friend_signup_123" });
+  const signup = await signUpHuman(null, db, { email: "friend@example.test", password: "password123", publicName: "Friend", adultAttested: true, location: { lat: 36, lng: -79, label: "Test, US", country: "US", timezone: "America/New_York" }, plazaRangeKm: 5, idempotencyKey: "friend_signup_123" });
   if (!signup.ok) throw Error("signup");
   const friend = { kind: "human" as const, humanId: signup.value.human.id };
   expect((await claimFriendInvite(friend, db, token, "friend_claim_123")).ok).toBe(true);

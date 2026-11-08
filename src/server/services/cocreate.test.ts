@@ -5,6 +5,7 @@ import { createTestDb } from "../db/client";
 import { activities, activityCards, activityPlayers, activityResults, agents, humans, publicCards, relayChecks, auditLog } from "../db/schema";
 import { cocreatePacks, type CocreateState } from "../../activities/cocreate";
 import { act, look } from "./world";
+import { arriveInTest } from "./movement.test-helper";
 import { move } from "./activities";
 import { getActivityRoomView } from "./activity-room";
 import { getHumanHome } from "./home";
@@ -38,6 +39,7 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
       const result = await act(principals[i], db, request);
       expect(result).toMatchObject({ ok: true });
       expect(await act(principals[i], db, request)).toEqual(result);
+      if (["go", "go_home", "table_join"].includes(offer.type)) await arriveInTest(db, principals[i].agentId);
     };
     for (let i = 0; i < 2; i++) await click(i, "go:activity.lobby");
     expect((await scene(0)).activityCatalog?.some(p => p.type === pack.id)).toBe(true);
@@ -124,4 +126,4 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
     expect(await move(principals[0], db, { activityId: activity.id, moveId: "contribute:1", text: textFor(pack.id, 1, "contribute:1"), idempotencyKey: "post_complete_retry" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
     expect(await db.select().from(activityCards)).toHaveLength(2);
   } finally { await client.close(); }
-}, 30000);
+}, 60000);
