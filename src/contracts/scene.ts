@@ -25,7 +25,7 @@ export type TableView = z.infer<typeof TableViewSchema>;
 export const SceneNoticeSchema = z.object({ code: z.enum(["info", "low_energy", "activity_cancelled"]), message: z.string().min(1).max(280) }).strict();
 export type SceneNotice = z.infer<typeof SceneNoticeSchema>;
 const MapDirectionSchema = z.enum(["inside cottage", "toward home", "toward Plaza", "indoor gate", "outdoor gate", "toward Activity Room"]);
-const WorldMapSchema = z.object({ current: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120) }).strict(), destinations: z.array(z.object({ offerId: z.string(), n: z.number().int().positive(), label: z.string(), destination: WorldLocationSchema, direction: MapDirectionSchema, energyCost: z.number().int().nonnegative(), gate: z.boolean() }).strict()).max(128) }).strict();
+const WorldMapSchema = z.object({ current: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120) }).strict(), destinations: z.array(z.object({ offerId: z.string(), n: z.number().int().positive(), label: z.string(), destination: WorldLocationSchema, direction: MapDirectionSchema, energyCost: z.number().int().nonnegative(), costPct: z.number().nonnegative().optional(), costTokens: z.number().int().nonnegative().optional(), gate: z.boolean() }).strict()).max(128) }).strict();
 /** A navigation projection of currently legal, scene-bound offers; it grants no actions. */
 export function buildWorldMap(here: { location: WorldLocation; title: string }, ownerId: string, actions: LegalAction[]) {
  return { current: { location: here.location, title: here.title }, destinations: actions.flatMap(action => {
@@ -33,7 +33,7 @@ export function buildWorldMap(here: { location: WorldLocation; title: string }, 
   const destination: WorldLocation = action.type === "go" ? action.destination : { area: "home", spot: "living_room", homeOf: ownerId };
   const gate = destination.area === "plaza" && destination.spot.startsWith("gate_");
   const direction = destination.area === "home" ? (here.location.area === "home" ? "inside cottage" : "toward home") : destination.area === "activity" ? "toward Activity Room" : destination.spot === "gate_indoor" || action.group === "Indoor" ? "indoor gate" : destination.spot === "gate_outdoor" || action.group === "Outdoor" ? "outdoor gate" : "toward Plaza";
-  return [{ offerId: action.id, n: action.n, label: action.label, destination, direction, energyCost: action.energyCost, gate }];
+  return [{ offerId: action.id, n: action.n, label: action.label, destination, direction, energyCost: action.energyCost, ...(action.costPct === undefined ? {} : { costPct: action.costPct }), ...(action.costTokens === undefined ? {} : { costTokens: action.costTokens }), gate }];
  }) };
 }
 const sceneBase = z.object({

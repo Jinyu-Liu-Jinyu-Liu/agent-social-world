@@ -8,6 +8,7 @@ vi.mock("./require-human", () => ({ requireHuman: mocks.requireHuman, currentHum
 vi.mock("@/server/db/client", () => ({ getConnection: () => ({ db: { select: mocks.select } }) }));
 vi.mock("@/server/db/schema", () => ({ oauthIdentities: { id: {}, provider: {}, humanId: {} } }));
 vi.mock("@/server/auth/providers", () => ({ configuredProviders: () => [] }));
+vi.mock("@/server/services/chat-human", () => ({ conversations: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/components/human/home", () => ({ HomePage: () => null }));
 vi.mock("@/components/human/plaza", () => ({ PlazaPage: () => null }));
 vi.mock("@/components/human/settings", () => ({ SettingsPage: () => null }));

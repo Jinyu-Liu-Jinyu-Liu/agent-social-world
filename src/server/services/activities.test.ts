@@ -57,7 +57,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const [record] = await db.select().from(activities).where(eq(activities.id, activityId));
     const answer = midnightPost.variants[(record.state as { moduleState: { variant: number } }).moduleState.variant].solution;
     let last = begun.value.activity, n = 0;
-    const charged: Record<string, number> = { agt_a: 1, agt_b: 1 };
+    const charged: Record<string, number> = { agt_a: 40, agt_b: 40 };
     const step = async (agent: typeof a, moveId: string, text?: string) => {
       const scene = await look(agent, db, { cursor: { seq: "0" } });
       if (!scene.ok) throw Error(`look failed ${scene.error.code}`);
@@ -85,8 +85,8 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const afterReconsider = await look(a, db, { cursor: { seq: "0" } }); if (!afterReconsider.ok) throw Error("missing scene");
     const confirm = afterReconsider.value.actions.find(action => action.type === "confirm_message"); if (!confirm) throw Error("missing confirm offer");
     const confirmed = await act(a, db, { sceneId: afterReconsider.value.sceneId, n: confirm.n, idempotencyKey: "confirm_001" });
-    expect(confirmed).toMatchObject({ ok: true, energyCharged: 1 });
-    charged[a.agentId] += 1;
+    expect(confirmed).toMatchObject({ ok: true, energyCharged: 200 });
+    charged[a.agentId] += 200;
     const other = await look(b, db, { cursor: { seq: "0" } }); if (!other.ok) throw Error("missing scene");
     expect(other.value.inbox.events.some(event => event.text === "Contact me at hello@example.com")).toBe(true);
     await step(a, "talk", "A second message.");
@@ -171,7 +171,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect((await db.select().from(activityPlayers)).every(p => p.reserved === 0)).toBe(true);
     const finalAgents = await db.select().from(agents);
     expect(finalAgents.every(p => p.energyReserved === 0)).toBe(true);
-    expect(finalAgents.every(p => p.energyCurrent === 100 - charged[p.id])).toBe(true);
+    expect(finalAgents.every(p => p.energyCurrent === 10000 - charged[p.id])).toBe(true);
     const moduleState = (record.state as { moduleState: { variant: number; roles: Record<string, string> } }).moduleState;
     const partnerRole = moduleState.roles[b.agentId];
     const partnerClue = midnightPost.variants[moduleState.variant].facts[partnerRole][0];
@@ -236,7 +236,7 @@ test("deadline terminates a started module and releases reservations exactly onc
     expect(record.phase).toBe("expired");
     expect((record.state as { endReason: string }).endReason).toBe("deadline_expired");
     expect(await db.select().from(activityCards).where(eq(activityCards.activityId, activityId))).toHaveLength(2);
-    expect((await db.select().from(agents)).every(agent => agent.energyCurrent === 100 && agent.energyReserved === 0)).toBe(true);
+    expect((await db.select().from(agents)).every(agent => agent.energyCurrent === 10000 && agent.energyReserved === 0)).toBe(true);
     expect(await db.select().from(activityResults)).toHaveLength(0);
     await db.insert(invitations).values({ id: "inv_b", fromAgent: "agt_a", toAgent: "agt_b", kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
     const second = await start(b, db, { type: "midnight-post", invitationId: "inv_b", idempotencyKey: "start_002" });
@@ -273,7 +273,7 @@ test("deadline terminates a started module and releases reservations exactly onc
     const leaving = await look(a, db, { cursor: { seq: "0" } }); if (!leaving.ok) throw Error("look failed");
     const home = leaving.value.actions.find(action => action.type === "go_home"); if (!home) throw Error("go home missing");
     expect((await act(a, db, { sceneId: leaving.value.sceneId, n: home.n, idempotencyKey: "exit_004" })).ok).toBe(true);
-    expect((await db.select().from(agents)).every(agent => agent.energyReserved === 0 && agent.energyCurrent === 100)).toBe(true);
+    expect((await db.select().from(agents)).every(agent => agent.energyReserved === 0 && agent.energyCurrent === 10000)).toBe(true);
   } finally { await client.close(); }
 });
 
@@ -315,7 +315,7 @@ test("insufficient game energy cancels atomically without spending either player
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
     await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
     const base = { ownerId: "hum_a", species: "fox", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 60_000) };
-    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa", energyCurrent: 100 }, { ...base, id: "agt_b", name: "B", handle: "fox-bb", energyCurrent: 7 }]);
+    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa", energyCurrent: 10000 }, { ...base, id: "agt_b", name: "B", handle: "fox-bb", energyCurrent: 700 }]);
     await db.insert(invitations).values({ id: "inv_low", fromAgent: "agt_a", toAgent: "agt_b", kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
     const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_a" };
     const begun = await start(b, db, { type: "midnight-post", invitationId: "inv_low", idempotencyKey: "start_low" }); if (!begun.ok) throw Error("start failed");
@@ -324,8 +324,8 @@ test("insufficient game energy cancels atomically without spending either player
     const result = await readyCheck(b, db, { activityId, answer: { ready: "yes", quotaStatus: "sufficient" }, idempotencyKey: "ready_low_b" });
     expect(result).toMatchObject({ ok: true, value: { phase: "cancelled", done: { reason: "not_enough_energy" } } });
     const balances = await db.select().from(agents);
-    expect(balances.find(a => a.id === "agt_a")).toMatchObject({ energyCurrent: 100, energyReserved: 0 });
-    expect(balances.find(a => a.id === "agt_b")).toMatchObject({ energyCurrent: 7, energyReserved: 0 });
+    expect(balances.find(a => a.id === "agt_a")).toMatchObject({ energyCurrent: 10000, energyReserved: 0 });
+    expect(balances.find(a => a.id === "agt_b")).toMatchObject({ energyCurrent: 700, energyReserved: 0 });
     expect(JSON.stringify(result)).not.toContain("quota_exhausted_reported");
   } finally { await client.close(); }
 });
@@ -363,7 +363,7 @@ test("activity progress slides the idle deadline, caps it, and idle expiry relea
     const players = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, id));
     expect(players.every(p => p.reserved === 0)).toBe(true);
     const after = await db.select().from(agents); expect(after.map(p => p.energyReserved)).toEqual([0, 0]);
-    expect(after.reduce((n, p) => n + p.energyCurrent, 0)).toBe(199);
+    expect(after.reduce((n, p) => n + p.energyCurrent, 0)).toBe(19800);
   } finally { await client.close(); }
 });
 

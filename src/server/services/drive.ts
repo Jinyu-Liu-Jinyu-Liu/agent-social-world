@@ -22,7 +22,7 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     if (options.low && action.funding !== "reservation" && !["ready_check", "confirm_message", "go_home", "rest"].includes(action.type)) return [];
     const bias = preference(preferences.species, options.species, drive) + (options.personality ?? []).reduce((sum, trait) => sum + preference(preferences.personality, trait, drive), 0);
     // Preferences are bounded tie-breakers, never authority or invented personality.
-    return score ? [{ offerId: action.id, n: action.n, reason, type: action.type, score: score - action.energyCost + Math.min(5, bias) }] : [];
+    return score ? [{ offerId: action.id, n: action.n, reason, type: action.type, score: score - action.energyCost / 100 + Math.min(5, bias) }] : [];
   }).sort((a, b) => b.score - a.score || a.offerId.localeCompare(b.offerId));
   // Do not allow one catalog (for example table_open) to crowd out all alternatives.
   const counts = new Map<string, number>();

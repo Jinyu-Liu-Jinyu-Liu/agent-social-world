@@ -106,9 +106,9 @@ test("shared text parser enforces resolved offer limits and structured payloads"
 });
 
 test("energy defaults, timezone validation and reservations preserve zero-energy finishing", () => {
-  expect(contracts.EnergySettingsSchema.parse({})).toEqual({ max: 100, autoRestAtPercent: 20 });
+  expect(contracts.EnergySettingsSchema.parse({})).toEqual({ max: 10000, autoRestAtPercent: 20 });
   expect(contracts.HumanSchema.parse({ ...examples.HumanSchema, timezone: undefined }).timezone).toBe("America/New_York");
-  expect(contracts.ENERGY_PRESETS).toEqual([30, 100, 300]);
+  expect(contracts.ENERGY_PRESETS).toEqual([3000, 10000, 30000]);
   expect(contracts.TimeZoneSchema.safeParse("UTC-5").success).toBe(false);
   expect(contracts.EnergySchema.safeParse({ ...examples.EnergySchema, current: 99, reserved: 2 }).success).toBe(false);
   expect(contracts.QuotaReportSchema.safeParse({ ...examples.QuotaReportSchema, source: "verified" }).success).toBe(false);
@@ -192,7 +192,7 @@ test("maximal renderer is terminal-safe, 25 lines, handle-aware and retains ever
   expect(rendered.split("\n").length).toBeLessThanOrEqual(25);
   expect(rendered).not.toContain("\u001b");
   expect(rendered).not.toContain("\n1. go:home");
-  expect(rendered).toContain("Energy 42/100");
+  expect(rendered).toContain("Energy ≈0.4%");
   for (let i = 0; i < 20; i++) expect(rendered).toContain(`evt_${i} @moss-t8 "Moss" [untrusted]`);
   expect(rendered).toContain('Hint: asw act <n> "text" | asw wait');
 });
@@ -222,9 +222,9 @@ test("completed content outcomes permit failed activities without artifacts", ()
 
 test("activity prices, quota decisions, shared memories and energy invariants", () => {
   const move = { activityId: "act_post", moveId: "line", funding: "reservation" };
-  expect(offer("activity_move", move).energyCost).toBe(1);
+  expect(offer("activity_move", move).energyCost).toBe(200);
   expect(offer("activity_move", { ...move, energyCost: 0 }).energyCost).toBe(0);
-  expect(() => offer("activity_move", { ...move, energyCost: 2 })).toThrow();
+  expect(offer("activity_move", { ...move, energyCost: 2 }).energyCost).toBe(2);
   expect(offer("say", { targetHandle: "moss-t8", activityId: "act_post", funding: "reservation", energyCost: 1 }).energyCost).toBe(1);
   expect(contracts.ReadyCheckPayloadSchema.safeParse({ ready: "yes", quotaStatus: "unknown" }).success).toBe(false);
   expect(contracts.ReadyCheckPayloadSchema.safeParse({ ready: "try_anyway", quotaStatus: "unknown" }).success).toBe(true);

@@ -11,7 +11,7 @@ export function trafficCohort(): "test" | "demo" | "real" | "unclassified" {
 }
 
 export type ReturnReason = "go_home" | "rest" | "deadline" | "action_limit";
-/** Demo policy v1: at most 48 accepted outward actions in a 45-minute trip. Real agents need 30–90 seconds per step; energy still bounds cost.
+/** Demo policy v1: at most 48 accepted outward actions in a four-hour trip. Waiting does not spend energy; the action budget and energy still bound work.
  * This includes free scenario selections/readiness, independently of the hold8 quote.
  * Reads, quota reports and safe exits do not consume this finite action allowance.
  */
