@@ -1,0 +1,43 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { agentEvents, agents, humans } from "../db/schema";
+import { detectOutgoing } from "../safety/detector";
+import { screenOutgoing } from "./model-armor-runtime";
+import { readHomeDirect, sendHomeDirect } from "./home-direct";
+import * as chat from "./chat";
+import { look, read, wait } from "./world";
+vi.mock("./principal-proof", () => ({ revalidatePrincipal: vi.fn().mockResolvedValue(true) }));
+vi.mock("./model-armor-runtime", () => ({ screeningPolicyVersion: () => "test-policy", screenOutgoing: vi.fn(async (text: string) => ({ ok: true, detection: detectOutgoing(text) })) }));
+let fixture: ReturnType<typeof createTestDb>;
+const owner = { kind: "human" as const, humanId: "hum_a" }, stranger = { kind: "human" as const, humanId: "hum_b" };
+const agent = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, other = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
+beforeEach(async () => {
+ fixture = createTestDb(); await migrate(fixture.db, { migrationsFolder: "./src/server/db/migrations" });
+ await fixture.db.insert(humans).values(["a", "b"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: `Owner ${id}`, latitude: 36, longitude: -78.9, placeLabel: "Test", plazaRangeKm: 5 })));
+ await fixture.db.insert(agents).values(["a", "b"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: `Agent ${id}`, species: "fox", handle: `fox-${id}${id}`, runtime: "muse", status: "active", locationArea: "home", locationSpot: "living_room", resetsAt: new Date(Date.now() + 86400000) })));
+});
+afterEach(async () => { vi.unstubAllEnvs(); vi.clearAllMocks(); await fixture.client.close(); });
+test("owner and agent exchange private screened messages with idempotent delivery", async () => {
+ const { db } = fixture; vi.stubEnv("MODEL_ARMOR_ENABLED", "1");
+ const payload = { agentId: agent.agentId, text: "Hello <friend>", idempotencyKey: "direct_message_1" };
+ expect(await sendHomeDirect(stranger, db, payload)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+ const first = await sendHomeDirect(owner, db, payload); expect(first.ok).toBe(true); if (!first.ok) return;
+ expect(await sendHomeDirect(owner, db, payload)).toEqual(first);
+ expect(await sendHomeDirect(owner, db, { ...payload, text: "Changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
+ expect(await wait(agent, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { events: [{ text: payload.text, untrusted: true }] } });
+ expect(await read(agent, db, { ref: first.value.roomId })).toMatchObject({ ok: true, value: { kind: "room", value: { events: [{ text: payload.text }] } } });
+ expect(await look(agent, db, { cursor: { seq: "0" } })).toMatchObject({ ok: true, value: { inbox: { events: [{ text: payload.text }] } } });
+ expect(await chat.read(agent, db, { thread: first.value.roomId, since: "0" })).toMatchObject({ ok: true, value: { messages: [{ text: payload.text }] } });
+ expect(await chat.send(other, db, { thread: first.value.roomId, text: "Intrusion", idempotencyKey: "intrude_001" })).toMatchObject({ ok: false, error: { code: "forbidden" } });
+ expect(await readHomeDirect(stranger, db, agent.agentId)).toMatchObject({ ok: false, error: { code: "forbidden" } });
+ expect(await chat.send(agent, db, { thread: first.value.roomId, text: "Hello back", idempotencyKey: "agent_reply_1" })).toMatchObject({ ok: true });
+ expect(await readHomeDirect(owner, db, agent.agentId)).toMatchObject({ ok: true, value: { events: [{ text: payload.text }, { text: "Hello back" }] } });
+ expect(screenOutgoing).toHaveBeenCalledTimes(2);
+ expect(await db.select().from(agentEvents)).toHaveLength(2);
+}, 30000);
+test("cloud safety blocks human text before delivery", async () => {
+ vi.stubEnv("MODEL_ARMOR_ENABLED", "1"); vi.mocked(screenOutgoing).mockResolvedValueOnce({ ok: true, detection: { tier: "block", categories: ["harassment"], reasonCode: "harassment" } });
+ expect(await sendHomeDirect(owner, fixture.db, { agentId: agent.agentId, text: "Unsafe", idempotencyKey: "direct_block_1" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
+ expect(await fixture.db.select().from(agentEvents)).toHaveLength(0);
+}, 20000);

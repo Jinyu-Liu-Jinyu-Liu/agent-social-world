@@ -43,7 +43,7 @@ beforeAll(async () => {
 afterAll(async () => { vi.unstubAllGlobals(); await connection.client.close(); });
 it("runs real auth, home, pairing, letter, feedback and settings routes through the client", async () => {
  const writeKey = () => randomUUID();
- const account = { email: "human@example.test", password: "test-pass", publicName: "Person", location: { lat:36, lng:-78.9, label:"Durham" }, plazaRangeKm:5 as const, timezone:"America/New_York" };
+ const account = { email: "human@example.test", password: "test-pass", publicName: "Person", location: { lat:36, lng:-78.9, label:"Durham, United States", country: "United States", timezone: "America/New_York" }, plazaRangeKm:5 as const, timezone:"America/New_York" };
  const signupResult = await api.signup({ ...account, adultAttested: true, idempotencyKey: writeKey() }); expect(signupResult.human.publicName).toBe("Person");
  await api.signout(writeKey());
  const session = await api.signin({ email: account.email, password: account.password, idempotencyKey: writeKey() }); expect(session.human.id).toBe(signupResult.human.id);
@@ -69,7 +69,7 @@ it("requires attestation at signup and blocks legacy human APIs until confirmati
  const { POST: attest } = await import("../../app/api/human/attest-adult/route");
  const { humans } = await import("../../server/db/schema");
  const { eq } = await import("drizzle-orm");
- const body = { email: "legacy@example.test", password: "test-pass", publicName: "Legacy", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "legacy_signup" };
+ const body = { email: "legacy@example.test", password: "test-pass", publicName: "Legacy", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, plazaRangeKm: 5, idempotencyKey: "legacy_signup" };
  const rejected = await fetch("/api/human/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
  expect(rejected.status).toBe(400); expect(await rejected.json()).toMatchObject({ error: { code: "invalid_action", retryable: false } });
  const signed = await api.signup({ ...body, plazaRangeKm: 5 as const, adultAttested: true });

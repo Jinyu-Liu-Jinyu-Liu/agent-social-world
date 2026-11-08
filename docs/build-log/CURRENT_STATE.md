@@ -251,3 +251,8 @@ Keys client-generated, sent once, sha256 stored. Energy: activity moves 1 (Midni
 - 21:47 BIG-BANG: JL 「已经做好的全部都上线」. Stopped step queue (f38 killed after compat merge 83cd680; waiters 40-44 killed). Integrator resumed with orders/W34_followup_bigbang.md → STEP 45 (fast gate) then STEP 46 (unit suite on Windows). NOTE: workers' 'git merge main' uses stale LOCAL main; always tell them origin/main.
 - 22:12 pushed 56cefd9 (tested 0935990, W144 readiness hotfix: deadlines, lock/statement timeouts, low-energy text) via push_tested.sh
 - 22:27 pushed b91baf7 (tested c91e861, W146 presence consistency (strangers in same place, plaza filter, periodic reconciliation, solo-quest counts)) via push_tested.sh
+- 22:48 pushed 3458383 (tested 3f1ca0d, STEP 48: big release (game shell, pets, inventory, daily goals, weather, souvenirs, skills, coins shop, friend invites) + production fixes) via push_tested.sh
+- 00:05 pushed 10df0fe (tested 36f3fbd, STEP 49: realtime movement, home chat and calls, any-city weather, interface audit + merged origin/main) via push_tested.sh
+- 00:19 pushed 49585a4 (tested 4688758, W150 /play guidance page + W149 FACTS refresh + merged origin/main) via push_tested.sh
+- 00:33 pushed 7aff7cd (tested a2f6bda, STEP 50: unit-suite fixes (1194 passed) + merged origin/main) via push_tested.sh
+- 00:49 pushed 282fe52 (tested 6410a9d, W155 place scenes wired + 26 Opus-drawn Penny-style scenes + merged origin/main) via push_tested.sh

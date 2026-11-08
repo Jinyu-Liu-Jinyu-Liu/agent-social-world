@@ -51,7 +51,7 @@ test("the real action entry point returns a retryable result for a hanging datab
   vi.useFakeTimers();
   vi.stubEnv("MODEL_ARMOR_ENABLED", "0");
   try {
-    const db = { select: () => ({ from: () => ({ where: () => new Promise<never>(() => {}) }) }) } as unknown as Parameters<typeof act>[1];
+    const db = { execute: () => new Promise<never>(() => {}), select: () => ({ from: () => ({ where: () => new Promise<never>(() => {}) }) }) } as unknown as Parameters<typeof act>[1];
     const action = act({ kind: "agent", agentId: "agt_a", ownerId: "hum_a" }, db, { sceneId: "scn_wait", action: "report_quota:self", text: '{"status":"unknown"}', idempotencyKey: "w144_hanging" });
     const result = expect(action).resolves.toMatchObject({ ok: false, error: { code: "temporarily_unavailable", retryable: true }, energyCharged: 0 });
     await vi.advanceTimersByTimeAsync(25_000);

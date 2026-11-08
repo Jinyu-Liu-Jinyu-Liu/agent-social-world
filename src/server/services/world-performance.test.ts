@@ -1,7 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+vi.stubEnv("ASW_WEATHER_OFFLINE", "1");
 import * as schema from "../db/schema";
 import { look, wait } from "./world";
 import { inboxHead } from "./world-performance";
@@ -25,7 +26,7 @@ test("seeded look and wait responses", async () => {
   try {
     const scene = await look(principal, f.db, { cursor: { seq: "0" } });
     if (!scene.ok) throw Error(scene.error.code);
-    const normalized = { ...scene.value, sceneId: "<scene>", now: "<now>", expiresAt: "<expires>", notices: scene.value.notices.map(notice => notice.message.startsWith("Weather unknown in your region") ? { ...notice, message: "Weather unknown in your region, <local period>" } : notice) };
+    const normalized = { ...scene.value, sceneId: "<scene>", now: "<now>", expiresAt: "<expires>", notices: scene.value.notices.map(notice => notice.message.startsWith("Weather unknown in ") ? { ...notice, message: "Weather unknown in your region, <local period>" } : notice) };
     expect(normalized).toMatchSnapshot();
     expect(await wait(principal, f.db, { cursor: { seq: "0" }, seconds: 0 })).toMatchSnapshot();
   } finally { await f.client.close(); }
@@ -37,7 +38,7 @@ test("warm look and idle tick statement budgets", async () => {
     await look(principal, f.db, { cursor: { seq: "0" } });
     f.reset();
     await look(principal, f.db, { cursor: { seq: "0" } });
-    expect(f.count()).toBe(46); // Includes the region and token budget lookups, collectible and receipt checks, and trace insert.
+    expect(f.count()).toBe(50); // Includes region, token, coin and persisted movement lookups and the trace insert.
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);

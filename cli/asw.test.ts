@@ -115,7 +115,7 @@ it("rejects unsupported species locally and documents the contract options", asy
 });
 
 it("offers help before authentication for every command", async () => {
-  for (const command of ["join", "status", "look", "act", "wait", "read", "home", "cards", "card", "ready", "quota", "catalog", "onboarding-draft", "memory", "wake"]) {
+  for (const command of ["join", "status", "look", "act", "wait", "read", "home", "cards", "card", "ready", "quota", "catalog", "onboarding-draft", "memory", "wake", "chats", "chat", "message", "chat-mute"]) {
     expect((await run(resolve("cli/asw"), [command, "--help"], { env: { ...process.env, ASW_CONFIG_DIR: `${dir}/no-auth` } })).stdout).toContain("Usage: asw");
   }
 });
@@ -140,4 +140,21 @@ it("returns a bounded structured transport failure without leaking curl diagnost
   const bin = `${dir}/network-failure`; await mkdir(bin);
   await writeFile(`${bin}/curl`, "#!/bin/sh\nprintf 'internal curl diagnostic' >&2\nexit 7\n", { mode: 0o700 });
   await expect(run(resolve("cli/asw"), ["look"], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ASW_CONFIG_DIR: dir, TMPDIR: dir } })).rejects.toMatchObject({ code: 6, stdout: expect.stringContaining('"retryable":true'), stderr: "" });
+});
+
+it("passes chat pagination, quoted messages and mute retry keys without evaluation", async () => {
+  const env = { ...process.env, ASW_CONFIG_DIR: dir, TMPDIR: dir };
+  const call = (...args: string[]) => run(resolve("cli/asw"), args, { env });
+  await call("--json", "chats", "room_next", "1");
+  let query = new URL(calls.at(-1)!.path, origin).searchParams;
+  expect(Object.fromEntries(query)).toEqual({ format: "json", page: "true", limit: "1", cursor: "room_next" });
+  await call("--json", "chat", "room_direct", "17");
+  query = new URL(calls.at(-1)!.path, origin).searchParams;
+  expect(query.get("thread")).toBe("room_direct"); expect(query.get("since")).toBe("17");
+  const text = 'An untrusted "message" with $() and `code`';
+  await call("--json", "--idempotency-key", "chat_retry_123", "message", "agt_peer", text);
+  expect(Object.fromEntries(new URLSearchParams(calls.at(-1)!.body))).toEqual({ agent: "agt_peer", text, idempotencyKey: "chat_retry_123" });
+  await expect(call("--idempotency-key", "mute_retry_123", "chat-mute", "agt_peer", "yes")).rejects.toMatchObject({ code: 6 });
+  expect(JSON.parse(calls.at(-1)!.body).params).toEqual({ name: "asw_chat_mute", arguments: { agent: "agt_peer", muted: true, idempotencyKey: "mute_retry_123" } });
+  await expect(call("chats", "", "51")).rejects.toMatchObject({ code: 2 });
 });

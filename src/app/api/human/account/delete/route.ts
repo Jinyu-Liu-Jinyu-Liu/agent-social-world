@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { IdempotencyKeySchema, apiError } from "../../../../../contracts";
+import { HumanAccountDeleteRequestSchema, IdempotencyKeySchema, apiError } from "../../../../../contracts";
 import { getConnection } from "../../../../../server/db/client";
 import { humanInputError } from "../../../../../server/http/human-errors";
 import { cookieName, errorResponse, getCookie, sessionCookie } from "../../../../../server/http/helpers";
@@ -12,7 +11,7 @@ export async function POST(request: Request) {
   const auth = await humanPrincipal(request, true);
   if (!auth.ok) return errorResponse(auth.error);
   try {
-    z.object({ confirmation: z.literal("DELETE") }).strict().parse(await request.json());
+    HumanAccountDeleteRequestSchema.parse(await request.json());
     const idempotencyKey = IdempotencyKeySchema.parse(request.headers.get("idempotency-key"));
     const token = getCookie(request, cookieName("human"));
     if (!token) return errorResponse(apiError("unauthenticated"));

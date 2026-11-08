@@ -1,4 +1,7 @@
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
+import { movementsFor, settleDueMovements } from "./movement";
+import { activityCardPage } from "./activity-cards";
+import { cardPosition } from "./output-pages";
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
@@ -28,7 +31,7 @@ import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./d
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
-import { apiError, CollectibleSchema, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
+import { ReturnPackQuerySchema, type ReturnPackQuery, apiError, CollectibleSchema, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 // Recheck potentially due work before suppressing a sweep: deadlines and outings can
@@ -66,6 +69,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const human = await getHuman(principal, db);
   if (!human.ok) return human;
+  await settleDueMovements(db);
   await sweepForHome(db);
   await expireHomeVisits(db);
   const [rows, pending, roomRows, feedbackRows] = await Promise.all([
@@ -75,6 +79,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
   ]);
   const ids = rows.map(row => row.id);
+  const movements = await movementsFor(db, ids);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
   const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, journal, soloCards, roomActivityRows] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
@@ -141,7 +146,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
     const wake = wakes.find(w => w.agentId === row.id);
-    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, petLook: row.petLook, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState, sleeping: sleepingAtHome(energyRow) } });
+    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, petLook: row.petLook, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, ...(movements.has(row.id) ? { movement: movements.get(row.id) } : {}), homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState, sleeping: sleepingAtHome(energyRow) } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));
@@ -334,8 +339,12 @@ async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { ro
 }
 
 /** Agent-only: return source-grounded stories for its human; never synthesize evidence. */
-export async function returnPack(principal: Principal, db: Db): Promise<ServiceResult<ReturnPack>> {
+export async function returnPack(principal: Principal, db: Db, query: Partial<ReturnPackQuery> = {}): Promise<ServiceResult<ReturnPack>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  const parsedQuery = ReturnPackQuerySchema.safeParse(query);
+  if (!parsedQuery.success) return { ok: false, error: apiError("invalid_action") };
+  try { cardPosition(parsedQuery.data.cardsCursor); } catch { return { ok: false, error: apiError("invalid_action") }; }
+  const pageQuery = parsedQuery.data;
   // One read-only snapshot prevents a concurrently committed queue entry from
   // advancing past facts that were absent in an earlier statement's snapshot.
   return db.transaction<ServiceResult<ReturnPack>>(async tx => {
@@ -343,13 +352,13 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
   if (!agent) return { ok: false, error: apiError("forbidden") };
   const facts = await disclosureFactPack(tx, agent.id, agent.ownerId), cards = await disclosedCollectibles(tx, agent.id);
   const [progress] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
-  const entries = await tx.select().from(returnPackEntries).where(and(eq(returnPackEntries.agentId, agent.id), gt(returnPackEntries.seq, progress?.ackSeq ?? 0n))).orderBy(asc(returnPackEntries.seq));
+  const after = pageQuery.afterSeq && BigInt(pageQuery.afterSeq) > (progress?.ackSeq ?? 0n) ? BigInt(pageQuery.afterSeq) : progress?.ackSeq ?? 0n;
+  const entries = await tx.select().from(returnPackEntries).where(and(eq(returnPackEntries.agentId, agent.id), gt(returnPackEntries.seq, after))).orderBy(asc(returnPackEntries.seq)).limit(pageQuery.limit + 1);
   const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
   const visibleRefs = await visibleSourceIds(tx, agent.id, agent.ownerId);
   const items: ReturnPackItem[] = [];
-  let upToSeq = progress?.ackSeq ?? 0n, consumed = 0;
-  for (const entry of entries) {
-    if (items.length === 50) break;
+  let upToSeq = after, consumed = 0;
+  for (const entry of entries.slice(0, pageQuery.limit)) {
     consumed++; upToSeq = entry.seq;
     if (entry.kind === "memory") {
       const fact = facts.find(f => `mem_${f.id.slice(4)}` === entry.itemId);
@@ -365,8 +374,10 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
       if (item) items.push({ kind: "collectible", seq: entry.seq.toString(), item, eventIds: item.eventIds });
     }
   }
-  const unseen = await tx.select().from(activityCards).where(and(eq(activityCards.agentId, agent.id), isNull(activityCards.seenAt))).orderBy(desc(activityCards.createdAt));
-  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: true })), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  let unseen;
+  try { unseen = await activityCardPage(tx, agent.id, { limit: pageQuery.limit, cursor: pageQuery.cardsCursor }, true); }
+  catch (error) { if (error instanceof Error && error.message === "Invalid page cursor") return { ok: false, error: apiError("invalid_action") }; throw error; }
+  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
