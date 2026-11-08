@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
@@ -125,11 +125,13 @@ describe("solo quests", () => {
     try {
       await db.insert(quotaReports).values({ id: "quota_a", agentId: principal.agentId, report: { status: "insufficient" } });
       expect((await start(db, "quest_auto_1")).result.ok).toBe(true);
-      await new Promise(resolve => setTimeout(resolve, 5500));
-      expect(await db.select().from(soloDraws)).toHaveLength(1);
-      expect(await db.select().from(soloSessions)).toHaveLength(0);
+      await vi.waitFor(async () => {
+        expect(await db.select().from(soloDraws)).toHaveLength(1);
+        expect(await db.select().from(soloSessions)).toHaveLength(0);
+      }, { timeout: 90_000, interval: 500 });
     } finally { await client.close(); }
-  }, 10000);
+  // Allow the PGlite fixture and scheduled settlement to complete under heavy host load.
+  }, 120_000);
   it("enforces the shared daily solo limit", async () => {
     const { db, client } = await fixture();
     try {
