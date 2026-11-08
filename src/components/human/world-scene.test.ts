@@ -7,10 +7,11 @@ import examples from "../../contracts/fixtures/examples.json";
 import { HumanHomeSchema, type PlazaView, type Species } from "../../contracts";
 import { homeActors, locationPoint, motionFrames, plazaActors, spriteSkin, supportedPose, thoughtfulFinds } from "./world-scene";
 import { SceneCharacter } from "./scene-character";
+import { PetPicker, Avatar } from "./avatars";
 import { HumanLanguage, UI, translateUI } from "./language";
 
 const penny = createRequire(import.meta.url)("../../../public/assets/penny-demo/world.js") as { allowed: (scene: string,x: number,y: number)=>boolean };
-const home = () => HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+const home = () => { const h = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema)); h.agents[0].agent.status = "active"; h.bindings.forEach(b => { b.status = "active"; }); return h; };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 describe("live projection to Penny scene", () => {
  it("uses exact owner locations, excludes other homes, and reserves different seats", () => {
@@ -43,9 +44,10 @@ describe("live projection to Penny scene", () => {
   const actor=plazaActors(p,h)[0]; expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
   expect(JSON.stringify(actor)).not.toContain("message");
  });
- it("never disguises unsupported species as a demo animal", () => {
-  expect(spriteSkin("frog","id")).toBeNull(); expect(spriteSkin("cat","id")).toBeGreaterThanOrEqual(3); expect(spriteSkin("owl","id")).toBeGreaterThanOrEqual(6);
+ it("maps every species to a Penny pet", () => {
+  for (const species of ["frog", "fox", "cat", "dog", "dinosaur", "rabbit", "penguin", "turtle", "bear", "owl"] as Species[]) expect(spriteSkin(species,"id")).toBeGreaterThanOrEqual(0);
  });
+ it("hides inactive owned agents", () => { const h=home(); h.agents[0].agent.status="revoked"; expect(homeActors(h)).toEqual([]); });
  it("finds only owner-held collectibles, own cards and memories with original provenance", () => {
   const h=home(); const expected=thoughtfulFinds(h); expect(expected.every(f=>Boolean(f.source))).toBe(true);
   h.collectibles.forEach(c=>c.holders=["agt_other"]); h.memories.forEach(m=>m.agentId="agt_other"); h.soloCards=[];
@@ -107,4 +109,25 @@ describe("human languages", () => {
   expect(translateUI("Unknown authored text", "zh")).toBe("Unknown authored text");
   fireEvent.click(screen.getByRole("button",{name:"EN"})); expect(screen.getByText("Your cottage")).toBeTruthy();
  });
+});
+
+it("saves a chosen look and updates the matching avatar", () => {
+ render(createElement("div", null, createElement(PetPicker,{id:"agt_look",species:"frog",name:"Fern"}), createElement(Avatar,{id:"agt_look",species:"frog"})));
+ fireEvent.change(screen.getByLabelText("Fern look"),{target:{value:"4"}});
+ expect(localStorage.getItem("asw-pet-look:agt_look")).toBe("4");
+ expect(screen.getByRole("img",{name:"frog avatar"}).getAttribute("src")).toContain("pet-4-idle.png");
+});
+it("animates activity frames, respects reduced motion and falls back to Penny's idle sprite", () => {
+ vi.useFakeTimers();
+ vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+ const view = render(createElement(Avatar, { species: "cat", frame: "activity" }));
+ const img = screen.getByRole("img", { name: "cat avatar" });
+ expect(img.getAttribute("src")).toContain("board-0.png");
+ act(() => vi.advanceTimersByTime(250)); expect(img.getAttribute("src")).toContain("board-1.png");
+ fireEvent.error(img); expect(img.getAttribute("src")).toContain("pet-0-idle.png");
+ view.unmount(); vi.useRealTimers();
+ vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+ vi.useFakeTimers(); render(createElement(Avatar, { species: "cat", frame: "activity" }));
+ act(() => vi.advanceTimersByTime(1000)); expect(screen.getByRole("img", { name: "cat avatar" }).getAttribute("src")).toContain("board-0.png");
+ vi.useRealTimers();
 });

@@ -1,5 +1,6 @@
 import type { HumanHome, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
+import { isActive, PET_BY_SPECIES } from "./pets";
 
 export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
@@ -17,16 +18,12 @@ export function supportedPose(id: keyof typeof supports): Pose {
  const support = supports[id]; return { ...support.floor, z: support.floor.y - support.contact.y, support: id };
 }
 export const roomArt: Record<HomeRoom, string> = { living_room: "sofa-v3", kitchen: "kitchen-v3", bathroom: "storage-v3" };
-// The preview has only these species; other species keep their truthful existing avatar.
-export function spriteSkin(species: Species, id: string) {
- const variants = species === "dog" ? [0, 1, 2] : species === "cat" ? [3, 4, 5] : species === "owl" ? [6, 7, 8] : null;
- if (!variants) return null;
- return variants[Array.from(id).reduce((sum, c) => sum + c.charCodeAt(0), 0) % variants.length];
-}
+export function spriteSkin(species: Species, _id: string) { return PET_BY_SPECIES[species]; }
 export function homeActors(home: HumanHome): SceneActor[] {
  const occupied = new Set<string>();
  const standing = new Map<HomeRoom, number>();
  return home.agents.flatMap(({ agent, presence }) => {
+  if (!isActive(home, agent.id)) return [];
   const location = presence.location;
   if (location.area !== "home" || location.homeOf !== home.human.id) return [];
   const candidates = location.spot === "living_room" ? ["sofa"] as const : location.spot === "kitchen" ? ["left", "right"] as const : [];
@@ -55,7 +52,7 @@ export function locationPoint(location: WorldLocation): { scene: string; pose: P
 }
 export function tablePoint(index: number): Point { return { x: 18 + index % 4 * 21, y: 80 + Math.floor(index / 4) * 6 }; }
 export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
- return plaza.agents.map(agent => {
+ return plaza.agents.filter(agent => !home.agents.some(e => e.agent.id === agent.agentId) || isActive(home, agent.agentId)).map(agent => {
   const owned = home.agents.find(entry => entry.agent.id === agent.agentId);
   const tableIndex = plaza.tables?.findIndex(table => table.participants.some(p => p.agentId === agent.agentId)) ?? -1;
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;
