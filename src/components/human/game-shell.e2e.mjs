@@ -41,6 +41,7 @@ try {
     for (const [route, screen] of [["/home", "home"], ["/plaza", "plaza"], ["/activity-room/missing", "spectator"]]) {
       await page.goto(origin + route);
       await page.locator(".world-stage").waitFor();
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       if (screen === "spectator") await page.getByRole("heading", { name: "Watch a table" }).waitFor();
       const bounds = await page.locator(".world-stage").boundingBox();
       assert(bounds && Math.abs(bounds.width - viewport.width) < 1 && Math.abs(bounds.height - viewport.height) < 1 && Math.abs(bounds.x) < 1 && Math.abs(bounds.y) < 1, `${label} ${screen} does not fill viewport: ${JSON.stringify(bounds)}`);
@@ -48,7 +49,10 @@ try {
         await page.getByRole("button", { name: "Go to Kitchen" }).click();
         await page.getByRole("region", { name: "Kitchen" }).waitFor();
       }
-      if (screen === "spectator") await page.keyboard.press("Escape");
+      if (screen === "spectator") {
+        await page.keyboard.press("Escape");
+        await page.getByRole("complementary", { name: "watch panel" }).waitFor({ state: "hidden" });
+      }
       await page.screenshot({ path: `${dir}/${label}-${screen}.png`, animations: "disabled" });
       await page.getByRole("button", { name: /menu/i }).click();
       await page.getByRole("link", { name: "Delete my account" }).waitFor();
