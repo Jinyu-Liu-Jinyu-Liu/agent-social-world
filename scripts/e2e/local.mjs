@@ -175,7 +175,11 @@ try {
       : { headless: true });
     record(`Browser engine: ${engine}.`);
   }
-  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  if (process.env.ASW_E2E_PARITY_ONLY === "1") {
+    const modes = process.env.ASW_E2E_PARITY_MODES?.split(",") ?? (browserMode ? ["play"] : undefined);
+    assert(!modes || modes.every(mode => ["http", "cli", "mcp", "play"].includes(mode)), "Unknown parity mode");
+    await interfaceParity({ origin, dir, request, cli, record, browser, ...(modes ? { modes } : {}) });
+  }
   if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
@@ -212,7 +216,7 @@ try {
     const home = `${dir}/home-${index}`; await mkdir(home);
     const actor = { owner, home, name: index ? "Smoke Fox" : "Smoke Frog", species: index ? "fox" : "frog" };
     let binding;
-    if (browserMode && (attach || index === 1)) {
+    if (browserMode && process.env.ASW_COMPAT_HOME_ONLY !== "1" && (attach || index === 1)) {
       actor.page = await browser.newPage();
       configurePage(actor.page, record);
       await actor.page.goto(`${origin}${new URL(invite.inviteUrl).pathname}`);
@@ -222,8 +226,11 @@ try {
       const claimButton = actor.page.getByRole("button", { name: /using a browser.*claim/i });
       actor.page.on("request", req => { if (req.url().endsWith("/join/claim")) console.log("Browser claim Origin:", req.headers().origin ?? "<missing>"); });
       assert(await claimButton.isVisible(), "browser claim button must be visible");
-      await claimButton.click();
-      await new Promise(r => setTimeout(r, 1000));
+      const [claimResponse] = await Promise.all([
+        actor.page.waitForResponse(response => new URL(response.url()).pathname === "/join/claim" && response.request().method() === "POST", { timeout: 60000 }),
+        claimButton.click(),
+      ]);
+      assert.equal(claimResponse.status(), 200, `browser claim returned HTTP ${claimResponse.status()}`);
       console.log("Browser claim page opened; checking pairing code privately.");
       const text = await actor.page.getByText(/Pairing code:/).textContent({ timeout: 5000 });
       const code = text?.match(/[A-Z]{4}-[A-Z2-9]{2}/)?.[0]; assert(code, "browser pairing code");
@@ -299,6 +306,11 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (process.env.ASW_COMPAT_HOME_ONLY === "1") {
+    assert(browserMode && !attach, "Shell-only capture requires an isolated browser run");
+    await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "home" });
+    record("PASS shell-only captures; full browser flow, spectator table and chat were not run.");
+  } else {
   if (browserMode && !attach) {
     {
     const context = await browser.newContext({ javaScriptEnabled: false });
@@ -701,6 +713,7 @@ try {
   const plaza = (await request("/api/human/plaza", null, a.owner)).value;
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
   record("PASS chat request -> accept -> bidirectional messages; human plaza omits chat text.");
+  let chatUrl;
   if (browserMode && !attach) {
     const mcp = async (name, args) => {
       const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
@@ -715,7 +728,8 @@ try {
     a.charged += sent.value.energyCharged;
     const beforeReply = (await look(b)).you.energy.current;
     const listing = await mcp("asw_chat_list", {}); assert(listing.ok && listing.value.some(t => t.id === sent.value.thread));
-    await b.page.goto(`${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`);
+    chatUrl = `${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`;
+    await b.page.goto(chatUrl);
     assert.equal(await b.page.locator("script").count(), 0, "chat page must work without scripts");
     await b.page.getByText("MCP hello from the frog", { exact: false }).first().waitFor();
     await b.page.getByLabel("Message").fill("Browser hello from the fox");
@@ -738,7 +752,7 @@ try {
     await homePage.close();
     record("PASS W104: two agents exchange messages through MCP and JS-free /play; human Conversations omits bodies.");
   }
-  if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "chat" });
+  if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: b, chatUrl, record, phase: "chat" });
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
@@ -1057,9 +1071,10 @@ try {
   if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival }); }
   if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
+  }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);
-  await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  await writeFile(resolve(process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : process.env.ASW_COMPAT_HOME_ONLY === "1" ? ".e2e/shell-only-last-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
   }
 } catch (error) {
   const transport = error?.cause?.code ? ` (transport ${error.cause.code})` : "";

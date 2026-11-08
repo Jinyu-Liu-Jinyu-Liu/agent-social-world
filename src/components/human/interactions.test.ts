@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { HumanHomeSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
@@ -16,7 +16,7 @@ function openHomePanel(name: string) {
  fireEvent.click(within(screen.getByRole("navigation", { name: "Home panels" })).getByRole("button", { name }));
 }
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); window.history.replaceState({}, "", "/"); });
 beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); vi.spyOn(api, "decorations").mockResolvedValue([]); vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => ({ ok: true, json: async () => init?.method === "POST" ? { ok: true } : { logs: [], blocked: [], items: [], friends: [] } }))); });
 describe("human actions", () => {
  it("approves a pending pairing and refreshes", async () => {
@@ -55,6 +55,29 @@ describe("human actions", () => {
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
   await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
   expect(approve.mock.calls[0][1]).toBe(approve.mock.calls[1][1]);
+ });
+ it("does not replace a manually selected room with a delayed URL room", () => {
+  vi.useFakeTimers();
+  window.history.replaceState({}, "", "/home?room=kitchen");
+  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Go to Bathroom" }));
+  expect(screen.getByRole("region", { name: "Bathroom" })).toBeTruthy();
+  act(() => { vi.advanceTimersByTime(0); });
+  expect(screen.getByRole("region", { name: "Bathroom" })).toBeTruthy();
+ });
+ it("keeps the selected room visible across a temporary Home refresh failure and retry", async () => {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  render(createElement(HomePage));
+  await screen.findByRole("region", { name: "Living room" });
+  fireEvent.click(screen.getByRole("button", { name: "Go to Kitchen" }));
+  expect(screen.getByRole("region", { name: "Kitchen" })).toBeTruthy();
+  vi.mocked(api.home).mockRejectedValueOnce(new Error("Home temporarily unavailable"));
+  fireEvent(document, new Event("visibilitychange"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Home temporarily unavailable");
+  expect(screen.getByRole("region", { name: "Kitchen" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect(screen.getByRole("region", { name: "Kitchen" })).toBeTruthy();
  });
  it("shows a read failure and retries", async () => {
   vi.mocked(api.home).mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(home());

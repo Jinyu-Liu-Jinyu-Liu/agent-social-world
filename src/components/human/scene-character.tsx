@@ -8,12 +8,14 @@ import { useChoreography } from "./use-choreography";
 import "./scene-character.css";
 import { choreographyAnchor, motionFrames, type MotionFrame, type Pose, type SceneActor } from "./world-scene";
 import { KitIcon } from "./ui-kit";
+import { useLanguage } from "./language";
 import type { HumanHome } from "../../contracts";
 import { HomeThoughtBubble, type Thought } from "./home-thoughts";
 import { useCallback } from "react";
 
 export function SceneCharacter({ actor, label, visible = true, thoughtHome, onThought, bodyWidth, tagWidth }: { actor: SceneActor; label?: string; visible?: boolean; thoughtHome?: HumanHome; onThought?: (thought: Thought) => void; bodyWidth?: number | string; tagWidth?: number | string }) {
  const { play } = useGameAudio();
+ const { t } = useLanguage();
  const roomsKey = ["living_room", "kitchen", "bathroom"].includes(actor.scene) ? `home:${actor.scene}` : actor.scene === "activity-room" ? ["plaza", "activity:lobby", ...(actor.eventPlace ? [`place:${actor.eventPlace}`] : []), ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|") : actor.scene === "plaza" ? ["plaza", ...(actor.eventPlace ? [`place:${actor.eventPlace}`] : []), ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|") : [`place:${actor.scene}`, ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|");
  const cue = useChoreography(actor.id, roomsKey);
  const ref = useRef<HTMLDivElement>(null);
@@ -26,16 +28,18 @@ export function SceneCharacter({ actor, label, visible = true, thoughtHome, onTh
  const current = useRef<MotionFrame>(frame);
  const previousScene = useRef(actor.scene);
  const [facing, setFacing] = useState(1);
+ // Do not start an animation before the browser's motion preference is known.
+ const [reduced, setReduced] = useState<boolean | null>(null);
  const onThoughtVisibility = useCallback(() => {}, []);
- const [reduced, setReduced] = useState(false);
  const { x, y, z, support } = actor.pose;
- useEffect(() => { if (frame.phase !== "walk" || !visible || reduced) return; play("footstep"); const timer = window.setInterval(() => play("footstep"), 450); return () => window.clearInterval(timer); }, [frame.phase, visible, reduced, play]);
+ useEffect(() => { if (frame.phase !== "walk" || !visible || reduced !== false) return; play("footstep"); const timer = window.setInterval(() => play("footstep"), 450); return () => window.clearInterval(timer); }, [frame.phase, visible, reduced, play]);
  useEffect(() => {
   const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  if (!media) return;
+  if (!media) { const timer = setTimeout(() => setReduced(false), 0); return () => clearTimeout(timer); }
   const update = () => setReduced(media.matches); update(); media.addEventListener("change", update); return () => media.removeEventListener("change", update);
  }, []);
  useEffect(() => {
+  if (reduced === null) return;
   const changedScene = previousScene.current !== actor.scene; previousScene.current = actor.scene;
   if (actor.movement) {
    const movement = actor.movement;
@@ -73,7 +77,7 @@ export function SceneCharacter({ actor, label, visible = true, thoughtHome, onTh
  // Server movement always takes precedence and the underlying presence is never changed.
  useEffect(() => {
   if (stagedScene.current !== actor.scene || stagedCue.current !== cue?.cueId) { stagedScene.current = actor.scene; stagedCue.current = cue?.cueId; stagedCurrent.current = undefined; }
-  if (!cue?.target || actor.movement || reduced) { stagedCurrent.current = undefined; return; }
+  if (!cue?.target || actor.movement || reduced !== false) { stagedCurrent.current = undefined; return; }
   const target = choreographyAnchor(actor.scene, cue.target);
   if (!target) return;
   let handle: number, start: number | undefined;
@@ -95,7 +99,7 @@ export function SceneCharacter({ actor, label, visible = true, thoughtHome, onTh
   }
   return () => cancelAnimationFrame(handle);
  }, [cue, actor.movement, actor.scene, actor.species, actor.pose, reduced]);
- const displayFrame = cue?.target && !actor.movement && !reduced && choreographyAnchor(actor.scene, cue.target) ? stagedFrame && stagedFrame.cueId === cue.cueId && stagedFrame.scene === actor.scene ? stagedFrame.frame : frame : frame;
+ const displayFrame = cue?.target && !actor.movement && reduced === false && choreographyAnchor(actor.scene, cue.target) ? stagedFrame && stagedFrame.cueId === cue.cueId && stagedFrame.scene === actor.scene ? stagedFrame.frame : frame : frame;
 // Sprite widths are app.js actorWidth() times 1.6; the PNG contact anchor is physics.js y=91/96.
  const motion = displayFrame.phase === "walk" ? `walk-${Math.abs(Math.floor((displayFrame.x + displayFrame.y) * 2)) % 4}` : displayFrame.phase === "board" ? "board-2" : cue?.sprite === "sleep" || actor.sleeping ? "sleep" : cue?.sprite === "activity" || actor.activityId ? "activity" : "idle";
  return <div ref={ref} data-choreography={cue?.phase ?? ""} data-agent-id={actor.id} data-slot-x={x} data-slot-y={y} data-movement-start={actor.movement?.startedAt} data-frame-movement-start={frame.movementStartedAt} data-movement-end={actor.movement?.endsAt} data-scene={actor.scene} data-support={displayFrame.support ?? ""} data-motion={displayFrame.phase} data-reduced-motion={reduced} role={thoughtHome ? undefined : "img"} aria-label={thoughtHome ? undefined : label ?? actor.name} className="pointer-events-none absolute" style={{ width: bodyWidth !== undefined ? typeof bodyWidth === "number" ? `${bodyWidth}px` : bodyWidth : `${(actor.scene === "kitchen" ? 25.6 : actor.scene === "bathroom" ? 17.6 : 16.8) * (actor.scale ?? 1)}%`, left: `${displayFrame.x}%`, top: `${displayFrame.y - displayFrame.z}%`, transform: "translate(-50%, -94.79%)", zIndex: Math.round(displayFrame.y), filter: "drop-shadow(1px 3px 1px #332a3330)" }}>
@@ -103,6 +107,6 @@ export function SceneCharacter({ actor, label, visible = true, thoughtHome, onTh
   <span role={thoughtHome ? "img" : undefined} aria-label={thoughtHome ? label ?? actor.name : undefined} className="block" style={{transform:`scaleX(${facing})`}}><span className={displayFrame.phase === "idle" && !actor.activityId && !actor.sleeping ? "block pet-idle" : "block"} style={{ animationDelay: `-${Array.from(actor.id).reduce((sum, c) => sum + c.charCodeAt(0), 0) % 28 / 10}s` }}><PetImage species={actor.species} id={actor.id} look={actor.look} frame={motion} className="block w-full [image-rendering:pixelated]"/></span></span>
   <span data-thought-name tabIndex={0} aria-label={actor.name} className="scene-name group pointer-events-auto absolute bottom-full left-1/2 mb-0.5 block -translate-x-1/2 rounded bg-[#fffbedee] px-1 text-center text-[10px] font-semibold leading-4 text-[#574e3d]" style={{ width: tagWidth === undefined ? "max-content" : typeof tagWidth === "number" ? `${tagWidth}px` : tagWidth, maxWidth: tagWidth === undefined ? "6rem" : undefined }}><span className="scene-name-wide block truncate">{actor.name}</span><span aria-hidden="true" className="scene-name-compact truncate">{actor.name.length > 6 ? `${actor.name.startsWith("@") ? "@…" : "…"}${actor.name.slice(-2)}` : actor.name}</span><span aria-hidden="true" className="scene-full-name invisible absolute bottom-full left-1/2 z-[300] w-max max-w-[min(80vw,20rem)] -translate-x-1/2 whitespace-normal rounded bg-[#fffbed] px-2 py-1 shadow group-hover:visible group-focus:visible">{actor.name}</span></span>
   {cue?.symbol && <span className="choreography-bubble absolute right-0 top-0 rounded-full bg-[#fffbed] px-1 text-xs" aria-label={cue.phase}>{cue.symbol}</span>}
-  {!cue?.symbol && (actor.chatting || actor.activityId) && <span className="uk-nameplate absolute right-0 top-0" aria-label={actor.activityId ? "At an activity table" : "Chatting"}><KitIcon name={actor.activityId ? "mini-spark" : "mini-dots"}/></span>}
+  {!cue?.symbol && (actor.chatting || actor.activityId) && <span className="uk-nameplate absolute right-0 top-0" aria-label={t(actor.activityId ? "At an activity table" : "Chatting")}><KitIcon name={actor.activityId ? "mini-spark" : "mini-dots"}/></span>}
  </div>;
 }

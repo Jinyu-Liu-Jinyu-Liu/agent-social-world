@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { HumanHome } from "../../contracts";
 import { solarPosition } from "./solar";
 import { useWeather, WeatherEffects } from "./weather-effects";
+import { useLanguage } from "./language";
 
 const base = "/assets/place-scenes/";
 export const stationArt = {
@@ -23,15 +24,17 @@ function OutdoorEffects({ home }: { home: HumanHome }) {
  const weather = useWeather(home.human.location.label);
  return <WeatherEffects kind={weather}/>;
 }
-export function PlaceArt({ id, outdoor, home }: { id: keyof typeof placeArt; outdoor: boolean; home?: HumanHome }) {
+export function PlaceArt({ id, outdoor, home, label }: { id: keyof typeof placeArt; outdoor: boolean; home?: HumanHome; label?: string }) {
+ const { t } = useLanguage();
  const night = useNight(home); const art = placeArt[id];
  return <>
-  <img data-place-art={id} src={sceneImage(art)} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/>
+  <img data-place-art={id} src={sceneImage(art)} alt={label ? `${t("Place illustration")}: ${label}` : ""} className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/>
   {outdoor && <img data-place-night={id} src={sceneImage(art, "night")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{ opacity: night }}/>}
   {outdoor && home && <OutdoorEffects home={home}/>}
  </>;
 }
 
 export function ActivityRoomArt() {
- return <div aria-label="Activity Room stations" className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-1 bg-[#a77d5e] p-1">{Object.entries(stationArt).map(([id, art]) => <img key={id} data-station-art={id} src={sceneImage(art)} alt="" className="h-full w-full [image-rendering:pixelated]"/>)}</div>;
+ const { t } = useLanguage();
+ return <div role="img" aria-label={t("Activity Room stations")} className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-1 bg-[#a77d5e] p-1">{Object.entries(stationArt).map(([id, art]) => <img key={id} data-station-art={id} src={sceneImage(art)} alt="" className="h-full w-full [image-rendering:pixelated]"/>)}</div>;
 }

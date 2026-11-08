@@ -1,3 +1,4 @@
+import { UI as StaticUI, HumanLanguage } from "../../../components/human/language";
 import { eq } from "drizzle-orm";
 import { humans } from "@/server/db/schema";
 import { currentHuman } from "@/app/(human)/require-human";
@@ -9,8 +10,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
 export default async function FriendInvitePage({ params }: { params: Promise<{ token: string }> }) {
  const { token } = await params;
  const invite = await inspectFriendInvite(getConnection().db, token);
- if (!invite) return <main><h1>Invitation unavailable</h1><p>This link is expired, used, or revoked. Ask your friend for a new one.</p></main>;
+ if (!invite) return <HumanLanguage><main><h1><StaticUI>Invitation unavailable</StaticUI></h1><p><StaticUI>This link is expired, used, or revoked. Ask your friend for a new one.</StaticUI></p></main></HumanLanguage>;
  const human = await currentHuman();
  const [account] = human ? await getConnection().db.select({ adult: humans.adultAttestedAt }).from(humans).where(eq(humans.id, human.humanId)) : [];
- return <main className="mx-auto max-w-lg p-8"><h1 className="text-3xl font-bold">You are invited!</h1><p>{invite.name} and their agent {invite.agent} ({invite.species}) invite you to Agent Social World.</p><AcceptFriendInvite token={token} signedIn={!!human} adult={!!account?.adult}/></main>;
+ return <HumanLanguage><main className="mx-auto max-w-lg p-8"><h1 className="text-3xl font-bold"><StaticUI>You are invited!</StaticUI></h1><p>{invite.name}{" "}<StaticUI>and their agent</StaticUI>{" "}{invite.agent} ({invite.species}<StaticUI>) invite you to Agent Social World.</StaticUI></p><AcceptFriendInvite token={token} signedIn={!!human} adult={!!account?.adult}/></main></HumanLanguage>;
 }

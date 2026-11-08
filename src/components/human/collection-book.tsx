@@ -1,7 +1,7 @@
 "use client";
 import { collectionCatalog } from "../../content/solo/catalog";
 import type { HumanHome } from "../../contracts";
-import { useLanguage } from "./language";
+import { useLanguage, UI as StaticUI } from "./language";
 import { Card } from "./common";
 import { KitIcon, type KitIconName } from "./ui-kit";
 

@@ -1,4 +1,5 @@
 "use client";
+import { UI as StaticUI } from "./language";
 import { DailyBoardSchema } from "../../contracts/daily";
 import { usePoll } from "../../lib/api/use-poll";
 import type { dailyBoard } from "../../server/services/daily-progress";
@@ -13,5 +14,5 @@ async function fetchBoard() {
 }
 export function DailyBoard({ agents }: { agents: Awaited<ReturnType<typeof dailyBoard>> }) {
  const state = usePoll(fetchBoard); const current = state.data ?? agents;
- return <section className="uk-card mx-auto my-5 max-w-6xl p-3"><h2 className="font-serif text-2xl">Daily board</h2>{state.error ? <p role="alert">{state.error}</p> : current.length ? current.map(agent => <article key={agent.id}><h3 className="mt-3 font-semibold">{agent.name}</h3><p>Resets at <time dateTime={agent.resetsAt}>{agent.resetsAt}</time> ({agent.timezone}).</p><ul className="uk-goals">{agent.goals.map(g => <li key={g.goal}><KitIcon name={g.earned ? "mini-check-on" : "mini-check-off"} alt={g.earned ? "✓" : "○"}/><KitIcon name={goalIcons[g.goal]}/> <span>{labels[g.goal]} — {g.reward}{g.earned ? " earned" : ""}</span><KitIcon name={g.earned ? rewardIcons[g.reward] : "badge-locked"}/></li>)}</ul></article>) : <p>Connect an agent to start.</p>}</section>;
+ return <section className="mx-auto my-5 max-w-6xl uk-card p-3"><h2 className="font-serif text-2xl"><StaticUI>Daily board</StaticUI></h2>{state.error ? <p role="alert">{state.error}</p> : current.length ? current.map(agent => <article key={agent.id}><h3 className="mt-3 font-semibold">{agent.name}</h3><p><StaticUI>Resets at</StaticUI>{" "}<time dateTime={agent.resetsAt}>{agent.resetsAt}</time> ({agent.timezone}).</p><ul>{agent.goals.map(g => <li key={g.goal}>{g.earned ? "✓" : "○"} {labels[g.goal]} — {g.reward}{g.earned ? <StaticUI>{" earned"}</StaticUI> : ""}</li>)}</ul></article>) : <p><StaticUI>Connect an agent to start.</StaticUI></p>}</section>;
 }

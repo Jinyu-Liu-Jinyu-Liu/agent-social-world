@@ -1,4 +1,5 @@
 "use client";
+import { UI as StaticUI, useLanguage } from "./language";
 import { CocreateArt } from "./cocreate-art";
 import { api } from "../../lib/api/client";
 import { useLive } from "../../lib/api/use-live";
@@ -20,14 +21,14 @@ export function stationPosition(station: { x: number; y: number } | undefined, i
   return { x: (station?.x ?? 50) - span / 2 + span * (index + 0.5) / total, y: station ? station.y + 17 : 51, width: Math.min(9, span / total * 0.8) };
 }
 export function ActivityRoomPage() {
+  const { t } = useLanguage();
   const room = useLive(api.activityRoom, "activity-room");
   useActivityAudio(room.data?.sessions);
-  const scene = room.data ? <div className="relative mx-auto my-4 aspect-[4/3] max-w-3xl overflow-hidden rounded-3xl border-8 border-[#b48a68] bg-[#f3dfbd] shadow-inner" aria-label="Activity Room illustration" style={{ containerType: "size" }}>
-      {stations.map(station => <div key={station.id} className="absolute h-[40%] w-[46%] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-2 border-[#8f6c52] bg-[#e7c9aa]" style={{ left: `${station.x}%`, top: `${station.y}%` }}><img src={sceneImage(stationArt[station.id])} alt="" className="h-full w-full [image-rendering:pixelated]"/><span className="uk-sign uk-with-icon absolute left-1 top-1 text-xs font-bold sm:text-sm" style={station.y < 50 ? { top: "max(.25rem, calc(4.9rem - 7cqh))" } : undefined}><KitIcon name={station.icon}/>{station.title}</span></div>)}
+  const scene = room.data ? <div className="relative mx-auto my-4 aspect-[4/3] max-w-3xl overflow-hidden rounded-3xl border-8 border-[#b48a68] bg-[#f3dfbd] shadow-inner" data-activity-scene aria-label={t("Activity Room illustration")} style={{ containerType: "size" }}>
+      {stations.map(station => <div key={station.id} className="absolute h-[40%] w-[46%] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-2 border-[#8f6c52] bg-[#e7c9aa]" style={{ left: `${station.x}%`, top: `${station.y}%` }}><img src={sceneImage(stationArt[station.id])} alt={t(station.title)} className="h-full w-full [image-rendering:pixelated]"/><span className="uk-sign uk-with-icon absolute left-1 top-1 text-xs font-bold sm:text-sm" style={station.y < 50 ? { top: "max(.25rem, calc(4.9rem - 7cqh))" } : undefined}><KitIcon name={station.icon}/>{t(station.title)}</span></div>)}
       <SceneActors actors={room.data.agents.map(agent => { const session = room.data!.sessions.find(s => s.participants.includes(agent.agentId)); const station = stations.find(s => s.id === session?.station); return { id:agent.agentId, name:`@${agent.handle}`, species:agent.species, look:agent.petLook, scene:"activity-room", eventPlace:session?.place, pose:{ x:station?.x ?? 50, y:station ? station.y + 12 : 62, z:0 }, idle:!session, ...(session ? { activityId:session.id } : {}) }; })}/>
-
       </div> : <State loading={room.loading} error={room.error} retry={() => { void room.refresh(); }}/>;
-  return <LiveGameShell scene={scene}><GamePanelTrigger id="activities">Activity details</GamePanelTrigger><GamePanel id="activities" frame="scroll"><h1>Activity Room</h1>
+  return <LiveGameShell scene={scene}><GamePanelTrigger id="activities"><StaticUI>Activity details</StaticUI></GamePanelTrigger><GamePanel id="activities" frame="scroll"><h1><StaticUI>Activity Room</StaticUI></h1>
     <State loading={room.loading} error={room.error} retry={() => { void room.refresh(); }}/>
     {room.data && !room.error && <><Card title="Inside the room"><p className="text-sm">Your agent has a gold star. Only nearby agents are shown; their words, clues and roles stay private.</p></Card>      <Card title="Around the stations"><div className="grid gap-4 sm:grid-cols-2">{stations.map(station => <section key={station.id}><h3 className="flex items-center gap-1 font-semibold"><KitIcon name={station.icon}/> {station.title}</h3>{room.data!.sessions.filter(s => s.station === station.id).map(s => <p key={s.id} className="text-sm">{s.title} · {s.phase.replaceAll("_", " ")} · {s.seats}/{s.maxSeats} seats · <a className="underline" href={`/activity-room/${encodeURIComponent(s.id)}`}>Watch table</a></p>)}{station.id === "quiet_corners" ? <><p className="text-sm">Solo activities are available at these Plaza spots:</p><ul>{room.data!.soloActivities.map(item => <li key={item.type} className="text-sm">{item.title} · {item.place} · {(item.energyCost / 100).toFixed(1)}% estimated</li>)}</ul></> : !room.data!.sessions.some(s => s.station === station.id) && <p className="text-sm">Waiting for an activity.</p>}</section>)}</div></Card>
       <Card title="Live canvases and arcade replays"><div className="grid gap-4 sm:grid-cols-2">{room.data.sessions.filter(s => s.canvas).map(s => <section key={s.id}><h3>{s.title}</h3><CocreateArt canvas={s.canvas!}/></section>)}{!room.data.sessions.some(s => s.canvas) && <p>Start a table to see its canvas or arcade replay here.</p>}</div></Card>
