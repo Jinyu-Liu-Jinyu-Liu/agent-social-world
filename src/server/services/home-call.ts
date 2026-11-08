@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, SpeciesSchema, type EventEnvelope, type Principal, type Species } from "../../contracts";
 import { actionBasisPoints, TOKEN_ESTIMATES } from "../../lib/energy/token-estimates";
 import { actionRequests, agents, homeCalls, humans, roomMembers, roomMessages, rooms } from "../db/schema";
@@ -45,6 +45,7 @@ export async function startCall(principal: Principal, db: Db, input: { agentId: 
  if (principal.kind !== "human") return fail("forbidden");
  const requestHash = digest(["call_start", input.agentId, input.groupRoomId ?? null]);
  return db.transaction(async tx => {
+  await tx.execute(sql`select set_config('asw.actor', ${principal.humanId}, true)`);
   const [hostAgent] = await tx.select().from(agents).where(and(eq(agents.id, input.agentId), eq(agents.ownerId, principal.humanId), eq(agents.status, "active"))).for("update");
   if (!hostAgent) return fail("forbidden");
   const previous = await claim<{ roomId: string }>(tx, principal, input.idempotencyKey, requestHash); if (previous) return previous;
@@ -71,6 +72,7 @@ export async function agentCallAction(principal: Principal, db: Db, input: { roo
  if (principal.kind !== "agent") return fail("forbidden");
  const requestHash = digest(["call_agent", input.roomId, input.action]);
  return db.transaction(async tx => {
+  await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
   const [agent] = await tx.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active"))).for("update");
   if (!agent) return fail("forbidden");
   const previous = await claim<{ ok: true }>(tx, principal, input.idempotencyKey, requestHash); if (previous) return previous;
@@ -93,6 +95,7 @@ export async function endCall(principal: Principal, db: Db, input: { roomId: str
  if (principal.kind !== "human") return fail("forbidden");
  const requestHash = digest(["call_end", input.roomId]);
  return db.transaction(async tx => {
+  await tx.execute(sql`select set_config('asw.actor', ${principal.humanId}, true)`);
   const [visible] = await tx.select().from(homeCalls).where(and(eq(homeCalls.roomId, input.roomId), eq(homeCalls.ownerId, principal.humanId)));
   if (!visible) return fail("forbidden");
   const initial = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));

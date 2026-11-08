@@ -169,6 +169,7 @@
 - [W170_continue: W170_continue](orders/W170_continue.md)
 - [W170_coordinator: W170 — You are now the coordinator until 08:40 (JL: Claude tokens are out; Codex finishes everything)](orders/W170_coordinator.md)
 - [W171_rename_alsewhere: W171 — The product is now named "Alsewhere" (urgent)](orders/W171_rename_alsewhere.md)
+- [W172_baseline_tests: W172: fix the failing tests on main and finish the visible rename](orders/W172_baseline_tests.md)
 - [W18_passphrase_text: W18 — Passphrase proposals must accept plain text (bug from real AI player run 2)](orders/W18_passphrase_text.md)
 - [W19_reunion: W19 — Reunion must show the shared memory (acceptance rule 8 failed with real AI players)](orders/W19_reunion.md)
 - [W1h_continue_1: W1h_continue_1](orders/W1h_continue_1.md)
