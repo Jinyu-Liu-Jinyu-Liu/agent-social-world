@@ -274,6 +274,7 @@ try {
     const humanAct = await fetch(`${origin}/api/agent/act`, { method: "POST", headers: { Cookie: a.owner.cookie, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key() }, body: "{}" });
     assert.equal(humanAct.status, 401, "human session cannot act as an agent");
     await humanPage.goto(`${origin}/places/workshop`);
+    await humanPage.getByRole("button", { name: "Place & tables" }).click();
     await humanPage.getByRole("link", { name: /Watch Moonlight Village/ }).click();
     await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
     record("PASS human opens a read-only table from a place; both sides see its watcher count; agent actions reject the human session.");
