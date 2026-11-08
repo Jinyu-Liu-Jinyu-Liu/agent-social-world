@@ -95,3 +95,12 @@ it("sanitizes unexpected tool exceptions", async () => {
   expect(response.structuredContent.error).toMatchObject({ code: "temporarily_unavailable", retryable: true });
   expect(JSON.stringify(response)).not.toContain("password");
 });
+
+it("sanitizes resource exceptions while preserving JSON-RPC error semantics", async () => {
+  mocks.card.mockRejectedValue(new Error("internal database password and stack"));
+  const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri: "asw://cards/acard_abc" } }) }));
+  const raw = await response.text();
+  expect(raw).not.toContain("password");
+  const parsed = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
+  expect(parsed.error.data.error).toMatchObject({ code: "temporarily_unavailable", retryable: true });
+});

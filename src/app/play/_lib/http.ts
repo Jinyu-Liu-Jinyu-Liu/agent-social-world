@@ -1,3 +1,4 @@
+import { escape } from "../view";
 import { createHash } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import { identity } from "../../../server/services";
@@ -31,7 +32,7 @@ export const headers = { "Content-Type": "text/html; charset=utf-8", "Cache-Cont
 const headerJson = (value: unknown) => JSON.stringify(value).replace(/[\u007f-\uffff]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 /** Machine-readable failure metadata accompanies the normal no-JavaScript UI. */
 export function failure(error: ApiError) {
-  return new Response(error.message, { status: ERROR_HTTP_STATUS[error.code], headers: { ...headers, "X-ASW-Error": headerJson(error) } });
+  return new Response(escape(error.message), { status: ERROR_HTTP_STATUS[error.code], headers: { ...headers, "X-ASW-Error": headerJson(error) } });
 }
 export function failed(code: Parameters<typeof apiError>[0]) { return failure(apiError(code)); }
 export function actionRedirect(request: Request, message: string, outcome: object) {

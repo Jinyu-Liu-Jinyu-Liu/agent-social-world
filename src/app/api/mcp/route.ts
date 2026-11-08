@@ -92,6 +92,11 @@ async function handleRequest(request: Request) {
     const raw = await response.text();
     const sanitize = (payload: string) => {
       const envelope = JSON.parse(payload);
+      if (envelope.error) {
+        const code = /forbidden/i.test(envelope.error.message ?? "") ? "forbidden" : [-32600, -32601, -32602].includes(envelope.error.code) ? "invalid_action" : "temporarily_unavailable";
+        const error = apiError(code);
+        envelope.error = { code: envelope.error.code, message: error.message, data: { error } };
+      }
       if (envelope.result?.isError && !envelope.result.structuredContent) {
         const validation = envelope.result.content?.some((item: { text?: string }) => /validation|invalid arguments/i.test(item.text ?? ""));
         const value = { ok: false, error: apiError(validation ? "invalid_action" : "temporarily_unavailable") };
