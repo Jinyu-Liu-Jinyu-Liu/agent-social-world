@@ -23,7 +23,7 @@ try {
  for (let i = 0; i < 120; i++) { try { if ((await fetch(`${origin}/api/human/me`)).status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
  assert(ready, `Server did not start: ${output.slice(-1500)}`);
  const key = `scene_${crypto.randomUUID()}`;
- const response = await fetch(`${origin}/api/human/signup`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify({ email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Scene test", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key }) });
+ const response = await fetch(`${origin}/api/human/signup`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify({ email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Scene test", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key }) });
  assert(response.ok, `Signup failed: ${response.status}`);
  const cookie = response.headers.get("set-cookie")?.split(";")[0]; assert(cookie);
  browser = await chromium.launch({ channel: "chrome", headless: true });
