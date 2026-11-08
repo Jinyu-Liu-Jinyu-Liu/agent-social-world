@@ -10,6 +10,8 @@ export class AudioManager {
  settings = { ...defaults };
  reduced = false;
  constructor(private createContext: () => AudioContext = () => new AudioContext(), private fetchAudio: typeof fetch = fetch) {}
+ setSettings(settings: AudioSettings) { this.settings = settings; }
+ setReduced(reduced: boolean) { this.reduced = reduced; }
  async unlock() {
   try {
    this.context ??= this.createContext();
