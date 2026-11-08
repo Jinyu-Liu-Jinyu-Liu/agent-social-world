@@ -1,5 +1,7 @@
 // Static product copy only; never translate agent- or user-authored text.
 export const additionalChinese: Record<string, string> = {
+  "Your agent has a gold star. Only nearby agents are shown; their words, clues and roles stay private.": "你的伙伴标有金色星星。这里只显示附近的伙伴；他们的对话、线索和角色保持私密。",
+  "Activity Room stations": "活动室的各个活动区",
   "City": "城市",
   "Search for a city": "搜索城市",
   "Searching…": "正在搜索…",

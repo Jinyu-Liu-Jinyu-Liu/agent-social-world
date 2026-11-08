@@ -8,6 +8,7 @@ import { HomeRoom, homeActors, PENNY_ART, roomArt, supports, thoughtfulFinds } f
 import { UI, useLanguage } from "./language";
 import { WeatherEffects, useWeather } from "./weather-effects";
 import { lightColors, lightPhase, solarPosition } from "./solar";
+import { sceneImage } from "./place-scene";
 
 type Room = HomeRoom;
 type ObjectName = "desk" | "mailbox" | "board" | "bookshelf" | "music" | "sofa" | "window" | "fridge" | "stove" | "table" | "tub" | "mirror" | "shelf";
@@ -56,16 +57,16 @@ export function HomeScenes({home, decorations = [], room: controlledRoom, onRoom
  const night=1-Math.max(0,Math.min(1,(position.elevation+6)/18));
  const time=now ? new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en",{timeZone:home.human.timezone,hour:"numeric",minute:"2-digit"}).format(now) : "Local time";
  const active=objects[room].find(o=>o.id===selected); const actors=homeActors(home); const finds=thoughtfulFinds(home);
- const background=(mode:string)=>`${PENNY_ART}${roomArt[room]}-${mode}.webp`;
+ const background=(mode: "day" | "night")=>room === "bathroom" ? sceneImage("bathroom", mode) : `${PENNY_ART}${roomArt[room]}-${mode}.webp`;
  return <section data-cottage-scene aria-label={t("Interactive cottage")} className="overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#fffbed]">
  <div id="cottage-scene" role="region" aria-label={t(rooms[index].label)} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall}}>
  {rooms.filter(r => r.id !== room).map((r, i) => <button key={r.id} type="button" data-room-door aria-label={language === "zh" ? `前往${t(r.label)}` : `Go to ${r.label}`} onClick={() => change(r.id)} className="absolute z-[130] min-h-11 rounded-xl border border-[#b89770] bg-[#fffbedee] px-2 text-xs font-semibold shadow" style={{left: i === 0 ? "max(4rem, 3%)" : undefined, right: i === 1 ? "3%" : undefined, top:"45%"}}>🚪 {t(r.label)}</button>)}
- <img src={background("day")} alt={t(room === "living_room" ? "Cottage living room with a sofa and windows" : room === "kitchen" ? "Cottage kitchen with a fridge, stove and table" : "Cottage bathroom with a bathtub and mirror")} className="pointer-events-none absolute inset-0 h-full w-full"/>
- <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full" style={{opacity:night}}/>
+ <img src={background("day")} alt={t(room === "living_room" ? "Cottage living room with a sofa and windows" : room === "kitchen" ? "Cottage kitchen with a fridge, stove and table" : "Cottage bathroom with a bathtub and mirror")} className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]"/>
+ <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/>
  {room === "living_room" && <WeatherEffects kind={weather} windowView/>}
  {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
  {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} visible={actor.scene===room} label={language === "zh" ? `${actor.name} 在${t(rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene)}` : `${actor.name} is in the ${rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene}`}/></div>)}
- {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>)}
+ {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>)}
  {room === "living_room" && finds.length > 0 && <a href="#thoughtful-finds" aria-label={t("Thoughtful finds")} className="absolute left-[53%] top-[51%] z-[120] rounded bg-[#fffbed] px-2 text-sm shadow">▱ <span className="sr-only">{t("Thoughtful finds")}</span></a>}
  </div>
  {room !== "living_room" && <div className="flex flex-wrap gap-2 border-b border-[#d3b795] px-3 py-2">{objects[room].map(o=><button key={o.id} type="button" aria-label={t(collectionLabels[o.id] ?? o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="min-h-11 rounded-full border border-[#d4c4a3] px-3 text-xs">{t(o.label)}</button>)}</div>}
