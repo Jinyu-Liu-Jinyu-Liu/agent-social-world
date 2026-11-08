@@ -4,4 +4,4 @@ Run `git fetch origin && git merge origin/main` first. Then play one continuous 
 
 Fix leftover blockers and majors, and ship them. Also read the public production pages (no sign-up there) and confirm that they say Alsewhere.
 
-Write `~/Downloads/asw-ops/handoff/EXPERIENCE_ACCEPTANCE.md` in Chinese: a pass or fail table for each step with screenshot paths, what remains, and what JL must do himself. Also read each `last.md` under `~/Downloads/asw-ops/runs/` for W160-qa-human-ui-f2, W168, W173, W174, W175 and list their unresolved items and decisions in that file. Finish with the board note.
+Write `~/Downloads/asw-ops/handoff/EXPERIENCE_ACCEPTANCE.md` in Chinese: a pass or fail table for each step with screenshot paths, what remains, and what JL must do himself. Also read each `last.md` under `~/Downloads/asw-ops/runs/` for W177-ui-qa, W168, W173, W174, W175 and list their unresolved items and decisions in that file. Finish with the board note.

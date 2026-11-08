@@ -726,6 +726,46 @@
       "workers": [],
       "steps": [],
       "override": "✅ 已上线"
+    },
+    {
+      "id": "item-d437c2a83081cfd9",
+      "title": "新用户第一小时体验走查和修复（W173）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-e2c5d04ab9a986d7",
+      "title": "三个 Agent 实玩 30 轮以上，查死路和在场一致性（W174）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-d1613277205178ee",
+      "title": "速度、缓存和视觉收尾（W175）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-f3f84144208a5a13",
+      "title": "最终验收：两位主人完整走一遍，报告写入 handoff/EXPERIENCE_ACCEPTANCE.md（W176，其余线结束后自动启动）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-e81f247d483c3847",
+      "title": "人工界面逐项 QA：中英文、桌面和手机（W177，取代两次没跑起来的 W160）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
     }
   ]
 }
