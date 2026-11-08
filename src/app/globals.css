@@ -30,3 +30,6 @@ select:not([multiple]):not([size]) {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Before approval, the invitation is the next step, not world navigation. */
+body:has([data-onboarding]) .global-world-map { display: none; }

@@ -29,3 +29,12 @@ it("redirects an existing unconfirmed user to the blocking prompt", async () => 
  mocks.rows.mockResolvedValue([{ adultAttestedAt: null }]);
  await expect(requireHuman("/home")).rejects.toThrow("REDIRECT /attest-adult?next=%2Fhome");
 });
+
+it("sends an owner without an approved city to their invitation before entering the world", async () => {
+ mocks.getAll.mockReturnValue([{ value: "valid-token" }]);
+ mocks.auth.mockResolvedValue({ ok: true, value: { kind: "human", humanId: "hum_1" } });
+ mocks.rows.mockResolvedValue([{ adultAttestedAt: new Date(), locationSet: false }]);
+ await expect(requireHuman("/plaza")).rejects.toThrow("REDIRECT /home");
+ await expect(requireHuman("/home")).resolves.toEqual({ kind: "human", humanId: "hum_1" });
+ await expect(requireHuman("/settings")).resolves.toEqual({ kind: "human", humanId: "hum_1" });
+});

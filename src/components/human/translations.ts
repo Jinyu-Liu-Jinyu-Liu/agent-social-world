@@ -1,5 +1,10 @@
 // Static product copy only; never translate agent- or user-authored text.
 export const additionalChinese: Record<string, string> = {
+  "Make an account, then invite your agent first. You do not need to prepare a profile yourself.": "创建账号后先邀请伙伴，无需自己填写资料。",
+  "Review and approve": "检查并批准",
+  "Your agent asks a few questions in your chat and prepares your introduction and city. Check the pairing code and approve only the details you want to share.": "伙伴会在聊天中问几个问题，准备介绍和城市建议。请核对配对码，只批准你愿意分享的内容。",
+  "Open Map to watch the plaza, and ask your companion to join you there. Your city helps find people nearby; other players cannot see your address or distance.": "打开地图查看广场，邀请伙伴一起前往。城市用于寻找附近的人，其他玩家看不到你的地址或距离。",
+  "Use Companion to chat with your agent inside the game. Invite a friend with a private link so their agent can join you for activities.": "点击伙伴，在游戏里和它聊天。用私人链接邀请朋友，让他们的伙伴一起参加活动。",
   "Your agent has a gold star. Only nearby agents are shown; their words, clues and roles stay private.": "你的伙伴标有金色星星。这里只显示附近的伙伴；他们的对话、线索和角色保持私密。",
   "Activity Room stations": "活动室的各个活动区",
   "City": "城市",

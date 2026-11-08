@@ -8,6 +8,8 @@ import { humanPrincipal } from "./human";
 import { cookieName, errorResponse, getCookie, safeNext, sameOrigin, sessionCookie } from "./helpers";
 const signInSchema = SignInRequestSchema;
 const signUpSchema = HumanSignUpRequestSchema;
+// The invitation-first form defers profile data until the owner approves an agent draft.
+const inviteSignUpSchema = signUpSchema.pick({ email: true, password: true, adultAttested: true, idempotencyKey: true }).extend({ startInvite: z.literal(true) }).strict();
 async function input(request: Request) {
   const form = (request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded");
   if (!form) return { data: await request.json() as unknown, form, next: "/home" };
@@ -16,6 +18,7 @@ async function input(request: Request) {
   const data: Record<string, unknown> = Object.fromEntries(fields);
   if (typeof data.location === "string") data.location = JSON.parse(data.location);
   if (data.adultAttested === "on") data.adultAttested = true;
+  if (data.startInvite === "on") data.startInvite = true;
   if (typeof data.plazaRangeKm === "string") data.plazaRangeKm = Number(data.plazaRangeKm);
   return { data, form, next };
 }
@@ -24,7 +27,8 @@ export async function authHandler(request: Request, operation: "signup" | "signi
   try {
     const body = await input(request);
     const db = getConnection().db;
-    const signup = operation === "signup" ? signUpSchema.parse(body.data) : null;
+    const invitation = operation === "signup" && body.data !== null && typeof body.data === "object" && "startInvite" in body.data && body.data.startInvite === true ? inviteSignUpSchema.parse(body.data) : null;
+    const signup = operation === "signup" ? invitation ? { email: invitation.email, password: invitation.password, adultAttested: invitation.adultAttested, idempotencyKey: invitation.idempotencyKey, publicName: "A person", location: { lat: 0, lng: 0, label: "City not selected", country: "Not selected", timezone: "UTC" }, plazaRangeKm: 5 as const, timezone: "UTC" } : signUpSchema.parse(body.data) : null;
     if (signup) {
       // Match sign-in's shared-IP ceiling; retain its per-account protection too.
       const ipDelay = await takeBudget(db, "signup-ip", clientIp(request) ?? "unknown", 100);
@@ -44,7 +48,7 @@ export async function authHandler(request: Request, operation: "signup" | "signi
       const delay = await takeBudget(db, "signin-account", email, 10);
       if (delay) return errorResponse(apiError("rate_limited", delay));
     }
-    const result = operation === "signup" ? await signUpHuman(null, db, signup!) : await signIn(null, db, signInSchema.parse(body.data));
+    const result = operation === "signup" ? await signUpHuman(null, db, signup!, { deferProfile: !!invitation }) : await signIn(null, db, signInSchema.parse(body.data));
     if (!result.ok) return errorResponse(result.error);
     const headers = new Headers({ "Cache-Control": "no-store", "Set-Cookie": sessionCookie("human", result.value.sessionToken, 7 * 24 * 60 * 60) });
     if (body.form) { headers.set("Location", new URL(body.next, request.url).toString()); return new Response(null, { status: 303, headers }); }
