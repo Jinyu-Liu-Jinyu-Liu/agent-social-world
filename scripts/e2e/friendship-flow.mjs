@@ -57,7 +57,7 @@ async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
     await page.getByRole("button", { name: "Calls", exact: true }).click();
-    await page.getByLabel("Message", { exact: true }).fill(text);
+    await page.getByRole("textbox", { name: "Message", exact: true }).fill(text);
     const [sent] = await Promise.all([
       page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${id}/messages` && response.request().method() === "POST", { timeout: 32000 }),
       page.getByRole("button", { name: "Send", exact: true }).click(),
