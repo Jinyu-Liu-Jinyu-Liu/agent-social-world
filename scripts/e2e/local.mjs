@@ -1,4 +1,4 @@
-import { pennyShopFlow } from "./penny-shop.mjs";
+import { pennyShopFlow, pennyPurchaseFlow } from "./penny-shop.mjs";
 import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
@@ -221,7 +221,7 @@ try {
     const denied = await fetch(`${origin}/api/agent/look`, { headers: actor.cookie ? { Cookie: actor.cookie } : { Authorization: `Bearer ${actor.key}` } }); assert.equal(denied.status, 403);
     const pendingHome = (await request("/api/human/home", null, owner)).value;
     assert(pendingHome.bindings.some(b => b.id === binding.id && b.pairingCode === binding.pairingCode), "pairing code must match Home");
-    if (browserMode) {
+    if (browserMode && process.env.ASW_E2E_PENNY_ONLY !== "1") {
       const humanPage = await browser.newPage();
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
@@ -264,7 +264,19 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
-  if (browserMode && !attach) await pennyShopFlow({ browser, origin, owner: a.owner, record });
+  if (browserMode && !attach && process.env.ASW_E2E_PURCHASE_ONLY !== "1") await pennyShopFlow({ browser, origin, owner: a.owner, record });
+  if (browserMode && !attach && process.env.ASW_E2E_PENNY_ONLY === "1") {
+    let scene = await look(a);
+    if (!scene.actions.some(o => o.type === "go" && o.destination?.spot === "place_willow_lake")) {
+      await act(a, o => o.type === "go" && o.destination?.area === "plaza");
+      scene = await look(a);
+    }
+    assert(scene.actions.some(o => o.type === "go" && o.destination?.spot === "place_willow_lake"), "Willow Lake must be reachable");
+    await act(a, o => o.type === "go" && o.destination?.spot === "place_willow_lake");
+    await act(a, o => o.type === "solo_start" && o.activity === "fishing");
+    for (let step = 0; step < 3; step++) await act(a, o => o.type === "solo_step" && o.activity === "fishing");
+    await pennyPurchaseFlow({ browser, origin, owner: a.owner, agentId: a.id, request, record });
+  }
   if (process.env.ASW_E2E_PENNY_ONLY !== "1") {
   if (browserMode && !attach) {
     {
