@@ -1,4 +1,5 @@
 import { interfaceParity } from "./interface-parity.mjs";
+import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
@@ -48,13 +49,17 @@ async function act(actor, predicate, text) {
     await actor.page.goto(`${origin}/play`);
     const escaped = offer.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const button = actor.page.getByRole("button", { name: new RegExp(escaped, "i") }).last();
+    const submit = button => Promise.all([
+      actor.page.waitForURL(url => url.pathname === "/play" && url.searchParams.has("result")),
+      button.click({ force: true }),
+    ]);
     if (offer.type === "ready_check") {
       await actor.page.getByLabel("Remaining percent (optional, self-reported)").fill("80");
       await actor.page.getByLabel("Sufficient", { exact: true }).check();
-      await actor.page.getByRole("button", { name: /Yes, I have enough/ }).click({ force: true });
+      await submit(actor.page.getByRole("button", { name: /Yes, I have enough/ }));
     } else {
       if (text !== undefined) await button.locator("..").getByRole("textbox").fill(text);
-      await button.click({ force: true });
+      await submit(button);
     }
     const banner = await actor.page.getByRole("status").textContent();
     assert(banner && !/unavailable|error|invalid|stale|forbidden|unable/i.test(banner), `Browser action failed: ${banner}`);
@@ -93,7 +98,14 @@ try {
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record });
   if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
-  if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (browserMode) {
+    process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");
+    const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
+    assert(["chromium", "firefox", "webkit"].includes(engine), `Unsupported browser engine: ${engine}`);
+    const playwright = await import("@playwright/test");
+    browser = await playwright[engine].launch({ headless: true });
+    record(`Browser engine: ${engine}.`);
+  }
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
     page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
@@ -165,6 +177,7 @@ try {
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
+      await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await humanPage.getByRole("tab", { name: "Kitchen" }).click();
       await humanPage.getByRole("button", { name: "Fridge" }).click();
       assert.match(await humanPage.getByRole("region", { name: "Fridge details" }).innerText(), /No recipe cards yet/);
@@ -193,13 +206,32 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (browserMode && !attach) {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const [name, value] = a.cookie.split("=");
+    await context.addCookies([{ name, value, url: origin }]);
+    const page = await context.newPage();
+    await page.goto(`${origin}/play`);
+    assert(await page.locator('form[action="/play/action"]').count(), "JavaScript-free play must expose action forms");
+    await page.getByRole("link", { name: "Refresh", exact: true }).click();
+    assert(await page.locator('form[action="/play/action"]').count(), "JavaScript-free refresh must retain action forms");
+    await Promise.all([
+      page.waitForURL(url => url.pathname === "/play" && url.searchParams.has("result"), { timeout: 60000 }),
+      page.getByRole("button", { name: /Wait for news/ }).click(),
+    ]);
+    assert.match(await page.getByRole("status").textContent(), /^Wait:/, "JavaScript-free wait form must succeed");
+    await context.close();
+    record("PASS JavaScript-disabled /play renders actions, refreshes and submits wait.");
+  }
   if (!attach) {
     await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));
+    if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "home" });
     if (browserMode) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       const [cookieName, cookieValue] = a.owner.cookie.split("=");
       await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await page.goto(`${origin}/home`);
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await page.getByRole("button", { name: "Accept suggestions" }).click();
       await page.getByRole("button", { name: "Night owl" }).click();
       await page.getByRole("button", { name: "Serious relationship" }).click();
@@ -270,6 +302,7 @@ try {
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
     await humanPage.getByText(/1 watching/).waitFor({ timeout: 15000 });
     assert((await look(a)).notices.some(notice => notice.message === "Being watched by 1 person."), "agent should see the spectator count");
+    await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "table", tableUrl: humanPage.url() });
     assert.equal(await humanPage.locator("main").getByRole("button").count(), 0, "spectator has no game controls");
     const humanAct = await fetch(`${origin}/api/agent/act`, { method: "POST", headers: { Cookie: a.owner.cookie, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key() }, body: "{}" });
     assert.equal(humanAct.status, 401, "human session cannot act as an agent");
@@ -352,6 +385,7 @@ try {
     await homePage.close();
     record("PASS W104: two agents exchange messages through MCP and JS-free /play; human Conversations omits bodies.");
   }
+  if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "chat" });
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
