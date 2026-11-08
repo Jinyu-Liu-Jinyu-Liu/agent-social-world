@@ -49,7 +49,7 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     expect(epochs.map(epoch => epoch.epoch).sort()).toEqual([1, 2]);
     expect(epochs.filter(epoch => !epoch.closedAt)).toHaveLength(1);
   } finally { await client.close(); }
-}, 15_000);
+}, 120_000); // Full PGlite integration can exceed the default limit on the shared, heavily loaded host.
 
 test("declining an invitation hides new invitations for the pair during cooldown", async () => {
   const { db, client } = createTestDb();

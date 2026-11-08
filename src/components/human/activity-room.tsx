@@ -2,6 +2,7 @@
 import { CocreateArt } from "./cocreate-art";
 import { api } from "../../lib/api/client";
 import { useLive } from "../../lib/api/use-live";
+import { useActivityAudio } from "../ui/audio/use-activity-audio";
 import { Avatar } from "./avatars";
 import { Card, State } from "./common";
 import { skinUrl, type SkinSlot } from "./skin";
@@ -15,6 +16,7 @@ const stations = [
 ] as const;
 export function ActivityRoomPage() {
   const room = useLive(api.activityRoom, "activity-room");
+  useActivityAudio(room.data?.sessions);
   const scene = room.data ? <div className="relative mx-auto my-4 aspect-[4/3] max-w-3xl overflow-hidden rounded-3xl border-8 border-[#b48a68] bg-[#f3dfbd] shadow-inner" aria-label="Activity Room illustration" style={{ containerType: "size" }}>
       {skinUrl("activity_room.background") && <img src={skinUrl("activity_room.background")!} alt="" className="absolute inset-0 h-full w-full object-cover"/>}
       {stations.map(station => { const art = skinUrl(`activity_room.${station.id}` as SkinSlot); return <div key={station.id} className="absolute flex h-[37%] w-[42%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-3xl border-2 border-[#ceae86] bg-[#fff5df]/85 text-center shadow-sm" style={{ left: `${station.x}%`, top: `${station.y}%` }}>{art ? <img src={art} alt="" className="h-2/3 max-w-full object-contain"/> : <span aria-hidden="true" className="font-serif text-5xl text-[#9b6a50]">{station.icon}</span>}<span className="rounded bg-white/90 px-2 text-xs font-bold text-[#604331] sm:text-sm">{station.title}</span></div>; })}

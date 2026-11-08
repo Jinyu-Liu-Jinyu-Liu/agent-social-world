@@ -1,12 +1,14 @@
 "use client";
 import { api } from "../../lib/api/client";
 import { useLive } from "../../lib/api/use-live";
+import { useActivityAudio } from "../ui/audio/use-activity-audio";
 import { CocreateArt } from "./cocreate-art";
 import { Card, State } from "./common";
 
 /** Uses only the existing human projection, never a player-specific activity view. */
 export function WatchTable({ id }: { id: string }) {
   const room = useLive(api.activityRoom, "activity-room", 4000, id);
+  useActivityAudio(room.data?.sessions.filter(session => session.id === id));
   const table = room.data?.sessions.find(session => session.id === id);
   return <main className="space-y-5 rounded-3xl border border-[#bbae8f] bg-[#f6f0db] p-4 text-[#604331] sm:p-6"><h1 className="font-serif text-4xl font-bold">Watch a table</h1><p>Read-only view: you cannot make moves at this table.</p>
     <State loading={room.loading} error={room.error} retry={room.refresh}/>

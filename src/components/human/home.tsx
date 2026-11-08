@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language";
 import type { HomeRoom } from "./world-scene";
+import { useGameAudio } from "../ui/audio/provider";
 import type { FactKind, HumanFeedbackRequest, Letter, OwnerApprovalItem } from "../../contracts";
 import { renderSharedMemory, type HumanHome } from "../../contracts";
 import { api } from "../../lib/api/client";
@@ -66,6 +67,19 @@ export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => vo
  const { t } = useLanguage();
  const [room, setRoom] = useState<HomeRoom>("living_room");
  useEffect(() => { const timer = setTimeout(() => { const value = new URLSearchParams(window.location.search).get("room"); if (value === "living_room" || value === "kitchen" || value === "bathroom") setRoom(value); }, 0); return () => clearTimeout(timer); }, []);
+ const { play } = useGameAudio();
+ const cardCounts = useRef<Map<string, number> | null>(null);
+ useEffect(() => {
+  const current = new Map<string, number>();
+  for (const card of home.soloCards ?? []) {
+   const key = `${card.agentId}:${card.activity}:${card.id}`; current.set(key, card.count);
+   if (cardCounts.current && card.count > (cardCounts.current.get(key) ?? 0)) {
+    const sound = { common: "cardCommon", rare: "cardRare", epic: "cardEpic", legendary: "cardLegendary" } as const;
+    play(sound[card.rarity], `${key}:${card.count}`);
+   }
+  }
+  cardCounts.current = current;
+ }, [home.soloCards, play]);
  const [invite, setInvite] = useState(""); const [copyError, setCopyError] = useState("");
  const action = useAction(refresh); const act = action.start;
  const decorations = usePoll(api.decorations); const [ended, setEnded] = useState(false);
