@@ -270,6 +270,7 @@ try {
     const [name, value] = b.cookie.split("=");
     await context.addCookies([{ name, value, url: origin }]);
     const page = await context.newPage();
+    configurePage(page, record);
     await page.goto(`${origin}/play`);
     assert(await page.locator('form[action="/play/action"]').count(), "JavaScript-free play must expose action forms");
     await page.getByRole("link", { name: "Refresh", exact: true }).click();
