@@ -192,8 +192,11 @@ try {
       const claimButton = actor.page.getByRole("button", { name: /using a browser.*claim/i });
       actor.page.on("request", req => { if (req.url().endsWith("/join/claim")) console.log("Browser claim Origin:", req.headers().origin ?? "<missing>"); });
       assert(await claimButton.isVisible(), "browser claim button must be visible");
-      await claimButton.click();
-      await new Promise(r => setTimeout(r, 1000));
+      const [claimResponse] = await Promise.all([
+        actor.page.waitForResponse(response => new URL(response.url()).pathname === "/join/claim" && response.request().method() === "POST", { timeout: 60000 }),
+        claimButton.click(),
+      ]);
+      assert.equal(claimResponse.status(), 200, `browser claim returned HTTP ${claimResponse.status()}`);
       console.log("Browser claim page opened; checking pairing code privately.");
       const text = await actor.page.getByText(/Pairing code:/).textContent({ timeout: 5000 });
       const code = text?.match(/[A-Z]{4}-[A-Z2-9]{2}/)?.[0]; assert(code, "browser pairing code");

@@ -100,8 +100,14 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
           await save("questionnaire-zh");
           await page.getByLabel("菜单", { exact: true }).click();
           await page.getByRole("button", { name: "EN", exact: true }).click();
+          await page.waitForFunction(() => document.documentElement.lang === "en");
           await page.goto(`${origin}/plaza`);
-          await page.getByLabel("Live Plaza scene").waitFor();
+          try { await page.getByLabel("Live Plaza scene").waitFor(); }
+          catch (error) {
+            await page.screenshot({ path: `${root}/${width}x${height}-plaza-failure.png`, fullPage: true });
+            console.error(`Plaza load diagnostic: ${JSON.stringify(await page.evaluate(() => ({ language: document.documentElement.lang, scenes: document.querySelectorAll('[data-plaza-scene]').length, alerts: document.querySelectorAll('[role="alert"]').length })))}`);
+            throw error;
+          }
           await save("plaza");
           await page.getByRole("button", { name: "Plaza & places" }).click();
           await page.getByRole("button", { name: /Library/ }).first().click();
