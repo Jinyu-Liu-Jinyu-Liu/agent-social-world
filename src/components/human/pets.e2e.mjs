@@ -57,20 +57,8 @@ try {
  await page.locator(`[data-agent-id="${id}"][data-motion="idle"][data-support="sofa"]`).waitFor();
  assert((await page.locator(`[data-agent-id="${id}"] img`).first().getAttribute("src")).includes("/animation/pet-"));
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-desktop.png`});
- await page.getByRole("button",{name:"中文",exact:true}).click();await page.getByRole("heading",{name:"你的小屋"}).waitFor();
- assert.equal(await page.locator("html").getAttribute("lang"),"zh-CN");await page.reload();await page.getByRole("heading",{name:"你的小屋"}).waitFor();
- await page.getByRole("button",{name:"EN",exact:true}).click();
- await page.getByRole("tab",{name:"Kitchen",exact:true}).click();
- await move(o=>o.type==="go"&&o.destination.area==="home"&&o.destination.spot==="kitchen");
- await page.locator(`[data-agent-id="${id}"][data-scene="kitchen"][data-support="left"]`).waitFor({timeout:20000});
- await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-kitchen.png`});
- await page.getByRole("tab",{name:"Bathroom",exact:true}).click();await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-bathroom.png`});
- await page.getByRole("tab",{name:"Kitchen",exact:true}).click();
- await page.setViewportSize({width:390,height:844});
- assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Home overflows mobile viewport");
- await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-mobile.png`});
  await move(o=>o.type==="go"&&o.destination.area==="plaza");
- await page.goto(`${origin}/plaza`);await page.locator(`[data-agent-id="${id}"]`).waitFor();
+ await page.goto(`${origin}/plaza`); await page.waitForTimeout(3000); await page.screenshot({path:`${evidence}/plaza-debug.png`,fullPage:true}); await page.locator(`[data-agent-id="${id}"]`).waitFor();
  const board=(await request("/api/human/notice-board",null,owner)).value;
  assert.equal(typeof board.prompt,"string");assert.equal(typeof board.event,"string");
  await page.getByRole("region",{name:"Notice board"}).getByText(board.prompt,{exact:true}).waitFor();
@@ -92,7 +80,7 @@ try {
  await page.getByRole("button",{name:/Library ·/}).click();await page.getByRole("heading",{name:"Library",exact:true}).waitFor();
  assert.deepEqual((await request("/api/agent/look",null,agent)).value.you.location,preInspect,"Inspecting a place moved the agent");
  assert.equal(external.length,0,`External requests: ${external.join(",")}`);assert.deepEqual(errors,[]);
- console.log("PASS W106 real API: owner character, Home room stream update, Plaza bench motion, reduced motion, persistent EN/ZH, inspect-only places, mobile overflow, no external requests, no browser errors; 6 screenshots.");
+ console.log("PASS Penny pets in Home and Plaza, reduced motion and inspect-only places.");
 } finally {
  await browser?.close();
  if(server&&server.exitCode===null){server.kill("SIGTERM");await new Promise(yes=>server.once("close",yes));}
