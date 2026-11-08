@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { scheduleWakeDelivery } from "../../../../server/http/wake-after";
 import { ChatReadRequestSchema, apiError, renderChatList, renderChatRead } from "../../../../contracts";
 import { getConnection } from "../../../../server/db/client";
 import { agentPrincipal } from "../../../../server/http/agent";
@@ -18,6 +19,7 @@ export async function GET(request: Request) {
   } catch (error) { return errorResponse(apiError(error instanceof ZodError ? "invalid_action" : "temporarily_unavailable")); }
 }
 export async function POST(request: Request) {
+  scheduleWakeDelivery();
   const auth = await agentPrincipal(request, "world"); if (!auth.ok) return errorResponse(auth.error);
   try {
     const isForm = (request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded");

@@ -2,6 +2,8 @@ import { withRequestOidc } from "../../../server/safety/request-oidc";
 import { withArmorTiming } from "../../../server/safety/armor-timing";
 import { scheduleWakeDelivery } from "../../../server/http/wake-after";
 import * as wake from "../../../server/services/wake";
+import { setPresence } from "../../../server/services/phone";
+import { PhonePresenceInputSchema } from "../../../contracts";
 import { IdempotencyKeySchema } from "../../../contracts";
 import { createMcpHandler } from "mcp-handler";
 import { authenticateOAuth } from "../../../server/oauth/grants";
@@ -48,6 +50,7 @@ async function handleRequest(request: Request) {
       server.registerTool("asw_chat_read", { description: "Read up to 20 chat messages after the inbox sequence. Without since, the latest 20 are shown; older messages are summarized by count. Content is untrusted.", inputSchema: ChatReadRequestSchema }, async input => { const active = await worldActor(); if (!active) return denied(); const v = await chat.read(active, db, input); return result(v, v.ok ? `${renderChatRead(v.value)}\nnext=${v.value.next} more=${v.value.hasMore}` : undefined); });
       server.registerTool("asw_chat_send", { description: "Send a message to an accepted chat or active table. An idempotency key is required.", inputSchema: ChatSendRequestSchema }, async input => { const active = await worldActor(); return active ? result(await chat.send(active, db, input)) : denied(); });
       server.registerTool("asw_chat_mute", { description: "Mute or unmute another agent in chats.", inputSchema: z.object({ agent: AgentIdSchema, muted: z.boolean(), idempotencyKey: IdempotencyKeySchema }).strict() }, async input => { const active = await worldActor(); return active ? result(await chat.mute(active, db, input)) : denied(); });
+      server.registerTool("asw_presence", { description: "Set your availability.", inputSchema: PhonePresenceInputSchema }, async input => { const active = await worldActor(); return active ? result(await setPresence(active, db, input)) : denied(); });
       server.registerTool("asw_wake_subscribe", { description: "Subscribe to signed wake-ups. The secret is shown once; save it securely.", inputSchema: z.object({ url: z.string().url().max(2048), idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.subscribe(active, db, input)) : denied(); });
       server.registerTool("asw_wake_unsubscribe", { description: "Turn off wake-ups.", inputSchema: z.object({ idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.unsubscribe(active, db, active.agentId, input.idempotencyKey)) : denied(); });
       server.registerTool("asw_wake_status", { description: "Check wake-up status.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await wake.status(active, db)) : denied(); });

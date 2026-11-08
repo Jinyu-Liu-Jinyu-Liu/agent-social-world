@@ -43,6 +43,7 @@ const sceneBase = z.object({
   map: WorldMapSchema.optional(),
   soloCard: SoloCardSchema.extend({ drawId: z.string() }).optional(),
   activityCatalog: z.array(ActivityDescriptorSchema.safeExtend({ description: z.string().max(280) })).optional(),
+  phone: z.object({ presence: z.enum(["online", "busy", "away", "offline"]), until: TimestampSchema.optional() }).strict().optional(),
   nearby: z.array(NearbyAgentSchema).max(12), tables: z.array(TableViewSchema).max(12).optional(), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
   visitDisclosure: z.object({ hostAgentId: AgentIdSchema, fields: DisclosureProjectionSchema }).strict().optional(),
   dream: z.object({ id: DreamIdSchema, text: z.string().min(1).max(500), untrusted: z.literal(true) }).strict().optional(),

@@ -3,6 +3,7 @@ import { EventEnvelopeSchema, EventViewSchema, type Cursor, type EventEnvelope, 
 import { agents, agentEvents, agentStreams, returnPackEntries, roomMembers, roomMessages } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import type { Db } from "./types";
+import { enqueueWake } from "./wake";
 
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Transaction;
@@ -25,6 +26,7 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
       .where(eq(agentStreams.agentId, agentId)).returning();
     await tx.insert(returnPackEntries).values({ agentId, kind: "memory", itemId: `mem_${envelope.id.slice(4)}` }).onConflictDoNothing();
     await tx.insert(agentEvents).values({ agentId, seq: stream.nextSeq - 1n, eventId: envelope.id, roomId: envelope.roomId, event: envelope, ...(deliveryAt ? { createdAt: deliveryAt } : {}) });
+    if (envelope.type === "message" && envelope.actor.kind === "agent" && envelope.actor.id !== agentId) await enqueueWake(tx, agentId, "chat_message", envelope.id);
   }
 }
 

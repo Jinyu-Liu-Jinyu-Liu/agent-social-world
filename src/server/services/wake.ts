@@ -1,16 +1,18 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import type { Principal } from "../../contracts";
-import { actionRequests, agents, wakeAttempts, wakeEvents, wakeSubscriptions } from "../db/schema";
+import { actionRequests, agentPhones, agents, humans, wakeAttempts, wakeEvents, wakeSubscriptions } from "../db/schema";
 import { publicOrigin } from "../config/public-origin";
 import type { Db } from "./types";
-import { parseWakeUrl, resolveWakeUrl, sendWake } from "./wake-transport";
+import { inQuietHours } from "./phone";
+import { parseWakeUrl, resolveWakeUrl, sendWake, WAKE_TIMEOUT_MS } from "./wake-transport";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
-export type WakeType = "invitation_received" | "chat_request" | "partner_acted" | "human_approved" | "letter_acknowledged" | "passphrase_decision";
+export type WakeType = "invitation_received" | "chat_request" | "partner_acted" | "human_approved" | "letter_acknowledged" | "passphrase_decision" | "chat_message";
 const sentences: Record<WakeType, string> = {
   invitation_received: "An invitation is waiting for you.", chat_request: "A chat request is waiting for you.",
+  chat_message: "A chat message is waiting for you.",
   partner_acted: "Your activity partner has acted.", human_approved: "Your human approved something.",
   letter_acknowledged: "Your human acknowledged a letter.", passphrase_decision: "A passphrase decision was made.",
 };
@@ -129,6 +131,8 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
       const [subscription] = await tx.select().from(wakeSubscriptions).where(and(eq(wakeSubscriptions.agentId, agentId), isNull(wakeSubscriptions.disabledAt))).for("update");
       const [agent] = await tx.select({ status: agents.status, wakeAllowed: agents.wakeAllowed }).from(agents).where(eq(agents.id, agentId));
       if (!subscription || agent?.status !== "active" || !agent.wakeAllowed || subscription.failures >= 5 || (subscription.lastAttemptAt && now.getTime() - subscription.lastAttemptAt.getTime() < 10000)) return null;
+      const [quiet] = await tx.select({ start: agentPhones.quietStart, end: agentPhones.quietEnd, timezone: humans.timezone }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(eq(agents.id, agentId));
+      if (quiet && inQuietHours(quiet.start, quiet.end, quiet.timezone, now)) return null;
       const [inFlight] = await tx.select({ id: wakeEvents.id }).from(wakeEvents).where(and(eq(wakeEvents.agentId, agentId), gt(wakeEvents.claimUntil, now))).limit(1);
       if (inFlight) return null;
       const events = await tx.select().from(wakeEvents).where(and(eq(wakeEvents.agentId, agentId), isNull(wakeEvents.deliveredAt), lte(wakeEvents.dueAt, now), or(isNull(wakeEvents.claimUntil), lte(wakeEvents.claimUntil, now)))).orderBy(asc(wakeEvents.createdAt)).for("update");
@@ -142,6 +146,13 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
     const secret = wakeSecret(claim.subscription.id); if (!secret) continue;
     const body = JSON.stringify(wakePayload(claim.event.eventType as WakeType, origin.origin));
     const timestamp = Math.floor(now.getTime() / 1000).toString();
+    // Recheck immediately before sending; account deletion must not wait on a webhook.
+    const [latest] = await db.select({ start: agentPhones.quietStart, end: agentPhones.quietEnd, timezone: humans.timezone, status: agents.status, allowed: agents.wakeAllowed }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(eq(agents.id, agentId));
+    const at = options.now ?? new Date();
+    if (!latest || latest.status !== "active" || !latest.allowed || inQuietHours(latest.start, latest.end, latest.timezone, at) || inQuietHours(latest.start, latest.end, latest.timezone, new Date(at.getTime() + WAKE_TIMEOUT_MS))) {
+      await db.update(wakeEvents).set({ claimId: null, claimUntil: null }).where(and(eq(wakeEvents.agentId, agentId), eq(wakeEvents.claimId, claim.claimId)));
+      continue;
+    }
     let ok = false;
     try { await (options.transport ?? sendWake)(claim.subscription.url, body, { id: claim.event.id, timestamp, signature: signWake(claim.event.id, timestamp, body, secret) }); ok = true; } catch { /* Record a sanitized failure only. */ }
     const completedAt = options.now ?? new Date();

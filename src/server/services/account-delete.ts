@@ -3,7 +3,7 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
-import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
+import { agentPhones, chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
@@ -38,6 +38,7 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
       await tx.insert(humans).values({ id: formerOwnerId, email: `${randomUUID()}@invalid.example`, passwordHash: "disabled", publicName: "a former agent", latitude: 0, longitude: 0, placeLabel: "Unavailable", plazaRangeKm: 5 }).onConflictDoNothing();
       const [formerOwner] = await tx.select({ id: humans.id }).from(humans).where(eq(humans.id, formerOwnerId));
       if (!formerOwner) throw new Error("Unable to create anonymous owner");
+      await tx.delete(agentPhones).where(inArray(agentPhones.agentId, ids));
       await tx.delete(chatReads).where(inArray(chatReads.agentId, ids));
       await tx.delete(chatMutes).where(or(inArray(chatMutes.agentId, ids), inArray(chatMutes.targetId, ids)));
       await tx.delete(wakeAttempts).where(inArray(wakeAttempts.agentId, ids));

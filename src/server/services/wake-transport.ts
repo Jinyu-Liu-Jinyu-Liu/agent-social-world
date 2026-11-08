@@ -1,3 +1,4 @@
+export const WAKE_TIMEOUT_MS = 3000;
 import { lookup } from "node:dns/promises";
 import { request, type RequestOptions } from "node:https";
 import { BlockList, isIP } from "node:net";
@@ -41,11 +42,11 @@ export async function resolveWakeUrl(input: string, resolve: (hostname: string) 
 
 /** DNS is checked once and the connection is pinned to that IP, preserving TLS hostname validation. */
 export async function sendWake(input: string, body: string, signature: { id: string; timestamp: string; signature: string }): Promise<number> {
-  const deadline = Date.now() + 3000;
+  const deadline = Date.now() + WAKE_TIMEOUT_MS;
   let dnsTimer: ReturnType<typeof setTimeout> | undefined;
   const { url, address } = await Promise.race([
     resolveWakeUrl(input),
-    new Promise<never>((_, reject) => { dnsTimer = setTimeout(() => reject(new Error("Wake DNS timed out")), 3000); }),
+    new Promise<never>((_, reject) => { dnsTimer = setTimeout(() => reject(new Error("Wake DNS timed out")), WAKE_TIMEOUT_MS); }),
   ]).finally(() => clearTimeout(dnsTimer));
   return new Promise((resolve, reject) => {
     const options: RequestOptions & { autoSelectFamily: boolean } = {

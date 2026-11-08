@@ -21,6 +21,7 @@ export function renderSceneText(scene: SceneCard): string {
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
   ];
+  if (scene.phone) lines.splice(1, 0, `Phone: ${scene.phone.presence}${scene.phone.until ? ` until ${scene.phone.until}` : ""}`);
   for (const agent of scene.nearby) if (agent.disclosure) lines.push(`Profile @${agent.handle} [untrusted]: ${quote(JSON.stringify(agent.disclosure), 1500)}`);
   if (scene.visitDisclosure) lines.push(`Host profile [untrusted]: ${quote(JSON.stringify(scene.visitDisclosure.fields), 1500)}`);
   if (scene.dream) lines.push(`Last night you dreamed: ${quote(scene.dream.text, 500)} [imagined, untrusted]`);

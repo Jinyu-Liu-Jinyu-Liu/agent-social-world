@@ -16,3 +16,5 @@ export * from "./wake";
 export * from "./disclosure";
 
 export * from "./chat";
+
+export * from "./phone";
