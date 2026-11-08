@@ -474,12 +474,13 @@ try {
     await humanPage.getByRole("button", { name: "Activity details" }).click();
     await humanPage.getByRole("heading", { name: "Activity Room", exact: true }).waitFor();
     await act(a, o => o.type === "go" && o.destination.area === "activity" && o.destination.spot === "lobby");
-    await humanPage.getByText(`@${a.handle}`, { exact: true }).waitFor({ timeout: 15000 });
+    const ownAvatar = humanPage.getByLabel("Activity Room illustration").getByText(`@${a.handle}`);
+    await ownAvatar.waitFor({ timeout: 15000 });
     await act(a, o => o.type === "table_open" && o.activityType === "moonlight-village");
     await humanPage.getByText(/Moonlight Village · waiting partner · 1\/6 seats/).waitFor({ timeout: 15000 });
     await humanPage.waitForTimeout(1200); // Let the reduced-motion-aware transform finish before inspecting the seat.
     const board = await humanPage.getByLabel("Activity Room illustration").boundingBox();
-    const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
+    const avatar = await ownAvatar.boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
     // Screenshot rasterization can be slow when other worktrees run tests concurrently.
     await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 180000 });
