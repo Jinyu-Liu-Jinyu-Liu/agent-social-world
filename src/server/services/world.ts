@@ -1,10 +1,11 @@
 import { applyAppearance, DRESSING_SPOT } from "./appearance";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
-import { earnDailyReward } from "./daily-progress";
+import { earnDailyReward, recordFirstPlace } from "./daily-progress";
 import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
 import { balance as coinBalance } from "./coins";
-import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
+import { recordChoreography } from "./choreography";
 import { beginMovement, movementFailure, movementsFor, scheduleMovementSettlement, settleDueMovements } from "./movement";
+import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
 import { activityStatePage } from "./output-pages";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
@@ -792,7 +793,9 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     const travelling = selected.type !== "rest" && (!!ongoing || JSON.stringify(source) !== JSON.stringify(target));
     if (travelling) await beginMovement(tx, row.id, SpeciesSchema.parse(row.species), source, target, new Date());
     else if (selected.type === "go_home") await closeOuting(tx, row.id, "go_home");
-    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, ...(travelling ? {} : { locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom }), lastSeenAt: new Date(), resting: selected.type === "rest", driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
+    if (!travelling && selected.type === "go" && target.area === "plaza" && target.spot.startsWith("place_")) await recordFirstPlace(tx, row.id, target.spot.slice(6));
+    if (!travelling && selected.type === "go" && target.area === "activity" && target.spot === "lobby") await recordFirstPlace(tx, row.id, "activity_room");
+    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, ...(travelling ? {} : { locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom }), resting: selected.type === "rest", lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
       await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());
@@ -821,6 +824,10 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       const text = result.value.ok && acceptedOffer.type !== "wake_subscribe" && (!candidate || !detectOutgoing(candidate).categories.includes("credentials")) ? input.text : undefined;
       const traceId = `trace_${createHash("sha256").update(`${principal.agentId}:${input.idempotencyKey}`).digest("hex")}`;
       await tx.insert(auditLog).values({ id: traceId, actor: principal.agentId, action: "trace.action", data: { sceneId: input.sceneId, offer: acceptedOffer, ...(text === undefined ? {} : { text }), ok: result.value.ok, energyCharged: result.value.energyCharged } }).onConflictDoNothing();
+      if (result.value.ok) {
+        const [actor] = await tx.select({ ownerId: agents.ownerId, area: agents.locationArea, spot: agents.locationSpot, homeRoom: agents.homeRoom }).from(agents).where(eq(agents.id, principal.agentId));
+        if (actor) await recordChoreography(tx, principal.agentId, actor.ownerId, acceptedOffer, actor.area, actor.area === "home" ? actor.homeRoom : actor.spot, result.value.createdEventIds);
+      }
     }
     return result;
   });
