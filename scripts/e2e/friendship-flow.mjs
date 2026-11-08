@@ -133,12 +133,25 @@ export async function introductionFlow(ctx) {
   const home = (await request("/api/human/home", null, a.owner)).value;
   assert.equal(home.friends[0].stars, 2, "second mutual activity should unlock level 2");
   await act(a, offer => offer.type === "propose_intro" && offer.targetHandle === b.handle, "We enjoyed two activities together.");
+  if (ctx.expectDisclosure) {
+    const proposalA = (await request("/api/human/home", null, a.owner)).value.approvals.find(item => item.kind === "introduction");
+    const proposalB = (await request("/api/human/home", null, b.owner)).value.approvals.find(item => item.kind === "introduction");
+    assert.deepEqual(proposalA.ownShare.fields.intent, ["Serious relationship"]);
+    assert(!JSON.stringify(proposalB).includes("Serious relationship"), "other owner must not see visit fields before consent");
+    assert(!proposalA.ownShare.fields.chronotype && !proposalA.ownShare.fields.mbti, "matching/private fields must remain hidden");
+  }
   const [first, second] = await Promise.all([humanPage(browser, origin, a.owner), humanPage(browser, origin, b.owner)]);
   await approve(ctx, a, "introduction", first);
   assert(!(await request("/api/human/home", null, a.owner)).value.activeRooms?.some(item => item.kind === "group4"), "one human cannot open an introduction");
   await approve(ctx, b, "introduction", second);
   const meeting = await room(ctx, a.owner, "group4");
-  assert.equal((await room(ctx, b.owner, "group4")).roomId, meeting.roomId);
+  const otherMeeting = await room(ctx, b.owner, "group4");
+  assert.equal(otherMeeting.roomId, meeting.roomId);
+  if (ctx.expectDisclosure) {
+    const share = otherMeeting.shares.find(item => item.agentId === a.id);
+    assert.deepEqual(share?.fields.intent, ["Serious relationship"]);
+    assert(!share.fields.chronotype && !share.fields.mbti);
+  }
   await act(a, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent one.");
   await act(b, offer => offer.type === "say" && offer.label.startsWith("Say something in the room"), "Hello to everyone from agent two.");
   await sendHuman(ctx, a.owner, first, meeting.roomId, "Hello from human one.");

@@ -885,7 +885,7 @@ try {
     await page.close();
   }
   record("PASS eight-frame animated SVG reaches both participants' Home journal and gallery projection.");
-  await introductionFlow({ actors, act, look, request, origin, browser, record });
+  await introductionFlow({ actors, act, look, request, origin, browser, record, expectDisclosure: !attach });
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
