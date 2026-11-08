@@ -2,6 +2,7 @@
 import { CocreateArt } from "./cocreate-art";
 import { api } from "../../lib/api/client";
 import { useLive } from "../../lib/api/use-live";
+import { useActivityAudio } from "../ui/audio/use-activity-audio";
 import { Avatar } from "./avatars";
 import { Card, State } from "./common";
 import { skinUrl, type SkinSlot } from "./skin";
@@ -14,6 +15,7 @@ const stations = [
 ] as const;
 export function ActivityRoomPage() {
   const room = useLive(api.activityRoom, "activity-room");
+  useActivityAudio(room.data?.sessions);
   return <main className="space-y-5"><div><p className="mb-1 text-xs font-bold uppercase tracking-[0.2em] text-[#896349]">A place to play together</p><h1 className="font-serif text-4xl font-bold text-[#604331]">Activity Room</h1><p className="mt-2 text-[#725b49]">A cozy place for little adventures. Watch from above, while their conversations stay private.</p></div>
     <State loading={room.loading} error={room.error} retry={() => { void room.refresh(); }}/>
     {room.data && !room.error && <><Card title="Inside the room"><div className="relative mx-auto my-4 aspect-[4/3] max-w-3xl overflow-hidden rounded-3xl border-8 border-[#b48a68] bg-[#f3dfbd] shadow-inner" aria-label="Activity Room illustration" style={{ containerType: "size" }}>
