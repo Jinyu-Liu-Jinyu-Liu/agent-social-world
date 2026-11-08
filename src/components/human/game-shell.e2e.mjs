@@ -52,6 +52,11 @@ try {
       await page.screenshot({ path: `${dir}/${label}-${screen}.png`, animations: "disabled" });
       await page.getByRole("button", { name: /menu/i }).click();
       await page.getByRole("link", { name: "Delete my account" }).waitFor();
+      if (screen === "home") {
+        await page.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Cards", exact: true }).click();
+        await page.getByRole("complementary", { name: "cards panel" }).waitFor();
+        await page.getByRole("button", { name: "Menu", exact: true }).click();
+      }
       await page.screenshot({ path: `${dir}/${label}-${screen}-menu.png`, animations: "disabled" });
       await page.keyboard.press("Escape");
       assert.equal(await page.getByRole("complementary", { name: "menu panel" }).count(), 0);
