@@ -85,7 +85,7 @@ export async function getPlazaView(principal: Principal, db: Db, options: { visu
     const discloseTravel = travel && (agent.ownerId === viewer.id || agent.locationArea !== "home" || travel.destination.area !== "home");
     const slotLocation = discloseTravel ? travel.destination : location.success ? location.data : undefined;
     const assignment = slots.get(agent.id);
-    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), ...(slotLocation && assignment?.spot === sceneSpotKey(slotLocation.area, slotLocation.spot) ? { visualSlot: assignment.slot } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), ...(slotLocation && assignment && assignment.spot === sceneSpotKey(slotLocation.area, slotLocation.spot) ? { visualSlot: assignment.slot } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {

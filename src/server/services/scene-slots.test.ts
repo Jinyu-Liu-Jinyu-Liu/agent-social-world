@@ -24,6 +24,11 @@ test("persistent slots survive arrivals, departures, movement and viewer order",
   const [concurrentA, concurrentB] = await Promise.all([reconcileSceneSlots(db), reconcileSceneSlots(db)]);
   expect([...concurrentA]).toEqual([...concurrentB]);
   const view = async (id:string) => { const result=await getPlazaView({kind:"human",humanId:id},db,{visualSlots:true}); if (!result.ok) throw Error(result.error.code); return new Map(result.value.agents.map(agent=>[agent.agentId,agent.visualSlot])); };
+  await db.insert(worldMovements).values({agentId:"agt_slot0",startedAt:new Date("2098-01-01"),endsAt:new Date("2099-01-01"),destination:{area:"home",spot:"kitchen",homeOf:"hum_slot0"},path:[{x:48,y:78,z:0,phase:"walk"},{x:8,y:91,z:0,phase:"walk"}]});
+  const homebound=await getPlazaView({kind:"human",humanId:"hum_slot0"},db,{visualSlots:true});
+  expect(homebound.ok && homebound.value.agents.find(agent=>agent.agentId==="agt_slot0")?.visualSlot).toBeUndefined();
+  await db.delete(worldMovements).where(eq(worldMovements.agentId,"agt_slot0"));
+  previous=await reconcileSceneSlots(db);
   const legacy=await getPlazaView({kind:"human",humanId:"hum_slot0"},db);
   expect(legacy.ok && legacy.value.agents.every(agent=>!("visualSlot" in agent))).toBe(true);
   const first=await view("hum_slot0"), second=await view("hum_slot1");
