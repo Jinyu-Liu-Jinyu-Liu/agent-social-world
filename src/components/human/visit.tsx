@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useGameAudio } from "@/components/ui/audio/provider";
+import { useGameAudio } from "../ui/audio/provider";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { usePoll } from "../../lib/api/use-poll";

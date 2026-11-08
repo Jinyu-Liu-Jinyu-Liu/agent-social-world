@@ -1,4 +1,4 @@
-import { GameAudioProvider } from "@/components/ui/audio/provider";
+import { GameAudioProvider } from "../../components/ui/audio/provider";
 import { HumanLanguage, UI } from "../../components/human/language";
 import Link from "next/link";
 import { SafetyMenu } from "../../components/human/safety";

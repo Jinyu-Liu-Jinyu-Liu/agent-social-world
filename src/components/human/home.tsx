@@ -1,7 +1,7 @@
 "use client";
 import { useLanguage } from "./language";
 import { useEffect, useRef, useState } from "react";
-import { useGameAudio } from "@/components/ui/audio/provider";
+import { useGameAudio } from "../ui/audio/provider";
 import type { FactKind, HumanFeedbackRequest, Letter, OwnerApprovalItem } from "../../contracts";
 import { renderSharedMemory, type HumanHome } from "../../contracts";
 import { api } from "../../lib/api/client";

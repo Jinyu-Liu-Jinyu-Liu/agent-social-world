@@ -1,5 +1,5 @@
 "use client";
-import { AudioSettingsPanel, useGameAudio } from "@/components/ui/audio/provider";
+import { AudioSettingsPanel, useGameAudio } from "../ui/audio/provider";
 import { BlockedList } from "./safety-view";
 import { rangeLabel, rangeExplanation } from "./range-label";
 import { AccountData } from "./account-data";

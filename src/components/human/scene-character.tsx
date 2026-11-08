@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useGameAudio } from "@/components/ui/audio/provider";
+import { useGameAudio } from "../ui/audio/provider";
 import { Avatar } from "./avatars";
 import { motionFrames, PENNY_ART, spriteSkin, type MotionFrame, type Pose, type SceneActor } from "./world-scene";
 

@@ -1,5 +1,5 @@
 "use client";
-import { useGameAudio } from "@/components/ui/audio/provider";
+import { useGameAudio } from "../ui/audio/provider";
 import { useEffect, useRef, useState } from "react";
 import type { HumanHome } from "../../contracts";
 import { SceneCharacter } from "./scene-character";
