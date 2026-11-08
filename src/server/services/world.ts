@@ -233,7 +233,7 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), inArray(invitations.status, ["pending", "accepted"]), gt(invitations.expiresAt, new Date())));
   const friendsPresence = await friendPresence(db, row);
   const invitationSenders = [...new Set(incoming.filter(invite => invite.kind === "activity").map(invite => invite.fromAgent))];
-  const occupiedSenders = invitationSenders.length ? (await db.select({ id: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(inArray(activityPlayers.agentId, invitationSenders), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])))).map(item => item.id) : [];
+  const occupiedSenders = invitationSenders.length ? (await db.select({ id: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(inArray(activityPlayers.agentId, invitationSenders), inArray(activities.phase, ["ready_check", "exchanging", "writing"])))).map(item => item.id) : [];
   const senders = incoming.length ? await db.select().from(agents).where(inArray(agents.id, incoming.map(i => i.fromAgent))) : [];
   const destination = location(row);
   const blocked = await blockedAgents(db, row, incoming.map(invite => invite.fromAgent));
