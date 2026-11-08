@@ -21,7 +21,7 @@ const SESSION_MS = SESSION_SECONDS * 1000;
 export const HOUSEHOLD_AGENT_LIMIT = 6;
 const householdFull = () => ({ ...apiError("conflict"), message: "This household already has six agents. Revoke an agent before adding another." });
 function humanValue(row: typeof humans.$inferSelect): Human {
-  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 10) / 10, lng: Math.round(row.longitude * 10) / 10, label: row.placeLabel }, ...(!row.locationSet ? { locationSet: false } : {}), plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
+  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 10) / 10, lng: Math.round(row.longitude * 10) / 10, label: row.placeLabel }, ...(!row.locationSet ? { locationSet: false } : {}), plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, ...(row.householdPublic ? { householdPublic: true } : {}), createdAt: row.createdAt.toISOString() });
 }
 async function passwordHash(password: string, salt = randomBytes(16).toString("hex")): Promise<string> {
   const key = await scrypt(password, salt, 64) as Buffer;
@@ -299,7 +299,7 @@ export async function getHuman(principal: Principal, db: Db): Promise<ServiceRes
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [human] = await db.select().from(humans).where(eq(humans.id, principal.humanId)).limit(1);
   if (!human) return { ok: false, error: apiError("not_found") };
-  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 10) / 10, lng: Math.round(human.longitude * 10) / 10, label: human.placeLabel }, ...(!human.locationSet ? { locationSet: false } : {}), plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, createdAt: human.createdAt.toISOString() }) };
+  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 10) / 10, lng: Math.round(human.longitude * 10) / 10, label: human.placeLabel }, ...(!human.locationSet ? { locationSet: false } : {}), plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, ...(human.householdPublic ? { householdPublic: true } : {}), createdAt: human.createdAt.toISOString() }) };
 }
 
 /** Human-only: update coarse location/timezone and owned per-agent energy settings. */

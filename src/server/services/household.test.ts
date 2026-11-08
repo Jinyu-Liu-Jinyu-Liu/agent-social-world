@@ -6,6 +6,8 @@ import { activities, activityCards, agents, coinLedger, encounters, humans, invi
 import { createScenarioModule, type ScenarioState } from "../../activities/scenario-engine";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { move, readyCheck, start } from "./activities";
+import { updateHomeSettings } from "./settings";
+import { getPlazaView } from "./plaza";
 import { friendships } from "./friendship";
 import { act, look } from "./world";
 
@@ -38,7 +40,24 @@ test("housemates can see and speak to each other at home, without exposing famil
   await db.update(agents).set({ locationArea: "plaza", locationSpot: "fountain" });
   const outside = await look({ kind: "agent", agentId: "agt_house3", ownerId: "hum_outside" }, db, { cursor: { seq: "0" } });
   if (!outside.ok) throw Error(outside.error.code);
+  expect(outside.value.nearby).toHaveLength(3);
   expect(outside.value.nearby.filter(person => person.agentId.startsWith("agt_house")).every(person => person.relation !== "family")).toBe(true);
+  expect(outside.value.nearby.every(person => person.familyTag === undefined)).toBe(true);
+  const owner = { kind: "human" as const, humanId: "hum_family" };
+  expect((await updateHomeSettings(family, db, { householdPublic: true, idempotencyKey: "household_privacy_agent" })).ok).toBe(false);
+  expect((await updateHomeSettings(owner, db, { householdPublic: true, idempotencyKey: "household_privacy_on" })).ok).toBe(true);
+  const disclosed = await look({ kind: "agent", agentId: "agt_house3", ownerId: "hum_outside" }, db, { cursor: { seq: "0" } });
+  if (!disclosed.ok) throw Error(disclosed.error.code);
+  expect(disclosed.value.nearby).toHaveLength(3);
+  expect(disclosed.value.nearby.every(person => person.familyTag === true && person.relation !== "family")).toBe(true);
+  const plaza = await getPlazaView({ kind: "human", humanId: "hum_outside" }, db);
+  if (!plaza.ok) throw Error(plaza.error.code);
+  expect(plaza.value.agents.filter(person => person.agentId !== "agt_house3")).toHaveLength(3);
+  expect(plaza.value.agents.filter(person => person.agentId !== "agt_house3").every(person => person.familyTag)).toBe(true);
+  expect((await updateHomeSettings(owner, db, { householdPublic: false, idempotencyKey: "household_privacy_off" })).ok).toBe(true);
+  const hidden = await getPlazaView({ kind: "human", humanId: "hum_outside" }, db);
+  if (!hidden.ok) throw Error(hidden.error.code);
+  expect(hidden.value.agents.every(person => !person.familyTag)).toBe(true);
  } finally { await client.close(); }
 }, 30000);
 
