@@ -19,20 +19,19 @@ test("seeded Home and Plaza projections retain their JSON and query budgets", as
     await db.insert(roomMembers).values([{ roomId: "room_home", kind: "human", memberId: "hum_1", role: "host", joinedAt: date }, { roomId: "room_home", kind: "agent", memberId: "agt_1", role: "host", joinedAt: date }, { roomId: "room_home", kind: "agent", memberId: "agt_2", role: "guest", joinedAt: date }, { roomId: "room_plaza", kind: "agent", memberId: "agt_2", role: "participant", joinedAt: date }]);
     await db.insert(roomMessages).values({ id: "evt_1", roomId: "room_plaza", createdAt: date, event: { id: "evt_1", roomId: "room_plaza", at: date.toISOString(), actor: { kind: "agent", id: "agt_2", name: "Agent 2", handle: "fox-2x", species: "fox" }, type: "message", text: "Hello", audience: { kind: "room" } } });
     const principal = { kind: "human" as const, humanId: "hum_1" };
-    await getPlazaView(principal, db); // Populate legacy discovery snapshots before measuring.
+    await getPlazaView(principal, db, { visualSlots:true }); // Populate legacy discovery snapshots before measuring.
     const home = await measure(() => getHumanHome(principal, db));
-    const plaza = await measure(() => getPlazaView(principal, db));
+    const plaza = await measure(() => getPlazaView(principal, db, { visualSlots:true }));
     expect(home.value.ok).toBe(true);
     expect(plaza.value.ok).toBe(true);
     expect(JSON.stringify(home.value)).toMatchSnapshot();
     expect(JSON.stringify(plaza.value)).toMatchSnapshot();
     const warmHome = await measure(() => getHumanHome(principal, db));
-    // Home additionally reads gift consents, received gifts and placed inventory items.
     expect(home.statements).toBe(39);
     expect(warmHome.statements).toBe(36);
-    expect(plaza.statements).toBe(16); // Includes quest visibility and movement recovery/projection.
+    expect(plaza.statements).toBe(20); // Includes movement recovery and the serialized scene-slot reconciliation.
     if (process.env.PROJECTION_BENCH) {
-      for (const [name, call] of [["home", () => getHumanHome(principal, db)], ["plaza", () => getPlazaView(principal, db)]] as [string, () => Promise<unknown>][] ) {
+      for (const [name, call] of [["home", () => getHumanHome(principal, db)], ["plaza", () => getPlazaView(principal, db, { visualSlots:true })]] as [string, () => Promise<unknown>][] ) {
         const samples = [];
         for (let i = 0; i < 30; i++) samples.push(await measure(call));
         const median = (a: number[]) => a.sort((x, y) => x - y)[14];

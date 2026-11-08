@@ -50,3 +50,12 @@ it("keeps the pet and full-frame overlays in the same mirrored sprite container"
   expect(pet.parentElement?.parentElement?.style.transform).toBe("scaleX(-1)");
   expect(layers.every(layer => layer.style.width === "100%" && layer.style.height === "100%" && layer.style.imageRendering === "pixelated")).toBe(true);
 });
+
+it("refreshes equipped overlays immediately on live invalidation", async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => [] }).mockResolvedValue({ ok: true, json: async () => [{ slot: "hat", definitionId: "hat" }] });
+  vi.stubGlobal("fetch", fetcher);
+  const { container } = render(createElement(WardrobeLayers, { id: "agt_live", pet: 0 }));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+  window.dispatchEvent(new Event("asw-appearance-update"));
+  await waitFor(() => expect(container.querySelector('[data-wardrobe-slot="hat"]')).toBeTruthy());
+});
