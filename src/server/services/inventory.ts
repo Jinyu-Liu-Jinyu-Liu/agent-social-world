@@ -1,3 +1,4 @@
+import { applyAppearance, DRESSING_SPOT } from "./appearance";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 import { apiError, CollectibleSchema, type InventoryAction, type Principal } from "../../contracts";
@@ -5,6 +6,7 @@ import { SoloPoolSchema } from "../../content/solo";
 import { dropTables, items, recipes } from "../../content/items/catalog";
 import { actionRequests, agents, collectibleHolders, collectibles, giftConsents, gifts, humans, inventoryItems, legacyCardOwners, soloDraws } from "../db/schema";
 import { lockEnergyOwners } from "./energy";
+import { recordChoreography } from "./choreography";
 import { friendships } from "./friendship";
 import { isBlocked } from "./safety";
 import type { Db, ServiceResult } from "./types";
@@ -126,18 +128,20 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
     let outcome: ServiceResult<{ summary: string }>;
     if (command.action === "move") {
       if (!item || !item.definition) outcome = failure("Item not found.");
+      else if (item.equippedSlot && (actor.locationArea !== "plaza" || actor.locationSpot !== DRESSING_SPOT)) outcome = failure("Visit the Dressing Room to change your outfit.");
       else if (command.location === "closet" && item.definition.category !== "wearable") outcome = failure("Only wearables fit in the closet.");
       else if (item.location !== command.location && rows.filter(row => row.location === command.location).length >= capacities[command.location]) outcome = failure("That storage is full.");
-      else { const stored = await materialize(tx, item); await tx.update(inventoryItems).set({ location: command.location, equippedSlot: null }).where(eq(inventoryItems.id, stored.id));
+      else { if (item.equippedSlot) await applyAppearance(tx, actor, { slots: { [item.equippedSlot]: null } }); const stored = await materialize(tx, item); await tx.update(inventoryItems).set({ location: command.location, equippedSlot: null }).where(eq(inventoryItems.id, stored.id));
         if (item.definitionId === "legacy-collectible" && ["living_room", "kitchen", "bathroom"].includes(command.location)) await tx.update(collectibleHolders).set({ placement: command.location }).where(and(eq(collectibleHolders.agentId, actor.id), eq(collectibleHolders.collectibleId, item.source.slice("legacy:collectible:".length))));
         outcome = { ok: true, value: { summary: `Moved ${item.definition.name} to ${command.location}.` } }; }
     } else if (command.action === "equip") {
       const definition = item && items[item.definitionId];
-      if (!item || !definition?.slot || !["inventory", "closet"].includes(item.location)) outcome = failure("That item cannot be equipped here.");
-      else { await tx.update(inventoryItems).set({ equippedSlot: null }).where(and(eq(inventoryItems.agentId, actor.id), eq(inventoryItems.equippedSlot, definition.slot))); await tx.update(inventoryItems).set({ equippedSlot: definition.slot }).where(eq(inventoryItems.id, item.id)); outcome = { ok: true, value: { summary: `Equipped ${definition.name}.` } }; }
+      if (actor.locationArea !== "plaza" || actor.locationSpot !== DRESSING_SPOT) outcome = failure("Visit the Dressing Room to change your outfit.");
+      else if (!item || !definition?.slot) outcome = failure("That item cannot be equipped here.");
+      else { await applyAppearance(tx, actor, { slots: { [definition.slot]: item.id } }); outcome = { ok: true, value: { summary: `Equipped ${definition.name}.` } }; }
     } else if (command.action === "unequip") {
-      await tx.update(inventoryItems).set({ equippedSlot: null }).where(and(eq(inventoryItems.agentId, actor.id), eq(inventoryItems.equippedSlot, command.slot)));
-      outcome = { ok: true, value: { summary: `Unequipped ${command.slot}.` } };
+      if (actor.locationArea !== "plaza" || actor.locationSpot !== DRESSING_SPOT) outcome = failure("Visit the Dressing Room to change your outfit.");
+      else { await applyAppearance(tx, actor, { slots: { [command.slot]: null } }); outcome = { ok: true, value: { summary: `Unequipped ${command.slot}.` } }; }
     } else if (command.action === "use") {
       if (!item || item.location !== "inventory" || items[item.definitionId]?.category !== "dish") outcome = failure("Only a dish in your inventory can be used.");
       else { await consume(tx, item); outcome = { ok: true, value: { summary: `Enjoyed ${items[item.definitionId].name}.` } }; }
@@ -194,6 +198,8 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
       else { await consume(tx, item); await tx.insert(gifts).values({ id: `gift_${randomUUID()}`, senderId: actor.id, recipientId: recipient.id, definitionId: item.definitionId, letter: "A little gift for you, my friend." }); outcome = { ok: true, value: { summary: `Sent ${item.definition.name}.` } }; }
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: outcome, expiresAt: null }).where(and(eq(actionRequests.actorKind, principal.kind), eq(actionRequests.actorId, actorId), eq(actionRequests.idempotencyKey, idempotencyKey)));
+    const cueTypes = { move: "inventory_move", equip: "equip", unequip: "unequip", use: "use_item", craft: "craft", give: "gift" } as const;
+    if (outcome.ok) await recordChoreography(tx, actor.id, actor.ownerId, { type: cueTypes[command.action] }, actor.locationArea, actor.locationArea === "home" ? actor.homeRoom : actor.locationSpot);
     return outcome;
   });
 }

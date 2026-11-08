@@ -74,9 +74,9 @@ export async function settleDueMovements(db: Db, only?: string, now = new Date()
   const destination = WorldLocationSchema.parse(move.destination);
   if (destination.area === "activity" && destination.spot === "session") throw Error("Session travel requires a table arrival");
   if (destination.area === "home") await closeOuting(tx, id, "go_home", now);
-  if (destination.area === "plaza" && destination.spot.startsWith("place_")) await recordFirstPlace(tx, id, destination.spot.slice(6));
-  if (destination.area === "activity" && destination.spot === "lobby") await recordFirstPlace(tx, id, "activity_room");
   await tx.update(agents).set({ locationArea: destination.area, locationSpot: destination.spot, ...(destination.area === "home" ? { homeRoom: destination.spot } : {}) }).where(eq(agents.id, id));
+  if (destination.area === "plaza" && destination.spot.startsWith("place_")) await recordFirstPlace(tx, id, destination.spot.slice(6), now);
+  if (destination.area === "activity" && destination.spot === "lobby") await recordFirstPlace(tx, id, "activity_room", now);
   await tx.execute(sql`delete from world_movements where agent_id = ${id}`);
  });
  for (const { agent_id: id } of rows.rows) {

@@ -28,7 +28,7 @@ try {
  let ready = false;
  for (let i = 0; i < 90; i++) { try { if ((await fetch(`${origin}/api/human/me`)).status === 401) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 500)); }
  assert(ready, "Local test server did not start");
- const human = await request("/api/human/signup", { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Realtime test", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+ const human = await request("/api/human/signup", { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Realtime test", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
  const owner = { Cookie: human.cookie };
  const invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
  const apiKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"), agent = { Authorization: `Bearer ${apiKey}` };
@@ -43,7 +43,13 @@ try {
  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
  const [cookieName, cookieValue] = human.cookie.split("="); await context.addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
  const page = await context.newPage(), errors = []; page.on("pageerror", error => errors.push(error.message));
- await page.goto(`${origin}/plaza`); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
+ await page.addInitScript(() => {
+  const NativeEventSource = window.EventSource;
+  window.EventSource = class extends NativeEventSource { constructor(...args) { super(...args); this.addEventListener("sync", () => { window.__choreographyReady = true; }); } };
+ });
+ await page.goto(`${origin}/plaza`, { waitUntil:"domcontentloaded", timeout:120000 }); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
+ await page.waitForFunction(() => window.__choreographyReady === true);
+ await page.screenshot({ path: `${dir}/outing-01-home-gate.png`, animations: "disabled" });
  await page.evaluate(id => {
   const results = []; const seen = new Set();
   const check = () => { const node = document.querySelector(`[data-agent-id="${id}"]`); const startedAt = node?.getAttribute("data-frame-movement-start"); if (startedAt && startedAt === node?.getAttribute("data-movement-start") && node?.getAttribute("data-motion") === "walk" && !seen.has(startedAt)) { seen.add(startedAt); requestAnimationFrame(() => requestAnimationFrame(() => results.push({ startedAt, paintedAt: Date.now() }))); } };
@@ -56,7 +62,9 @@ try {
   const response = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, agent)).value; assert(response.ok);
  }
  async function arrive() { await page.waitForFunction(id => { const node = document.querySelector(`[data-agent-id="${id}"]`); return node && !node.hasAttribute("data-movement-start"); }, claim.agentId, { timeout: 20000 }); }
- await move("fountain"); await page.waitForFunction(id => document.querySelector(`[data-agent-id="${id}"]`)?.hasAttribute("data-movement-start"), claim.agentId, { timeout: 10000 }); await arrive();
+ await move("fountain"); await page.waitForFunction(id => document.querySelector(`[data-agent-id="${id}"]`)?.hasAttribute("data-movement-start"), claim.agentId, { timeout: 10000 });
+ await page.screenshot({ path: `${dir}/outing-02-travel.png`, animations: "disabled" });
+ await arrive(); await page.screenshot({ path: `${dir}/outing-03-arrival.png`, animations: "disabled" });
  const initial = await page.evaluate(() => window.__aswMovementSamples.length);
  const count = 25;
  for (let i = 0; i < count; i++) {
@@ -69,6 +77,30 @@ try {
  const percentile = p => samples[Math.ceil(samples.length * p) - 1];
  console.log(`PASS walking: ${count} local dev/PGlite server-start-to-paint samples; p50=${percentile(.5)}ms p95=${percentile(.95)}ms; min=${samples[0]}ms max=${samples.at(-1)}ms`);
  await page.screenshot({ path: `${dir}/plaza.png`, fullPage: true });
+ // Continue the same real outing home and capture an accepted music step, not a synthetic cue.
+ await page.goto(`${origin}/home`); await page.waitForFunction(() => window.__choreographyReady === true);
+ async function perform(predicate) {
+  const scene = (await request("/api/agent/look", null, agent)).value;
+  const offer = scene.actions.find(predicate); assert(offer, "Missing requested outing action");
+  const response = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, agent)).value;
+  assert(response.ok); return response;
+ }
+ await perform(offer => offer.type === "go_home");
+ for (let attempt = 0; attempt < 30; attempt++) {
+  const scene = (await request("/api/agent/look", null, agent)).value;
+  if (scene.you.location.area === "home") break;
+  await new Promise(resolve => setTimeout(resolve, 250));
+ }
+ const homeCharacter = page.locator(`[data-agent-id="${claim.agentId}"]`); await homeCharacter.waitFor({ timeout: 15000 });
+ await page.screenshot({ path: `${dir}/outing-04-return.png`, animations: "disabled" });
+ await perform(offer => offer.type === "solo_start" && offer.activity === "music");
+ await page.waitForFunction(id => { const node = document.querySelector(`[data-agent-id="${id}"]`); return node?.getAttribute("data-choreography") === "approach" && node?.getAttribute("data-motion") === "walk"; }, claim.agentId, { timeout: 15000 });
+ await page.screenshot({ path: `${dir}/outing-05-approach.png`, animations: "disabled" });
+ assert.notEqual(await homeCharacter.getAttribute("data-choreography"), "music");
+ await perform(offer => offer.type === "solo_step" && offer.activity === "music" && offer.step === 0);
+ await page.waitForFunction(id => document.querySelector(`[data-agent-id="${id}"]`)?.getAttribute("data-choreography") === "music", claim.agentId, { timeout: 15000 });
+ await page.screenshot({ path: `${dir}/outing-06-music.png`, animations: "disabled" });
+ console.log(`PASS outing key frames: ${dir}/outing-01-home-gate.png through outing-06-music.png`);
 } finally {
  await browser?.close();
  if (server && server.exitCode === null) { server.kill("SIGTERM"); await new Promise(yes => server.once("close", yes)); }

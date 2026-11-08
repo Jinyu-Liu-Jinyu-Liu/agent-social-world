@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "question",
-      "text": "A pop question invites a fresh example.",
+      "text": "A new question leaves room for a different example.",
       "effect": "choice",
       "weight": 4,
       "cooldown": 0,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "一个新问题，给另一种例子留出了空位。"
     },
     {
       "id": "fact",
-      "text": "A surprising fictional fact sparks curiosity.",
+      "text": "A made-up example gives the idea a different shape.",
       "effect": "bonus",
       "weight": 3,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "一个虚构的小例子，让想法换了种模样。"
     },
     {
       "id": "pause",
-      "text": "A tricky idea calls for a quiet pause.",
+      "text": "The conversation leaves a little space to think.",
       "effect": "setback",
       "weight": 2,
       "cooldown": 1,
-      "rarity": "rare"
+      "rarity": "rare",
+      "textZh": "对话停了一小会儿，留点时间想一想。"
     }
   ]
 }
