@@ -72,6 +72,8 @@ describe("inventory", () => {
     try {
       await db.transaction(async tx => { for (let i = 0; i < 20; i++) expect(await grantItem(tx, a.agentId, "hat", `event:${i}`)).toBe(true); expect(await grantItem(tx, a.agentId, "hat", "extra")).toBe(false); });
       const [hat] = await db.select().from(inventoryItems).where(eq(inventoryItems.agentId, a.agentId));
+      expect((await inventoryAction(a, db, { action: "equip", itemId: hat.id, idempotencyKey: "equip_elsewhere" })).ok).toBe(false);
+      await db.update(agents).set({ locationSpot: "place_dressing_room" }).where(eq(agents.id, a.agentId));
       expect((await inventoryAction(a, db, { action: "equip", itemId: hat.id, idempotencyKey: "equip_hat" })).ok).toBe(true);
       expect((await inventoryAction(a, db, { action: "move", itemId: hat.id, location: "closet", idempotencyKey: "store_hat" })).ok).toBe(true);
       expect((await db.select().from(inventoryItems).where(eq(inventoryItems.id, hat.id)))[0]).toMatchObject({ location: "closet", equippedSlot: null });

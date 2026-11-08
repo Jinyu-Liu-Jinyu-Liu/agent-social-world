@@ -24,7 +24,9 @@ export async function GET(request: Request): Promise<Response> {
   const connection = getConnection();
   const db = connection.db;
   const tokenHash = createHash("sha256").update(getCookie(request, cookieName("human"))!).digest("hex");
-  const watch = new URL(request.url).searchParams.get("watch");
+  const params = new URL(request.url).searchParams;
+  const visualSlots = params.get("visual_slots") === "1";
+  const watch = params.get("watch");
   const watchId = watch === null ? undefined : ActivityIdSchema.safeParse(watch);
   if (watchId && !watchId.success) return errorResponse(apiError("not_found"));
   let leaseId: string | undefined;
@@ -99,7 +101,7 @@ export async function GET(request: Request): Promise<Response> {
             for (let i = 0; i < kinds.length; i++) if (versions.get(keys[i]) !== next.get(keys[i])) send(kinds[i]);
           }
           if (plazaSnapshot === undefined || versions.get("plaza") !== next.get("plaza")) {
-            const result = await getPlazaView(auth.principal, db);
+            const result = await getPlazaView(auth.principal, db, { visualSlots });
             if (!result.ok) throw new Error("plaza unavailable");
             const snapshot = result.value;
             nextArrival = Math.min(Infinity, ...snapshot.agents.flatMap(agent => agent.movement ? [Date.parse(agent.movement.endsAt)] : []));

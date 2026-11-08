@@ -1,13 +1,13 @@
 import type { HumanHome, Movement, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
-import { isActive, PET_BY_SPECIES } from "./pets";
+import { isActive, PET_BY_SPECIES, defaultPetLook } from "./pets";
 import { sceneObjects } from "./scene-objects";
 
 export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
 export type Point = { x: number; y: number };
 export type Pose = Point & { z: number; support?: string };
-export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; eventPlace?: string; movement?: Movement };
+export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; eventPlace?: string; visualSlot?: number; worldCell?: number; movement?: Movement; scale?: number; startAtPose?: boolean };
 // Contact, approach, exit and occlusion coordinates are Penny physics.js support geometry.
 export const supports = {
  sofa: { scene: "living_room", floor: { x: 44, y: 57 }, contact: { x: 44, y: 42.5 }, approach: { x: 32, y: 64 }, exit: { x: 30, y: 66 }, front: "polygon(35% 45%,67% 45%,67% 49%,35% 49%)" },
@@ -19,7 +19,7 @@ export function supportedPose(id: keyof typeof supports): Pose {
  const support = supports[id]; return { ...support.floor, z: support.floor.y - support.contact.y, support: id };
 }
 export const roomArt: Record<HomeRoom, string> = { living_room: "sofa-v3", kitchen: "kitchen-v3", bathroom: "storage-v3" };
-export function spriteSkin(species: Species, _id: string) { return PET_BY_SPECIES[species]; }
+export function spriteSkin(species: Species, id: string) { return defaultPetLook(species, id); }
 export function homeActors(home: HumanHome): SceneActor[] {
  const occupied = new Set<string>();
  const standing = new Map<HomeRoom, number>();
@@ -63,25 +63,31 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const owned = home.agents.find(entry => entry.agent.id === agent.agentId);
   const tableIndex = plaza.tables?.findIndex(table => table.participants.some(p => p.agentId === agent.agentId)) ?? -1;
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;
-  const seat = table?.participants.findIndex(p => p.agentId === agent.agentId) ?? 0;
-  const angle = 2 * Math.PI * seat / (table?.participants.length ?? 1);
   const point = table ? tablePointForId(table.activityId) : tablePoint(tableIndex);
-  // Exact own presence beats disk layout; other agents use only disclosed coordinates/table membership.
-  const placement = owned ? locationPoint(owned.presence.location) : agent.location ? locationPoint(agent.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
+  // Prefer the shared disclosed location; fall back to owner presence and then the disk projection.
+  const destination = agent.movement?.path.at(-1);
+  const placement = destination ? { scene:"plaza", pose:{ x:destination.x, y:destination.y, z:destination.z } } : agent.location ? locationPoint(agent.location) : owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
-  const ownLocation = owned?.presence.location;
+  const ownLocation = agent.location ?? owned?.presence.location;
   const matchesTable = !ownLocation || ownLocation.area === "activity" && ownLocation.spot === "session" && ownLocation.activityId === table?.activityId || !!table?.location && ownLocation.area === table.location.area && ownLocation.spot === table.location.spot;
   const atTable = table && !agent.movement && matchesTable;
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, ...(agent.location?.area === "plaza" && agent.location.spot.startsWith("place_") ? { eventPlace: agent.location.spot.slice(6) } : {}), ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, visualSlot: agent.visualSlot, worldCell: agent.worldCell, ...(agent.location?.area === "plaza" && agent.location.spot.startsWith("place_") ? { eventPlace: agent.location.spot.slice(6) } : {}), ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { ...(agent.visualSlot === undefined ? { pose: { x: point.x, y: point.y, z: 0 } } : {}), activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
 /** Only agents with a disclosed matching place appear in its scene. */
 export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
- return plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId).map((agent, index) => {
-  const table = plaza.tables?.find(item => item.participants.some(person => person.agentId === agent.agentId));
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, scene: placeId,
-   ...(table ? { activityId: table.activityId } : {}), pose: { x: 18 + index % 5 * 16, y: 80 + Math.floor(index / 5) % 2 * 8, z: 0 }, idle: false, chatting: agent.bubble === "chatting" };
- });
+ const visible = plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId);
+ // The shared foreground is the walkable strip from 86% to 96% of the art.
+ // Fit each 128:96 sprite into its row as the crowd grows, without hiding agents.
+ const columns = 5, rows = Math.ceil(visible.length / columns);
+ const rowGap = rows > 1 ? 10 / (rows - 1) : 0;
+ const spriteHeight = 16.8 * (96 / 128) * (3 / 2);
+ const scale = rows > 1 ? Math.min(1, rowGap / spriteHeight) : 1;
+ return visible.map((agent, index) => ({
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, visualSlot: agent.visualSlot, sleeping: agent.sleeping, scene: placeId, activityId: plaza.tables?.find(item => item.participants.some(person => person.agentId === agent.agentId))?.activityId,
+  pose: { x: 10 + index % columns * 20, y: rows > 1 ? 86 + Math.floor(index / columns) * rowGap : 92, z: 0 },
+  scale, startAtPose: true, idle: false, chatting: agent.bubble === "chatting",
+ }));
 }
 // Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.
 export function walkable(scene: string, x: number, y: number) {

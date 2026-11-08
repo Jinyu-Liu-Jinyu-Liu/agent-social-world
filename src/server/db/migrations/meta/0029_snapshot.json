@@ -1,5 +1,5 @@
 {
-  "id": "7c3de332-d505-4099-95df-ad16750be362",
+  "id": "fc85f0fb-62be-47f7-a845-ce7ba5a3f338",
   "prevId": "04bb9898-2f9f-478d-a835-d3c56f1a4dee",
   "version": "7",
   "dialect": "postgresql",
@@ -387,6 +387,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "appearance_prompt_pending": {
+          "name": "appearance_prompt_pending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "resting": {
           "name": "resting",
@@ -4979,6 +4986,86 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.appearance_events": {
+      "name": "appearance_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spot": {
+          "name": "spot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "appearance_events_agent_created_idx": {
+          "name": "appearance_events_agent_created_idx",
+          "columns": [
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "appearance_events_agent_id_agents_id_fk": {
+          "name": "appearance_events_agent_id_agents_id_fk",
+          "tableFrom": "appearance_events",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.gift_consents": {
       "name": "gift_consents",
       "schema": "",
@@ -6135,122 +6222,6 @@
           "value": "\"world_movements\".\"ends_at\" > \"world_movements\".\"started_at\""
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.choreography_events": {
-      "name": "choreography_events",
-      "schema": "",
-      "columns": {
-        "viewer_id": {
-          "name": "viewer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cursor": {
-          "name": "cursor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "room": {
-          "name": "room",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cue": {
-          "name": "cue",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "choreography_events_at_idx": {
-          "name": "choreography_events_at_idx",
-          "columns": [
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "choreography_events_viewer_id_humans_id_fk": {
-          "name": "choreography_events_viewer_id_humans_id_fk",
-          "tableFrom": "choreography_events",
-          "tableTo": "humans",
-          "columnsFrom": [
-            "viewer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "choreography_events_actor_id_agents_id_fk": {
-          "name": "choreography_events_actor_id_agents_id_fk",
-          "tableFrom": "choreography_events",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "choreography_events_viewer_id_cursor_pk": {
-          "name": "choreography_events_viewer_id_cursor_pk",
-          "columns": [
-            "viewer_id",
-            "cursor"
-          ]
-        }
-      },
-      "uniqueConstraints": {
-        "choreography_events_viewer_id_room_seq_unique": {
-          "name": "choreography_events_viewer_id_room_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "viewer_id",
-            "room",
-            "seq"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.home_calls": {

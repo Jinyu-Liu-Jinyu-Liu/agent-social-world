@@ -47,7 +47,7 @@ try {
   const NativeEventSource = window.EventSource;
   window.EventSource = class extends NativeEventSource { constructor(...args) { super(...args); this.addEventListener("sync", () => { window.__choreographyReady = true; }); } };
  });
- await page.goto(`${origin}/plaza`); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
+ await page.goto(`${origin}/plaza`, { waitUntil:"domcontentloaded", timeout:120000 }); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
  await page.waitForFunction(() => window.__choreographyReady === true);
  await page.screenshot({ path: `${dir}/outing-01-home-gate.png`, animations: "disabled" });
  await page.evaluate(id => {

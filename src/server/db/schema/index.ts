@@ -24,3 +24,5 @@ export * from "./friend-invites";
 export * from "./realtime";
 export * from "./choreography";
 export * from "./home-call";
+
+export * from "./scene-slots";

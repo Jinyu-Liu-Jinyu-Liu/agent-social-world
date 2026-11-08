@@ -37,8 +37,12 @@ test("warm look and idle tick statement budgets", async () => {
   try {
     await look(principal, f.db, { cursor: { seq: "0" } });
     f.reset();
+    const queries: string[] = [];
+    f.onQuery(query => queries.push(query));
     await look(principal, f.db, { cursor: { seq: "0" } });
-    expect(f.count()).toBe(50); // Includes movement reads, weather, coin balance, and existing projection work.
+    // Weather added the 47th read to the former 46-query budget; timed travel adds three more.
+    expect(queries.some(query => query.includes('"place_label"') && query.includes('"timezone"') && query.includes('from "humans"'))).toBe(true);
+    expect(f.count()).toBe(50);
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);

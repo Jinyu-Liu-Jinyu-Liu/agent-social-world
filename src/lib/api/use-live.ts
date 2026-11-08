@@ -47,6 +47,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
         let view: PlazaView | undefined, sequence = 0;
         const params = new URLSearchParams();
         if (watching) params.set("watch", watching);
+        if (section === "plaza") params.set("visual_slots", "1");
         if (animationCursor.current) params.set("after", animationCursor.current);
         const stream = new EventSource(`/api/human/stream${params.size ? `?${params}` : ""}`);
         source = stream;
@@ -68,6 +69,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
             publishChoreography(cue);
           } catch { /* Ignore invalid data; state snapshots remain authoritative. */ }
         });
+        for (const type of ["sync", "agent", "plaza"]) stream.addEventListener(type, () => window.dispatchEvent(new Event("asw-appearance-update")));
         if (section === "plaza") {
           stream.addEventListener("world_snapshot", event => {
             if (source !== stream) return;

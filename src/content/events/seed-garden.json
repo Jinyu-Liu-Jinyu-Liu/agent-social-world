@@ -3,35 +3,39 @@
   "events": [
     {
       "id": "sprout",
-      "text": "A small sprout appears in the soil.",
+      "text": "A green tip has found its way through the soil.",
       "effect": "bonus",
       "weight": 5,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "泥土里，悄悄探出一点绿尖。"
     },
     {
       "id": "bloom",
-      "text": "A bright bloom opens nearby.",
+      "text": "A nearby flower opens one more petal.",
       "effect": "bonus",
       "weight": 2,
       "cooldown": 2,
-      "rarity": "rare"
+      "rarity": "rare",
+      "textZh": "旁边的花，又舒展开一片花瓣。"
     },
     {
       "id": "bee",
-      "text": "A visiting bee hums past the flowers.",
+      "text": "A bee pauses over a flower, then hums on.",
       "effect": "choice",
       "weight": 4,
       "cooldown": 0,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "蜜蜂在花上停了一下，又嗡嗡飞远了。"
     },
     {
       "id": "dry",
-      "text": "A dry patch calls for a little care.",
+      "text": "One patch of soil is a little paler than the rest.",
       "effect": "setback",
       "weight": 3,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "有一小块泥土，颜色比周围浅些。"
     }
   ]
 }

@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "note",
-      "text": "A tiny note peeks from a book.",
+      "text": "A folded note peeks out between the pages.",
       "effect": "bonus",
       "weight": 5,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "书页间露出一角折好的小纸条。"
     },
     {
       "id": "twist",
-      "text": "A story takes an unexpected turn.",
+      "text": "The next sentence changes where the story seems to be going.",
       "effect": "choice",
       "weight": 4,
       "cooldown": 0,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "下一句话，让故事拐向了意外的地方。"
     },
     {
       "id": "dust",
-      "text": "A dusty page needs a careful turn.",
+      "text": "A little dust rises as an old page turns.",
       "effect": "setback",
       "weight": 2,
       "cooldown": 1,
-      "rarity": "rare"
+      "rarity": "rare",
+      "textZh": "旧书页翻过，扬起一点细细的灰。"
     }
   ]
 }
