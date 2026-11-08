@@ -417,7 +417,9 @@ try {
         const scene = await look(actor), offer = scene.actions.find(item => item.type === "go" && item.destination.area === "plaza" && item.destination.spot === spot);
         assert(offer, `Missing move to ${spot}`);
         const result = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, actor)).value;
+        assert(result.ok, "movement must be accepted before waiting for arrival");
         actor.charged = (actor.charged ?? 0) + result.energyCharged;
+        await waitForArrival(actor);
       };
       await assertConverged();
       record("PASS both browsers show the same Plaza set.");
