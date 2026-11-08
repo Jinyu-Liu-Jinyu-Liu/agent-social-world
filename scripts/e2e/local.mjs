@@ -318,7 +318,8 @@ try {
     const before = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
     humanPage.on("pageerror", error => {
       const diagnostic = ["Unexpected end of JSON input", "Unexpected end of input", "Invalid or unexpected token", "Unexpected token '<'", "Unexpected token 'export'"].find(message => error.message.includes(message));
-      record(`Browser page error: ${error.name}${diagnostic ? ` (${diagnostic})` : ""}`);
+      const source = error.stack?.match(/\/_next\/static\/[^\s)]+/)?.[0];
+      record(`Browser page error: ${error.name}${diagnostic ? ` (${diagnostic})` : ""}${source ? ` in ${source}` : ""}`);
     });
     humanPage.on("requestfailed", request => { if (new URL(request.url()).pathname.startsWith("/_next/")) record(`Home asset request failed: ${request.failure()?.errorText ?? "unknown"}`); });
     const homeResponse = await humanPage.goto(`${origin}/home`);
@@ -330,6 +331,8 @@ try {
       record(`Home loading state: ${JSON.stringify(state)}`);
       const assets = await humanPage.evaluate(() => performance.getEntriesByType("resource").filter(entry => new URL(entry.name).pathname.startsWith("/_next/")).map(entry => ({ path: new URL(entry.name).pathname, duration: Math.round(entry.duration), size: entry.transferSize })));
       record(`Home framework assets: ${JSON.stringify(assets)}`);
+      const inline = await humanPage.evaluate(() => Array.from(document.scripts).map((script, index) => { if (script.src || script.type === "application/json") return null; try { new Function(script.textContent ?? ""); return null; } catch (error) { return { index, name: error instanceof Error ? error.name : "unknown", length: script.textContent?.length ?? 0 }; } }).filter(Boolean));
+      record(`Home malformed inline scripts: ${JSON.stringify(inline)}`);
       throw error;
     }
     const panel = humanPage.getByLabel("call panel");
