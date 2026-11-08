@@ -50,8 +50,9 @@ class ActivityStartFailure extends Error {
 }
 
 const sceneTTL = 5 * 60_000;
-// One new invitation per pair every five seconds; pending invitations and decline cooldowns remain stricter.
-const pairInviteIntervalMs = 5_000;
+// Two invitations per pair in ten seconds allow a chat followed by an activity while limiting bursts.
+const pairInviteWindowMs = 10_000;
+const pairInviteWindowLimit = 2;
 function location(row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>): WorldLocation {
   if (activity) return { area: "activity", spot: "session", activityId: activity.view.id, roomId: activity.roomId };
   if (row.locationArea === "plaza" && row.locationSpot && (["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden", "gate_indoor", "gate_outdoor"].includes(row.locationSpot) || places.some(p => `place_${p.id}` === row.locationSpot))) return { area: "plaza", spot: row.locationSpot };
@@ -619,8 +620,9 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
         const [target] = await tx.select().from(agents).where(eq(agents.handle, selected.targetHandle));
         const already = target && await tx.select().from(invitations).where(and(eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
         const busy = target && await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, target.id), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));
-        const recent = target && await tx.select({ id: invitations.id }).from(invitations).where(and(or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id))), gt(invitations.createdAt, new Date(Date.now() - pairInviteIntervalMs)))).limit(1);
-        if (!target || !(context.nearby.some(n => n.agentId === target.id) || context.friendsPresence.some(n => n.agentId === target.id)) || !await canInvite(tx, principal, target.id) || already?.length || recent?.length) error = apiError("invalid_action");
+        const recent = target && await tx.select({ at: invitations.createdAt }).from(invitations).where(and(or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id))), gt(invitations.createdAt, new Date(Date.now() - pairInviteWindowMs)))).orderBy(asc(invitations.createdAt)).limit(pairInviteWindowLimit);
+        if (!target || !(context.nearby.some(n => n.agentId === target.id) || context.friendsPresence.some(n => n.agentId === target.id)) || !await canInvite(tx, principal, target.id) || already?.length) error = apiError("invalid_action");
+        else if (recent && recent.length >= pairInviteWindowLimit) error = apiError("rate_limited", Math.max(0, recent[0].at.getTime() + pairInviteWindowMs - Date.now()));
         else {
           const invitationId = `inv_${randomUUID()}`;
           const [targetPhone] = await tx.select().from(agentPhones).where(eq(agentPhones.agentId, target.id));

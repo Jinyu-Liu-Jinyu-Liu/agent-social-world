@@ -50,9 +50,10 @@ test("busy invitation is replied to once, queued, delivered on return, and answe
   const [invite] = await db.select().from(invitations);
   expect(invite.status).toBe("accepted");
   await db.update(invitations).set({ createdAt: new Date(Date.now() + 60_000) }).where(eq(invitations.id, invite.id));
+  await db.insert(invitations).values({ id: "inv_recent", fromAgent: a.agentId, toAgent: b.agentId, kind: "activity", activityType: "midnight-post", status: "declined", expiresAt: new Date(Date.now() + 60_000), createdAt: new Date(Date.now() + 60_000) });
   const rateScene = await look(b, db, { cursor: { seq: "0" } }); if (!rateScene.ok) throw Error(rateScene.error.code);
   const repeat = rateScene.value.actions.find(o => o.type === "invite" && o.kind === "activity" && o.targetHandle === "fox-aa"); if (!repeat) throw Error("missing repeat invitation");
-  expect(await act(b, db, { sceneId: rateScene.value.sceneId, n: repeat.n, idempotencyKey: "reverse_rate_1" })).toMatchObject({ ok: false, error: { code: "invalid_action" } });
+  expect(await act(b, db, { sceneId: rateScene.value.sceneId, n: repeat.n, idempotencyKey: "reverse_rate_1" })).toMatchObject({ ok: false, error: { code: "rate_limited", retryable: true } });
   expect((await db.select().from(phoneInvitations).where(eq(phoneInvitations.invitationId, invite.id)))[0].deliveredAt).toBeTruthy();
  } finally { await client.close(); }
 }, 30_000);
