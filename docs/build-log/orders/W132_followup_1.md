@@ -1,0 +1,5 @@
+JL approved now (「点头可以」): install natively on the Windows laptop, then build the offload lane.
+1. Install Node.js 24 LTS with winget (`OpenJS.NodeJS.LTS`, exact 24.x version; verify the package first) and then `npm install -g pnpm@11.0.5`. Native Windows, not WSL (keep FluidSearch's WSL VM untouched). Use `.ps1` files with `-File` (cmd.exe quoting trap), `IdentityAgent none`, outputs under E: or the jobs directory.
+2. Build `asw-ops/wincheck.sh <worktree-path> [--label X]` exactly as your original order says (sync source without node_modules/.next/.e2e/.git to a per-branch folder on E:, cached `pnpm install --frozen-lockfile`, run `pnpm -s check`, stream back the exit code and the test summary line, keep the full log on the laptop). Use up to 16 Vitest workers there. It must refuse to run if the laptop has less than 6 GB available memory, and print why.
+3. Prove it: run it once on `~/Downloads/asw-wt/w29-play` (read only on the Mac side). Report wall time, the summary line, and any failures that happen only on Windows (list them; do not change repo code).
+Report ≤6 lines.

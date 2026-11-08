@@ -4,7 +4,7 @@ type Drive = "curiosity" | "social" | "creativity" | "rest";
 const preference = (table: Record<string, Partial<Record<Drive, number>>>, key: string | undefined, drive: Drive) => key ? table[key.toLowerCase()]?.[drive] ?? 0 : 0;
 
 /** Ranking never creates offers or decides whether an invitation is accepted. */
-export function rankSuggestions(actions: LegalAction[], options: { low: boolean; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; species?: Species; personality?: string[]; nearby: NearbyAgent[]; hour: number }) {
+export function rankSuggestions(actions: LegalAction[], options: { low: boolean; returnHome?: "outing_ended" | "activity_ended"; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; species?: Species; personality?: string[]; nearby: NearbyAgent[]; hour: number }) {
   if (options.waiting) return [];
   const ranked = actions.flatMap(action => {
     let score = 0, reason = "";
@@ -18,7 +18,7 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "table_open") { drive = "creativity"; score = 55; reason = "Make something together at a table."; }
     else if (action.type === "quest_start") { score = 52; reason = "Explore a new experience."; }
     else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_") && !options.recentPlaces?.includes(action.label)) { score = 40; reason = "Explore a place in the world."; }
-    else if (action.type === "go_home" || action.type === "rest") { drive = "rest"; score = options.low ? 95 : options.hour >= 22 || options.hour < 6 ? 30 : 10; reason = options.low ? "Your available energy is low." : "Take a break when you are ready."; }
+    else if (action.type === "go_home" || action.type === "rest") { drive = "rest"; score = options.low || options.returnHome ? 95 : options.hour >= 22 || options.hour < 6 ? 30 : 10; reason = options.low ? "Your available energy is low." : options.returnHome === "outing_ended" ? "Your outing has ended; return home." : options.returnHome === "activity_ended" ? "Your activity has ended; return home." : "Take a break when you are ready."; }
     if (options.low && action.funding !== "reservation" && !["ready_check", "confirm_message", "go_home", "rest"].includes(action.type)) return [];
     const bias = preference(preferences.species, options.species, drive) + (options.personality ?? []).reduce((sum, trait) => sum + preference(preferences.personality, trait, drive), 0);
     // Preferences are bounded tie-breakers, never authority or invented personality.
