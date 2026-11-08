@@ -29,6 +29,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
       source.onopen = () => { connected = true; };
       source.onerror = () => { connected = false; run(); };
       source.addEventListener("sync", run);
+      for (const type of ["sync", "agent", "plaza"]) source.addEventListener(type, () => window.dispatchEvent(new Event("asw-appearance-update")));
       for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : section === "activity-room" ? ["plaza", "activity", "agent", "collectible"] : ["plaza"]) source.addEventListener(type, run);
     }
     const timer = setInterval(() => { if (!connected || section === "activity-room") run(); }, ms);

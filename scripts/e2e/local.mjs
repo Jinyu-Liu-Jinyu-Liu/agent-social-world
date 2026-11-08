@@ -192,6 +192,11 @@ try {
       assert.equal(forbiddenHome.status, 403);
       await humanPage.getByRole("button", { name: "Publish this card" }).click();
       await humanPage.getByText(`${actor.name}: public card approved version 1`).waitFor();
+      await humanPage.getByRole("button", { name: "Close panel" }).click();
+      await humanPage.getByText("给你的 Agent 选个外观").waitFor();
+      await humanPage.getByRole("button", { name: "Skip", exact: true }).click();
+      await humanPage.getByText("给你的 Agent 选个外观").waitFor({ state: "hidden" });
+      assert.equal((await request("/api/human/home", null, owner)).value.agents.find(entry => entry.agent.id === actor.id).agent.appearancePromptPending, undefined);
       await humanPage.close();
     } else {
       await request(`/api/human/agent-bindings/${binding.id}/approve`, { idempotencyKey: key() }, owner);
@@ -238,6 +243,36 @@ try {
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
+  if (!attach) {
+    const outside = await look(a);
+    assert(!outside.actions.some(o => o.type === "change_appearance"), "appearance must not be offered outside the Dressing Room");
+    await act(a, o => o.type === "go" && o.destination.spot === "place_dressing_room");
+    await act(b, o => o.type === "go" && o.destination.spot === "place_dressing_room");
+    await act(a, o => o.type === "change_appearance", JSON.stringify({ petLook: 3 })); // CLI
+    await act(b, o => o.type === "change_appearance", JSON.stringify({ petLook: 4 })); // /play in browser mode
+    let watcher, previousNotices = 0;
+    if (browserMode) {
+      watcher = await browser.newPage(); const [name, value] = b.owner.cookie.split("=");
+      await watcher.context().addCookies([{ name, value, url: origin }]);
+      await watcher.goto(`${origin}/places/dressing_room`);
+      await watcher.getByText(a.name, { exact: true }).waitFor();
+      await watcher.locator(".game-dock").getByRole("button", { name: /Dressing Room/ }).click();
+      await watcher.getByRole("radio", { name: "Persian cat" }).check();
+      await watcher.getByRole("button", { name: "Save look" }).click();
+      await watcher.getByLabel("dressing panel").waitFor({ state: "hidden" });
+      assert.equal((await request("/api/human/home", null, b.owner)).value.agents.find(entry => entry.agent.id === b.id).agent.petLook, 5);
+      previousNotices = await watcher.getByText(`${a.name} 换了新造型`).count();
+    }
+    const current = await look(a), offer = current.actions.find(o => o.type === "change_appearance"); assert(offer);
+    const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "asw_act", arguments: { sceneId: current.sceneId, n: offer.n, text: JSON.stringify({ petLook: 7 }), idempotencyKey: key() } } }) });
+    const raw = await response.text(), rpc = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
+    assert(response.ok && rpc.result?.structuredContent?.ok, "MCP appearance action failed");
+    if (watcher) { await watcher.getByText(`${a.name} 换了新造型`).nth(previousNotices).waitFor({ timeout: 15000 }); await watcher.locator('img[aria-label="frog avatar"][src*="pet-7-idle"]').waitFor({ timeout: 15000 }); await watcher.close(); }
+    await act(a, o => o.type === "go" && o.destination.spot === "fountain");
+    await act(b, o => o.type === "go" && o.destination.spot === "fountain");
+    assert(!(await look(a)).actions.some(o => o.type === "change_appearance"));
+    record("PASS Dressing Room: CLI, MCP and browser action, place restriction and nearby live notice.");
+  }
   if (!attach) {
     const scene = await look(b);
     const profile = scene.nearby.find(candidate => candidate.agentId === a.id)?.disclosure;
