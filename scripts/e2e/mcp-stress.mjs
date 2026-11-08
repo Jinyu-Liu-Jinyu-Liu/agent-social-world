@@ -99,7 +99,7 @@ try {
     assert.equal(unsupported.error?.code, -32601, "unsupported subscriptions/listen must return method-not-found");
   }));
   assert(successfulActions > 0, "no action succeeded");
-  console.log(`PASS ${sessions} concurrent MCP flows, ${successfulActions} actions, ${staleActions} stale actions, ${actorsCount} human SSE streams, ${requests} JSON requests`);
+  console.log(`PASS ${sessions} concurrent MCP flows, ${successfulActions} actions, ${staleActions} stale actions, ${actorsCount} human SSE streams, ${requests} HTTP requests`);
 } finally {
   streamControllers.forEach(controller => controller.abort());
   await Promise.allSettled(streams.map(reader => reader.cancel()));
