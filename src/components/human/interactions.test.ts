@@ -151,7 +151,7 @@ it("opens each Home panel, displays badges and navigates the map", () => {
  }
  fireEvent.click(screen.getByRole("button", { name: /Map/ }));
  expect(screen.getByRole("link", { name: /Plaza/ }).getAttribute("href")).toBe("/plaza");
- expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toContain("place=library_corner");
+ expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toContain("/places/library_corner");
  fireEvent.keyDown(window, { key: "Escape" });
  expect(screen.getByLabelText("map panel", { selector: "aside" }).hasAttribute("hidden")).toBe(true);
 });

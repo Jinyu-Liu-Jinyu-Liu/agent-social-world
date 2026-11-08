@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ActivityRoomPage } from "./activity-room";
 
 vi.mock("../../lib/api/use-live", () => ({ useLive: (_fn: unknown, section: string) => {
+  if (section === "home") return { loading: false, refresh: vi.fn() };
   expect(section).toBe("activity-room");
   return { loading: false, refresh: vi.fn(), data: { agents: [], sessions: [], catalog: [], keepsakes: [], soloActivities: [
     { type: "fishing", title: "Fishing", place: "Willow Lake", energyCost: 2 },
