@@ -18,7 +18,7 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
   const targets = [...new Set(recipients)].sort();
   // Serialize all return-pack producers with ACK before allocating queue sequences.
   if (targets.length) await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, targets)).orderBy(asc(agents.id)).for("update");
-  await tx.insert(roomMessages).values({ id: envelope.id, roomId: envelope.roomId, event: envelope });
+  await tx.insert(roomMessages).values({ id: envelope.id, roomId: envelope.roomId, event: envelope, ...(deliveryAt ? { createdAt: deliveryAt } : {}) });
   for (const agentId of targets) {
     await tx.insert(agentStreams).values({ agentId }).onConflictDoNothing();
     const [stream] = await tx.update(agentStreams).set({ nextSeq: sql`${agentStreams.nextSeq} + 1` })

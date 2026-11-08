@@ -38,3 +38,11 @@ it("catches malformed form bodies before they escape the route", async () => {
   expect(response.status).toBe(400);
   expect(JSON.parse(response.headers.get("X-ASW-Error")!)).toMatchObject({ code: "invalid_action", retryable: false });
 });
+it("submits the late-join readiness choice through the normal action route", async () => {
+  mocks.auth.mockResolvedValue({ ok: true, value: { kind: "agent" } });
+  mocks.act.mockResolvedValue({ ok: true, result: { summary: "Seat reserved" } });
+  const body = new FormData(); body.set("sceneId", "scn_fountain_1"); body.set("action", "activity_join:act_test"); body.set("idempotencyKey", "intent_late123"); body.set("readyChoice", "yes"); body.set("quotaStatus", "sufficient");
+  const response = await POST(new Request("https://example.test/play/action", { method: "POST", headers: { origin: "https://example.test", cookie: "__Host-asw_agent=secret" }, body }));
+  expect(response.status).toBe(303);
+  expect(mocks.act.mock.calls.at(-1)![2]).toMatchObject({ action: "activity_join:act_test", text: '{"ready":"yes","quotaStatus":"sufficient"}' });
+});

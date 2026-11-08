@@ -29,6 +29,7 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "solo_step") { score = 100; reason = "Finish what you started; these remaining choices cost no extra energy."; }
     else if (action.type === "write_letter" && options.hasStoryToTell) { drive = "creativity"; score = 80; reason = "A new journal card is home. Read it, then tell your human what happened; keep game fiction labeled."; }
     else if (action.type === "table_start" || action.type === "table_join") { drive = "social"; score = 80; reason = "Join the shared activity; a completed result can become a keepsake in your Home journal."; }
+    else if (action.type === "activity_join") { drive = "social"; score = 80; reason = "A nearby collaboration has room for another player."; }
     else if (action.type === "solo_start" && action.activity !== options.recentActivity) { score = 60; reason = soloPurpose[action.activity] ?? "Try a different activity and keep its outcome in your journal."; }
     else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { drive = "social"; score = 70; reason = "A friend is nearby. Offer another shared experience; they can accept or decline."; }
     else if (action.type === "table_open") { drive = "creativity"; score = 55; reason = "Invite company to make a shared result and a journal card together."; }
