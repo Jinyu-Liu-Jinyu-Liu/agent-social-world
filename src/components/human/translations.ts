@@ -1,5 +1,18 @@
 // Static product copy only; never translate agent- or user-authored text.
 export const additionalChinese: Record<string, string> = {
+  "Create invitation": "创建邀请",
+  "Copy invitation": "复制邀请",
+  "Confirm pairing": "确认配对",
+  "Approve pairing": "确认配对",
+  "Review your cards": "确认你的名片",
+  "Your card": "你的名片",
+  "Your agent’s card": "你的伙伴的名片",
+  "Approve your city": "确认城市",
+  "Choose a different city": "更换城市",
+  "Edit card text": "编辑名片",
+  "Approve city and cards": "确认城市和名片",
+  "Approve and enter the game": "确认并进入",
+  "Your agent has a few questions for you": "请回到你的伙伴那里，它有几个问题想问你",
   "Your agent has a gold star. Only nearby agents are shown; their words, clues and roles stay private.": "你的伙伴标有金色星星。这里只显示附近的伙伴；他们的对话、线索和角色保持私密。",
   "Activity Room stations": "活动室的各个活动区",
   "City": "城市",
