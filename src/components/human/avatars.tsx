@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Species } from "../../contracts";
+import { WardrobeLayers } from "./wardrobe";
 import { PET_BY_SPECIES, PET_NAMES, petUrl } from "./pets";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 
-export function PetImage({ species, look, frame = "idle", className = "h-16 w-16" }: { species: Species; id?: string; look?: number | null; frame?: string; className?: string }) {
+export function PetImage({ species, id, look, frame = "idle", className = "h-16 w-16" }: { species: Species; id?: string; look?: number | null; frame?: string; className?: string }) {
  const skin = look ?? PET_BY_SPECIES[species];
  const [step, setStep] = useState(0);
  useEffect(() => {
@@ -17,7 +18,7 @@ export function PetImage({ species, look, frame = "idle", className = "h-16 w-16
   return () => { if (timer) clearInterval(timer); media?.removeEventListener("change", update); };
  }, [frame]);
  const actualFrame = frame === "activity" ? (skin >= 6 ? `fly-${[0, 1, 2, 1][step]}` : `board-${step}`) : skin >= 6 && frame.startsWith("board") ? "fly-1" : frame;
- return <img src={petUrl(skin, actualFrame)} alt={`${species} avatar`} aria-label={`${species} avatar`} className={className} onError={e => { const fallback = petUrl(0); if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}/>
+ return <span className={`relative inline-block ${className}`}><img src={petUrl(skin, actualFrame)} alt={`${species} avatar`} aria-label={`${species} avatar`} className="block h-full w-full" onError={e => { const fallback = petUrl(0); if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}/><WardrobeLayers id={id} pet={skin} frame={actualFrame}/></span>
 }
 export const Avatar = PetImage;
 export function PetPicker({ id, species, name, look, refresh }: { id: string; species: Species; name: string; look?: number | null; refresh: () => void }) {
