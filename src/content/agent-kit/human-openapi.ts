@@ -24,6 +24,10 @@ export function humanPaths(encode: Encode) {
   const formKey = c.HumanWriteKeyRequestSchema.extend({ next: z.string().optional() });
   const signupForm = c.HumanSignUpRequestSchema.omit({ location: true, plazaRangeKm: true, adultAttested: true }).extend({ location: z.string().describe("JSON-encoded HumanLocation"), plazaRangeKm: z.enum(["0.5", "5", "50", "500"]), adultAttested: z.literal("on"), next: z.string().optional() });
   return {
+    "/api/human/appearance": {
+      get: op("humanReadAppearance", z.unknown(), { params: [{ ...parameter("agentId", c.AgentIdSchema, "query"), required: true }] }),
+      patch: op("humanUpdateAppearance", z.object({ changed: z.boolean() }).strict(), { ...write, request: z.object({ agentId: c.AgentIdSchema, change: c.AppearanceChangeSchema.optional(), dismissPrompt: z.boolean().optional() }).strict() }),
+    },
     "/api/human/agents/{id}/home-chat": { get: op("humanReadHomeChat", z.unknown(), { params: [id] }), post: op("humanSendHomeChat", z.unknown(), { ...write, request: z.object({ text: z.string().min(1).max(280) }).strict(), params: [id] }) },
     "/api/human/checkout": { post: op("humanTestCheckout", z.unknown(), { request: c.CheckoutSchema }) },
     "/api/human/daily": { get: op("humanDaily", c.DailyBoardSchema) },

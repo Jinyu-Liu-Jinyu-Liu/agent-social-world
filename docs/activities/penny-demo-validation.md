@@ -149,3 +149,15 @@ Validation: source and exact-export runners **154/154 passed** (eight new promot
 ![English phone follow-up](penny-demo-preview/promotion-camera-mobile-en.jpg)
 
 Full repository `pnpm check` passed: typecheck/lint (24 existing upstream warnings), **889 tests passed / 5 skipped**, and production Next build. Final standalone ESLint passed with zero warnings/errors.
+
+
+## Private dialogue and thought-picture update — 2026-11-07
+
+Source and exact exported standalone suites: 168/168. Latest application main a4810f5 integration: pnpm check completed with lint/typecheck, 1,032 passed / 5 skipped, and production build. Existing upstream lint warnings remain non-failing. A subsequent main archive commit changes ops/docs only; the private demo branch retains its original base.
+
+Source and exact-export browser QA checked disconnected EN/ZH status, typed message preservation, retry without a fake Agent response, pause/reopen and Finish/new-session draft clearing. Independent review also checked all three policy SHA values, synchronous memory-write failure, late response cancellation and missing-provider behavior. Three-frame minimal fish/plane loops were viewed in the developer preview. No live provider or production memory connection was used.
+
+![Exact export, private chat](penny-demo-preview/home-conversation-final-export-en.webp)
+![Tiny fish illustration preview](penny-demo-preview/home-thought-fish.webp)
+![Three-frame paper-plane illustration preview](penny-demo-preview/home-thought-plane.webp)
+![Independent UI review](penny-demo-preview/three-skills-independent-en.webp)

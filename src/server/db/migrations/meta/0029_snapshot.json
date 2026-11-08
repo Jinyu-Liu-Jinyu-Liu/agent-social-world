@@ -1,5 +1,5 @@
 {
-  "id": "c7f0679b-cdeb-4e65-8af4-13d9593f2d93",
+  "id": "fc85f0fb-62be-47f7-a845-ce7ba5a3f338",
   "prevId": "04bb9898-2f9f-478d-a835-d3c56f1a4dee",
   "version": "7",
   "dialect": "postgresql",
@@ -388,6 +388,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "appearance_prompt_pending": {
+          "name": "appearance_prompt_pending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "resting": {
           "name": "resting",
           "type": "boolean",
@@ -626,13 +633,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "location_set": {
-          "name": "location_set",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         },
         "timezone": {
           "name": "timezone",
@@ -4951,12 +4951,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "city_proposal": {
-          "name": "city_proposal",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "last_proposed_at": {
           "name": "last_proposed_at",
           "type": "timestamp with time zone",
@@ -4975,6 +4969,86 @@
         "owner_disclosures_agent_id_agents_id_fk": {
           "name": "owner_disclosures_agent_id_agents_id_fk",
           "tableFrom": "owner_disclosures",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.appearance_events": {
+      "name": "appearance_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spot": {
+          "name": "spot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "appearance_events_agent_created_idx": {
+          "name": "appearance_events_agent_created_idx",
+          "columns": [
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "appearance_events_agent_id_agents_id_fk": {
+          "name": "appearance_events_agent_id_agents_id_fk",
+          "tableFrom": "appearance_events",
           "tableTo": "agents",
           "columnsFrom": [
             "agent_id"

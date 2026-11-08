@@ -1,3 +1,4 @@
+import { applyAppearance } from "./appearance";
 import { screenPublicAtBarrier, withMessageScreening } from "./message-screening";
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt } from "drizzle-orm";
@@ -48,7 +49,7 @@ async function updateHomeSettingsAttempt(principal: Principal, db: Db, input: z.
         if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
       }
       const now = new Date();
-      if (agent && data.agentLook) await tx.update(agents).set({ petLook: data.agentLook.petLook }).where(eq(agents.id, agent.id));
+      if (agent && data.agentLook) await applyAppearance(tx, agent, { petLook: data.agentLook.petLook });
       if (agent && data.agentEnergy) {
         const maximum = data.agentEnergy.settings.max, spent = agent.energyMax - agent.energyCurrent - agent.energyReserved;
         await tx.update(agents).set({ energyMax: maximum, energyRestUpdatedAt: now, energyCurrent: Math.max(0, maximum - agent.energyReserved - spent), autoRestAtPercent: data.agentEnergy.settings.autoRestAtPercent, ...(data.timezone ? { resetsAt: nextLocalMidnight(now, data.timezone) } : {}) }).where(eq(agents.id, agent.id));

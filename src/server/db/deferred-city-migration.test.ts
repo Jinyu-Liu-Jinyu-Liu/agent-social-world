@@ -8,7 +8,7 @@ import { createTestDb } from "./client";
 const current = resolve("src/server/db/migrations");
 test("deferred city migration is additive on fresh and existing databases", async () => {
   const journal = JSON.parse(await readFile(resolve(current, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-  expect(journal.entries.at(-1)?.tag).toBe("0029_w145_deferred_city");
+  expect(journal.entries.at(-1)?.tag).toBe("0031_w145_deferred_city");
   const previous = { ...journal, entries: journal.entries.slice(0, -1) };
   await mkdir(".e2e", { recursive: true });
   const folder = await mkdtemp(resolve(".e2e/w145-migration-"));

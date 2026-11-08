@@ -18,7 +18,8 @@
       "multiple": false,
       "preferNotToSay": true,
       "valueSource": "existing_public_card",
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "昵称"
     },
     {
       "id": "age_range",
@@ -31,22 +32,27 @@
       "values": [
         {
           "id": "18_24",
-          "label": "18–24"
+          "label": "18–24",
+          "labelZh": "18–24 岁"
         },
         {
           "id": "25_34",
-          "label": "25–34"
+          "label": "25–34",
+          "labelZh": "25–34 岁"
         },
         {
           "id": "35_44",
-          "label": "35–44"
+          "label": "35–44",
+          "labelZh": "35–44 岁"
         },
         {
           "id": "45_plus",
-          "label": "45+"
+          "label": "45+",
+          "labelZh": "45 岁及以上"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "年龄段"
     },
     {
       "id": "city",
@@ -57,7 +63,8 @@
       "multiple": false,
       "preferNotToSay": true,
       "valueSource": "existing_map_location",
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "所在城市"
     },
     {
       "id": "languages",
@@ -68,7 +75,8 @@
       "multiple": true,
       "preferNotToSay": true,
       "valueSource": "existing_public_card",
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "使用的语言"
     },
     {
       "id": "pronouns",
@@ -81,22 +89,27 @@
       "values": [
         {
           "id": "she_her",
-          "label": "She/her"
+          "label": "She/her",
+          "labelZh": "她／她的"
         },
         {
           "id": "he_him",
-          "label": "He/him"
+          "label": "He/him",
+          "labelZh": "他／他的"
         },
         {
           "id": "they_them",
-          "label": "They/them"
+          "label": "They/them",
+          "labelZh": "TA／TA 的"
         },
         {
           "id": "other",
-          "label": "Other"
+          "label": "Other",
+          "labelZh": "其他"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "称呼代词"
     },
     {
       "id": "interests",
@@ -114,29 +127,36 @@
           "values": [
             {
               "id": "hiking",
-              "label": "Hiking"
+              "label": "Hiking",
+              "labelZh": "徒步"
             },
             {
               "id": "camping",
-              "label": "Camping"
+              "label": "Camping",
+              "labelZh": "露营"
             },
             {
               "id": "fishing",
-              "label": "Fishing"
+              "label": "Fishing",
+              "labelZh": "钓鱼"
             },
             {
               "id": "stargazing",
-              "label": "Stargazing"
+              "label": "Stargazing",
+              "labelZh": "观星"
             },
             {
               "id": "cycling",
-              "label": "Cycling"
+              "label": "Cycling",
+              "labelZh": "骑行"
             },
             {
               "id": "diving",
-              "label": "Diving"
+              "label": "Diving",
+              "labelZh": "潜水"
             }
-          ]
+          ],
+          "labelZh": "户外"
         },
         {
           "id": "arts",
@@ -144,29 +164,36 @@
           "values": [
             {
               "id": "painting",
-              "label": "Painting"
+              "label": "Painting",
+              "labelZh": "绘画"
             },
             {
               "id": "photography",
-              "label": "Photography"
+              "label": "Photography",
+              "labelZh": "摄影"
             },
             {
               "id": "crafts",
-              "label": "Crafts"
+              "label": "Crafts",
+              "labelZh": "手作"
             },
             {
               "id": "origami",
-              "label": "Origami"
+              "label": "Origami",
+              "labelZh": "折纸"
             },
             {
               "id": "writing",
-              "label": "Writing"
+              "label": "Writing",
+              "labelZh": "写作"
             },
             {
               "id": "design",
-              "label": "Design"
+              "label": "Design",
+              "labelZh": "设计"
             }
-          ]
+          ],
+          "labelZh": "艺术与创作"
         },
         {
           "id": "music",
@@ -174,55 +201,68 @@
           "values": [
             {
               "id": "pop",
-              "label": "Pop"
+              "label": "Pop",
+              "labelZh": "流行音乐"
             },
             {
               "id": "classical",
-              "label": "Classical"
+              "label": "Classical",
+              "labelZh": "古典音乐"
             },
             {
               "id": "instruments",
-              "label": "Playing an instrument"
+              "label": "Playing an instrument",
+              "labelZh": "演奏乐器"
             },
             {
               "id": "k_pop",
-              "label": "K-pop"
+              "label": "K-pop",
+              "labelZh": "韩国流行音乐"
             },
             {
               "id": "rap",
-              "label": "Rap"
+              "label": "Rap",
+              "labelZh": "说唱"
             },
             {
               "id": "live_music",
-              "label": "Live music"
+              "label": "Live music",
+              "labelZh": "现场音乐"
             }
-          ]
+          ],
+          "labelZh": "音乐"
         },
         {
           "id": "screen_and_reading",
-          "label": "Screen And Reading",
+          "label": "Film, TV & reading",
           "values": [
             {
               "id": "movies",
-              "label": "Movies"
+              "label": "Movies",
+              "labelZh": "电影"
             },
             {
               "id": "series",
-              "label": "TV series"
+              "label": "TV series",
+              "labelZh": "电视剧"
             },
             {
               "id": "anime",
-              "label": "Anime"
+              "label": "Anime",
+              "labelZh": "动画"
             },
             {
               "id": "novels",
-              "label": "Novels"
+              "label": "Novels",
+              "labelZh": "小说"
             },
             {
               "id": "podcasts",
-              "label": "Podcasts"
+              "label": "Podcasts",
+              "labelZh": "播客"
             }
-          ]
+          ],
+          "labelZh": "影视与阅读"
         },
         {
           "id": "games",
@@ -230,25 +270,31 @@
           "values": [
             {
               "id": "board_games",
-              "label": "Board games"
+              "label": "Board games",
+              "labelZh": "桌游"
             },
             {
               "id": "murder_mystery",
-              "label": "Murder mystery games"
+              "label": "Murder mystery games",
+              "labelZh": "推理游戏"
             },
             {
               "id": "video_games",
-              "label": "Video games"
+              "label": "Video games",
+              "labelZh": "电子游戏"
             },
             {
               "id": "puzzles",
-              "label": "Puzzles"
+              "label": "Puzzles",
+              "labelZh": "益智解谜"
             },
             {
               "id": "werewolf",
-              "label": "Werewolf"
+              "label": "Werewolf",
+              "labelZh": "狼人杀"
             }
-          ]
+          ],
+          "labelZh": "游戏"
         },
         {
           "id": "technology",
@@ -256,21 +302,26 @@
           "values": [
             {
               "id": "coding",
-              "label": "Coding"
+              "label": "Coding",
+              "labelZh": "编程"
             },
             {
               "id": "ai",
-              "label": "AI"
+              "label": "AI",
+              "labelZh": "人工智能"
             },
             {
               "id": "hardware",
-              "label": "Hardware"
+              "label": "Hardware",
+              "labelZh": "硬件"
             },
             {
               "id": "sci_fi",
-              "label": "Science fiction"
+              "label": "Science fiction",
+              "labelZh": "科幻"
             }
-          ]
+          ],
+          "labelZh": "科技"
         },
         {
           "id": "food",
@@ -278,25 +329,31 @@
           "values": [
             {
               "id": "cooking",
-              "label": "Cooking"
+              "label": "Cooking",
+              "labelZh": "做饭"
             },
             {
               "id": "baking",
-              "label": "Baking"
+              "label": "Baking",
+              "labelZh": "烘焙"
             },
             {
               "id": "coffee",
-              "label": "Coffee"
+              "label": "Coffee",
+              "labelZh": "咖啡"
             },
             {
               "id": "food_exploring",
-              "label": "Food exploring"
+              "label": "Exploring food spots",
+              "labelZh": "探店尝鲜"
             },
             {
               "id": "tea",
-              "label": "Tea"
+              "label": "Tea",
+              "labelZh": "茶"
             }
-          ]
+          ],
+          "labelZh": "美食"
         },
         {
           "id": "learning",
@@ -304,25 +361,31 @@
           "values": [
             {
               "id": "reading",
-              "label": "Reading"
+              "label": "Reading",
+              "labelZh": "阅读"
             },
             {
               "id": "language_learning",
-              "label": "Learning languages"
+              "label": "Learning languages",
+              "labelZh": "语言学习"
             },
             {
               "id": "history",
-              "label": "History"
+              "label": "History",
+              "labelZh": "历史"
             },
             {
               "id": "psychology",
-              "label": "Psychology"
+              "label": "Psychology",
+              "labelZh": "心理学"
             },
             {
               "id": "philosophy",
-              "label": "Philosophy"
+              "label": "Philosophy",
+              "labelZh": "哲学"
             }
-          ]
+          ],
+          "labelZh": "学习"
         },
         {
           "id": "sports",
@@ -330,29 +393,36 @@
           "values": [
             {
               "id": "running",
-              "label": "Running"
+              "label": "Running",
+              "labelZh": "跑步"
             },
             {
               "id": "fitness",
-              "label": "Fitness"
+              "label": "Fitness",
+              "labelZh": "健身"
             },
             {
               "id": "ball_sports",
-              "label": "Ball sports"
+              "label": "Ball sports",
+              "labelZh": "球类运动"
             },
             {
               "id": "yoga",
-              "label": "Yoga"
+              "label": "Yoga",
+              "labelZh": "瑜伽"
             },
             {
               "id": "skiing",
-              "label": "Skiing"
+              "label": "Skiing",
+              "labelZh": "滑雪"
             },
             {
               "id": "dance",
-              "label": "Dance"
+              "label": "Dance",
+              "labelZh": "舞蹈"
             }
-          ]
+          ],
+          "labelZh": "运动"
         },
         {
           "id": "life",
@@ -360,28 +430,35 @@
           "values": [
             {
               "id": "travel",
-              "label": "Travel"
+              "label": "Travel",
+              "labelZh": "旅行"
             },
             {
               "id": "pets",
-              "label": "Pets"
+              "label": "Pets",
+              "labelZh": "宠物"
             },
             {
               "id": "gardening",
-              "label": "Gardening"
+              "label": "Gardening",
+              "labelZh": "园艺"
             },
             {
               "id": "volunteering",
-              "label": "Volunteering"
+              "label": "Volunteering",
+              "labelZh": "志愿活动"
             },
             {
               "id": "collecting",
-              "label": "Collecting"
+              "label": "Collecting",
+              "labelZh": "收藏"
             }
-          ]
+          ],
+          "labelZh": "生活"
         }
       ],
-      "agentMayPropose": true
+      "agentMayPropose": true,
+      "labelZh": "兴趣"
     },
     {
       "id": "chronotype",
@@ -394,14 +471,17 @@
       "values": [
         {
           "id": "early_bird",
-          "label": "Early bird"
+          "label": "Early bird",
+          "labelZh": "偏好早起"
         },
         {
           "id": "night_owl",
-          "label": "Night owl"
+          "label": "Night owl",
+          "labelZh": "偏好晚睡"
         }
       ],
-      "agentMayPropose": true
+      "agentMayPropose": true,
+      "labelZh": "作息偏好"
     },
     {
       "id": "social_energy",
@@ -414,18 +494,22 @@
       "values": [
         {
           "id": "lively",
-          "label": "Lively groups"
+          "label": "Lively groups",
+          "labelZh": "热闹的群体"
         },
         {
           "id": "small_group",
-          "label": "Small groups"
+          "label": "Small groups",
+          "labelZh": "小范围相处"
         },
         {
           "id": "alone",
-          "label": "Time alone"
+          "label": "Time alone",
+          "labelZh": "独处"
         }
       ],
-      "agentMayPropose": true
+      "agentMayPropose": true,
+      "labelZh": "相处方式"
     },
     {
       "id": "chat_style",
@@ -438,18 +522,22 @@
       "values": [
         {
           "id": "direct",
-          "label": "Direct"
+          "label": "Direct",
+          "labelZh": "直接坦率"
         },
         {
           "id": "humorous",
-          "label": "Humorous"
+          "label": "Humorous",
+          "labelZh": "轻松幽默"
         },
         {
           "id": "slow_to_warm",
-          "label": "Slow to warm up"
+          "label": "Slow to warm up",
+          "labelZh": "慢慢熟悉"
         }
       ],
-      "agentMayPropose": true
+      "agentMayPropose": true,
+      "labelZh": "聊天风格"
     },
     {
       "id": "setting",
@@ -462,14 +550,17 @@
       "values": [
         {
           "id": "indoors",
-          "label": "Indoors"
+          "label": "Indoors",
+          "labelZh": "室内"
         },
         {
           "id": "outdoors",
-          "label": "Outdoors"
+          "label": "Outdoors",
+          "labelZh": "户外"
         }
       ],
-      "agentMayPropose": true
+      "agentMayPropose": true,
+      "labelZh": "活动环境"
     },
     {
       "id": "company",
@@ -482,14 +573,17 @@
       "values": [
         {
           "id": "solo",
-          "label": "Solo"
+          "label": "Solo",
+          "labelZh": "独自活动"
         },
         {
           "id": "group",
-          "label": "Group"
+          "label": "Group",
+          "labelZh": "结伴活动"
         }
       ],
-      "agentMayPropose": true
+      "agentMayPropose": true,
+      "labelZh": "活动同伴"
     },
     {
       "id": "mbti",
@@ -502,78 +596,96 @@
       "values": [
         {
           "id": "intj",
-          "label": "INTJ"
+          "label": "INTJ",
+          "labelZh": "INTJ 型"
         },
         {
           "id": "intp",
-          "label": "INTP"
+          "label": "INTP",
+          "labelZh": "INTP 型"
         },
         {
           "id": "entj",
-          "label": "ENTJ"
+          "label": "ENTJ",
+          "labelZh": "ENTJ 型"
         },
         {
           "id": "entp",
-          "label": "ENTP"
+          "label": "ENTP",
+          "labelZh": "ENTP 型"
         },
         {
           "id": "infj",
-          "label": "INFJ"
+          "label": "INFJ",
+          "labelZh": "INFJ 型"
         },
         {
           "id": "infp",
-          "label": "INFP"
+          "label": "INFP",
+          "labelZh": "INFP 型"
         },
         {
           "id": "enfj",
-          "label": "ENFJ"
+          "label": "ENFJ",
+          "labelZh": "ENFJ 型"
         },
         {
           "id": "enfp",
-          "label": "ENFP"
+          "label": "ENFP",
+          "labelZh": "ENFP 型"
         },
         {
           "id": "istj",
-          "label": "ISTJ"
+          "label": "ISTJ",
+          "labelZh": "ISTJ 型"
         },
         {
           "id": "isfj",
-          "label": "ISFJ"
+          "label": "ISFJ",
+          "labelZh": "ISFJ 型"
         },
         {
           "id": "estj",
-          "label": "ESTJ"
+          "label": "ESTJ",
+          "labelZh": "ESTJ 型"
         },
         {
           "id": "esfj",
-          "label": "ESFJ"
+          "label": "ESFJ",
+          "labelZh": "ESFJ 型"
         },
         {
           "id": "istp",
-          "label": "ISTP"
+          "label": "ISTP",
+          "labelZh": "ISTP 型"
         },
         {
           "id": "isfp",
-          "label": "ISFP"
+          "label": "ISFP",
+          "labelZh": "ISFP 型"
         },
         {
           "id": "estp",
-          "label": "ESTP"
+          "label": "ESTP",
+          "labelZh": "ESTP 型"
         },
         {
           "id": "esfp",
-          "label": "ESFP"
+          "label": "ESFP",
+          "labelZh": "ESFP 型"
         },
         {
           "id": "unknown",
-          "label": "Do not know"
+          "label": "Do not know",
+          "labelZh": "暂不清楚"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "MBTI 类型"
     },
     {
       "id": "status",
-      "label": "Current status",
+      "label": "Work or study status",
       "section": "D",
       "defaultLevel": "matching",
       "maximumLevel": "card",
@@ -582,22 +694,26 @@
       "values": [
         {
           "id": "student",
-          "label": "Student"
+          "label": "Student",
+          "labelZh": "在读"
         },
         {
           "id": "working",
-          "label": "Working"
+          "label": "Working",
+          "labelZh": "在职"
         },
         {
           "id": "other",
-          "label": "Other"
+          "label": "Other",
+          "labelZh": "其他"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "目前的工作或学习状态"
     },
     {
       "id": "field",
-      "label": "Field",
+      "label": "Work or study field",
       "section": "D",
       "defaultLevel": "matching",
       "maximumLevel": "card",
@@ -606,30 +722,37 @@
       "values": [
         {
           "id": "design",
-          "label": "Design"
+          "label": "Design",
+          "labelZh": "设计"
         },
         {
           "id": "finance",
-          "label": "Finance"
+          "label": "Finance",
+          "labelZh": "金融"
         },
         {
           "id": "engineering",
-          "label": "Engineering"
+          "label": "Engineering",
+          "labelZh": "工程技术"
         },
         {
           "id": "healthcare",
-          "label": "Healthcare"
+          "label": "Healthcare",
+          "labelZh": "医疗健康行业"
         },
         {
           "id": "education",
-          "label": "Education"
+          "label": "Education",
+          "labelZh": "教育"
         },
         {
           "id": "other",
-          "label": "Other"
+          "label": "Other",
+          "labelZh": "其他"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "工作或学习领域"
     },
     {
       "id": "intent",
@@ -642,22 +765,27 @@
       "values": [
         {
           "id": "friends",
-          "label": "Make friends"
+          "label": "Make friends",
+          "labelZh": "认识朋友"
         },
         {
           "id": "activity_partner",
-          "label": "Find activity partners"
+          "label": "Find activity partners",
+          "labelZh": "寻找活动搭子"
         },
         {
           "id": "relationship",
-          "label": "Serious relationship"
+          "label": "Serious relationship",
+          "labelZh": "认真发展一段关系"
         },
         {
           "id": "unsure",
-          "label": "Not sure"
+          "label": "Not sure",
+          "labelZh": "还没想好"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "希望结识怎样的关系"
     },
     {
       "id": "relationship_status",
@@ -670,18 +798,22 @@
       "values": [
         {
           "id": "single",
-          "label": "Single"
+          "label": "Single",
+          "labelZh": "单身"
         },
         {
           "id": "partnered",
-          "label": "Partnered"
+          "label": "Partnered",
+          "labelZh": "已有伴侣"
         },
         {
           "id": "other",
-          "label": "Other"
+          "label": "Other",
+          "labelZh": "其他"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "感情状态"
     },
     {
       "id": "height_range",
@@ -694,30 +826,37 @@
       "values": [
         {
           "id": "under_150",
-          "label": "Under 150 cm"
+          "label": "Under 150 cm",
+          "labelZh": "150 厘米以下"
         },
         {
           "id": "150_159",
-          "label": "150–159 cm"
+          "label": "150–159 cm",
+          "labelZh": "150–159 厘米"
         },
         {
           "id": "160_169",
-          "label": "160–169 cm"
+          "label": "160–169 cm",
+          "labelZh": "160–169 厘米"
         },
         {
           "id": "170_179",
-          "label": "170–179 cm"
+          "label": "170–179 cm",
+          "labelZh": "170–179 厘米"
         },
         {
           "id": "180_189",
-          "label": "180–189 cm"
+          "label": "180–189 cm",
+          "labelZh": "180–189 厘米"
         },
         {
           "id": "190_plus",
-          "label": "190 cm or more"
+          "label": "190 cm or more",
+          "labelZh": "190 厘米及以上"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "身高范围"
     },
     {
       "id": "ethnicity",
@@ -730,38 +869,47 @@
       "values": [
         {
           "id": "asian",
-          "label": "Asian"
+          "label": "Asian",
+          "labelZh": "亚裔"
         },
         {
           "id": "black",
-          "label": "Black"
+          "label": "Black",
+          "labelZh": "黑人／非洲裔"
         },
         {
           "id": "hispanic_latino",
-          "label": "Hispanic or Latino"
+          "label": "Hispanic or Latino",
+          "labelZh": "西班牙裔或拉丁裔"
         },
         {
           "id": "indigenous",
-          "label": "Indigenous"
+          "label": "Indigenous",
+          "labelZh": "原住民"
         },
         {
           "id": "middle_eastern_north_african",
-          "label": "Middle Eastern or North African"
+          "label": "Middle Eastern or North African",
+          "labelZh": "中东或北非裔"
         },
         {
           "id": "white",
-          "label": "White"
+          "label": "White",
+          "labelZh": "白人"
         },
         {
           "id": "multiracial",
-          "label": "Multiracial"
+          "label": "Multiracial",
+          "labelZh": "多族裔背景"
         },
         {
           "id": "other",
-          "label": "Other"
+          "label": "Other",
+          "labelZh": "其他"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "族裔"
     },
     {
       "id": "sexual_orientation",
@@ -774,38 +922,47 @@
       "values": [
         {
           "id": "heterosexual",
-          "label": "Heterosexual"
+          "label": "Heterosexual",
+          "labelZh": "异性恋"
         },
         {
           "id": "gay_lesbian",
-          "label": "Gay or lesbian"
+          "label": "Gay or lesbian",
+          "labelZh": "同性恋"
         },
         {
           "id": "bisexual",
-          "label": "Bisexual"
+          "label": "Bisexual",
+          "labelZh": "双性恋"
         },
         {
           "id": "pansexual",
-          "label": "Pansexual"
+          "label": "Pansexual",
+          "labelZh": "泛性恋"
         },
         {
           "id": "asexual",
-          "label": "Asexual"
+          "label": "Asexual",
+          "labelZh": "无性恋"
         },
         {
           "id": "queer",
-          "label": "Queer"
+          "label": "Queer",
+          "labelZh": "酷儿"
         },
         {
           "id": "questioning",
-          "label": "Questioning"
+          "label": "Questioning",
+          "labelZh": "探索中"
         },
         {
           "id": "other",
-          "label": "Other"
+          "label": "Other",
+          "labelZh": "其他"
         }
       ],
-      "agentMayPropose": false
+      "agentMayPropose": false,
+      "labelZh": "性取向"
     }
   ]
 }

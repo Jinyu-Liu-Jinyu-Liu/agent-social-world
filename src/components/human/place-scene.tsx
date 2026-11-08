@@ -9,7 +9,7 @@ export const stationArt = {
  post_office: "station_post", classroom: "station_class", game_tables: "station_games", quiet_corners: "station_quiet",
 } as const;
 export const placeArt = {
- school: "school", arcade: "arcade", library_corner: "library_corner", willow_lake: "willow_lake", star_hill: "star_hill", seed_garden: "seed_garden", workshop: "workshop", post_office: "post_office", mountain_trail: "mountain_trail", cinema: "cinema", story_corner: "story_corner", night_sky_walk: "night_sky_walk", museum: "museum", little_shop: "little_shop",
+ school: "school", arcade: "arcade", library_corner: "library_corner", willow_lake: "willow_lake", star_hill: "star_hill", seed_garden: "seed_garden", workshop: "workshop", post_office: "post_office", mountain_trail: "mountain_trail", cinema: "cinema", story_corner: "story_corner", night_sky_walk: "night_sky_walk", museum: "museum", little_shop: "little_shop", dressing_room: "dressing_room",
 } as const;
 export function sceneImage(name: string, mode: "day" | "night" = "day") { return `${base}${name}-${mode}.webp`; }
 export function useNight(home?: HumanHome) {

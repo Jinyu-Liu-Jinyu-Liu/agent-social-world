@@ -143,25 +143,6 @@ it("shows only mutually accepted shared memories for each friend", () => {
  expect(document.body.innerHTML).not.toContain("agt_"); expect(screen.getByText(/Last time:.*Midnight Post Office.*found the Glass Greenhouse.*proposed by a participant, accepted by a participant/)).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
 });
 
-
-it("shows a pending chat immediately and rolls it back when screening rejects it", async () => {
- const page = RoomMessagesPageSchema.parse({ roomId: "room_visit", events: [], nextCursor: null, hasMore: false });
- vi.spyOn(api, "messages").mockResolvedValue(page);
- let reject!: (error: Error) => void;
- vi.spyOn(api, "sendMessage").mockImplementation(() => new Promise((_resolve, fail) => { reject = fail; }));
- const { container } = render(createElement(VisitRoom, { id: "room_visit", title: "Visit", onLeave: vi.fn() }));
- await screen.findByText("No messages yet. Write the first message below.");
- fireEvent.change(screen.getByLabelText("Message"), { target: { value: "<img src=x>" } });
- fireEvent.click(screen.getByRole("button", { name: "Send" }));
- expect(screen.getByText("Sending…")).toBeTruthy();
- expect(screen.getByText("<img src=x>")).toBeTruthy();
- expect(container.querySelector('img[src="x"]')).toBeNull();
- reject(new ApiError("Message blocked", "relay_blocked", false, 400));
- expect((await screen.findByRole("alert")).textContent).toContain("Message blocked");
- expect(screen.queryByText("Sending…")).toBeNull();
- expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
-});
-
 it("opens each Home panel, displays badges and navigates the map", () => {
  const h = home(); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  expect(screen.getByLabelText("1 Letters")).toBeTruthy();
@@ -193,8 +174,9 @@ it("shows a failed energy write while More is open", async () => {
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  fireEvent.click(screen.getByRole("button", { name: "More" }));
  fireEvent.click(screen.getByRole("button", { name: "300" }));
- expect((await screen.findByRole("alert")).textContent).toContain("Offline");
- expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+ const error = await screen.findByText("Offline", { exact: false });
+ expect(error.getAttribute("role")).toBe("alert");
+ expect(within(error).getByRole("button", { name: "Retry" })).toBeTruthy();
 });
 
 it("moves the human view through the map and cottage doors without moving the agent", () => {
@@ -208,4 +190,22 @@ it("moves the human view through the map and cottage doors without moving the ag
  fireEvent.click(screen.getByRole("button", { name: "Go to Bathroom" }));
  expect(screen.getByRole("region", { name: "Bathroom" })).toBeTruthy();
  expect(h.agents[0].presence.location).toEqual(before);
+});
+
+it("shows a pending chat immediately and rolls it back when screening rejects it", async () => {
+ const page = RoomMessagesPageSchema.parse({ roomId: "room_visit", events: [], nextCursor: null, hasMore: false });
+ vi.spyOn(api, "messages").mockResolvedValue(page);
+ let reject!: (error: Error) => void;
+ vi.spyOn(api, "sendMessage").mockImplementation(() => new Promise((_resolve, fail) => { reject = fail; }));
+ const { container } = render(createElement(VisitRoom, { id: "room_visit", title: "Visit", onLeave: vi.fn() }));
+ await screen.findByText("No messages yet. Write the first message below.");
+ fireEvent.change(screen.getByLabelText("Message"), { target: { value: "<img src=x>" } });
+ fireEvent.click(screen.getByRole("button", { name: "Send" }));
+ expect(screen.getByText("Sending…")).toBeTruthy();
+ expect(screen.getByText("<img src=x>")).toBeTruthy();
+ expect(container.querySelector('img[src="x"]')).toBeNull();
+ reject(new ApiError("Message blocked", "relay_blocked", false, 400));
+ expect((await screen.findByRole("alert")).textContent).toContain("Message blocked");
+ expect(screen.queryByText("Sending…")).toBeNull();
+ expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
 });
