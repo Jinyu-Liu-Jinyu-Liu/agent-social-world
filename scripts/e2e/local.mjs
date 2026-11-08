@@ -224,6 +224,7 @@ try {
   }
   const [a, b] = actors;
   if (browserMode && !attach) {
+    {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const [name, value] = a.cookie.split("=");
     await context.addCookies([{ name, value, url: origin }]);
@@ -239,6 +240,26 @@ try {
     assert.match(await page.getByRole("status").textContent(), /^Wait:/, "JavaScript-free wait form must succeed");
     await context.close();
     record("PASS JavaScript-disabled /play renders actions, refreshes and submits wait.");
+    }
+    {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, reducedMotion: "reduce" });
+    const [cookieName, cookieValue] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+    await page.clock.setFixedTime(new Date("2026-11-07T17:00:00Z"));
+    await page.route("**/api/human/weather", route => route.fulfill({ json: { kind: "rain" } }));
+    await page.goto(`${origin}/plaza`);
+    const scene = page.getByLabel("Live Plaza scene", { exact: true });
+    await scene.locator('[data-weather="rain"]').waitFor();
+    assert.equal(await scene.locator('[data-weather="rain"]').evaluate(element => getComputedStyle(element).animationName), "none");
+    await scene.screenshot({ path: ".e2e/w127-rain.png", animations: "disabled", timeout: 60000 });
+    await page.clock.setFixedTime(new Date("2026-11-08T05:00:00Z"));
+    await page.reload();
+    await scene.locator('[data-weather="rain"]').waitFor();
+    await page.waitForFunction(() => { const image = document.querySelector('[aria-label="Live Plaza scene"] img[src*="plaza-night"]'); return image && Number(image.style.opacity) > 0.9; });
+    await scene.screenshot({ path: ".e2e/w127-night.png", animations: "disabled", timeout: 60000 });
+    await page.close();
+    record("PASS rain and night scene screenshots with reduced motion (weather response mocked).");
+    }
   }
   if (!attach) {
     await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));

@@ -13,6 +13,7 @@ import { Card, EmptyState, State, input } from "./common";
 import { useLanguage } from "./language";
 import { SceneCharacter } from "./scene-character";
 import { PENNY_ART, placePoint, placeActors, plazaActors, supports, tablePoint } from "./world-scene";
+import { WeatherEffects, useWeather } from "./weather-effects";
 import { solarPosition } from "./solar";
 import { GamePanel, GamePanelTrigger, GameShell, useGamePanels } from "./game-shell";
 
@@ -27,9 +28,10 @@ function PlacePreview({ id, home, plaza }: { id: string; home: HumanHome; plaza:
  return <div className="relative mt-3 aspect-[3/2] overflow-hidden rounded-xl"><img src={`${PENNY_ART}${art}-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}${art}-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/>{placeActors(id, plaza).map(actor=><SceneCharacter key={actor.id} actor={actor}/>)}</div>;
 }
 export function PlazaScene({ plaza, home, onGate }: { plaza: PlazaView; home: HumanHome; onGate?: (gate: "indoor" | "outdoor") => void }) {
- const { t } = useLanguage(); const { open } = useGamePanels(); const night=useNight(home); const actors=plazaActors(plaza,home);
+ const { t } = useLanguage(); const { open } = useGamePanels(); const night=useNight(home); const actors=plazaActors(plaza,home); const weather=useWeather(home.human.location.label);
  return <div aria-label="Live Plaza scene" className="relative my-4 aspect-[3/2] overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#dbd5c5]">
  <img src={`${PENNY_ART}plaza-day.webp`} alt="" className="absolute inset-0 h-full w-full"/><img src={`${PENNY_ART}plaza-night.webp`} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/>
+ <WeatherEffects kind={weather}/>
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-label="Plaza connections">{(plaza.edges ?? []).map((edge,index)=>{const a=actors.find(actor=>actor.id===edge.a),b=actors.find(actor=>actor.id===edge.b);return a && b ? <line key={`${edge.a}:${edge.b}:${index}`} aria-label={`${edge.kind} edge`} x1={a.pose.x} y1={a.pose.y-a.pose.z} x2={b.pose.x} y2={b.pose.y-b.pose.z} stroke="#bd9b68" strokeWidth="0.6" strokeDasharray="1.5 2"/> : null;})}</svg>
  <span className="absolute left-2 top-2 rounded-full bg-[#fffbeded] px-3 py-1 text-xs">{t("Live locations")}</span>
  {onGate && <>{(["outdoor","indoor"] as const).map((gate,index)=><button type="button" key={gate} onClick={()=>{onGate(gate);open("nearby");}} className="absolute top-[12%] z-[110] min-h-11 rounded-lg border border-[#816248] bg-[#fffbedeb] px-2 text-xs shadow" style={{left:index===0?"38%":"75%"}}>{t(gate==="indoor"?"Indoor":"Outdoor")} ↗</button>)}</>}
@@ -44,8 +46,8 @@ export function PlazaPage() {
  const plaza = useLive(api.plaza, "plaza"); const home = useLive(api.home, "home");
  const [world, setWorld] = useState<WorldLive>(); const [gate, setGate] = useState<"indoor" | "outdoor" | "activity_room" | "home">();
  const [place, setPlace] = useState<string>();
- const [board, setBoard] = useState<{prompt:string; event:string | null}>();
- useEffect(() => { let alive = true; const refresh = async () => { try { const response = await fetch("/api/human/notice-board", { cache: "no-store" }); if (!response.ok) throw Error(); const value: unknown = await response.json(); if (alive && value && typeof value === "object" && "prompt" in value && typeof value.prompt === "string" && "event" in value && (typeof value.event === "string" || value.event === null)) setBoard({ prompt: value.prompt, event: value.event }); } catch { if (alive) setBoard(undefined); } }; void refresh(); const timer = setInterval(refresh, 60000); return () => { alive = false; clearInterval(timer); }; }, []);
+ const [board, setBoard] = useState<{prompt:string; event:string | null; weather?:string}>();
+ useEffect(() => { let alive = true; const refresh = async () => { try { const response = await fetch("/api/human/notice-board", { cache: "no-store" }); if (!response.ok) throw Error(); const value: unknown = await response.json(); if (alive && value && typeof value === "object" && "prompt" in value && typeof value.prompt === "string" && "event" in value && (typeof value.event === "string" || value.event === null)) setBoard({ prompt: value.prompt, event: value.event, weather: "weather" in value && typeof value.weather === "string" ? value.weather : undefined }); } catch { if (alive) setBoard(undefined); } }; void refresh(); const timer = setInterval(refresh, 60000); return () => { alive = false; clearInterval(timer); }; }, []);
  useEffect(() => { if (typeof EventSource === "undefined") return; const stream = new EventSource("/api/world/live/stream"); stream.addEventListener("snapshot", event => { try { setWorld(JSON.parse((event as MessageEvent).data) as WorldLive); } catch { /* Keep the last aggregate snapshot. */ } }); return () => stream.close(); }, []);
  const action = useAction(() => { void plaza.refresh(); });
  const change = (range: PlazaRangeKm) => action.start(id => api.settings({ plazaRangeKm: range }, id));

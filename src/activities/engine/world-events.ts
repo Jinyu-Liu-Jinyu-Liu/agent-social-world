@@ -1,3 +1,4 @@
+import { localSeason, type WeatherKind } from "../../server/services/weather";
 import { createHash } from "node:crypto";
 import arcadeRace from "../../content/events/arcade-race.json";
 import arcadeStars from "../../content/events/arcade-stars.json";
@@ -61,14 +62,14 @@ export function withActivityEvents(module: ScenarioModule): ScenarioModule {
 }
 
 /** Fictional shared signal, keyed by local date and period, with no location data in the output. */
-export function worldSignal(now: Date, timezone: string): WorldEvent | undefined {
+export function worldSignal(now: Date, timezone: string, hemisphere: "north" | "south" = "north", weather?: WeatherKind): WorldEvent | undefined {
   let parts: Intl.DateTimeFormatPart[];
   try { parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now); }
   catch { parts = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(now); }
   const value = (type: string) => parts.find(part => part.type === type)?.value ?? "0";
-  const hour = Number(value("hour")), month = Number(value("month"));
+  const hour = Number(value("hour"));
   const period = hour < 6 ? "night" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "night";
-  const season = month < 3 || month === 12 ? "winter" : month < 6 ? "spring" : month < 9 ? "summer" : "autumn";
-  const eligible = eventTables.world.filter(e => (!e.periods?.length || e.periods.includes(period)) && (!e.seasons?.length || e.seasons.includes(season)));
+  const season = localSeason(now, timezone, hemisphere);
+  const eligible = eventTables.world.filter(e => (!e.periods?.length || e.periods.includes(period)) && (!e.seasons?.length || e.seasons.includes(season)) && (weather === undefined || e.id !== "rain" || weather === "rain" || weather === "drizzle") && (weather === undefined || e.id !== "sunset" || weather === "clear")).map(e => e.id === "rain" && (weather === "rain" || weather === "drizzle") ? { ...e, weight: e.weight * 2 } : e);
   return drawWorldEvent(eligible, `${value("year")}-${value("month")}-${value("day")}:${period}`, 0);
 }
