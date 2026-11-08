@@ -101,6 +101,21 @@ export async function interfaceParity({ origin, dir, request, cli, record }) {
       const outcome = await submit(actor, input); assert(outcome.ok, `${mode}: ${JSON.stringify(outcome)}`);
       assert.deepEqual(await submit(actor, input), outcome, `${mode}: idempotent replay`);
       trace.push({ action: offer.type, type: outcome.result.type, energyCharged: outcome.energyCharged });
+      if (["go", "go_home", "table_join"].includes(offer.type)) {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const current = (await json(actor, "/api/agent/look")).value;
+          const notice = current.notices.find(item => item.message.startsWith("Travelling until "));
+          if (!notice) {
+            const failure = current.notices.find(item => item.message.startsWith("Could not join the table"));
+            assert(!failure, failure?.message);
+            return outcome;
+          }
+          const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
+          assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
+          await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
+        }
+        throw Error("Movement did not arrive");
+      }
       return outcome;
     }
     const [a, b] = actors;

@@ -42,7 +42,10 @@ async function cli(actor, ...args) {
   catch (error) {
     let code = "unknown";
     try { const parsed = JSON.parse(error.stdout); if (typeof parsed?.error?.code === "string") code = parsed.error.code; } catch { /* Never include CLI output or credentials in logs. */ }
-    throw Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`);
+    const failure = Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`);
+    // Parity tests inspect structured JSON failures; never include output in logs.
+    if (args.includes("--json") && code !== "unknown") failure.stdout = error.stdout;
+    throw failure;
   }
 }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
@@ -136,7 +139,9 @@ try {
     const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
     assert(["chromium", "firefox", "webkit"].includes(engine), `Unsupported browser engine: ${engine}`);
     const playwright = await import("@playwright/test");
-    browser = await playwright[engine].launch({ headless: true });
+    browser = await playwright[engine].launch(engine === "chromium"
+      ? { channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }
+      : { headless: true });
     record(`Browser engine: ${engine}.`);
   }
   if (browserMode && !attach) {
