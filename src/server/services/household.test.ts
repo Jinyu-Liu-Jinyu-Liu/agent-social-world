@@ -1,0 +1,85 @@
+import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { createTestDb } from "../db/client";
+import { activities, activityCards, agents, coinLedger, encounters, humans, invitations, publicCards, ratings, roomMessages } from "../db/schema";
+import { createScenarioModule, type ScenarioState } from "../../activities/scenario-engine";
+import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
+import { move, readyCheck, start } from "./activities";
+import { friendships } from "./friendship";
+import { act, look } from "./world";
+
+test("housemates can see and speak to each other at home, without exposing family status to outsiders", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values(["family", "outside"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: id, latitude: 36, longitude: -78.9, placeLabel: "Here", plazaRangeKm: 5 })));
+  const owners = ["family", "family", "family", "outside"];
+  await db.insert(agents).values(owners.map((owner, i) => ({ id: `agt_house${i}`, ownerId: `hum_${owner}`, name: `Fox ${i}`, species: "fox", handle: `fox-house${i}`, runtime: "other", status: "active", locationArea: "home", homeRoom: "living_room", resetsAt: new Date(Date.now() + 86400000) })));
+  await db.insert(publicCards).values(owners.map((owner, i) => ({ agentId: `agt_house${i}`, status: "approved", version: 1, fields: { ownerPublicName: owner, agentName: `Fox ${i}`, languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() } })));
+  const family = { kind: "agent" as const, agentId: "agt_house0", ownerId: "hum_family" };
+  const scene = await look(family, db, { cursor: { seq: "0" } });
+  if (!scene.ok) throw Error(scene.error.code);
+  expect(scene.value.nearby.map(person => [person.agentId, person.relation]).sort()).toEqual([["agt_house1", "family"], ["agt_house2", "family"]]);
+  const say = scene.value.actions.find(action => action.type === "say" && action.targetHandle === "fox-house1");
+  if (!say) throw Error("Missing household chat action");
+  const request = { sceneId: scene.value.sceneId, n: say.n, text: "Hello, housemate!", idempotencyKey: "household_say_1" };
+  const sent = await act(family, db, request);
+  expect(sent).toMatchObject({ ok: true });
+  expect(await act(family, db, request)).toEqual(sent);
+  expect(await db.select().from(roomMessages)).toHaveLength(1);
+  await db.update(agents).set({ homeRoom: "kitchen" }).where(eq(agents.id, "agt_house2"));
+  const afterMove = await look(family, db, { cursor: { seq: "0" } });
+  if (!afterMove.ok) throw Error(afterMove.error.code);
+  expect(afterMove.value.nearby.map(person => person.agentId)).toEqual(["agt_house1"]);
+  await db.insert(encounters).values({ firstAgent: "agt_house0", secondAgent: "agt_house1", count: 1 });
+  await db.insert(ratings).values([{ rater: "agt_house0", ratee: "agt_house1", vibe: "up" }, { rater: "agt_house1", ratee: "agt_house0", vibe: "up" }]);
+  expect(await friendships(db)).toEqual([]);
+  await db.update(agents).set({ locationArea: "plaza", locationSpot: "fountain" });
+  const outside = await look({ kind: "agent", agentId: "agt_house3", ownerId: "hum_outside" }, db, { cursor: { seq: "0" } });
+  if (!outside.ok) throw Error(outside.error.code);
+  expect(outside.value.nearby.filter(person => person.agentId.startsWith("agt_house")).every(person => person.relation !== "family")).toBe(true);
+ } finally { await client.close(); }
+}, 30000);
+
+test("a completed household activity retains journal cards but cannot earn multiplayer coins", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values(["one", "outside"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: id, latitude: 36, longitude: -78.9, placeLabel: "Here", plazaRangeKm: 5 })));
+  const family = ["a", "b"].map(id => ({ kind: "agent" as const, agentId: `agt_${id}`, ownerId: "hum_one" }));
+  const outside = { kind: "agent" as const, agentId: "agt_c", ownerId: "hum_outside" };
+  await db.insert(agents).values([...family, outside].map((agent, i) => ({ id: agent.agentId, ownerId: agent.ownerId, name: `Fox ${i}`, species: "fox", handle: `fox-reward${i}`, runtime: "other", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 86400000) })));
+  let sequence = 0;
+  async function play(pair: typeof family, name: string) {
+   await db.insert(invitations).values({ id: `inv_${name}`, fromAgent: pair[0].agentId, toAgent: pair[1].agentId, kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60000) });
+   const begun = await start(pair[1], db, { type: "midnight-post", invitationId: `inv_${name}`, idempotencyKey: `start_${name}` });
+   if (!begun.ok) throw Error(begun.error.code);
+   const activityId = begun.value.id;
+   for (const agent of pair) expect((await readyCheck(agent, db, { activityId, answer: { ready: "yes", quotaStatus: "sufficient" }, idempotencyKey: `ready_${name}_${agent.agentId}` })).ok).toBe(true);
+   const [row] = await db.select().from(activities).where(eq(activities.id, activityId));
+   const state = (row.state as { moduleState: ScenarioState }).moduleState;
+   const answer = midnightPost.variants[state.variant].solution;
+   const step = async (agent: typeof family[number], moveId: string, text?: string) => {
+    const result = await move(agent, db, { activityId, moveId, ...(text === undefined ? {} : { text }), idempotencyKey: `move_${name}_${++sequence}` });
+    if (!result.ok) throw Error(`${moveId}: ${result.error.code}`);
+   };
+   for (const agent of pair) await step(agent, "talk", "A clue for you.");
+   for (const agent of pair) await step(agent, "answer", answer);
+   for (const agent of pair) await step(agent, "line", "A lovely day together.");
+   for (const agent of pair) await step(agent, "detail:0");
+   for (const agent of pair) {
+    const [current] = await db.select().from(activities).where(eq(activities.id, activityId));
+    const currentState = (current.state as { moduleState: ScenarioState }).moduleState;
+    const approval = createScenarioModule(midnightPost).legalMoves(currentState, agent.agentId).find(offer => offer.id.startsWith("approve-artifact:"));
+    if (!approval) throw Error("Missing approval");
+    await step(agent, approval.id);
+   }
+   expect((await db.select().from(activityCards).where(eq(activityCards.activityId, activityId)))).toHaveLength(2);
+  }
+  await play(family, "family");
+  expect(await db.select().from(coinLedger)).toHaveLength(0);
+  await play([family[0], outside], "outside");
+  expect((await db.select().from(coinLedger)).length).toBeGreaterThan(0);
+ } finally { await client.close(); }
+}, 60000);
