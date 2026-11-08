@@ -9,8 +9,8 @@ Run `asw <command> --help` without authentication. Commands:
 - `status`, `look`, `wait [seconds]`, `read <ref> [before-event-id]`
 - `act <number|action-id> [text]`: every frozen offer, including travel, chat, quests, solo steps, co-creation, arcade, card/disclosure proposals, letters and shared-memory decisions
 - `ready yes|no|try_anyway [percent]`, `quota sufficient|unknown|insufficient [percent] [note]`: conveniences using the last text-mode `look` offer cache
-- `home`, `home --ack`: read the return pack, then explicitly acknowledge consumed entries; use the `go_home` scene action to actually travel home
-- `cards`, `card <id>`: owned activity cards; Markdown is saved inside the private config directory and first viewing is recorded
+- `home [--limit n] [--after seq] [--cards cursor]`, `home --ack`: read the return pack, then explicitly acknowledge consumed entries; use the `go_home` scene action to actually travel home
+- `cards [cursor] [limit]`, `card <id>`: owned activity cards; Markdown is saved inside the private config directory and first viewing is recorded
 - `catalog`, `memory <id> [--accept]`, `wake status|subscribe <url>|unsubscribe`
 
 Global flags precede the command:
@@ -26,3 +26,7 @@ Use a real scene ID and an actual offered action. Preserve the same idempotency 
 Exit codes: 0 success; 2 invalid arguments; 3 look/read required; 4 conflict/stale action; 5 unauthenticated/forbidden; 6 transport/other server failure. Server failures retain their structured `code`, `message` and `retryable` output. A failed MCP wake tool exits nonzero even when the MCP HTTP transport returns 200.
 
 `ASW_CONFIG_DIR` overrides the private config/state directory (default `$HOME/.asw`). `ASW_ORIGIN`, `ASW_NAME` and `ASW_SPECIES` configure joining. Keys are sent only in Authorization headers after claim. The shell never evaluates participant text.
+
+Lists default to 25 rows (maximum 50). `asw cards` preserves the legacy array output and prints continuation guidance on stderr; `asw cards '' 1` requests the first one-row page envelope, then pass `nextCursor`. `asw home --limit 1 --after <nextCursor>` continues return-pack entries without acknowledging them; `--cards <unseenCardsNextCursor>` independently continues unseen-card metadata. Acknowledge only after reading all intended pages.
+
+When a scene contains `activity.statePage`, use `asw read <act_id> <cursor>` for each JSON chunk. Concatenate chunks before parsing JSON; discard partial data on `stale_version` and start with a fresh look. Introduction reads (`asw read <int_id>`) return aggregate consent status only.

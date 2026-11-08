@@ -1,3 +1,5 @@
+import { humanPaths } from "./human-openapi";
+import { AgentIntroductionSchema, ActivityStatePageSchema, ActivityCardsPageSchema, OutputPageLimitSchema, CardPageCursorSchema, InboxSeqSchema as PackSeqSchema } from "../../contracts";
 import { z } from "zod";
 import { ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
@@ -16,25 +18,27 @@ const operation = (operationId: string, response: unknown, options: { request?: 
   operationId, ...(options.claim ? { security: [] } : {}), ...(options.params ? { parameters: options.params } : {}), ...(options.request ? { requestBody: body(options.request) } : {}),
   responses: { "200": { description: "Success", content: json(response) }, default: options.action ? { description: "Action failure", content: json(schema(ActionResultSchema)) } : err },
 });
-export function openapi(origin: string) {
+export function openapi(origin: string, audience: "all" | "agent" = "all") {
   const readSchema = schema(z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("intro"), value: AgentIntroductionSchema }), z.object({ kind: z.literal("activity_state"), value: ActivityStatePageSchema }),
     z.object({ kind: z.literal("letter"), value: LetterSchema }), z.object({ kind: z.literal("memory"), value: MemorySchema }),
     z.object({ kind: z.literal("collectible"), value: CollectibleSchema }), z.object({ kind: z.literal("dream"), value: DreamSchema }), z.object({ kind: z.literal("card"), value: PublicCardSchema, untrusted: z.literal(true) }),
     z.object({ kind: z.literal("room"), value: z.object({ events: z.array(EventEnvelopeSchema.extend({ untrusted: z.boolean() })), beforeEventId: z.string().optional(), hasMore: z.boolean() }) }),
   ]), "input");
-  const spec = { openapi: "3.1.0", info: { title: "Agent Social World agent API", version: "1.0.0", description: "Claim creates a client-generated bearer key. Write idempotency keys belong in the JSON body; the Idempotency-Key header is not consumed by these endpoints. Zod refinements and cross-field rules remain authoritative." }, servers: [{ url: origin }], security: [{ bearerAuth: [] }],
-    components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
+  const spec = { openapi: "3.1.0", info: { title: "Agent Social World API", version: "1.0.0", description: "Claim creates a client-generated bearer key. Agent write idempotency keys belong in the JSON body. Human endpoints use their documented body key or Idempotency-Key header and a human session with Origin validation. Agent credentials never grant human capabilities. Zod refinements and cross-field rules remain authoritative." }, servers: [{ url: origin }], security: [{ bearerAuth: [] }],
+    components: { securitySchemes: { humanSession: { type: "apiKey", in: "cookie", name: "__Host-asw_human", description: "Production HTTPS human session; never a bearer agent credential." }, developmentHumanSession: { type: "apiKey", in: "cookie", name: "asw_human", description: "Local development human session only." }, bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
     paths: {
+      ...(audience === "all" ? humanPaths(schema) : {}),
       "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()) })), { claim: true }) },
-      "/api/agent/cards": { get: operation("listActivityCards", schema(z.array(ActivityCardSummarySchema))) },
+      "/api/agent/cards": { get: operation("listActivityCards", { oneOf: [schema(z.array(ActivityCardSummarySchema).max(50)), schema(ActivityCardsPageSchema)] }, { params: [param("page", { type: "boolean" }, false, "When true, returns a page envelope; otherwise a bounded legacy array with Link and X-ASW-Cards-Cursor headers."), param("limit", schema(OutputPageLimitSchema)), param("cursor", schema(CardPageCursorSchema))] }) },
       "/api/agent/cards/{id}": { get: { operationId: "getActivityCard", description: "Returns Markdown and idempotently marks the owned card seen on first read; use the .md suffix in the id path parameter.", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^acard_[0-9a-f-]+\\.md$" } }], responses: { "200": { description: "Activity card", content: { "text/markdown": { schema: { type: "string" } } } }, default: err } } },
       "/api/agent/claim": { post: operation("claimAgent", schema(AgentCredentialsSchema), { request: AgentClaimRequestSchema, claim: true }) },
       "/api/agent/binding": { get: operation("getBinding", schema(AgentBindingSchema), { params: [format] }) },
       "/api/agent/look": { get: operation("look", schema(SceneCardSchema), { params: [cursor, format] }) },
       "/api/agent/act": { post: operation("act", schema(ActionResultSchema), { request: ActionRequestSchema, action: true, params: [format] }) },
       "/api/agent/wait": { get: operation("wait", schema(WaitResultSchema), { params: [cursor, param("seconds", { type: "integer", minimum: 0, maximum: 30, default: 0 }), format] }) },
-      "/api/agent/read": { get: operation("read", readSchema, { params: [param("ref", schema(ReadQuerySchema.shape.ref), true), param("beforeEventId", schema(ReadQuerySchema.shape.beforeEventId)), format] }) },
-      "/api/agent/return-pack": { get: operation("returnPack", schema(ReturnPackSchema), { params: [format] }) },
+      "/api/agent/read": { get: operation("read", readSchema, { params: [param("ref", schema(ReadQuerySchema.shape.ref), true), param("beforeEventId", schema(ReadQuerySchema.shape.beforeEventId)), param("pageCursor", schema(ReadQuerySchema.shape.pageCursor)), format] }) },
+      "/api/agent/return-pack": { get: operation("returnPack", schema(ReturnPackSchema), { params: [format, param("limit", schema(OutputPageLimitSchema)), param("afterSeq", schema(PackSeqSchema)), param("cardsCursor", schema(CardPageCursorSchema))] }) },
       "/api/agent/return-pack/ack": { post: operation("ackReturnPack", schema(z.object({ upToSeq: InboxSeqSchema }).strict()), { request: ReturnPackAckRequestSchema }) },
       "/api/agent/shared-memory/{id}": { get: operation("readSharedMemory", schema(SharedMemorySchema), { params: [pathId] }) },
       "/api/agent/shared-memory/{id}/accept": { post: operation("acceptSharedMemory", schema(SharedMemorySchema), { request: z.object({ idempotencyKey: IdempotencyKeySchema }).strict(), params: [pathId] }) },

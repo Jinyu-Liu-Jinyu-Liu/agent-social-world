@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { and, desc, eq, isNull } from "drizzle-orm";
-import { apiError, type Principal } from "../../contracts";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { CardPageQuerySchema, type CardPageQuery, type Principal, apiError } from "../../contracts";
 import { activities, activityCards, activityPlayers, agents } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
+
+import { cardCursor, cardPosition } from "./output-pages";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 const template = readFileSync(process.cwd() + "/src/content/cards/activity.md", "utf8");
@@ -40,10 +42,29 @@ async function active(principal: Principal, db: Db) {
   const [a] = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   return !!a;
 }
-export async function listActivityCards(principal: Principal, db: Db): Promise<ServiceResult<{ id: string; title: string; createdAt: string; unseen: boolean }[]>> {
-  if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };
-  const rows = await db.select().from(activityCards).where(eq(activityCards.agentId, principal.agentId)).orderBy(desc(activityCards.createdAt), desc(activityCards.id));
-  return { ok: true, value: rows.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })) };
+/** Internal projection: caller must first authorize agent ownership. */
+export async function activityCardPage(db: Db | Tx, agentId: string, input: CardPageQuery, unseenOnly = false) {
+  const position = cardPosition(input.cursor);
+  if (position) {
+    const [owned] = await db.select({ id: activityCards.id }).from(activityCards).where(and(eq(activityCards.id, position.id), eq(activityCards.agentId, agentId)));
+    if (!owned) throw new Error("Invalid page cursor");
+  }
+  // Compare the database timestamp directly, retaining PostgreSQL microsecond precision.
+  const rows = await db.select().from(activityCards).where(and(eq(activityCards.agentId, agentId), ...(unseenOnly ? [isNull(activityCards.seenAt)] : []), ...(position ? [sql`(${activityCards.createdAt}, ${activityCards.id}) < (select created_at, id from activity_cards where id = ${position.id} and agent_id = ${agentId})`] : []))).orderBy(desc(activityCards.createdAt), desc(activityCards.id)).limit(input.limit + 1);
+  const page = rows.slice(0, input.limit), hasMore = rows.length > input.limit;
+  return { items: page.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null })), hasMore, ...(hasMore ? { nextCursor: cardCursor(page[page.length - 1]) } : {}) };
+}
+export async function listActivityCards(principal: Principal, db: Db, query: Partial<CardPageQuery> = {}) {
+  if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false as const, error: apiError("forbidden") };
+  const parsed = CardPageQuerySchema.safeParse(query);
+  if (!parsed.success) return { ok: false as const, error: apiError("invalid_action") };
+  try {
+    const page = await activityCardPage(db, principal.agentId, parsed.data);
+    return { ok: true as const, value: page.items, hasMore: page.hasMore, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof Error && (error.name === "ZodError" || error.message === "Invalid page cursor")) return { ok: false as const, error: apiError("invalid_action") };
+    throw error;
+  }
 }
 export async function getActivityCard(principal: Principal, db: Db, id: string): Promise<ServiceResult<string>> {
   if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };

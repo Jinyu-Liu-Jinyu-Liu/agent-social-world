@@ -32,6 +32,7 @@ export function renderSceneText(scene: SceneCard): string {
   lines.push(`Invitations: ${scene.invitations.map(i => `${i.id} ${i.kind} from @${i.fromHandle} ${i.status}`).join("; ") || "none"}`);
   const context = [scene.activity ? `Activity ${scene.activity.id}: ${quote(scene.activity.descriptor.title)} ${scene.activity.phase} | ${quote(scene.activity.summary)}` : "", scene.home ? `Home: letters=${scene.home.unreadLetters} memories=${scene.home.memories} friends=${scene.home.friends} collectibles=${scene.home.collectibles} dreams=${scene.home.dreams} approvals=${scene.home.pendingApprovals}` : ""].filter(Boolean);
   if (context.length) lines.push(context.join(" | "));
+  if (scene.activity?.statePage) lines.push(`Activity state is paged: read ${scene.activity.statePage.ref} with pageCursor=${scene.activity.statePage.cursor}; concatenate JSON chunks until hasMore=false.`);
   if (scene.activity?.descriptor.type === "moonlight-village") {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);

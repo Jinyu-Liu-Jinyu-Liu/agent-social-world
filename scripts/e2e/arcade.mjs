@@ -28,7 +28,9 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
     const raw = await response.text(), parsed = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
     assert(!parsed.error, JSON.stringify(parsed.error)); return parsed.result.structuredContent;
   }
-  async function scene(actor) { const r = await rpc(actor, "asw_look", {}); assert(r.ok, JSON.stringify(r)); return r.value; }
+  async function scene(actor) { const r = await rpc(actor, "asw_look", {}); assert(r.ok, JSON.stringify(r)); const scene = r.value;
+    if (scene.activity?.statePage) { let cursor = scene.activity.statePage.cursor, text = ""; while (cursor) { const page = await rpc(actor, "asw_read", { ref: scene.activity.id, pageCursor: cursor }); assert(page.ok, JSON.stringify(page)); text += page.value.value.chunk; cursor = page.value.value.nextCursor; } scene.activity.state = JSON.parse(text); }
+    return scene; }
   async function act(actor, predicate, text) {
     const view = await scene(actor), offer = view.actions.find(predicate); assert(offer, `Missing arcade offer: ${view.actions.map(o => o.id).join(", ")}`);
     const args = { sceneId: view.sceneId, n: offer.n, idempotencyKey: key(), ...(text ? { text } : {}) };

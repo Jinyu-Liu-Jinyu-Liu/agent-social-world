@@ -91,9 +91,9 @@ try {
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record });
-  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
     page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
@@ -534,7 +534,7 @@ try {
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
   if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
-  if (!attach && !browserMode) await interfaceParity({ origin, dir, request, cli, record });
+  if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);

@@ -2,12 +2,13 @@ import { screenPublicAtBarrier, withMessageScreening } from "./message-screening
 import { createHash } from "node:crypto";
 import { and, asc, eq, gt } from "drizzle-orm";
 import { z } from "zod";
-import { AgentIdSchema, EnergySettingsSchema, HumanLocationSchema, HumanSchema, PlazaRangeKmSchema, TimeZoneSchema, apiError, type Human, type Principal } from "../../contracts";
+import { HumanSchema, apiError, type Human, type Principal } from "../../contracts";
 import { actionRequests, agents, humans } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import { nextLocalMidnight } from "./budget";
 import type { Db, ServiceResult, WriteOptions } from "./types";
-export const SettingsInputSchema = z.object({ publicName: z.string().min(1).max(60).optional(), location: HumanLocationSchema.optional(), plazaRangeKm: PlazaRangeKmSchema.optional(), timezone: TimeZoneSchema.optional(), spectatorLinesAllowed: z.boolean().optional(), agentEnergy: z.object({ agentId: AgentIdSchema, settings: EnergySettingsSchema }).strict().optional() }).strict();
+export { HumanSettingsRequestSchema as SettingsInputSchema } from "../../contracts";
+import { HumanSettingsRequestSchema as SettingsInputSchema } from "../../contracts";
 async function updateHomeSettingsAttempt(principal: Principal, db: Db, input: z.infer<typeof SettingsInputSchema> & WriteOptions): Promise<ServiceResult<Human>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const { idempotencyKey, ...fields } = input;
