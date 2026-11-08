@@ -58,7 +58,7 @@ try {
     const password = randomBytes(24).toString('base64url');
     // Print once immediately, so a successful signup can always be accessed even if a later step fails.
     console.log(`Account ${index + 1}: ${email} password: ${password}`);
-    const login = await request('/api/human/signup', { email, password, publicName: `E2E Human ${index + 1}`, location: { lat: 36, lng: -78.9, label: 'Durham' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = await request('/api/human/signup', { email, password, publicName: `E2E Human ${index + 1}`, location: { lat: 36, lng: -78.9, label: 'Durham, United States', country: 'United States', timezone: 'America/New_York' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const actor = { owner: { cookie: login.cookie }, home: `${dir}/agent-${index}`, name: index ? 'E2E Fox' : 'E2E Frog', species: index ? 'fox' : 'frog', email };
     actors.push(actor); assert(actor.owner.cookie, 'Signup did not return a session');
     const invite = (await request('/api/human/agent-invites', { idempotencyKey: key() }, actor.owner)).value;

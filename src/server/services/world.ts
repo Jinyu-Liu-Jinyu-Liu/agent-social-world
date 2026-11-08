@@ -5,6 +5,7 @@ import { balance as coinBalance } from "./coins";
 import { recordChoreography } from "./choreography";
 import { beginMovement, movementFailure, movementsFor, scheduleMovementSettlement, settleDueMovements } from "./movement";
 import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
+import { activityStatePage } from "./output-pages";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
 import { rankSuggestions } from "./drive";
@@ -27,8 +28,8 @@ import { parsePassphrase, passphraseError } from "../../activities/scenario-engi
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
-import { buildWorldMap, ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { returnPackEntries, actionRequests, activities, activityPlayers, activityRatings, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, ownerDisclosures, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions, wakeSubscriptions, wakeEvents, soloSessions, soloDraws, auditLog } from "../db/schema";
+import { AgentIntroductionSchema, IntroProposalSchema, snapshotHash, buildWorldMap, ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { returnPackEntries, actionRequests, activities, activityPlayers, activityRatings, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, introductionProposals, collectibles, collectibleHolders, publicCards, ownerDisclosures, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions, wakeSubscriptions, wakeEvents, soloSessions, soloDraws, auditLog } from "../db/schema";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
@@ -223,7 +224,7 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
   }).slice(0, 12);
 }
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
-  const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const senders = incoming.length ? await db.select().from(agents).where(inArray(agents.id, incoming.map(i => i.fromAgent))) : [];
   const destination = location(row);
   const blocked = await blockedAgents(db, row, incoming.map(invite => invite.fromAgent));
@@ -250,7 +251,7 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   }
   const pending = await db.select({ id: pendingMessages.id, roomId: pendingMessages.roomId }).from(pendingMessages).where(and(eq(pendingMessages.sender, row.id), eq(pendingMessages.status, "pending"), gt(pendingMessages.expiresAt, new Date())));
   const cooldowns = await db.select().from(pairCooldowns).where(gt(pairCooldowns.expiresAt, new Date()));
-  const pendingInvites = await db.select().from(invitations).where(and(eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const pendingInvites = await db.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
   const blockedHandles = nearby.filter(other => cooldowns.some(c => [c.firstAgent, c.secondAgent].includes(row.id) && [c.firstAgent, c.secondAgent].includes(other.agentId)) || pendingInvites.some(i => [i.fromAgent, i.toAgent].includes(row.id) && [i.fromAgent, i.toAgent].includes(other.agentId))).map(other => other.handle);
   const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(latestOuting);
@@ -288,12 +289,12 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(eq(agents.id, fresh.id)), latestSoloCard(db, row.id)]);
   const disclosureRow = ownCards[0]?.disclosure ?? null;
   const here = location(fresh, current);
-  const [weatherOwner] = await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
-  const weather = await getWeather(weatherOwner?.label ?? "", weatherOwner?.timezone ?? "UTC");
+  const [weatherOwner] = await db.select({ label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
+  const weather = await getWeather(weatherOwner ? { label: weatherOwner.label, lat: Math.round(weatherOwner.lat * 10) / 10, lng: Math.round(weatherOwner.lng * 10) / 10 } : undefined, weatherOwner?.timezone ?? "UTC");
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby);
   const movement = (await movementsFor(db, [row.id])).get(row.id);
-  const availableActions = (await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow)).filter(action => action.type !== "solo_start" || action.activity !== "stargazing" || canStargaze(weather, now));
-  const actions = movement ? availableActions.filter(action => ["go_home", "cancel", "report_quota"].includes(action.type)) : availableActions;
+  const availableActions = await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow);
+  const actions = availableActions.filter(action => (!movement || ["go_home", "cancel", "report_quota"].includes(action.type)) && (action.type !== "solo_start" || action.activity !== "stargazing" || canStargaze(weather, now)));
   // Successful movement receipts are private to this agent and expire after a day.
   const recentReceipts = await db.select({ receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"), gt(actionRequests.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)))).orderBy(desc(actionRequests.createdAt)).limit(100);
   const recentPlaces = recentReceipts.flatMap(({ receipt }) => { const value = receipt as { ok?: boolean; result?: { summary?: unknown } } | null; return value?.ok && typeof value.result?.summary === "string" ? [value.result.summary] : []; });
@@ -337,7 +338,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
     notices.push({ code: "info", message: `Being watched by ${count} ${count === 1 ? "person" : "people"}.` });
   }
   const catalogMoveCost = here.area === "activity" && here.spot === "lobby" ? actionBasisPoints("activity_move", await agentBudgetTokens(db, fresh.id)) : 0;
-  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), ...(visitDisclosure ? { visitDisclosure } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value, coins: await coinBalance(db, fresh.id) }, here: { location: here, ...place }, map: buildWorldMap({ location: here, title: place.title }, fresh.ownerId, actions), ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog.map(item => ({ ...item, energyCost: item.energyCost / ACTION_ENERGY_COSTS.activity_move * catalogMoveCost })) } : {}), nearby: quest ? [] : nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, suggestions: rankSuggestions(actions, { low: !!low, returnHome: context.expiredOuting ? "outing_ended" : current && ["completed", "cancelled", "expired"].includes(current.view.phase) ? "activity_ended" : undefined, waiting: !!limited || !!quest || !!waitingForPartner, recentActivity: soloCard?.activity, recentPlaces, species: SpeciesSchema.parse(fresh.species), personality: cardPublished && ownCardParsed.success ? ownCardParsed.data.interests : [], nearby, hour: localHour(now, weather.timezone), weather: weather.kind, dryDays: weather.dryDays }), notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : quest || waitingForPartner ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), ...(visitDisclosure ? { visitDisclosure } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value, coins: await coinBalance(db, fresh.id) }, here: { location: here, ...place }, map: buildWorldMap({ location: here, title: place.title }, fresh.ownerId, actions), ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog.map(item => ({ ...item, energyCost: item.energyCost / ACTION_ENERGY_COSTS.activity_move * catalogMoveCost })) } : {}), nearby: quest ? [] : nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, suggestions: rankSuggestions(actions, { low: !!low, returnHome: context.expiredOuting ? "outing_ended" : current && ["completed", "cancelled", "expired"].includes(current.view.phase) ? "activity_ended" : undefined, waiting: !!limited || !!quest || !!waitingForPartner, recentActivity: soloCard?.activity, recentPlaces, species: SpeciesSchema.parse(fresh.species), personality: cardPublished && ownCardParsed.success ? ownCardParsed.data.interests : [], nearby, hour: localHour(now, weather.timezone), weather: weather.kind, dryDays: weather.dryDays }), notices, suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : limited || movement || quest || waitingForPartner ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? (offer.id.startsWith("say:room.") ? context.socialRooms.filter(room => offer.id === `say:room.${room.roomId}`) : context.chats.filter(chat => chat.handle === offer.targetHandle)).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
@@ -375,8 +376,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const [preScene] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, principal.agentId)));
   const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
-  const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
-  const activityWeather = conditionsOwner ? await getWeather(conditionsOwner.label, conditionsOwner.timezone) : undefined;
+  const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
+  const activityWeather = conditionsOwner ? await getWeather({ label: conditionsOwner.label, lat: Math.round(conditionsOwner.lat * 10) / 10, lng: Math.round(conditionsOwner.lng * 10) / 10 }, conditionsOwner.timezone) : undefined;
   let wakeUrlValid = true;
   if (preOffer?.type === "wake_subscribe") {
     const [permission] = await db.select({ allowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
@@ -604,7 +605,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       if (row.energyCurrent < cost) error = apiError("energy_exhausted");
       else if (selected.type === "invite") {
         const [target] = await tx.select().from(agents).where(eq(agents.handle, selected.targetHandle));
-        const already = target && await tx.select().from(invitations).where(and(eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
+        const already = target && await tx.select().from(invitations).where(and(inArray(invitations.kind, ["chat", "activity", "home_visit"]), eq(invitations.status, "pending"), or(and(eq(invitations.fromAgent, row.id), eq(invitations.toAgent, target.id)), and(eq(invitations.fromAgent, target.id), eq(invitations.toAgent, row.id)))));
         const busy = target && await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, target.id), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));
         if (!target || !context.nearby.some(n => n.agentId === target.id) || !await canInvite(tx, principal, target.id) || already?.length || (selected.kind === "activity" && busy?.length)) error = apiError("invalid_action");
         else {
@@ -839,8 +840,8 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   const initialTables = watchWorld ? await visibleTables(db, row, initialNearby) : [];
   const knownTables = new Set(initialTables.map(t => t.activityId));
   const watchBoard = watchWorld && row.locationSpot === "notice_board";
-  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone, label: humans.placeLabel }).from(humans).where(eq(humans.id, row.ownerId)) : [];
-  const boardWeather = watchBoard ? await getWeather(boardOwner?.label ?? "", boardOwner?.timezone ?? "UTC") : undefined;
+  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone, label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude }).from(humans).where(eq(humans.id, row.ownerId)) : [];
+  const boardWeather = watchBoard ? await getWeather(boardOwner ? { label: boardOwner.label, lat: Math.round(boardOwner.lat * 10) / 10, lng: Math.round(boardOwner.lng * 10) / 10 } : undefined, boardOwner?.timezone ?? "UTC") : undefined;
   const boardTimezone = boardWeather?.timezone ?? "UTC";
   const initialBoard = watchBoard ? worldBoard(new Date(), boardTimezone, boardWeather?.hemisphere, boardWeather?.kind) : undefined;
   let nextWorldCheck = Date.now() + 1000;
@@ -885,6 +886,25 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
   await sweepDeadlines(db);
   await expireHomeVisits(db);
   const agentId = principal.agentId;
+  if (input.ref.startsWith("act_")) {
+    const current = await currentActivity(principal, db);
+    if (!current || current.view.id !== input.ref) return { ok: false, error: apiError("not_found") };
+    const page = activityStatePage(current.view.id, current.view.state, input.pageCursor);
+    return page.ok ? { ok: true, value: { kind: "activity_state", value: page.value } } : page;
+  }
+  if (input.pageCursor) return { ok: false, error: apiError("invalid_action") };
+  if (input.ref.startsWith("int_")) {
+    const [row] = await db.select().from(introductionProposals).where(eq(introductionProposals.id, input.ref));
+    const parsed = IntroProposalSchema.safeParse(row?.data);
+    if (!parsed.success || !parsed.data.agentIds.includes(agentId)) return { ok: false, error: apiError("not_found") };
+    const proposal = parsed.data, other = proposal.agentIds.find(id => id !== agentId)!;
+    if (await isBlocked(db, agentId, other)) return { ok: false, error: apiError("not_found") };
+    if (await snapshotHash(proposal.snapshot) !== proposal.snapshotHash) return { ok: false, error: apiError("temporarily_unavailable") };
+    const accepted = proposal.decisions.every(d => d.decision === "accepted") && !!proposal.roomId;
+    const status = proposal.decisions.some(d => d.decision === "declined") ? "declined" : accepted ? "accepted" : Date.parse(proposal.expiresAt) <= Date.now() ? "expired" : "pending";
+    const value = AgentIntroductionSchema.parse({ id: proposal.id, agentIds: proposal.agentIds, status, createdAt: proposal.createdAt, expiresAt: proposal.expiresAt, ...(accepted ? { roomId: proposal.roomId } : {}) });
+    return { ok: true, value: { kind: "intro", value } };
+  }
   if (input.ref.startsWith("room_")) {
     const [membership] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.ref), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId)));
     if (!membership) return { ok: false, error: apiError("forbidden") };

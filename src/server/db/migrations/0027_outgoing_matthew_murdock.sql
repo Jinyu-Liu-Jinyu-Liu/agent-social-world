@@ -16,25 +16,10 @@ CREATE TABLE "world_movements" (
 	CONSTRAINT "world_movements_interval" CHECK ("world_movements"."ends_at" > "world_movements"."started_at")
 );
 --> statement-breakpoint
-CREATE TABLE "choreography_events" (
-	"viewer_id" text NOT NULL,
-	"cursor" bigint NOT NULL,
-	"room" text NOT NULL,
-	"seq" bigint NOT NULL,
-	"actor_id" text NOT NULL,
-	"at" timestamp with time zone NOT NULL,
-	"cue" jsonb NOT NULL,
-	CONSTRAINT "choreography_events_viewer_id_cursor_pk" PRIMARY KEY("viewer_id","cursor"),
-	CONSTRAINT "choreography_events_viewer_id_room_seq_unique" UNIQUE("viewer_id","room","seq")
-);
---> statement-breakpoint
 ALTER TABLE "world_movement_results" ADD CONSTRAINT "world_movement_results_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "world_movements" ADD CONSTRAINT "world_movements_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "world_movements" ADD CONSTRAINT "world_movements_table_id_activities_id_fk" FOREIGN KEY ("table_id") REFERENCES "public"."activities"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "choreography_events" ADD CONSTRAINT "choreography_events_viewer_id_humans_id_fk" FOREIGN KEY ("viewer_id") REFERENCES "public"."humans"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "choreography_events" ADD CONSTRAINT "choreography_events_actor_id_agents_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "world_movements_due_idx" ON "world_movements" USING btree ("ends_at");--> statement-breakpoint
-CREATE INDEX "choreography_events_at_idx" ON "choreography_events" USING btree ("at");
+CREATE INDEX "world_movements_due_idx" ON "world_movements" USING btree ("ends_at");
 --> statement-breakpoint
 -- Notifications are post-commit hints; live_versions remains authoritative.
 CREATE OR REPLACE FUNCTION asw_live_bump(k text) RETURNS void LANGUAGE plpgsql AS $$

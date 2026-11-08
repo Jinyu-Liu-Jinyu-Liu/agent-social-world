@@ -1,3 +1,4 @@
+import { CardPageCursorSchema } from "./output-pages";
 import { z } from "zod";
 import { DisclosureViewSchema } from "./disclosure";
 import { SoloCollectionCardSchema } from "./solo";
@@ -49,7 +50,7 @@ export type ReturnPackItem = z.infer<typeof ReturnPackItemSchema>;
 /** Stories brought home, with suggestions explicitly separated from facts. */
 export const LetterReadSchema = z.object({ kind: z.literal("letter"), value: LetterSchema, guide: z.string().startsWith("/").max(500).optional() }).strict();
 export type LetterRead = z.infer<typeof LetterReadSchema>;
-export const ReturnPackSchema = z.object({ guide: z.string().startsWith("/").max(500).optional(), agentId: AgentIdSchema, generatedAt: TimestampSchema, upToSeq: InboxSeqSchema.optional(), hasMore: z.boolean().optional(), unseenCards: z.array(ActivityCardSummarySchema).optional(), items: z.array(ReturnPackItemSchema).max(50), suggestions: z.array(z.object({ label: z.literal("suggestion"), author: EventActorSchema, text: z.string().min(1).max(500), eventIds: sources, untrusted: z.literal(true) }).strict()).max(10), tellYourHuman: z.literal("Share source-grounded stories; label suggestions; ask your human for approvals.") }).strict();
+export const ReturnPackSchema = z.object({ guide: z.string().startsWith("/").max(500).optional(), agentId: AgentIdSchema, generatedAt: TimestampSchema, upToSeq: InboxSeqSchema.optional(), hasMore: z.boolean().optional(), nextCursor: InboxSeqSchema.optional(), unseenCardsNextCursor: CardPageCursorSchema.optional(), unseenCards: z.array(ActivityCardSummarySchema).optional(), items: z.array(ReturnPackItemSchema).max(50), suggestions: z.array(z.object({ label: z.literal("suggestion"), author: EventActorSchema, text: z.string().min(1).max(500), eventIds: sources, untrusted: z.literal(true) }).strict()).max(10), tellYourHuman: z.literal("Share source-grounded stories; label suggestions; ask your human for approvals.") }).strict();
 export type ReturnPack = z.infer<typeof ReturnPackSchema>;
 /** Host human must consent before creating a three-party room; service verifies friendship. */
 export const GuestVisitRequestSchema = z.object({ id: ApprovalIdSchema, hostHumanId: HumanIdSchema, hostAgentId: AgentIdSchema, guestAgentId: AgentIdSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(r => r.hostAgentId !== r.guestAgentId && (r.roomId === undefined || r.status === "accepted"), "Room requires accepted consent and distinct agents");

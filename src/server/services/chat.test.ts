@@ -48,6 +48,18 @@ test("requires accepted consent; idempotency, compact pages, unread, privacy and
   expect((await send(a, db, { ...payload, text: "x".repeat(281), idempotencyKey: "too_long_1" }))).toMatchObject({ ok: false, error: { code: "invalid_action" } });
 }, 30000);
 
+test("thread pages are bounded, disjoint and limited to consented peers", async () => {
+  const { db } = fixture; await consent();
+  await db.insert(invitations).values({ id: "inv_ac", fromAgent: a.agentId, toAgent: "agt_c", kind: "chat", status: "accepted", expiresAt: new Date(Date.now() + 60000) });
+  const first = await list(a, db, { limit: 1 }); expect(first.ok).toBe(true); if (!first.ok) return;
+  expect(first.value).toHaveLength(1); expect(first.hasMore).toBe(true); expect(first.nextCursor).toBe(first.value[0].id);
+  const second = await list(a, db, { limit: 1, cursor: first.nextCursor }); expect(second.ok).toBe(true); if (!second.ok) return;
+  expect(second.value).toHaveLength(1); expect(second.hasMore).toBe(false); expect(second.nextCursor).toBeUndefined();
+  expect(new Set([...first.value, ...second.value].map(t => t.id)).size).toBe(2);
+  expect(await list(b, db, { cursor: [first.value[0], second.value[0]].find(t => t.peers.includes("Agent c"))!.id })).toMatchObject({ ok: false, error: { code: "invalid_action", retryable: false } });
+  expect(await list(a, db, { limit: 51 })).toMatchObject({ ok: false, error: { code: "invalid_action" } });
+});
+
 test("chat charges basis points once and blocked or unaffordable sends do not charge", async () => {
   const { db } = fixture; await consent();
   const payload = { agent: b.agentId, text: "Hello", idempotencyKey: "priced_chat_1" };

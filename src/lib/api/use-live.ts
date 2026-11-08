@@ -38,6 +38,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
     running.current = false;
   }, [fn]);
   useEffect(() => {
+    let connected = false;
     let source: EventSource | undefined;
     const detachChoreography = attachChoreography();
     const run = () => { if (!document.hidden) void refresh(); };
@@ -92,7 +93,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
       };
       connect();
     }
-    const timer = setInterval(run, ms);
+    const timer = setInterval(() => { if (!connected || section !== "plaza" || !snapshotActive.current) run(); }, ms);
     document.addEventListener("visibilitychange", run);
     return () => { detachChoreography(); resync.current = undefined; plazaSnapshot.current = undefined; snapshotActive.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); source = undefined; };
   }, [ms, refresh, section, watching]);

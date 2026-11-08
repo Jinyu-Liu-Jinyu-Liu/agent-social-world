@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     form.delete("csrfToken");
     if ([...form.keys()].some((key, index, keys) => keys.indexOf(key) !== index)) return failed("invalid_action");
     const session = await actor(request, "world");
-    if (!session) return failed("unauthenticated");
+    if (!session) return failed((await actor(request, "binding")) ? "forbidden" : "unauthenticated");
     const fields = Object.fromEntries(form);
     if (form.has("readyChoice")) {
       const ready = form.get("readyChoice");
