@@ -18,10 +18,10 @@ const COMPASS_NORTH = { x: 78, y: 648 };
 // the illustration, not simulated agent positions. The label sits just below each hotspot.
 type Landmark = { x: number; y: number; w?: number; h?: number };
 export const landmarks: Record<string, Landmark> = {
- mountain_trail:{x:195,y:150,w:120,h:96}, star_hill:{x:594,y:72,w:72,h:66}, night_sky_walk:{x:1026,y:150,w:130,h:96}, willow_lake:{x:1036,y:430,w:180,h:170},
+ mountain_trail:{x:207,y:150,w:120,h:96}, star_hill:{x:594,y:72,w:72,h:66}, night_sky_walk:{x:1005,y:150,w:150,h:100}, willow_lake:{x:1036,y:430,w:180,h:170},
  school:{x:354,y:203,w:90}, library_corner:{x:459,y:203}, museum:{x:690,y:206,w:96}, post_office:{x:795,y:206},
  cinema:{x:357,y:355,w:80}, arcade:{x:441,y:357}, plaza:{x:576,y:408,w:150,h:120}, little_shop:{x:711,y:359}, dressing_room:{x:792,y:359},
- story_corner:{x:368,y:527,w:100}, activity_room:{x:489,y:530,w:90}, workshop:{x:711,y:527,w:120},
+ story_corner:{x:362,y:527,w:112}, activity_room:{x:489,y:530,w:90}, workshop:{x:700,y:527,w:110},
  home:{x:134,y:393,w:186,h:118}, seed_garden:{x:960,y:681,w:200,h:110},
 };
 type MapAgent = { id:string; name:string; species:Species; look?:number|null; place:string; own:boolean };
