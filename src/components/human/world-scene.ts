@@ -63,7 +63,7 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const angle = 2 * Math.PI * seat / (table?.participants.length ?? 1);
   const point = tablePoint(tableIndex);
   // Exact own presence beats disk layout; other agents use only disclosed coordinates/table membership.
-  const placement = owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
+  const placement = owned ? locationPoint(owned.presence.location) : agent.location ? locationPoint(agent.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
   const atTable = table && (!owned || owned.presence.location.area === "activity" && owned.presence.location.spot === "session" && owned.presence.location.activityId === table.activityId);
   return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
