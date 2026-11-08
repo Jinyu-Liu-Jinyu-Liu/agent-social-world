@@ -10,6 +10,7 @@ import { lightColors, lightPhase, solarPosition } from "./solar";
 
 type Room = HomeRoom;
 type ObjectName = "desk" | "mailbox" | "board" | "bookshelf" | "music" | "sofa" | "window" | "fridge" | "stove" | "table" | "tub" | "mirror" | "shelf";
+const collectionLabels: Partial<Record<ObjectName,string>> = {fridge:"Open recipes",stove:"View cooking",table:"View kitchen keepsakes",tub:"View bathing",mirror:"View dreams",shelf:"View bathroom keepsakes"};
 const rooms: {id: Room; label: string}[] = [{id:"living_room",label:"Living room"},{id:"kitchen",label:"Kitchen"},{id:"bathroom",label:"Bathroom"}];
 // Hit areas follow the existing furniture in Penny's art; semantic collections keep their API wiring.
 const objects: Record<Room, {id:ObjectName; label:string; x:number; y:number; w:number; h:number}[]> = {
