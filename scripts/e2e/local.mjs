@@ -556,6 +556,7 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      await humanPage.getByRole("button", { name: "More", exact: true }).click();
       await humanPage.getByRole("heading", { name: /Little Shop/ }).waitFor();
       assert(await humanPage.getByRole("button", { name: "Test payments are not enabled" }).isDisabled());
       record("PASS Home shop and disabled test-payment button.");
