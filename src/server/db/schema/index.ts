@@ -20,3 +20,4 @@ export * from "./chat";
 
 export * from "./progress";
 export * from "./coins";
+export * from "./friend-invites";

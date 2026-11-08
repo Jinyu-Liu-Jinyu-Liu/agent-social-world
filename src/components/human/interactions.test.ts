@@ -12,7 +12,7 @@ import { VisitRoom } from "./visit";
 
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); vi.spyOn(api, "decorations").mockResolvedValue([]); vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => ({ ok: true, json: async () => init?.method === "POST" ? { ok: true } : { logs: [], blocked: [] } }))); });
+beforeEach(() => { vi.spyOn(api, "home").mockResolvedValue(home()); vi.spyOn(api, "decorations").mockResolvedValue([]); vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => ({ ok: true, json: async () => init?.method === "POST" ? { ok: true } : { logs: [], blocked: [], items: [], friends: [] } }))); });
 describe("human actions", () => {
  it("approves a pending pairing and refreshes", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
