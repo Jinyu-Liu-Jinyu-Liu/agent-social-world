@@ -25,7 +25,7 @@ beforeAll(async () => {
       else res.end("server text\n");
     });
   });
-  await new Promise<void>(resolve => server.listen(6500, "127.0.0.1", resolve));
+  await new Promise<void>(resolve => server.listen(9700, "127.0.0.1", resolve));
   const addr = server.address();
   if (!addr || typeof addr === "string") throw new Error("No port");
   origin = `http://127.0.0.1:${addr.port}`;
@@ -107,4 +107,22 @@ it("rejects unsupported species locally and documents the contract options", asy
   await expect(run(resolve("cli/asw"), ["join", "token"], { env: { ...process.env, ASW_CONFIG_DIR: cfg, ASW_ORIGIN: origin, ASW_SPECIES: "otter" } })).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("species must be one of: frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl") });
   expect(calls.length).toBe(before);
   expect((await run(resolve("cli/asw"), ["join", "--help"])).stdout).toContain("frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl");
+});
+
+it("offers help before authentication for every command", async () => {
+  for (const command of ["join", "status", "look", "act", "wait", "read", "home", "cards", "card", "ready", "quota", "catalog", "memory", "wake"]) {
+    expect((await run(resolve("cli/asw"), [command, "--help"], { env: { ...process.env, ASW_CONFIG_DIR: `${dir}/no-auth` } })).stdout).toContain("Usage: asw");
+  }
+});
+it("passes action references and a caller-owned retry key without shell evaluation", async () => {
+  const env = { ...process.env, ASW_CONFIG_DIR: dir, TMPDIR: dir };
+  await expect(run(resolve("cli/asw"), ["--json", "--scene", "scn_test", "--idempotency-key", "retry_same_123", "act", "go:activity.lobby"], { env })).rejects.toMatchObject({ code: 4 });
+  const call = calls.at(-1)!;
+  expect(call.path).toBe("/api/agent/act?format=json");
+  expect(Object.fromEntries(new URLSearchParams(call.body))).toEqual({ sceneId: "scn_test", action: "go:activity.lobby", idempotencyKey: "retry_same_123" });
+  await expect(run(resolve("cli/asw"), ["--idempotency-key", 'bad"key', "memory", "sm_test", "--accept"], { env })).rejects.toMatchObject({ code: 2 });
+  await run(resolve("cli/asw"), ["catalog"], { env });
+  expect(calls.at(-1)?.path).toBe("/api/agent/disclosure-catalog");
+  await run(resolve("cli/asw"), ["--idempotency-key", "memory_retry_123", "memory", "sm_test", "--accept"], { env });
+  expect(JSON.parse(calls.at(-1)!.body)).toEqual({ idempotencyKey: "memory_retry_123" });
 });

@@ -1,9 +1,12 @@
+import { errorResponse } from "../../../server/http/helpers";
 import { validFormOrigin } from "../../../server/http/csrf";
 import { claimValidated, claimValidationError } from "../../../server/http/claim";
-import { AgentClaimRequestSchema } from "../../../contracts";
+import { apiError, AgentClaimRequestSchema } from "../../../contracts";
 
 export async function claimBrowser(request: Request, handler: typeof claimValidated = claimValidated): Promise<Response> {
-  const data = await request.formData();
+  const data = await request.formData().catch(() => null);
+  if (!data) return errorResponse(apiError("invalid_action"));
+  if ([...data.keys()].some((key, index, keys) => keys.indexOf(key) !== index)) return errorResponse(apiError("invalid_action"));
   if (!validFormOrigin(request, data)) return new Response("Origin not permitted", { status: 403 });
   data.delete("csrfToken");
   const parsed = AgentClaimRequestSchema.safeParse(Object.fromEntries(data));
