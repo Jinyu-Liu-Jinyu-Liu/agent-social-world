@@ -9,7 +9,7 @@ export async function pennyShopFlow({ browser, origin, owner, record }) {
     const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
     const [name, value] = owner.cookie.split("=");
     await context.addCookies([{ name, value, url: origin }]);
-    const page = await context.newPage();
+    const page = await context.newPage(); await page.bringToFront();
     await page.goto(`${origin}/plaza`, { waitUntil: "domcontentloaded", timeout: 60000 });
     try { await page.getByLabel("Live Plaza scene").waitFor(); } catch (error) { await page.screenshot({ path: `${screenshots}/debug-${label}.png` }); console.error("Plaza load:", (await page.locator("body").innerText()).slice(0, 600)); throw error; }
     const shop = page.getByRole("button", { name: "Shop", exact: true }).filter({ visible: true });
@@ -47,7 +47,7 @@ export async function pennyPurchaseFlow({ browser, origin, owner, agentId, reque
   assert(before.balance >= 25, "Activity must earn enough credits for the real purchase");
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const [name, value] = owner.cookie.split("="); await context.addCookies([{ name, value, url: origin }]);
-  const page = await context.newPage(); page.setDefaultTimeout(60000); await page.goto(`${origin}/home?panel=shop`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  const page = await context.newPage(); await page.bringToFront(); page.setDefaultTimeout(60000); await page.goto(`${origin}/home?panel=shop`, { waitUntil: "domcontentloaded", timeout: 60000 });
   const dialog = page.getByRole("dialog", { name: /Little Shop/ });
   await dialog.getByRole("button", { name: "Bucket hat ₳25" }).waitFor();
   await dialog.getByRole("button", { name: "Buy for ₳25" }).click();
