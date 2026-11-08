@@ -583,6 +583,7 @@ try {
       const elapsed = Date.now() - startedLetter;
       assert(elapsed < 2000, `Live letter took ${elapsed}ms`);
       record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
+      await humanPage.getByRole("button", { name: "More", exact: true }).click();
       await humanPage.getByText("✓ Bring a story home — sticker earned", { exact: true }).waitFor({ timeout: 15000 });
       record("PASS daily board updates after the real letter without a page reload.");
       await humanPage.close();
