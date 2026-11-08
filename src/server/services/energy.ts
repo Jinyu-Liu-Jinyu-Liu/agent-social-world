@@ -88,6 +88,7 @@ export async function consumeEnergy(principal: Principal, db: Db, input: { actio
   if (input.funding !== "current" || input.activityId) return { ok: false, error: apiError("invalid_action") };
   const requestHash = createHash("sha256").update(JSON.stringify([input.actionType, input.funding])).digest("hex");
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     const row = await lockEnergy(tx, principal.agentId);
     if (!row || !permitted(principal, row)) return { ok: false as const, error: apiError("forbidden") };
     const inserted = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: principal.agentId, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();

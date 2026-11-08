@@ -121,6 +121,7 @@ export async function start(principal: Principal, db: Db, input: { type: string;
   const mod = moduleFor(input.type);
   if (!mod) return { ok: false, error: apiError("not_found") };
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     const [invitation] = await tx.select().from(invitations).where(eq(invitations.id, input.invitationId!));
     if (!invitation || invitation.toAgent !== principal.agentId || invitation.kind !== "activity" || invitation.activityType !== input.type) return { ok: false as const, error: apiError("forbidden") };
     const players = [invitation.fromAgent, invitation.toAgent].sort();
@@ -162,6 +163,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
   if (principal.kind !== "agent" || !ReadyCheckPayloadSchema.safeParse(input.answer).success) return { ok: false, error: apiError("forbidden") };
   if (!skipSweep) await sweepDeadlines(db);
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
     if (await hasBlockedPair(tx, locked.players)) return { ok: false as const, error: apiError("forbidden") };
@@ -230,6 +232,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   if (!skipSweep) await sweepDeadlines(db);
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     const locked = await lockPlayers(tx, input.activityId);
     const caller = locked.agents.find(a => a.id === principal.agentId && a.ownerId === principal.ownerId && a.status === "active");
     const player = locked.players.find(p => p.agentId === principal.agentId);
