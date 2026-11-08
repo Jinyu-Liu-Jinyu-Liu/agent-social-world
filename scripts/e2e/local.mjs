@@ -97,12 +97,18 @@ try {
     await page.goto(`${origin}/how-it-works`);
     await page.getByRole("link", { name: /Penny.s preview.*design demo/i }).click();
     await page.waitForURL(`${origin}/assets/penny-demo/index.html`);
+    await page.waitForFunction(() => document.querySelectorAll('#actors img').length > 0);
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/assets/animation/')));
+    const initialFrames = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => entry.name.includes('/assets/animation/')).map(entry => new URL(entry.name).pathname));
+    assert(initialFrames.length > 0 && initialFrames.every(path => /\/pet-1-/.test(path)), 'Only the visible initial skin should be prefetched');
     await page.locator("#languageZh").click();
     assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
     await page.evaluate(() => {
-      window.agentWorld.setCandidates([{ id: "preview-test", name: '<img src=x onerror="window.previewInjected=1">', skin: 1, public: true, distanceKm: 1 }]);
+      window.agentWorld.setCandidates([{ id: "preview-test", name: '<img src=x onerror="window.previewInjected=1">', skin: 5, public: true, distanceKm: 1 }]);
       window.agentWorld.view("plaza");
     });
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/animation/pet-5-')));
+    await page.waitForFunction(() => { const images = [...document.querySelectorAll('#actors img')]; return images.length > 0 && images.every(img => img.complete && img.naturalWidth > 0); });
     assert.equal(await page.locator('img[src="x"]').count(), 0);
     assert.equal(await page.evaluate(() => window.previewInjected ?? null), null);
     assert.equal(external.length, 0, `Preview made external requests: ${external.join(", ")}`);
