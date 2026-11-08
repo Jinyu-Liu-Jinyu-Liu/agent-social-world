@@ -22,3 +22,15 @@ test("settings enforce ownership and preserve held energy", async () => {
     expect([row.energyMax, row.energyCurrent, row.energyReserved, row.autoRestAtPercent]).toEqual([5000, 1000, 2000, null]);
   } finally { await client.close(); }
 });
+
+test("legacy coordinates are coarsened for reads without rewriting stored coordinates", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_old", email: "old@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36.04, longitude: -78.94, placeLabel: "Old, Testland", timezone: "UTC", plazaRangeKm: 5 });
+    const result = await updateHomeSettings({ kind: "human", humanId: "hum_old" }, db, { location: { lat: 36, lng: -78.9, label: "Old, Testland", country: "Testland", timezone: "UTC" }, idempotencyKey: "preserve_legacy" });
+    expect(result.ok && result.value.location).toMatchObject({ lat: 36, lng: -78.9 });
+    const [row] = await db.select().from(humans);
+    expect(row.latitude).toBeCloseTo(36.04, 2); expect(row.longitude).toBeCloseTo(-78.94, 2);
+  } finally { await client.close(); }
+});

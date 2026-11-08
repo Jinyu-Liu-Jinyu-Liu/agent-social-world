@@ -137,7 +137,7 @@ try {
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
   for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
-    const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie, id: login.value?.human.id };
     assert(owner.cookie);
     const invite = attach ? { inviteUrl: playerState.humans[index].inviteUrl } : (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;

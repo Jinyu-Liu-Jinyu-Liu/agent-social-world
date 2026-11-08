@@ -123,7 +123,7 @@ export async function introductionFlow(ctx) {
     const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;
     for (const text of expected) assert(events.some(event => event.text === text), `missing ${text}`);
   }
-  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
+  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
   assert.equal((await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { headers: { Cookie: outsider.cookie } })).status, 403);
   await close(ctx, a.owner, first, meeting.roomId); await first?.close(); await second?.close();
   record("PASS level 2 -> introduction -> both humans approve -> four participants talk -> close; outsider gets 403.");

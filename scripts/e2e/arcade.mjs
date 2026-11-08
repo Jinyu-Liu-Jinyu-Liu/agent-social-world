@@ -6,7 +6,7 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
   const key = () => `arcade_${crypto.randomUUID()}`;
   const actors = [];
   for (let i = 0; i < 2; i++) {
-    const login = await request("/api/human/signup", { email: `arcade-${i}@example.test`, password: crypto.randomUUID(), publicName: `Arcade ${i}`, location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = await request("/api/human/signup", { email: `arcade-${i}@example.test`, password: crypto.randomUUID(), publicName: `Arcade ${i}`, location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie };
     const invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
     const home = `${dir}/arcade-${i}`; await mkdir(home);

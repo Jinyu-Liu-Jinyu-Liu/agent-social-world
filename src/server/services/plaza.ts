@@ -34,12 +34,13 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const legacy = pairs.filter(p => !trips.some(t => t.agentId === p.agent.id) && p.agent.locationArea === "plaza");
   const anchorIds = [...activeTrips.values(), ...legacy.map(p => `legacy:${p.agent.id}`)];
   const snapshots = anchorIds.length ? await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, anchorIds))) : [];
-  const snapshotMap = new Map(snapshots.map(row => [row.actorId, row.receipt as DiscoveryAnchor]));
+  const coarseAnchor = (value: DiscoveryAnchor): DiscoveryAnchor => ({ ...value, latitude: Math.round(value.latitude * 10) / 10, longitude: Math.round(value.longitude * 10) / 10 });
+  const snapshotMap = new Map(snapshots.map(row => [row.actorId, row.receipt ? coarseAnchor(row.receipt as DiscoveryAnchor) : undefined]));
   const missingLegacy = legacy.filter(p => !snapshotMap.has(`legacy:${p.agent.id}`));
   if (missingLegacy.length) {
     await db.insert(actionRequests).values(missingLegacy.map(p => ({ actorKind: "discovery_anchor", actorId: `legacy:${p.agent.id}`, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(p.human) }))).onConflictDoNothing();
     const created = await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, missingLegacy.map(p => `legacy:${p.agent.id}`))));
-    for (const row of created) snapshotMap.set(row.actorId, row.receipt as DiscoveryAnchor);
+    for (const row of created) snapshotMap.set(row.actorId, row.receipt ? coarseAnchor(row.receipt as DiscoveryAnchor) : undefined);
   }
   const anchors = new Map<string, DiscoveryAnchor>();
   for (const pair of pairs) {

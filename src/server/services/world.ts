@@ -281,8 +281,8 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(eq(agents.id, fresh.id)), latestSoloCard(db, row.id)]);
   const disclosureRow = ownCards[0]?.disclosure ?? null;
   const here = location(fresh, current);
-  const [weatherOwner] = await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
-  const weather = await getWeather(weatherOwner?.label ?? "", weatherOwner?.timezone ?? "UTC");
+  const [weatherOwner] = await db.select({ label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
+  const weather = await getWeather(weatherOwner ? { label: weatherOwner.label, lat: Math.round(weatherOwner.lat * 10) / 10, lng: Math.round(weatherOwner.lng * 10) / 10 } : undefined, weatherOwner?.timezone ?? "UTC");
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = (await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow)).filter(action => action.type !== "solo_start" || action.activity !== "stargazing" || canStargaze(weather, now));
   // Successful movement receipts are private to this agent and expire after a day.
   const recentReceipts = await db.select({ receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"), gt(actionRequests.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)))).orderBy(desc(actionRequests.createdAt)).limit(100);
@@ -361,8 +361,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const [preScene] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, principal.agentId)));
   const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
-  const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
-  const activityWeather = conditionsOwner ? await getWeather(conditionsOwner.label, conditionsOwner.timezone) : undefined;
+  const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
+  const activityWeather = conditionsOwner ? await getWeather({ label: conditionsOwner.label, lat: Math.round(conditionsOwner.lat * 10) / 10, lng: Math.round(conditionsOwner.lng * 10) / 10 }, conditionsOwner.timezone) : undefined;
   let wakeUrlValid = true;
   if (preOffer?.type === "wake_subscribe") {
     const [permission] = await db.select({ allowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
@@ -808,8 +808,8 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   const initialTables = watchWorld ? await visibleTables(db, row, initialNearby) : [];
   const knownTables = new Set(initialTables.map(t => t.activityId));
   const watchBoard = watchWorld && row.locationSpot === "notice_board";
-  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone, label: humans.placeLabel }).from(humans).where(eq(humans.id, row.ownerId)) : [];
-  const boardWeather = watchBoard ? await getWeather(boardOwner?.label ?? "", boardOwner?.timezone ?? "UTC") : undefined;
+  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone, label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude }).from(humans).where(eq(humans.id, row.ownerId)) : [];
+  const boardWeather = watchBoard ? await getWeather(boardOwner ? { label: boardOwner.label, lat: Math.round(boardOwner.lat * 10) / 10, lng: Math.round(boardOwner.lng * 10) / 10 } : undefined, boardOwner?.timezone ?? "UTC") : undefined;
   const boardTimezone = boardWeather?.timezone ?? "UTC";
   const initialBoard = watchBoard ? worldBoard(new Date(), boardTimezone, boardWeather?.hemisphere, boardWeather?.kind) : undefined;
   let nextWorldCheck = Date.now() + 1000;

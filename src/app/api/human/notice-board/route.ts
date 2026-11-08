@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const human = await getHuman(auth.principal, getConnection().db);
     if (!human.ok) return errorResponse(human.error);
     const now = new Date();
-    const weather = await getWeather(human.value.location.label, human.value.timezone);
+    const weather = await getWeather(human.value.location, human.value.timezone);
     const board = worldBoard(now, weather.timezone, weather.hemisphere, weather.kind);
     return Response.json({ prompt: board.prompt, weather: weatherLine(weather, now), event: board.event?.text ?? null }, { headers: { "Cache-Control": "no-store" } });
   } catch { return errorResponse(apiError("temporarily_unavailable")); }

@@ -77,7 +77,7 @@ test("fake OIDC: onboarding, linked sign-in, and one-time state", async () => {
   expect(response.headers.get("location")).toBe(`${base}/auth/onboarding`);
   expect((await finish(first)).headers.get("location")).toContain("auth_error=state");
   const pending = cookieValue(response, "asw_oauth_pending"); expect(pending).toBeTruthy();
-  const fields = new URLSearchParams({ publicName: "Example Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", timezone: "America/New_York", adultAttested: "on" });
+  const fields = new URLSearchParams({ publicName: "Example Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }), plazaRangeKm: "5", timezone: "America/New_York", adultAttested: "on" });
   const withoutAttestation = new URLSearchParams(fields); withoutAttestation.delete("adultAttested");
   const rejected = await fetch(`${base}/api/auth/onboarding`, { method: "POST", headers: { Cookie: pending, Origin: base }, body: withoutAttestation, redirect: "manual" });
   expect(rejected.status).toBe(400);
@@ -96,7 +96,7 @@ test("fake OIDC: onboarding, linked sign-in, and one-time state", async () => {
 });
 test("pre-registration cannot link or create a session for an unverified password account", async () => {
   email = "existing@example.test"; subject = "other-subject"; mode = "ok";
-  const result = await signUpHuman(null, getConnection().db, { adultAttested: true, email, password: "test-password", publicName: "Existing", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "signup_existing" });
+  const result = await signUpHuman(null, getConnection().db, { adultAttested: true, email, password: "test-password", publicName: "Existing", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, plazaRangeKm: 5, idempotencyKey: "signup_existing" });
   expect(result.ok).toBe(true); if (!result.ok) throw Error("signup failed");
   passwordSession = `asw_human=${result.value.sessionToken}`;
   expect((await getConnection().db.select().from(humans)).find(v => v.email === email)?.emailVerified).toBe(false);
@@ -114,7 +114,7 @@ test("explicit connect is bound to the signed-in session and conflicts cannot tr
   expect((await getConnection().db.select().from(humans)).find(v => v.email === email)?.emailVerified).toBe(true);
   expect((await getConnection().db.select().from(oauthIdentities)).find(v => v.subject === subject)?.humanId).not.toBeUndefined();
   expect(cookieValue(await finish(await begin()), "asw_human")).toBeTruthy();
-  const other = await signUpHuman(null, getConnection().db, { adultAttested: true, email: "another@example.test", password: "test-password", publicName: "Other", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "signup_another" });
+  const other = await signUpHuman(null, getConnection().db, { adultAttested: true, email: "another@example.test", password: "test-password", publicName: "Other", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, plazaRangeKm: 5, idempotencyKey: "signup_another" });
   if (!other.ok) throw Error("signup failed"); otherSession = `asw_human=${other.value.sessionToken}`;
   const blocked = await finish(await begin("/home", otherSession));
   expect(blocked.headers.get("location")).toContain("auth_error=linked_elsewhere");
@@ -173,7 +173,7 @@ test("production provider login mints a new host-only session that can approve a
     const callbackUrl = `https://world.example/api/auth/google/callback?state=${auth.searchParams.get("state")}&code=local-code`;
     const returned = await callback(new Request(callbackUrl, { headers: { Cookie: stateCookie } }), "google");
     const pending = cookieValue(returned, "__Host-asw_oauth_pending"); expect(pending).not.toBe("");
-    const body = new URLSearchParams({ publicName: "Google Human", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", timezone: "America/New_York", adultAttested: "on" });
+    const body = new URLSearchParams({ publicName: "Google Human", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }), plazaRangeKm: "5", timezone: "America/New_York", adultAttested: "on" });
     const created = await onboard(new Request("https://world.example/api/auth/onboarding", { method: "POST", headers: { Cookie: `${pending}; __Host-asw_human=attacker_chosen`, Origin: "https://world.example" }, body }));
     const session = cookieValue(created, "__Host-asw_human"); expect(session).not.toBe(""); expect(session).not.toContain("attacker_chosen");
     expect((await callback(new Request(callbackUrl, { headers: { Cookie: stateCookie } }), "google")).headers.get("location")).toContain("auth_error=state");
@@ -197,10 +197,10 @@ test("production provider login mints a new host-only session that can approve a
 test("onboarding rejects CSRF and malformed data; pending and state handles expire and cannot replay", async () => {
   email = "validation@example.test"; subject = "validation-subject"; mode = "ok";
   const begun = await begin(), returned = await finish(begun), pending = cookieValue(returned, "asw_oauth_pending");
-  const valid = { publicName: "Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham" }), plazaRangeKm: "5", timezone: "America/New_York", adultAttested: "on" };
+  const valid = { publicName: "Person", location: JSON.stringify({ lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }), plazaRangeKm: "5", timezone: "America/New_York", adultAttested: "on" };
   const submit = (fields: typeof valid, origin?: string) => onboard(new Request(`${base}/api/auth/onboarding`, { method: "POST", headers: { Cookie: pending, ...(origin ? { Origin: origin } : {}) }, body: new URLSearchParams(fields) }));
   for (const origin of [undefined, "null", "https://attacker.example"]) expect((await submit(valid, origin)).status).toBe(403);
-  for (const fields of [{ ...valid, publicName: " " }, { ...valid, timezone: "invalid" }, { ...valid, location: "not json" }, { ...valid, location: JSON.stringify({ lat: 100, lng: 0, label: "Invalid" }) }]) expect((await submit(fields, base)).status).toBe(400);
+  for (const fields of [{ ...valid, publicName: " " }, { ...valid, timezone: "invalid" }, { ...valid, location: "not json" }, { ...valid, location: JSON.stringify({ lat: 100, lng: 0, label: "Invalid, Testland", country: "Testland", timezone: "UTC" }) }]) expect((await submit(fields, base)).status).toBe(400);
   expect((await submit(valid, base)).status).toBe(303);
   expect((await submit(valid, base)).headers.get("location")).toContain("auth_error=state");
   email = "expired@example.test"; subject = "expired-subject";
