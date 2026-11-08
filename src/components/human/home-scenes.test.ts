@@ -17,9 +17,9 @@ describe("interactive cottage", () => {
   const scene=screen.getByRole("tabpanel"); fireEvent.touchStart(scene,{touches:[{clientX:250}]}); fireEvent.touchEnd(scene,{changedTouches:[{clientX:100}]}); expect(screen.getByRole("tab",{name:"Living room"}).getAttribute("aria-selected")).toBe("true");
  });
  it("renders only projected letters as escaped text, without fetching other people", () => {
-  const h=home(); h.letters[0].text='<img src=x onerror=alert(1)>'; const fetchSpy=vi.spyOn(globalThis,"fetch");
+  const h=home(); h.letters[0].text='<img src=x onerror=alert(1)>'; const fetchSpy=vi.spyOn(globalThis,"fetch").mockRejectedValue(new Error("offline"));
   const {container}=render(createElement(HomeScenes, {home: h})); fireEvent.click(screen.getByRole("button",{name:"Mailbox"}));
-  const panel=screen.getByRole("region",{name:"Mailbox details"}); expect(within(panel).getByText(/<img src=x/)).toBeTruthy(); expect(container.querySelector('img[src="x"]')).toBeNull(); expect(fetchSpy).not.toHaveBeenCalled(); fetchSpy.mockRestore();
+  const panel=screen.getByRole("region",{name:"Mailbox details"}); expect(within(panel).getByText(/<img src=x/)).toBeTruthy(); expect(container.querySelector('img[src="x"]')).toBeNull(); expect(fetchSpy.mock.calls.every(([url]) => url === "/api/human/weather")).toBe(true); fetchSpy.mockRestore();
  });
  it("shows journal cards and room placements in their objects", () => {
   const h = home(); h.collectibles[0].id = "col_1"; h.journal = [{ id: "acard_1", title: "A day", markdown: "# A day", createdAt: "2026-11-07T00:00:00Z", unseen: true }];

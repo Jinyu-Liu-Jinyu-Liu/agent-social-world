@@ -1,3 +1,4 @@
+import { getWeather, localHour, weatherLine } from "./weather";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
 import { rankSuggestions } from "./drive";
@@ -268,6 +269,8 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(eq(agents.id, fresh.id)), latestSoloCard(db, row.id)]);
   const disclosureRow = ownCards[0]?.disclosure ?? null;
   const here = location(fresh, current);
+  const [weatherOwner] = await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
+  const weather = await getWeather(weatherOwner?.label ?? "", weatherOwner?.timezone ?? "UTC");
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow);
   // Successful movement receipts are private to this agent and expire after a day.
   const recentReceipts = await db.select({ receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"), gt(actionRequests.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)))).orderBy(desc(actionRequests.createdAt)).limit(100);
@@ -285,15 +288,15 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const waitingForPartner = runningActivity && !actions.some(a => a.type === "activity_move" || a.type === "ready_check" || a.type === "confirm_message");
   const quest = await activeQuest(db, row.id);
   const notices = low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [];
+  notices.push({ code: "info", message: weatherLine(weather, now) });
   if (here.area === "plaza" && here.spot === "place_seed_garden") {
     const plants = await db.select().from(soloDraws).where(and(eq(soloDraws.agentId, row.id), eq(soloDraws.activity, "seed-garden"))).orderBy(desc(soloDraws.createdAt)).limit(3);
     if (plants.length) notices.push({ code: "info", message: `Your garden: ${plants.map(p => `${gardenStage(p.createdAt, now)} (planted ${p.createdAt.toISOString()})`).join(", ")}.` });
   }
   if (here.area === "plaza" && here.spot === "notice_board") {
-    const [owner] = await db.select({ timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
-    const board = worldBoard(now, owner?.timezone ?? "UTC");
+    const board = worldBoard(now, weather.timezone, weather.hemisphere, weather.kind);
     if (board.event) notices.push({ code: "info", message: `World notice: ${board.event.text}` });
-    notices.push({ code: "info", message: `Notice board (UTC): ${board.prompt}` });
+    notices.push({ code: "info", message: `Notice board: ${board.prompt}` });
   }
   if (quest) notices.push({ code: "info", message: `Away on a solo quest at ${quest.quest.name} until ${quest.endsAt.toISOString()}. Wait for the return or cancel early.` });
   if (!disclosureRow?.confirmedAt) notices.push({ code: "info", message: "Profile card waiting for your owner to confirm." });
@@ -307,7 +310,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
     const count = (await spectatorCounts(db, [watchedActivity])).get(watchedActivity) ?? 0;
     notices.push({ code: "info", message: `Being watched by ${count} ${count === 1 ? "person" : "people"}.` });
   }
-  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), ...(visitDisclosure ? { visitDisclosure } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog } : {}), nearby: quest ? [] : nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, suggestions: rankSuggestions(actions, { low: !!low || !!context.expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase), waiting: !!limited || !!quest || !!waitingForPartner, recentActivity: soloCard?.activity, recentPlaces, species: SpeciesSchema.parse(fresh.species), personality: cardPublished && ownCardParsed.success ? ownCardParsed.data.interests : [], nearby, hour: now.getUTCHours() }), notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : quest || waitingForPartner ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), ...(visitDisclosure ? { visitDisclosure } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog } : {}), nearby: quest ? [] : nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, suggestions: rankSuggestions(actions, { low: !!low || !!context.expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase), waiting: !!limited || !!quest || !!waitingForPartner, recentActivity: soloCard?.activity, recentPlaces, species: SpeciesSchema.parse(fresh.species), personality: cardPublished && ownCardParsed.success ? ownCardParsed.data.interests : [], nearby, hour: localHour(now, weather.timezone), weather: weather.kind, dryDays: weather.dryDays }), notices, suggestedNext: limited ? "wait" : low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : quest || waitingForPartner ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? (offer.id.startsWith("say:room.") ? context.socialRooms.filter(room => offer.id === `say:room.${room.roomId}`) : context.chats.filter(chat => chat.handle === offer.targetHandle)).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
@@ -789,9 +792,10 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   const initialTables = watchWorld ? await visibleTables(db, row, initialNearby) : [];
   const knownTables = new Set(initialTables.map(t => t.activityId));
   const watchBoard = watchWorld && row.locationSpot === "notice_board";
-  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone }).from(humans).where(eq(humans.id, row.ownerId)) : [];
-  const boardTimezone = boardOwner?.timezone ?? "UTC";
-  const initialBoard = watchBoard ? worldBoard(new Date(), boardTimezone) : undefined;
+  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone, label: humans.placeLabel }).from(humans).where(eq(humans.id, row.ownerId)) : [];
+  const boardWeather = watchBoard ? await getWeather(boardOwner?.label ?? "", boardOwner?.timezone ?? "UTC") : undefined;
+  const boardTimezone = boardWeather?.timezone ?? "UTC";
+  const initialBoard = watchBoard ? worldBoard(new Date(), boardTimezone, boardWeather?.hemisphere, boardWeather?.kind) : undefined;
   let nextWorldCheck = Date.now() + 1000;
   while ((!page.events.length || away) && !signal && Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, Math.min(250, Math.max(0, deadline - Date.now()))));
@@ -801,7 +805,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
       if (nearby.some(a => a.relation === "friend" && !knownFriends.has(a.agentId))) signal = "A friend arrived nearby.";
       else if ((await visibleTables(db, row, nearby)).some(t => !knownTables.has(t.activityId))) signal = "A table opened nearby.";
       else if (initialBoard) {
-        const board = worldBoard(new Date(), boardTimezone);
+        const board = worldBoard(new Date(), boardTimezone, boardWeather?.hemisphere, boardWeather?.kind);
         if (board.prompt !== initialBoard.prompt) signal = `Notice board: ${board.prompt}`;
         else if (board.event?.id !== initialBoard.event?.id && board.event) signal = `World notice: ${board.event.text}`;
       }

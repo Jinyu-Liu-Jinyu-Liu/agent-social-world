@@ -1,0 +1,34 @@
+import { describe, expect, it, vi } from "vitest";
+import { cityForLabel, createWeatherService, localHour, localSeason, weatherKind, weatherLine } from "./weather";
+
+const data = { current: { temperature_2m: 12, weather_code: 51, wind_speed_10m: 5 }, daily: { sunrise: ["yesterday", "2026-11-07T06:40"], sunset: ["yesterday", "2026-11-07T17:20"], temperature_2m_max: [14, 15], temperature_2m_min: [3, 4], precipitation_sum: [0, 2] } };
+describe("regional weather", () => {
+ it("uses city-derived zones and opposite hemisphere seasons across local date boundaries", () => {
+  const instant = new Date("2026-03-01T02:00:00Z");
+  expect(cityForLabel("San Francisco, CA")?.timezone).toBe("America/Los_Angeles");
+  expect(localHour(instant, "America/New_York")).toBe(21);
+  expect(localSeason(instant, "America/New_York", "north")).toBe("winter");
+  expect(localSeason(instant, "America/New_York", "south")).toBe("summer");
+ });
+ it("caches by city for twenty minutes and sends only fixed coarse city centres", async () => {
+  let now = 0; const fetcher = vi.fn(async (_url: string | URL | Request) => new Response(JSON.stringify(data)));
+  const get = createWeatherService(fetcher as typeof fetch, () => now);
+  const a = await get("Durham, NC"); await get("Durham, NC");
+  expect(fetcher).toHaveBeenCalledTimes(1); expect(a.kind).toBe("drizzle"); expect(a.high).toBe(15); expect(a.dryDays).toBe(1);
+  expect(weatherLine(a, new Date("2026-11-07T23:00:00Z"))).toContain("Light drizzle in Durham, NC, 12°C, evening");
+  const url = new URL(String(fetcher.mock.calls[0][0]));
+  expect(url.searchParams.get("latitude")).toBe("36"); expect(url.searchParams.get("longitude")).toBe("-78.9");
+  expect(JSON.stringify(a)).not.toMatch(/latitude|longitude/);
+  now = 20 * 60_000; await get("Durham, NC"); await get("Raleigh, NC"); expect(fetcher).toHaveBeenCalledTimes(3);
+ });
+ it("coalesces requests and falls back to unknown for errors and unsupported labels", async () => {
+  const fetcher = vi.fn(async () => { throw new Error("offline"); }); const get = createWeatherService(fetcher as typeof fetch);
+  const [one, two] = await Promise.all([get("Durham, NC"), get("Durham, NC")]);
+  expect(one.kind).toBe("unknown"); expect(two).toEqual(one); expect(fetcher).toHaveBeenCalledTimes(1);
+  expect((await get("My location")).kind).toBe("unknown"); expect(fetcher).toHaveBeenCalledTimes(1);
+ });
+ it("maps supported effects without inventing conditions", () => {
+  expect([0, 3, 45, 51, 61, 71].map(code => weatherKind(code, 0))).toEqual(["clear", "clouds", "fog", "drizzle", "rain", "snow"]);
+  expect(weatherKind(0, 40)).toBe("wind"); expect(weatherKind(999, 0)).toBe("unknown");
+ });
+});

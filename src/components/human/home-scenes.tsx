@@ -5,6 +5,7 @@ import { SceneCharacter } from "./scene-character";
 import { isActive } from "./pets";
 import { HomeRoom, homeActors, PENNY_ART, roomArt, supports, thoughtfulFinds } from "./world-scene";
 import { UI, useLanguage } from "./language";
+import { WeatherEffects, useWeather } from "./weather-effects";
 import { lightColors, lightPhase, solarPosition } from "./solar";
 
 type Room = HomeRoom;
@@ -28,19 +29,20 @@ export function mapSceneObjects(home: HumanHome, decorations: Decoration[]) {
   sofa: results.filter(r => r.room === "living_room"),
  };
 }
-function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home:HumanHome;phase:string;time:string;decorations: Decoration[]}) {
+function ObjectContent({name,home,phase,time,weather,decorations}: {name:ObjectName;home:HumanHome;phase:string;time:string;weather:string;decorations: Decoration[]}) {
  const { t } = useLanguage();
  const data = mapSceneObjects(home, decorations);
  if (name === "desk" || name === "board") return data[name].length ? <>{data[name].map(card => <article key={card.id}><h4 className="font-semibold">{card.title}</h4><pre className="whitespace-pre-wrap">{card.markdown}</pre></article>)}</> : <p><UI>No activity cards yet.</UI></p>;
  if (name === "mailbox") return data.mailbox.length ? <>{data.mailbox.map(letter => <p key={letter.id} className="whitespace-pre-wrap border-b py-2"><strong>{letter.author.name}:</strong> {letter.text}</p>)}</> : <p><UI>No letters yet.</UI></p>;
  if (name === "bookshelf" || name === "table" || name === "shelf") return data[name].length ? <ul>{data[name].map(item => <li key={item.id}>{item.title}</li>)}</ul> : <p><UI>No collectibles placed here yet.</UI></p>;
  if (name === "sofa" || name === "stove" || name === "tub") { const agent = home.agents.find(e => isActive(home, e.agent.id))?.agent; return <>{data[name].length ? data[name].map(result => <p key={`${result.agentId}:${result.completedAt}`} className="whitespace-pre-wrap">{home.agents.find(entry => entry.agent.id === result.agentId)?.agent.name ?? "Agent"}: {result.summary}</p>) : <p>{t(name === "stove" ? "No dishes cooked here yet." : name === "tub" ? "No bath activities yet." : "No activities here yet.")}</p>}{name === "sofa" && agent && <p>{agent.name} · {agent.status} · Energy: {agent.energy.available ?? agent.energy.current} / {agent.energy.limit ?? agent.energy.max}</p>}</>; }
- if(name === "window") return <><p>{home.human.location.label} · {time}</p><p>Outside: {phase}.</p></>;
+ if(name === "window") return <><p>{home.human.location.label} · {time}</p><p>Outside: {phase} · {weather}.</p></>;
  if(name === "mirror") return home.dreams.length ? <>{home.dreams.map(d => <p key={d.id} className="whitespace-pre-wrap border-b py-2">{d.text} <span className="text-sm">(imagined)</span></p>)}</> : <p><UI>No dreams yet.</UI></p>;
  return <p>{t(name === "fridge" ? "No recipe cards yet." : "No music cards yet.")}</p>;
 }
 export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations?: Decoration[]}) {
  const { t, language } = useLanguage();
+ const weather=useWeather(home.human.location.label);
  const [room,setRoom]=useState<Room>("living_room"); const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null); const touch=useRef<number|null>(null);
  useEffect(() => { const tick=()=>setNow(new Date()); tick(); const timer=window.setInterval(tick,60000); return ()=>window.clearInterval(timer); },[]);
  const change=(index:number)=>{setRoom(rooms[(index+rooms.length)%rooms.length].id);setSelected(null);};
@@ -56,6 +58,7 @@ export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations
  <div id="cottage-scene" role="tabpanel" aria-label={t(rooms[index].label)} onTouchStart={e=>{touch.current=e.touches[0].clientX;}} onTouchEnd={e=>{if(touch.current!==null){const delta=e.changedTouches[0].clientX-touch.current;if(Math.abs(delta)>50)change(index+(delta<0?1:-1));touch.current=null;}}} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall,touchAction:"pan-y"}}>
  <img src={background("day")} alt="" className="pointer-events-none absolute inset-0 h-full w-full"/>
  <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full" style={{opacity:night}}/>
+ {room === "living_room" && <WeatherEffects kind={weather} windowView/>}
  {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>setSelected(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
  {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} label={`${actor.name} is in the ${rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene}`}/></div>)}
  {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>)}
@@ -63,7 +66,7 @@ export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations
  </div>
  {room !== "living_room" && <div className="flex flex-wrap gap-2 border-b border-[#d3b795] px-3 py-2">{objects[room].map(o=><button key={o.id} type="button" aria-label={t(collectionLabels[o.id] ?? o.label)} aria-expanded={selected===o.id} onClick={()=>setSelected(selected===o.id?null:o.id)} className="min-h-11 rounded-full border border-[#d4c4a3] px-3 text-xs">{t(o.label)}</button>)}</div>}
  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-[#72523f]"><span>{t(rooms[index].label)} · {t(now ? phase : "checking the sky")}</span><span>{t("Explore the room")}</span></div>
- {active && <div role="region" aria-label={`${active.label} details`} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="mb-2 flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{t(active.label)}</h3><button type="button" onClick={()=>setSelected(null)} aria-label={t("Close details")} className="min-h-11 rounded px-3">✕</button></div><ObjectContent name={active.id} home={home} phase={phase} time={time} decorations={decorations}/></div>}
+ {active && <div role="region" aria-label={`${active.label} details`} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="mb-2 flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{t(active.label)}</h3><button type="button" onClick={()=>setSelected(null)} aria-label={t("Close details")} className="min-h-11 rounded px-3">✕</button></div><ObjectContent name={active.id} home={home} phase={phase} time={time} weather={weather} decorations={decorations}/></div>}
  </section>;
 }
 export function ThoughtfulFinds({ home }: { home: HumanHome }) {
