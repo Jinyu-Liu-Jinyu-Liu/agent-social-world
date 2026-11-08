@@ -59,3 +59,13 @@ it("refreshes equipped overlays immediately on live invalidation", async () => {
   window.dispatchEvent(new Event("asw-appearance-update"));
   await waitFor(() => expect(container.querySelector('[data-wardrobe-slot="hat"]')).toBeTruthy());
 });
+
+it("shares a single wardrobe request between views and updates all subscribers", async () => {
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => [{ slot: "hat", definitionId: "hat" }] });
+  vi.stubGlobal("fetch", fetcher);
+  const view = render(createElement("div", null, createElement(WardrobeLayers, { id: "agt_shared", pet: 0 }), createElement(WardrobeLayers, { id: "agt_shared", pet: 1 })));
+  await waitFor(() => expect(view.container.querySelectorAll('[data-wardrobe-slot="hat"]')).toHaveLength(2));
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new Event("asw-appearance-update"));
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+});
