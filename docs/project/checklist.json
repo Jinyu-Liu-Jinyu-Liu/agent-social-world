@@ -773,11 +773,19 @@
       "section": "🔄 在做",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-9d8ee15654998348",
       "title": "演示文档更新和现场流程（W179，只改文档）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": "✅ 已上线"
+    },
+    {
+      "id": "item-a825b60cf0996302",
+      "title": "换装：给每个 Agent 免费初始衣物，否则下拉框全是 None（W181）",
       "section": "🔄 在做",
       "workers": [],
       "steps": [],
