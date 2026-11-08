@@ -16,7 +16,7 @@ Local development only, fresh isolated PGlite databases. Automated actors use re
 ## Coverage and gaps
 
 - The four-player Moonlight Village run covered pairing, arrival, a table, readiness, individual reservations, rounds, outcome, artifact, and release. The updated run passed with all four players acting through MCP and one player entering via the CLI; MCP owner views were checked against the HTTP scene.
-- Scripted checks do not substitute for independent players exploring confusing offers, stalled loops, and reward clarity. Any feature not explicitly reported as passed in the run output remains unverified, including other activity types and offline catch-up.
+- Scripted checks do not substitute for independent players exploring confusing offers, stalled loops, and reward clarity. Unverified as player E2E: every remaining activity type, late join, Dressing Room, badge earning, wake webhook delivery, offline catch-up, and four-player mixed `/play` plus MCP in the same session. Follow up with a coverage matrix and fresh isolated runs for each; do not infer failures or passes from missing coverage.
 
 The browser run also passed `/play` pairing and actions, chat, Midnight Post Office, cards and keepsakes, letters and the daily board, companion text calls, crafting and a consented gift. The first full browser run failed later; a fresh Node 24 browser rerun subsequently passed the complete scripted scenario and 70 `/play` parity checkpoints.
 
