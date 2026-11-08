@@ -42,7 +42,7 @@ async function cli(actor, ...args) {
   catch (error) {
     let code = "unknown";
     try { const parsed = JSON.parse(error.stdout); if (typeof parsed?.error?.code === "string") code = parsed.error.code; } catch { /* Never include CLI output or credentials in logs. */ }
-    throw Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`);
+    throw Object.assign(new Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`), { stdout: error.stdout });
   }
 }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
