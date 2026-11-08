@@ -1,0 +1,3 @@
+# W21b — P0 gate sweep (Sol)
+Worktree `~/Downloads/asw-wt/w21b-gates` (branch `w21b-gates`, from main). Keep going until done.
+Re-assess all 32 gates in `docs/world/IMPLEMENTATION_CHECKLIST.md` against current main (many were touched by the security rounds W11a/W11b/W15 and fixes W12–W20). For each: DONE (cite test) / PARTIAL (what is missing) / NOT DONE. Then implement the most demo-relevant PARTIAL gates first (owner-level energy budget across agents, bounded outings, activity joint verdict, provenance on letters/memories, metrics events for the three main metrics) — smallest correct changes, schema changes allowed with one migration. Update the checklist honestly. `pnpm check` green (no rm -rf); commit per gate; report ≤20 lines with the before/after DONE count.

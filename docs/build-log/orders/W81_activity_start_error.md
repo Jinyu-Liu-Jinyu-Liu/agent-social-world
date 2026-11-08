@@ -1,0 +1,5 @@
+# W81 — Fix the unstructured "Activity could not be started" error found by property tests (Terra, xhigh)
+
+**Worktree:** `~/Downloads/asw-wt/w81-start` (branch `w81-start`, from branch `w69-fuzz` at `631f590`, which adds randomized property tests). First `git merge main` (main = `6fa0111`), then `pnpm install --frozen-lockfile`.
+
+The long property run (`pnpm test:property`) passes seeds 71 and 2026 for 2,000 steps, but **seed 11 fails at step 749**: a service throws `Activity could not be started` instead of returning a structured, retry-aware error. Find the exact trigger (minimize the sequence), decide the correct behavior from the code and `docs/PROTOCOL.md` (most likely a structured `conflict` or `stale_action` with a clear message, released holds and no partial rows), fix it in the service, and add a focused regression test with the minimized sequence. Re-run the long property run for seeds 11, 71, 2026 and three new seeds; all must pass. `pnpm -s check`; `ASW_E2E_PORT=8200 pnpm e2e:local`. Keep the fix minimal; no contract changes unless strictly needed (additive). No push. Report ≤8 lines: trigger, fix, tests, seeds passed.

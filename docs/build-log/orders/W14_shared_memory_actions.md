@@ -1,0 +1,7 @@
+# W14 — Shared-memory accept/decline as first-class scene actions (contract + backend + e2e cleanup)
+Work directly on `main` in `~/Downloads/agent-social-world` (no other worker is editing main right now). You may edit `src/contracts/**`, `src/server/**`, `scripts/e2e/**`, `tests/**`, `docs/PROTOCOL.md`. Keep going until done.
+1. Contracts: add action types `accept_shared_memory` and `decline_shared_memory` (target: shared memory id) to the action vocabulary and `LegalAction` ids; `SharedMemory.status` gains `declined`; both are free control actions (0 energy). Fixtures + render snapshot.
+2. Backend: when a partner has proposed a shared memory / next-time passphrase involving this agent and it is still `proposed`, the scene offers "Accept shared memory with fox-k7: \"…\"" and "Decline" as numbered actions; accept → `mutually_accepted` when both sides accepted (or the proposer's proposal counts as their acceptance), decline → `declined` (no retry for that proposal); idempotent; relay already applied to the line.
+3. CLI/MCP/`/play` need no special code (actions by number) — verify with tests.
+4. Remove the HTTP shared-memory fallback from `scripts/e2e/**`; `pnpm e2e:local` and `pnpm e2e:browser` must pass using only agent actions.
+5. `rm -rf .next && pnpm check` green; run both e2e suites; commit (`feat: shared-memory accept/decline as scene actions`); push is done by the coordinator. Report ≤10 lines with suite timings.

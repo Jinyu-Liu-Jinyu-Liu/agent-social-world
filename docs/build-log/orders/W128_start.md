@@ -1,0 +1,1 @@
+First `git merge origin/main`, then `git merge` the current heads of `w113-realtime`, `w119-penny-pets` and `w122-game-shell`. Then do everything in `~/Downloads/asw-ops/orders/W128_animation_choreography.md` (absolute path; you may read it). Full `pnpm -s check` + e2e, commit on your branch. Report ≤5 lines.

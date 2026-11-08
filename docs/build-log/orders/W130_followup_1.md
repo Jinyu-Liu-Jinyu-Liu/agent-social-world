@@ -1,0 +1,1 @@
+The order file is `~/Downloads/asw-ops/orders/W130_coins_shop_payments.md` (absolute path; you may read anything in `~/Downloads/asw-ops/orders/`). My earlier relative path was wrong. Do everything in it now on your branch (your merge of main and W124 stays). Stripe test mode only, never live keys. Full `pnpm -s check` + e2e, commit. Report ≤5 lines.

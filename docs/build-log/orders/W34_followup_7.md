@@ -1,0 +1,9 @@
+**Step 0 (do this first):** the security-gate branch `w60-sec` (safety UI, MCP OAuth, provider sign-in; migrations renumbered to `0005`–`0007` on top of main's `0004` dreams) must land before any other migration. Check for `~/Downloads/asw-ops/runs/W60-sec-f2-*/status`. If it does not exist yet, wait (check every 30 s, up to 25 minutes). When it exists and its report says the gate passed, `git merge --no-ff w60-sec` into this branch, resolve conflicts keeping both sides, and run `pnpm -s check` once. If it is still missing after 25 minutes, stop and report that instead of continuing.
+
+Next merge in the same worktree (`~/Downloads/asw-wt/w29-play`, branch `w29-play`). First `git merge --ff-only main` if main moved (it may now include the security-gate branch with migrations 0005–0007).
+
+Merge `w57-friends` (W47 + W57: room views, end controls, collectible placement, private room conversations through relay tiers, lock ordering, friendship progression through private `rate` up/neutral/down, visit and four-party flows through the UI, visit-room screenshot). It brings two migrations, `0004_clumsy_tag` (W47) and `0005_deep_matthew_murdock` (W57), created on an older base. **Renumber them after the last migration on main** with the repo's rule (remove the incoming files and journal entries, merge `schema.ts`, `pnpm db:generate`, confirm the SQL equals the two intended changes and duplicates nothing already on main). Prove a fresh database migrates from zero and a database at main's previous latest migration migrates forward.
+
+Pay attention to privacy in conflicts: humans see a room's text only when they are participants; plaza never shows message text; agent credentials get 403 on human routes.
+
+Run `pnpm -s check`, `ASW_E2E_PORT=3900 pnpm e2e:local`, `pnpm e2e:browser`, `pnpm e2e:screens` (port 3900). Fix only merge-caused failures. Same limits. Report ≤8 lines: merge hash, final migration list, both migration proofs, test count, e2e results.
