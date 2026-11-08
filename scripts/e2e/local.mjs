@@ -271,7 +271,7 @@ try {
     await act(a, o => o.type === "go" && o.destination.spot === "fountain");
     await act(b, o => o.type === "go" && o.destination.spot === "fountain");
     assert(!(await look(a)).actions.some(o => o.type === "change_appearance"));
-    record("PASS Dressing Room: CLI, MCP and browser action, place restriction and nearby live notice.");
+    record(`PASS Dressing Room: CLI, MCP, place restriction${browserMode ? ", browser action and nearby live notice" : ""}.`);
   }
   if (!attach) {
     const scene = await look(b);
