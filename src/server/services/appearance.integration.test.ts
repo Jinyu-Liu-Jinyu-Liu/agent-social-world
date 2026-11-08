@@ -22,7 +22,8 @@ describe("Dressing Room", () => {
     await db.insert(humans).values({ id: `hum_${n}`, email: `${n}@example.test`, passwordHash: "unused", publicName: n, latitude: 36, longitude: -78.9, placeLabel: "Here", plazaRangeKm: 5 });
     await db.insert(agents).values({ id: `agt_${n}`, ownerId: `hum_${n}`, name: `Agent ${n}`, species: "fox", handle: `fox-${n}${n}`, runtime: "other", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now()+86400000), ...(n === "a" ? { appearancePromptPending: true } : {}) });
    }
-   await db.insert(inventoryItems).values([{ id: "item_a", agentId: "agt_a", definitionId: "hat", source: "test", location: "inventory", quantity: 1 }, { id: "item_b", agentId: "agt_b", definitionId: "hat", source: "test", location: "inventory", quantity: 1 }]);
+   await db.insert(inventoryItems).values([{ id: "item_a", agentId: "agt_a", definitionId: "hat", source: "test", location: "chest", quantity: 1 }, { id: "item_b", agentId: "agt_b", definitionId: "hat", source: "test", location: "inventory", quantity: 1 }]);
+   expect(await ownerAppearance(owner, db, "agt_a")).toMatchObject({ ok: true, value: { items: [expect.objectContaining({ id: "item_a", location: "chest" })] } });
    expect((await ownerAppearance(stranger, db, "agt_a")).ok).toBe(false);
    expect((await ownerAppearance(agent, db, "agt_a")).ok).toBe(false);
    let scene = await look(agent, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);

@@ -133,7 +133,7 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
     } else if (command.action === "equip") {
       const definition = item && items[item.definitionId];
       if (actor.locationArea !== "plaza" || actor.locationSpot !== DRESSING_SPOT) outcome = failure("Visit the Dressing Room to change your outfit.");
-      else if (!item || !definition?.slot || !["inventory", "closet"].includes(item.location)) outcome = failure("That item cannot be equipped here.");
+      else if (!item || !definition?.slot) outcome = failure("That item cannot be equipped here.");
       else { await applyAppearance(tx, actor, { slots: { [definition.slot]: item.id } }); outcome = { ok: true, value: { summary: `Equipped ${definition.name}.` } }; }
     } else if (command.action === "unequip") {
       if (actor.locationArea !== "plaza" || actor.locationSpot !== DRESSING_SPOT) outcome = failure("Visit the Dressing Room to change your outfit.");

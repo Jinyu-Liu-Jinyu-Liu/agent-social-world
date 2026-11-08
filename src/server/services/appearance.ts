@@ -20,7 +20,7 @@ export async function applyAppearance(tx: Tx, agent: Agent, change: AppearanceCh
  for (const [slot, itemId] of Object.entries(parsed.data.slots ?? {})) {
   if (itemId === null) continue;
   const item = rows.find(row => row.id === itemId);
-  if (!item || !["inventory", "closet"].includes(item.location) || items[item.definitionId]?.slot !== slot) return { ok: false, error: apiError("invalid_action") };
+  if (!item || items[item.definitionId]?.slot !== slot) return { ok: false, error: apiError("invalid_action") };
  }
  let changed = parsed.data.petLook !== undefined && parsed.data.petLook !== agent.petLook;
  for (const [slot, itemId] of Object.entries(parsed.data.slots ?? {})) {
@@ -45,7 +45,7 @@ export async function ownerAppearance(principal: Principal, db: Db, agentId: str
  const inventory = await listInventory({ kind: "agent", agentId: agent.id, ownerId: agent.ownerId }, db);
  if (!inventory.ok) return inventory;
  const species = SpeciesSchema.parse(agent.species);
- return { ok: true as const, value: { agentId: agent.id, name: agent.name, species, petLook: agent.petLook ?? defaultPetLook(species, agent.id), promptPending: agent.appearancePromptPending, items: inventory.value.items.filter(item => !!item.definition?.slot && ["inventory", "closet"].includes(item.location)) } };
+ return { ok: true as const, value: { agentId: agent.id, name: agent.name, species, petLook: agent.petLook ?? defaultPetLook(species, agent.id), promptPending: agent.appearancePromptPending, items: inventory.value.items.filter(item => !!item.definition?.slot) } };
 }
 
 /** Owner identity is checked against the locked agent, never inferred from a body. */
