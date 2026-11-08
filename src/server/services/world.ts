@@ -1,3 +1,4 @@
+import { earnDailyReward, recordFirstPlace } from "./daily-progress";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
 import { rankSuggestions } from "./drive";
@@ -560,6 +561,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
         const now = new Date(), id = `let_${randomUUID()}`;
         const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: refs, sourceRefs: refs, factKind: "agent_self_report", ...(inputLetter.data.factKinds ? { factKinds: inputLetter.data.factKinds } : {}), untrusted: true, readAt: null });
         await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
+        await earnDailyReward(tx, row.id, "story", now);
         await recordProvenance(tx, { objectId: id, objectKind: "letter", subjectAgentId: row.id, sourceKind: "agent_self_report", sourceRefs: refs });
         await tx.insert(returnPackEntries).values({ agentId: row.id, kind: "letter", itemId: id });
         await recordMetric(tx, { key: `letter.delivered:${id}`, name: "letter.delivered", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { objectId: id, targetKind: "letter", source: "agent_authored" } });
@@ -681,7 +683,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       if (selected.type === "respond" && selected.decision === "accept") await recordMetric(tx, { key: `invitation.accepted:${selected.invitationId}`, name: "invitation.accepted", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { invitationId: selected.invitationId } });
       await ensureOuting(tx, row.id);
       const [after] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}` }).where(eq(agents.id, row.id)).returning();
-      if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
+    if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
       const energy = energyView(after, await agentBudgetTokens(tx, after.id));
       const created = await tx.select({ id: agentEvents.eventId }).from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gte(agentEvents.seq, nextSeq))).orderBy(asc(agentEvents.seq)).limit(50);
       const value: ActionResult = { ok: true, result: { type: "applied", summary: selected.label }, energy, energyCharged: cost + reservationCharged, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : "act", createdEventIds: created.map(event => event.id) };
@@ -742,6 +744,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     }
     const target = selected.type === "go" ? selected.destination : { area: "home" as const, spot: "living_room" as const, homeOf: row.ownerId };
     const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom, lastSeenAt: new Date(), resting: selected.type === "rest", driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
+    if (selected.type === "go" && target.area === "plaza" && target.spot.startsWith("place_")) await recordFirstPlace(tx, row.id, target.spot.slice(6));
+    if (selected.type === "go" && target.area === "activity" && target.spot === "lobby") await recordFirstPlace(tx, row.id, "activity_room");
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
       await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());
