@@ -37,5 +37,6 @@ test("contract rejects text and invalid ordering metadata", () => {
  expect(ChoreographyEventSchema.safeParse({ ...base, public: true, action: "activity_move", room: "activity:act_game", activity: "arcade" }).success).toBe(true);
  expect(ChoreographyEventSchema.safeParse({ ...base, public: true, action: "activity_move", room: "activity:act_game", activity: "fishing" }).success).toBe(false);
  expect(choreography({ ...base, action: "respond", decision: "decline" })[1].symbol).not.toBe("♥");
+ expect(choreography({ ...base, action: "ready_check" })[1]).toMatchObject({ phase: "readiness", symbol: "?" });
  expect(ChoreographyEventSchema.safeParse({ ...base, seq: "-1" }).success).toBe(false);
 });
