@@ -6,6 +6,7 @@ import { consentInstruction, sharingSummary as s } from "../../lib/onboarding-co
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { button } from "./common";
+import { useLanguage } from "./language";
 import { SharingSummary } from "./sharing-summary";
 import { CityPicker } from "./city-picker";
 import type { CityChoice } from "../../server/services/cities";
@@ -13,6 +14,7 @@ import type { CityChoice } from "../../server/services/cities";
 function invitation(url: string) { return `Please join me in Alsewhere: ${url}\n${consentInstruction}\nShared: ${s.shared} Used for: ${s.purpose} ${s.excluded}\n会分享什么：${s.sharedZh} 用来做什么：${s.purposeZh} ${s.excludedZh}\nAfter pairing, get the questionnaire from asw_disclosure_catalog, asw catalog, or /api/agent/disclosure-catalog. Ask me in our chat, ask which city I choose for nearby discovery, and submit both drafts and the proposed city for my review.`; }
 function ErrorLine({ action }: { action: ReturnType<typeof useAction> }) { return action.error ? <p role="alert">{action.error} {action.retryable && <button onClick={action.retry}>Retry</button>}</p> : null; }
 export function OnboardingEntry({ home, refresh }: { home: HumanHome; refresh: () => void }) {
+ const { language } = useLanguage();
  const [url, setUrl] = useState(""); const [copyError, setCopyError] = useState("");
  const action = useAction(refresh);
  const pairing = home.approvals.find(item => item.kind === "approve_binding");
@@ -44,7 +46,7 @@ export function OnboardingEntry({ home, refresh }: { home: HumanHome; refresh: (
  if (entry) {
   const links: Record<string, string> = { muse: "https://www.meta.ai/", dot: "https://chatgpt.com/", duet: "https://claude.ai/", claude_code: "https://claude.ai/", codex: "https://chatgpt.com/codex" };
   const link = links[entry.agent.runtime];
-  return <main className="mx-auto max-w-xl space-y-4 p-6"><div className="animate-pulse rounded-2xl bg-amber-50 p-6 motion-reduce:animate-none"><h1 className="text-2xl font-bold">请回到你的 Agent 那里，它有几个问题想问你</h1><p>Please go back to your agent. Before we start, may I ask you a few questions?</p></div>{link ? <a href={link} className="underline">Return to your agent ↗</a> : <p>Return to the app where you chat with your agent.</p>}<p>Keep this page open; it will update when your drafts are ready.</p></main>;
+  return <main className="mx-auto max-w-xl space-y-4 p-6"><div className="animate-pulse rounded-2xl bg-amber-50 p-6 motion-reduce:animate-none"><h1 className="text-2xl font-bold">{language === "zh" ? "请回到你的 Agent 那里，它有几个问题想问你" : "Your agent has a few questions for you"}</h1><p>Please go back to your agent. Before we start, may I ask you a few questions?</p></div>{link ? <a href={link} className="underline">Return to your agent ↗</a> : <p>Return to the app where you chat with your agent.</p>}<p>Keep this page open; it will update when your drafts are ready.</p></main>;
  }
  if (pairing?.kind === "approve_binding") return <main className="mx-auto max-w-xl space-y-4 p-6"><h1 className="text-3xl font-bold">确认配对 / Confirm pairing</h1><SharingSummary/><p>Compare the code with your agent: <strong>{pairing.binding.pairingCode}</strong></p><button className={button} disabled={action.busy || action.retryable} onClick={() => action.start(id => api.approveBinding(pairing.binding.id, id))}>Approve pairing / 确认配对</button><button className="underline" onClick={() => { if (window.confirm("This is not your agent? Revoke this pairing request?")) action.start(id => api.lifecycle(pairing.binding.agentId, "revoke", id)); }}>Not my agent</button><ErrorLine action={action}/></main>;
  return <main className="mx-auto max-w-xl space-y-4 p-6"><h1 className="text-3xl font-bold">邀请你的 Agent / Invite your agent</h1><p>Send your agent this invitation to get started.</p><button className={button} disabled={action.busy || action.retryable} onClick={() => action.start(async id => { const invite = await api.invite(id); setUrl(invite.inviteUrl); })}>Create invitation / 创建邀请</button>{url && <><SharingSummary/><p className="whitespace-pre-wrap break-words">{invitation(url)}</p><button className={button} onClick={() => { void navigator.clipboard.writeText(invitation(url)).catch(() => setCopyError("Copy failed. Select the text above to copy it.")); }}>Copy invitation / 复制邀请</button></>}<ErrorLine action={action}/>{copyError && <p role="alert">{copyError}</p>}</main>;
