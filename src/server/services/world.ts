@@ -278,8 +278,8 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const now = new Date(), expires = new Date(now.getTime() + sceneTTL), sceneId = `scn_${randomUUID()}`;
   const [ownerDelay, agentDelay] = await Promise.all([takeBudget(db, "scene-owner", row.ownerId, 600), takeBudget(db, "scene-agent", row.id, 300)]);
   const limited = ownerDelay || agentDelay;
-  const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(eq(agents.id, fresh.id)), latestSoloCard(db, row.id)]);
-  const [phone] = await db.select().from(agentPhones).where(eq(agentPhones.agentId, row.id));
+  const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select({ card: publicCards, disclosure: ownerDisclosures, phone: agentPhones }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(eq(agents.id, fresh.id)), latestSoloCard(db, row.id)]);
+  const phone = ownCards[0]?.phone;
   const disclosureRow = ownCards[0]?.disclosure ?? null;
   const here = location(fresh, current);
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow);

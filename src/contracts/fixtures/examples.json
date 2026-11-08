@@ -1,4 +1,6 @@
 {
+  "PhonePresenceInputSchema": { "presence": "busy", "idempotencyKey": "example_phone" },
+  "QuietHoursSchema": { "start": "22:00", "end": "07:00" },
   "ActivityRoomSchema": {
     "soloActivities": [],
     "keepsakes": [],
