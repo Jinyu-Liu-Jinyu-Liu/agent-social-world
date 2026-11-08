@@ -32,7 +32,7 @@ describe("solo world flow", () => {
         expect(await act(principal, db, input)).toEqual(result);
         return result;
       }
-      expect(await choose("solo_start")).toMatchObject({ energyCharged: 2 });
+      expect(await choose("solo_start")).toMatchObject({ energyCharged: 200 });
       await choose("solo_step"); await choose("solo_step"); await choose("solo_step");
       const [receipt] = await db.select().from(actionRequests).where(eq(actionRequests.idempotencyKey, "solo_test_3"));
       expect(receipt.expiresAt).toBeNull();
@@ -58,7 +58,7 @@ describe("solo world flow", () => {
       expect(await act(principal, db, { sceneId: full.value.sceneId, n: start.n, idempotencyKey: "limit_test_1" })).toMatchObject({ ok: false, energyCharged: 0, error: { code: "invalid_action", retryable: false } });
       const after = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
       expect(after.ok && after.value.soloCards).toMatchObject([{ count: 12 }]);
-      expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(98);
+      expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(9800);
     } finally { await client.close(); }
   });
   it("runs all four activities through their three numbered choices", async () => {

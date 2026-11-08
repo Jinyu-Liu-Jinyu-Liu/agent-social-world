@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, is } from "drizzle-orm";
 import { apiError, type ApiError, type Principal } from "../../contracts";
-import { agentBindings, agentCredentials, agents, humanSessions, oauthGrants, roomMembers, rooms } from "../db/schema";
+import { agentBindings, agentCredentials, agents, chatMutes, humanSessions, oauthGrants, roomMembers, rooms } from "../db/schema";
 import { assessDelivery, validateDeliveryAssessment, type DeliveryAssessment, type DeliveryError, type DeliverySnapshot } from "../safety/delivery-assessment";
 import { resolveMessageSources } from "./message-sources";
 import { revalidatePrincipal } from "./principal-proof";
@@ -58,6 +58,11 @@ export async function screenAtBarrier(tx: Tx, principal: Principal, input: { act
   if (principal.kind === "agent") {
     const members = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
     const recipients = [...new Set([...input.recipients.filter(id => id.startsWith("agent:")).map(id => id.slice(6)), ...members.map(member => member.memberId)].filter(id => id !== principal.agentId))];
+    const participants = [principal.agentId, ...recipients];
+    if (participants.length > 1) {
+      const [muted] = await tx.select({ agentId: chatMutes.agentId }).from(chatMutes).where(and(inArray(chatMutes.agentId, participants), inArray(chatMutes.targetId, participants))).limit(1);
+      if (muted) return { tier: "block" as const, categories: [], reasonCode: "muted" };
+    }
     const ownOnly = !recipients.length && input.recipients.length > 0 && input.recipients.every(id => id === `human:${principal.ownerId}`);
     if (!ownOnly && await disclosureGuard(tx, principal.agentId, input.text, input.roomId, recipients)) return { tier: "reconsider" as const, categories: [], reasonCode: "owner_disclosure" };
   }
