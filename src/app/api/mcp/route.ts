@@ -1,3 +1,4 @@
+import { withRequestOidc } from "../../../server/safety/request-oidc";
 import { withArmorTiming } from "../../../server/safety/armor-timing";
 import { scheduleWakeDelivery } from "../../../server/http/wake-after";
 import * as wake from "../../../server/services/wake";
@@ -64,7 +65,7 @@ async function handleRequest(request: Request) {
         const key = input.idempotencyKey ?? randomUUID();
         const parsed = ActionRequestSchema.safeParse({ ...input, idempotencyKey: key });
         if (!parsed.success) return result({ error: { code: "invalid_action", retryable: false }, idempotencyKey: key });
-        const outcome = await world.act(active, db, parsed.data);
+        const outcome = await withRequestOidc(request, () => world.act(active, db, parsed.data));
         // Only the service can report a charge: balance deltas are unsafe across
         // reservations, idempotent replay, and concurrent resets.
         const reported = (outcome as typeof outcome & { energyCharged?: unknown }).energyCharged;

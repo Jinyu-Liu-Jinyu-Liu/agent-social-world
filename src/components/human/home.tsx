@@ -1,6 +1,7 @@
 "use client";
 import { useLanguage } from "./language";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useGameAudio } from "../ui/audio/provider";
 import type { FactKind, HumanFeedbackRequest, Letter, OwnerApprovalItem } from "../../contracts";
 import { renderSharedMemory, type HumanHome } from "../../contracts";
 import { api } from "../../lib/api/client";
@@ -61,6 +62,19 @@ function LetterView({ letter, refresh }: { letter: Letter & { feedback?: HumanFe
 }
 export function HomeView({ home, refresh }: { home: HumanHome; refresh: () => void }) {
  const { t } = useLanguage();
+ const { play } = useGameAudio();
+ const cardCounts = useRef<Map<string, number> | null>(null);
+ useEffect(() => {
+  const current = new Map<string, number>();
+  for (const card of home.soloCards ?? []) {
+   const key = `${card.agentId}:${card.activity}:${card.id}`; current.set(key, card.count);
+   if (cardCounts.current && card.count > (cardCounts.current.get(key) ?? 0)) {
+    const sound = { common: "cardCommon", rare: "cardRare", epic: "cardEpic", legendary: "cardLegendary" } as const;
+    play(sound[card.rarity], `${key}:${card.count}`);
+   }
+  }
+  cardCounts.current = current;
+ }, [home.soloCards, play]);
  const [invite, setInvite] = useState(""); const [copyError, setCopyError] = useState("");
  const action = useAction(refresh); const act = action.start;
  const decorations = usePoll(api.decorations); const [ended, setEnded] = useState(false);

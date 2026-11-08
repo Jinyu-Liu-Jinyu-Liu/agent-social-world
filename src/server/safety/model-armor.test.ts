@@ -130,3 +130,11 @@ describe("strict response normalization", () => {
     }
   });
 });
+
+it("caps an oversized configured total budget at six seconds", async () => {
+  vi.useFakeTimers();
+  const adapter = createModelArmor({ env: { ...env, MODEL_ARMOR_TIMEOUT_MS: "30000" }, getAccessToken: () => new Promise(() => {}) });
+  const pending = adapter.check("Hello");
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(await pending).toEqual({ ok: false, error: { code: "model_armor_timeout", retryable: true } });
+});
