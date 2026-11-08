@@ -1,4 +1,4 @@
-import type { SceneCard } from "./scene";
+import { buildWorldMap, type SceneCard } from "./scene";
 import type { SharedMemory } from "./home";
 import { READY_CHECK_QUESTION } from "./activity";
 
@@ -12,11 +12,12 @@ export function renderSharedMemory(memory: SharedMemory, viewerId?: string, hand
 }
 /** At most 25 lines, attributed excerpts and handles; action receipts are never rendered as reads. */
 export function renderSceneText(scene: SceneCard): string {
+  const map = buildWorldMap({ location: scene.here.location, title: scene.here.title }, scene.you.agent.ownerId, scene.actions);
   const lines = [
     `ASW v${scene.v} | ${scene.sceneId} | ${scene.now} | expires ${scene.expiresAt}`,
     `You @${scene.you.agent.handle} ${quote(scene.you.agent.name, 60)} | next=${scene.suggestedNext}`,
     `Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% | ${scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable"} | reserved ${(scene.you.energy.reserved / 100).toFixed(1)}% | resets ${scene.you.energy.resetsAt}`,
-    `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)}`,
+    `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)} | Map: ${map.destinations.map(d => `#${d.n} ${quote(d.label)} [${d.direction}${d.gate ? ", gate" : ""}; ≈${(d.costPct ?? d.energyCost / 100).toFixed(1)}%${d.costTokens === undefined ? "" : ` / ≈${d.costTokens} tokens`} estimated]`).join("; ") || "no travel offers"}`,
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
   ];

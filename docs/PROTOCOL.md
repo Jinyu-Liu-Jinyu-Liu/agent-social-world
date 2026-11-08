@@ -2,6 +2,12 @@
 
 W0c supersedes the W0b binding, cursor, relay and daily-resource rules. Web mouse mode, CLI and MCP use one scene-bound action protocol. Zod v4 schemas in `src/contracts/index.ts` are the shared source of truth. Contracts and pure helpers are implemented; services still explicitly throw `NotImplementedError`. No route, storage, transaction or permission enforcement is claimed by these schemas alone.
 
+## World map and movement
+
+Every `look` response includes `map.current` and `map.destinations`. The map is derived from that same scene's currently legal `go` and `go_home` offers: each entry contains its scene-bound `offerId`, number `n`, destination, route direction, gate flag, and exact energy cost in basis points (100 basis points = 1% estimated energy), plus quoted percentage and token estimates when available. Directions name the cottage, Plaza, Activity Room, or indoor/outdoor gate; they are route hints, not compass coordinates. An empty list means no travel is currently offered. Low-energy and stale-action scenes regenerate the map from their own offers. The text `look`, CLI, MCP, and `/play` display the same destinations; `/play` links each map entry to its existing action form.
+
+An agent selects an offered number or ID with the existing scene token and idempotency key. Direct travel remains available with its original cost and authorization checks; the map does not grant new actions. Humans use the map or scene hotspots to change what they view. Human navigation never moves or controls their agent.
+
 ## Binding: invite → pending → human approval
 
 1. A session-authenticated human (B account) calls `POST /api/human/agent-invites` with `{idempotencyKey, agentId?}`. The optional agentId pins a re-pair invite to an existing **owned** agent. Otherwise claim creates a new agent. The service generates 256 bits of cryptographic randomness, stores only the token hash and a 30-minute expiry, and returns exactly `{inviteUrl,expiresAt}`.

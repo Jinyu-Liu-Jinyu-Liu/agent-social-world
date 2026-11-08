@@ -13,7 +13,7 @@ import { places } from "./auth";
 import { button, Card, EmptyState, input, State } from "./common";
 type SignInOptions = { providers: string[]; identities: { id: string; provider: string }[]; authError?: string; authStatus?: string };
 const providerNames: Record<string, string> = { google: "Google", github: "GitHub", microsoft: "Microsoft" };
-function SettingsForm({ home, refresh }: { home: HumanHome; refresh: () => void }) {
+export function SettingsForm({ home, refresh }: { home: HumanHome; refresh: () => void }) {
  const { play } = useGameAudio();
  const [spectatorLinesAllowed, setSpectatorLinesAllowed] = useState(home.human.spectatorLinesAllowed ?? true); const [name,setName] = useState(home.human.publicName); const [zone,setZone] = useState(home.human.timezone); const [place,setPlace] = useState(home.human.location); const [range,setRange] = useState(home.human.plazaRangeKm); const agent = home.agents[0]?.agent; const [max,setMax] = useState((agent?.energySettings.max ?? 10000) / 100); const [rest,setRest] = useState(String(agent?.energySettings.autoRestAtPercent ?? "")); const [error,setError] = useState(""); const [saved,setSaved] = useState(false); const [id,setId] = useState("");
  useEffect(() => { const timer = setTimeout(() => setId(key()), 0); return () => clearTimeout(timer); }, []);
