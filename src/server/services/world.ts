@@ -40,6 +40,7 @@ import { closeOuting, countOutingAction, latestOuting, outingExhausted } from ".
 import { agentBudgetTokens, energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { cardTextAllowed } from "./cards";
 import { appendEvent, markPhoneDelivered, readInbox, safeEventIdentity, visibleEvent } from "./inbox";
+import { enqueueOwnerPush } from "./web-push";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage, roomMessageAudience } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
@@ -662,6 +663,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
           await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: invitationExpiry });
           if (deferred) {
             await tx.insert(phoneInvitations).values({ invitationId, agentId: target.id });
+            if (effectivePresence(targetPhone, target.lastSeenAt) === "offline") await enqueueOwnerPush(tx, target.ownerId, target.id, invitationId, invitationExpiry);
             // An offline endpoint may bring its agent back; never wake an explicitly busy or away agent.
             if (!busy?.length && (targetPhone?.presence ?? "online") !== "busy" && targetPhone?.presence !== "away") await enqueueWake(tx, target.id, selected.kind === "chat" ? "chat_request" : "invitation_received", invitationId);
             const roomId = `room_${randomUUID()}`;

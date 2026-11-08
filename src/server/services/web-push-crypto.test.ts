@@ -1,6 +1,6 @@
 import { createDecipheriv, createECDH, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { expect, test } from "vitest";
-import { encryptWebPush, vapidAuthorization, vapidConfig } from "./web-push-crypto";
+import { encryptWebPush, openPushSubscription, pushEndpointHash, sealPushSubscription, vapidAuthorization, vapidConfig } from "./web-push-crypto";
 
 test("VAPID requires valid matching keys and subject and signs the endpoint origin", () => {
   const keys = createECDH("prime256v1"); keys.generateKeys();
@@ -16,6 +16,23 @@ test("VAPID requires valid matching keys and subject and signs the endpoint orig
   const pub = keys.getPublicKey();
   const verifyKey = createPublicKey({ key: { kty: "EC", crv: "P-256", x: pub.subarray(1, 33).toString("base64url"), y: pub.subarray(33).toString("base64url") }, format: "jwk" });
   expect(verify("sha256", Buffer.from(`${header}.${body}`), { key: verifyKey, dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"))).toBe(true);
+});
+
+test("subscription ciphertext is bound to owner, endpoint and VAPID key", () => {
+  const curve = createECDH("prime256v1"); curve.generateKeys();
+  const config = vapidConfig({ ASW_PUSH_VAPID_PUBLIC_KEY: curve.getPublicKey().toString("base64url"), ASW_PUSH_VAPID_PRIVATE_KEY: curve.getPrivateKey().toString("base64url"), ASW_PUSH_CONTACT: "https://example.test/contact" });
+  if (!config) throw Error("config rejected");
+  const endpoint = `https://push.example.test/${randomBytes(20).toString("base64url")}`, endpointHash = pushEndpointHash(endpoint);
+  const secret = JSON.stringify({ endpoint, auth: randomBytes(16).toString("base64url") });
+  const record = sealPushSubscription(config, "hum_a", endpointHash, secret);
+  expect(JSON.stringify(record)).not.toContain(endpoint);
+  expect(openPushSubscription(config, "hum_a", endpointHash, record)).toBe(secret);
+  expect(openPushSubscription(config, "hum_other", endpointHash, record)).toBeNull();
+  expect(openPushSubscription(config, "hum_a", pushEndpointHash("https://other.example.test/"), record)).toBeNull();
+  const tampered = Buffer.from(record.ciphertext, "base64url"); tampered[0] ^= 1;
+  expect(openPushSubscription(config, "hum_a", endpointHash, { ...record, ciphertext: tampered.toString("base64url") })).toBeNull();
+  const other = createECDH("prime256v1"); other.generateKeys();
+  expect(openPushSubscription({ ...config, publicKey: other.getPublicKey().toString("base64url"), privateKey: other.getPrivateKey().toString("base64url") }, "hum_a", endpointHash, record)).toBeNull();
 });
 
 test("encrypted Web Push payload decrypts with the subscriber's independent key", () => {

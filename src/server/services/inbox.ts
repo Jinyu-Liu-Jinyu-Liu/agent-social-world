@@ -6,6 +6,7 @@ import { detectOutgoing } from "../safety/detector";
 import type { Db } from "./types";
 import { enqueueWake } from "./wake";
 import { effectivePresence } from "./phone";
+import { enqueueOwnerPush } from "./web-push";
 
 type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Transaction;
@@ -68,7 +69,8 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
   // Serialize all return-pack producers with ACK before allocating queue sequences.
   if (targets.length) await tx.select({ id: agents.id }).from(agents).where(inArray(agents.id, targets)).orderBy(asc(agents.id)).for("update");
   const data = envelope.data && typeof envelope.data === "object" && !Array.isArray(envelope.data) ? envelope.data : undefined;
-  const presence = envelope.type === "message" && data?.chat === true && targets.length ? await tx.select({ agent: agents, phone: agentPhones }).from(agents).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(inArray(agents.id, targets)) : [];
+  const isIncomingCall = envelope.type === "system" && data?.call === "incoming";
+  const presence = (envelope.type === "message" || isIncomingCall) && targets.length ? await tx.select({ agent: agents, phone: agentPhones }).from(agents).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(inArray(agents.id, targets)) : [];
   await tx.insert(roomMessages).values({ id: envelope.id, roomId: envelope.roomId, event: envelope });
   for (const agentId of targets) {
     await tx.insert(agentStreams).values({ agentId }).onConflictDoNothing();
@@ -79,6 +81,9 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
     const queued = envelope.actor.kind !== "system" && envelope.actor.id !== agentId && recipient && effectivePresence(recipient.phone ?? undefined, recipient.agent.lastSeenAt) === "offline";
     const copy = queued ? { ...envelope, data: { ...data, expiresAt: data?.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString(), phoneQueued: true } } : envelope;
     await tx.insert(agentEvents).values({ agentId, seq: stream.nextSeq - 1n, eventId: envelope.id, roomId: envelope.roomId, event: copy, ...(deliveryAt ? { createdAt: deliveryAt } : {}) });
+    if (recipient && effectivePresence(recipient.phone ?? undefined, recipient.agent.lastSeenAt) === "offline" && (isIncomingCall || (envelope.actor.kind !== "system" && envelope.actor.id !== agentId))) {
+      await enqueueOwnerPush(tx, recipient.agent.ownerId, agentId, envelope.id, new Date(Date.now() + (isIncomingCall ? 3 * 60_000 : 7 * 24 * 60 * 60_000)));
+    }
     if (envelope.type === "message" && envelope.actor.kind !== "system" && envelope.actor.id !== agentId) await enqueueWake(tx, agentId, "chat_message", envelope.id);
     if (envelope.type === "system" && data?.call === "incoming") await enqueueWake(tx, agentId, "partner_acted", envelope.id);
   }
