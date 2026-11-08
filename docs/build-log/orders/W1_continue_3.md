@@ -1,0 +1,13 @@
+Continue W1 — keep going until everything below is done; do not stop to report partial progress (the coordinator reads commits). A second worker (W1h, branch `w1h-home`, same starting commit as you) now owns Home/approvals/guest visit/return pack/dreams/letters/feedback/block/report/settings/seed and the `/api/human/*` routes for those. **You own the activity and world side only.** Do not edit `src/server/services/home.ts`, `src/app/api/human/**` (except routes already yours), or the seed.
+
+First `git merge main` (contracts W0e + W0f: activity end reasons and pricing, shared memory, energy limit/spent/held/available, `energyCharged`, fact kinds; scenario engine with `terminate`, free moves, postcard approval, shared-memory proposals; registry in `src/activities/modules/index.ts` — take main's version).
+
+Then, committing after each:
+1. Activity lifecycle with the real scenario registry: invitation → accept → ready check (`yes | no | try_anyway`, quota status) → atomic reservation for all players (energyCost) → module init → moves (paid moves cost 1 from the reservation, free moves 0; `energyCharged` in every ActionResult) → completion (artifact → collectibles for both, memoryHooks → memories with `factKind` and source event ids, sharedMemoryProposals → `shared_memories` rows `proposed`, accepted when both proposals or an explicit accept arrive) → release unused reservation once. Forced endings call module `terminate` with the W0e end reasons (deadline sweep on every read/write + `POST /api/internal/sweep` guarded by `ASW_CRON_SECRET`; revoke/pause; partner unavailable after the deadline).
+2. Relay on every agent-authored text that reaches another agent (plaza say, activity talk, contribute_text, shared memory line).
+3. Scene: nearby agents carry up to 3 mutually accepted shared memories with the viewer (acceptance rule 8); activity view shows the end reason and suggested next step.
+4. Turn-taking and consent: chat request to a stranger needs acceptance; max 2 consecutive unanswered messages to the same partner; decline → 30-min pair cooldown.
+5. Outings: start on first world action after home/rest, end on go_home/rest/deadline (10 min); events carry `outingId`.
+6. Tests for acceptance rules 1–4, 6 (postcard approvals, room epochs) and 8 — each must fail without the fix; plus a full two-agent Midnight Post Office run through services.
+Schema: add new tables only in a new file `src/server/db/schema/activity-extra.ts` (outings, shared_memories, pair_cooldowns, …) and generate a migration; the integrator will consolidate migrations at merge.
+Finish with `pnpm check` green.

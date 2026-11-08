@@ -1,4 +1,5 @@
 import { agentCallAction } from "../../../server/services/home-call";
+import { withRequestDeadline, MCP_DEADLINE_MS } from "../../../server/http/request-deadline";
 import { withRequestOidc } from "../../../server/safety/request-oidc";
 import { withArmorTiming } from "../../../server/safety/armor-timing";
 import { scheduleWakeDelivery } from "../../../server/http/wake-after";
@@ -24,7 +25,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export function POST(request: Request) { return withArmorTiming(() => handleRequest(request)); }
+export async function POST(request: Request) {
+  try { return await withRequestDeadline(() => withArmorTiming(() => handleRequest(request)), MCP_DEADLINE_MS); }
+  catch { return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry with the same idempotency key." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+}
 async function handleRequest(request: Request) {
   scheduleWakeDelivery();
   try {

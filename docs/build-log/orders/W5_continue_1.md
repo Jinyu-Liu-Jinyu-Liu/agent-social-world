@@ -1,0 +1,8 @@
+Continue W5 — keep going until done. First `git merge main` (main now has the scenario engine with `docs/activities/SCENARIO_AUTHORING.md`, `pnpm scenario:check` / `pnpm scenario:sim`, five scenarios; the human web v0; agent shells; contracts W0b–W0f; `docs/world/**` world bible incl. PHILOSOPHY_AND_LORE.md).
+JL's clarification: **Penny designs stories and plots; she does not write engine code.** Our scenario engine runs her stories as data.
+Update:
+1. `docs/tasks/penny.md`: her main job is now (a) writing new stories as scenario files under `src/activities/modules/scenarios/` with her own AI, following `SCENARIO_AUTHORING.md` (story → scenario file → `pnpm scenario:check` → `pnpm scenario:sim <id> --runs 50` → PR), using `PHILOSOPHY_AND_LORE.md` for tone and lore; (b) restyling Home/Plaza (`src/components/human/**`, `public/assets/**`); (c) the return-home guide. Give her a ready prompt for her AI for each of the three, and the first two story briefs to write (e.g. a 剧本杀-lite and a class), plus how to enable a scenario for the demo (flag + JL review).
+2. `docs/tasks/ruize.md`: relay v0 lives in `src/server/safety/**` (detectors + policy); schema v0 in `src/server/db/schema/**`; point to `docs/world/DATA_MATRIX.md`, `GAPS.md` and `event-catalog.json` as his review inputs; his first PR = table-driven relay tests (≥40 cases EN+中文) + policy doc `docs/safety/policy.md`.
+3. `docs/tasks/dongju.md`: add the "world philosophy" talking points from `PHILOSOPHY_AND_LORE.md` and the three main metrics from `docs/world/METRICS.md` for the pitch; keep claims limited to `docs/FACTS.md`.
+[REDACTED]
+`pnpm check` green; commit; short report.

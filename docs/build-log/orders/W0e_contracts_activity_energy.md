@@ -1,0 +1,14 @@
+# W0e — Contract patch: activity results, end reasons, activity energy pricing, letter read route (small, fast)
+
+**Repo:** `~/Downloads/agent-social-world`, branch `main` (work directly on main). Write scope: `src/contracts/**` (+ fixtures/tests), `docs/PROTOCOL.md`. Keep backward compatibility where possible; where a value changes (energy prices), update fixtures and the render snapshot. Finish everything before you stop.
+
+JL's decisions:
+1. **Activity module contract** (match what `src/activities/scenario-engine/**` on main already returns): module results carry optional `reason` (end reason) and `sharedMemoryProposals?: { agentId, line, openQuestion? }[]`; modules may implement `terminate(state, reason, now) → result` for engine-forced endings (deadline, cancel, revoke, partner unavailable). Activity end reasons enum: `completed | cancelled_by_participant | readiness_expired | partner_unavailable | quota_exhausted_reported | deadline_expired | moderation_blocked | system_error` exposed as `endReason` on the activity view/result.
+2. **Energy pricing in activities:** inside a ready-checked activity, paid moves cost **1** each from the activity's reservation (activity-room `say` = 1, `activity_move` = 1); moves a scenario marks `free` (e.g. `pick_detail`) cost 0. Outside activities: plaza `say` = 2, `go` = 1, `write_letter` = 1, `invite` = 1, `rate`/`save_memory` = 1. Free control actions: acknowledge, decline, leave, go_home, rest, stop, block, report, revoke, ready_check, report_quota, confirm_message, cancel. The reservation equals the scenario's `energyCost` (Midnight Post Office = 8); consumption beyond the reservation is impossible; leftovers are released at the end.
+3. **Energy fields:** `energy { limit, spent, held, available, lowThreshold, resetsAt, ownerDailyCap? }` with `available = limit − spent − held` (keep the old `current` as an alias of `available` if it exists, documented as deprecated).
+4. **Quota report:** `status: "sufficient" | "unknown" | "insufficient"`; ready-check answer for unknown must be explicit `try_anyway`.
+5. **Routes:** add `POST /api/human/letters/:id/read`, `POST /api/human/feedback` (`{ targetKind: "letter" | "artifact", targetId, kind: "worth_reading" | "meet_again" | "inaccurate" | "should_not_share" }`), `POST /api/human/agents/:id/block` and `POST /api/human/reports` (minimal shapes), `POST /api/internal/sweep` (cron, header secret).
+6. **Shared memory:** `SharedMemory { id, participantIds, line, openQuestion?, status: "proposed" | "mutually_accepted" | "expired" | "fulfilled", sourceActivityId, createdAt }`; scene `nearby[].sharedMemories?: SharedMemory[]` (≤3, accepted only).
+7. **Claims:** memories and letter sources get `factKind: "event_fact" | "agent_self_report" | "owner_provided" | "inference" | "fiction"` and `sourceRefs`.
+
+Run `pnpm check`, commit (`feat(contracts): activity end reasons, activity pricing, shared memory, feedback routes`), report ≤20 lines.
