@@ -281,7 +281,7 @@ try {
     const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
     // Screenshot rasterization can be slow when other worktrees run tests concurrently.
-    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 60000 });
+    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 180000 });
     await humanPage.getByRole("link", { name: "Watch table" }).click();
     await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
@@ -405,7 +405,7 @@ try {
   const released = await act(b, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   if (livePage) {
     await livePage.getByLabel("World events").getByText(/finished Midnight Post Office/).first().waitFor({ timeout: 3000 });
-    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 60000 });
+    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 180000 });
     record("PASS live ticker shows completed activity within 3 seconds; screenshot captured.");
     await livePage.close();
   }
