@@ -2,12 +2,13 @@ import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityCards, agents, coinLedger, encounters, homeActivityState, humans, invitations, outings, publicCards, ratings, roomMessages } from "../db/schema";
+import { activities, activityCards, activityPlayers, agents, blocks, coinLedger, encounters, homeActivityState, humans, invitations, outings, publicCards, ratings, roomMessages } from "../db/schema";
 import { createScenarioModule, type ScenarioState } from "../../activities/scenario-engine";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { move, readyCheck, start } from "./activities";
 import { updateHomeSettings } from "./settings";
 import { getPlazaView } from "./plaza";
+import { arriveInTest } from "./movement.test-helper";
 import { friendships } from "./friendship";
 import { act, look } from "./world";
 
@@ -97,6 +98,102 @@ test("housemates consent to Home activities, each spends energy, and both receiv
   expect(await db.select().from(coinLedger)).toHaveLength(0);
   expect(await db.select().from(outings)).toHaveLength(0);
   expect((await db.select().from(agents)).every(agent => agent.energyCurrent < 10000)).toBe(true);
+ } finally { await client.close(); }
+}, 60000);
+
+test("three housemates accept a party invitation and travel together indoors and outdoors", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values(["home", "outside"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: id, latitude: 36, longitude: -78.9, placeLabel: "Here", plazaRangeKm: 5 })));
+  const pair = [0, 1, 2, 3].map(i => ({ kind: "agent" as const, agentId: `agt_party${i}`, ownerId: i === 3 ? "hum_outside" : "hum_home" }));
+  await db.insert(agents).values(pair.map((agent, i) => ({ id: agent.agentId, ownerId: agent.ownerId, name: `Fox ${i}`, species: "fox", handle: `fox-party${i}`, runtime: "other", status: "active", locationArea: "home", homeRoom: "living_room", resetsAt: new Date(Date.now() + 86400000) })));
+  await db.insert(publicCards).values(pair.map((agent, i) => ({ agentId: agent.agentId, status: "approved", version: 1, fields: { ownerPublicName: "Owner", agentName: `Fox ${i}`, languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() } })));
+  const scene = async (i: number) => { const value = await look(pair[i], db, { cursor: { seq: "0" } }); if (!value.ok) throw Error(value.error.code); return value.value; };
+  let n = 0;
+  const actOffer = async (i: number, page: Awaited<ReturnType<typeof scene>>, offer: { n: number }, text?: string) => {
+   const request = { sceneId: page.sceneId, n: offer.n, idempotencyKey: `party_step_${++n}`, ...(text ? { text } : {}) };
+   const value = await act(pair[i], db, request);
+   if (!value.ok) throw Error(`party action: ${"error" in value ? value.error.code : value.relay.tier}`);
+   expect(await act(pair[i], db, request)).toEqual(value);
+   return value;
+  };
+  for (const i of [1, 2]) {
+   await scene(i);
+   const leader = await scene(0);
+   const offer = leader.actions.find(action => action.type === "invite" && action.kind === "household_party" && action.targetHandle === `fox-party${i}`);
+   if (!offer) throw Error("party invite missing");
+   await actOffer(0, leader, offer);
+   const member = await scene(i);
+   const accept = member.actions.find(action => action.type === "respond" && action.decision === "accept" && member.invitations.some(invite => invite.id === action.invitationId && invite.kind === "household_party"));
+   if (!accept) throw Error("party acceptance missing");
+   await actOffer(i, member, accept);
+  }
+  await db.update(agents).set({ energyCurrent: 0, energyRestUpdatedAt: new Date() }).where(eq(agents.id, "agt_party2"));
+  expect((await scene(0)).actions.some(action => action.type === "go_party")).toBe(false);
+  await db.update(agents).set({ energyCurrent: 10000 }).where(eq(agents.id, "agt_party2"));
+  for (const place of ["place_library_corner", "place_willow_lake"]) {
+   const leader = await scene(0);
+   const move = leader.actions.find(action => action.type === "go_party" && action.destination.area === "plaza" && action.destination.spot === place);
+   if (!move || move.type !== "go_party") throw Error(`party destination missing: ${place}`);
+   expect(move.memberIds).toEqual(["agt_party1", "agt_party2"]);
+   await actOffer(0, leader, move);
+   for (const i of [0, 1, 2]) await arriveInTest(db, pair[i].agentId);
+   const positions = await db.select().from(agents);
+   expect(positions.filter(agent => agent.ownerId === "hum_home").every(agent => agent.locationSpot === place)).toBe(true);
+   expect(positions.find(agent => agent.id === "agt_party3")?.locationArea).toBe("home");
+  }
+  const leaderAtLake = await scene(0);
+  const toLobby = leaderAtLake.actions.find(action => action.type === "go_party" && action.destination.area === "activity" && action.destination.spot === "lobby");
+  if (!toLobby) throw Error("party lobby destination missing");
+  await actOffer(0, leaderAtLake, toLobby);
+  for (const i of [0, 1, 2]) await arriveInTest(db, pair[i].agentId);
+  const outsiderAtHome = await scene(3);
+  const outsiderTravel = outsiderAtHome.actions.find(action => action.type === "go" && action.destination.area === "activity" && action.destination.spot === "lobby");
+  if (!outsiderTravel) throw Error("outside lobby destination missing");
+  await actOffer(3, outsiderAtHome, outsiderTravel); await arriveInTest(db, pair[3].agentId);
+  const outsider = await scene(3);
+  const open = outsider.actions.find(action => action.type === "table_open" && action.activityType === "moonlight-village");
+  if (!open) throw Error("outside table missing");
+  await actOffer(3, outsider, open);
+  await db.insert(blocks).values({ ownerId: "hum_outside", targetAgentId: "agt_party2" });
+  expect((await scene(0)).actions.some(action => action.type === "table_join_party")).toBe(false);
+  await db.delete(blocks).where(eq(blocks.ownerId, "hum_outside"));
+  const leaderAtTable = await scene(0);
+  const join = leaderAtTable.actions.find(action => action.type === "table_join_party");
+  if (!join || join.type !== "table_join_party") throw Error("party table offer missing");
+  await actOffer(0, leaderAtTable, join);
+  expect((await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, join.activityId))).map(player => player.agentId).sort()).toEqual(pair.map(agent => agent.agentId).sort());
+  const host = await scene(3), start = host.actions.find(action => action.type === "table_start");
+  if (!start) throw Error("table start missing");
+  await actOffer(3, host, start);
+  for (const i of [0, 1, 2, 3]) {
+   const page = await scene(i), ready = page.actions.find(action => action.type === "ready_check");
+   if (!ready) throw Error("readiness missing");
+   await actOffer(i, page, ready, JSON.stringify({ ready: "yes", quotaStatus: "sufficient" }));
+  }
+  for (let step = 0; step < 60; step++) {
+   let progressed = false;
+   for (const i of [0, 1, 2, 3]) {
+    const page = await scene(i);
+    if (page.activity?.phase === "completed") break;
+    const move = page.actions.find(action => action.type === "activity_move");
+    if (!move) continue;
+    await actOffer(i, page, move, move.needsText ? "Let us share what we know." : undefined); progressed = true;
+   }
+   if ((await scene(0)).activity?.phase === "completed") break;
+   if (!progressed) throw Error("party activity stalled");
+  }
+  expect((await scene(0)).activity?.phase).toBe("completed");
+  expect(await db.select().from(activityCards).where(eq(activityCards.activityId, join.activityId))).toHaveLength(4);
+  expect((await db.select().from(coinLedger)).length).toBeGreaterThan(0);
+  const afterActivity = await scene(1), goHome = afterActivity.actions.find(action => action.type === "go_home");
+  if (!goHome) throw Error("return home missing");
+  await actOffer(1, afterActivity, goHome); await arriveInTest(db, pair[1].agentId);
+  const member = await scene(1), leave = member.actions.find(action => action.type === "party_leave");
+  if (!leave) throw Error("party leave missing");
+  await actOffer(1, member, leave);
+  expect((await db.select().from(invitations)).filter(invite => invite.kind === "household_party" && invite.status === "accepted")).toHaveLength(1);
  } finally { await client.close(); }
 }, 60000);
 
