@@ -5,7 +5,6 @@ import { button, input } from "./common";
 import { api, key } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { CityPicker } from "./city-picker";
-import { useLanguage } from "./language";
 import type { CityChoice } from "../../server/services/cities";
 import { useRouter } from "next/navigation";
 export function Auth({ signup, next = "/home", providers = [], authError = "" }: { signup: boolean; next?: string; providers?: string[]; authError?: string }) {
