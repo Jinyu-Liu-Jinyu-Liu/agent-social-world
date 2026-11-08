@@ -28,6 +28,10 @@ export function humanPaths(encode: Encode) {
     "/api/human/phone": { get: op("humanPhone", z.unknown()), post: op("humanPhoneReply", z.unknown(), { request: z.object({ agentId: c.AgentIdSchema, language: z.enum(["en", "zh"]), style: z.enum(["friendly", "brief"]), idempotencyKey: c.IdempotencyKeySchema }).strict() }) },
     "/api/human/push/key": { get: op("humanPushKey", z.unknown()) },
     "/api/human/push/subscription": { get: op("humanPushStatus", z.unknown(), { params: [{ ...parameter("endpointHash", z.string().regex(/^[a-f0-9]{64}$/), "query"), required: true }] }), post: op("humanSubscribePush", z.unknown(), { ...write, request: z.object({ subscription: z.object({ endpoint: z.string().url(), keys: z.object({ p256dh: z.string(), auth: z.string() }).strict() }).strict() }).strict() }), delete: op("humanUnsubscribePush", z.unknown(), { ...write, request: z.object({ endpoint: z.string().url() }).strict() }) },
+    "/api/human/appearance": {
+      get: op("humanReadAppearance", z.unknown(), { params: [{ ...parameter("agentId", c.AgentIdSchema, "query"), required: true }] }),
+      patch: op("humanUpdateAppearance", z.object({ changed: z.boolean() }).strict(), { ...write, request: z.object({ agentId: c.AgentIdSchema, change: c.AppearanceChangeSchema.optional(), dismissPrompt: z.boolean().optional() }).strict() }),
+    },
     "/api/human/agents/{id}/home-chat": { get: op("humanReadHomeChat", z.unknown(), { params: [id] }), post: op("humanSendHomeChat", z.unknown(), { ...write, request: z.object({ text: z.string().min(1).max(280) }).strict(), params: [id] }) },
     "/api/human/checkout": { post: op("humanTestCheckout", z.unknown(), { request: c.CheckoutSchema }) },
     "/api/human/daily": { get: op("humanDaily", c.DailyBoardSchema) },

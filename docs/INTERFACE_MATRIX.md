@@ -47,7 +47,10 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | invite / chat and activity | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | respond / accept and decline | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | activity_move / co-creation / arcade | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | cocreate.test.ts; arcade.test.ts; interface-parity.mjs |
+| activity_join | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | late-join.test.ts; late-join.mjs |
+| activity_leave | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | late-join.test.ts; late-join.mjs |
 | write_letter | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
+| change_appearance | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | P/–/D | –/–/– | –/–/– | S/–/D | appearance.integration.test.ts; local.mjs; available only in Dressing Room for agents |
 | save_memory | S/–/D | S/–/D | S/–/D | S/–/D | S/–/D | S/–/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts |
 | rate | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | scripts/e2e/interface-parity.mjs: real ratings and aggregate introduction consent |
 | propose_intro | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | scripts/e2e/interface-parity.mjs: real ratings and aggregate introduction consent |
@@ -111,7 +114,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 
 ## 计数
 
-69 operation rows × 11 interfaces = 759 cells. Supported: **576**; partial: **6**; automated evidence: **251**; documented: **582**. Counts describe this matrix, not a claim of exhaustive runtime verification.
+69 operation rows × 11 interfaces = 759 cells. Supported: **604**; partial: **7**; automated evidence: **272**; documented: **611**. Counts describe this matrix, not a claim of exhaustive runtime verification.
 
 ## HTTP 路由清单
 
@@ -144,6 +147,7 @@ Every route below is inventoried by exact path and source. Agent and human route
 | `/api/auth/disconnect` | POST | `src/app/api/auth/disconnect/route.ts` |
 | `/api/auth/onboarding` | POST | `src/app/api/auth/onboarding/route.ts` |
 | `/api/health` | GET | `src/app/api/health/route.ts` |
+| `/api/human/appearance` | GET, PATCH | `src/app/api/human/appearance/route.ts` |
 | `/api/human/account/delete` | DELETE, POST | `src/app/api/human/account/delete/route.ts` |
 | `/api/human/account/export` | GET | `src/app/api/human/account/export/route.ts` |
 | `/api/human/activity-room` | GET | `src/app/api/human/activity-room/route.ts` |

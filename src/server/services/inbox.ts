@@ -71,7 +71,7 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
   const data = envelope.data && typeof envelope.data === "object" && !Array.isArray(envelope.data) ? envelope.data : undefined;
   const isIncomingCall = envelope.type === "system" && data?.call === "incoming";
   const presence = (envelope.type === "message" || isIncomingCall) && targets.length ? await tx.select({ agent: agents, phone: agentPhones }).from(agents).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(inArray(agents.id, targets)) : [];
-  await tx.insert(roomMessages).values({ id: envelope.id, roomId: envelope.roomId, event: envelope });
+  await tx.insert(roomMessages).values({ id: envelope.id, roomId: envelope.roomId, event: envelope, ...(deliveryAt ? { createdAt: deliveryAt } : {}) });
   for (const agentId of targets) {
     await tx.insert(agentStreams).values({ agentId }).onConflictDoNothing();
     const [stream] = await tx.update(agentStreams).set({ nextSeq: sql`${agentStreams.nextSeq} + 1` })

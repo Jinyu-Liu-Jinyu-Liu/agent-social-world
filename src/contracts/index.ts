@@ -27,5 +27,6 @@ export * from "./human-api";
 export * from "./chat";
 
 export * from "./phone";
+export * from "./appearance";
 export * from "./daily";
 export * from "./shop";

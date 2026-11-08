@@ -212,9 +212,9 @@ class World {
  }
  // Excursions use the same movement executor as commands; only their decisions are simulated.
  configureAdapters(adapters){
-  const keys=['chat','discovery','call','outing','exchange','activity','report','care','expression'];for(const key of keys)if(adapters[key]!==undefined&&adapters[key]!==null&&typeof adapters[key]!=='function')fail('INVALID_ADAPTER',key+' 必须是函数或 null');
+  const keys=['chat','discovery','call','outing','exchange','activity','report','care','expression','homeConversation','memoryRetrieve','memoryWrite'];for(const key of keys)if(adapters[key]!==undefined&&adapters[key]!==null&&typeof adapters[key]!=='function')fail('INVALID_ADAPTER',key+' 必须是函数或 null');
   for(const key of keys)if(adapters[key]!==undefined){if(adapters[key]===null)delete this.adapters[key];else this.adapters[key]=adapters[key];}
-  if(keys.some(key=>!['discovery','report','care','expression'].includes(key)&&this.adapters[key])){this.externalControl=true;this.budgetRequired=true;}this.emit('adapters.changed');
+  if(keys.some(key=>!['discovery','report','care','expression','homeConversation','memoryRetrieve','memoryWrite'].includes(key)&&this.adapters[key])){this.externalControl=true;this.budgetRequired=true;}this.emit('adapters.changed');
  }
  setControlMode(mode){if(!['local','remote'].includes(mode))fail('INVALID_MODE','mode 需为 local 或 remote');if(mode==='local'&&['chat','call','outing','exchange','activity'].some(key=>this.adapters[key]))fail('ADAPTERS_CONNECTED','先断开真实决策接口，再切回本地模拟');this.externalControl=mode==='remote';this.budgetRequired=mode==='remote';this.emit('control.changed',{mode});}
  budgetSummary(){const b=this.budgetState();return {day:b.day,limit:b.limit,spent:b.spent,remaining:b.remaining,status:b.status,isDemo:b.isDemo,...(b.resetAt?{resetAt:b.resetAt}:{})};}
@@ -478,5 +478,5 @@ class World {
  }
  reset(){this.cancel();this.adapters={};this.budgetRequired=false;this.externalControl=false;this.lastDirectedAt=Date.now();this.lastRoutineAt=Date.now();this.state=initial();Object.assign(this.state,{budget:defaultBudget(),excursion:null,returnHistory:[],exchangeReceipts:[],dailySchedule:null,relations:{},reports:[]});this.returnTask=null;this.tasks.clear();this.location=null;this.radius=5;this.source='sample';this.chatLog=[];this.emit('world.reset');}
 }
-const api={World,ROOMS,HOME_ROOMS,normalizeScene,SKINS,SPAWN,EXITS,OBJECTS,allowed,pathfind,nearest,distance,validLocation,lightAt};if(typeof module!=='undefined'&&module.exports){module.exports=api;require('./physics.js')(api);require('./destinations.js')(api);require('./care.js')(api);require('./expression.js')(api);require('./community.js')(api);}else root.AgentWorldCore=api;
+const api={World,ROOMS,HOME_ROOMS,normalizeScene,SKINS,SPAWN,EXITS,OBJECTS,allowed,pathfind,nearest,distance,validLocation,lightAt};if(typeof module!=='undefined'&&module.exports){module.exports=api;require('./physics.js')(api);require('./destinations.js')(api);require('./care.js')(api);require('./expression.js')(api);require('./community.js')(api);require('./conversation.js')(api);}else root.AgentWorldCore=api;
 })(globalThis);

@@ -1,0 +1,24 @@
+# W170 — You are now the coordinator until 08:40 (JL: Claude tokens are out; Codex finishes everything)
+
+Hackathon final submission is 09:00 on 2026-11-08 (US Eastern). Claude will not send further orders. You own the rest of the night. Work from `~/Downloads/asw-ops`. First read `CURRENT_STATE.md`, `BACKLOG.md`, `MASTER_CHECKLIST_2026-11-07.md`, `dashboard/AGENTS.md`, and the last 60 lines of `.secretary/integration.log` and `.secretary/events.log`.
+
+## How the machine works
+- Workers: `./codex_order.sh NAME WORKDIR danger-full-access orders/X.md xhigh` and `./codex_resume.sh NAME WORKDIR SESSION_ID orders/X.md xhigh` run in the foreground: always `nohup … > /dev/null 2>&1 &`. Reports are in `runs/<name>-<time>/last.md`, the session id in its `run.log`, the end marker in `status`. Order files must use absolute paths when they reference other orders.
+- Limit: `./slot_gate.sh 10` before launching (at most 10 workers). At most ONE `gpt-6.1-sol` at a time (set `ASW_CODEX_MODEL=gpt-6.1-sol`; W161 uses it now); everything else is the default Terra. Never Astra or Daybreak.
+- The integrator is session `01a1b58e-c0e1-7113-911d-3c7f37cfed80` in `~/Downloads/asw-wt/w29-play`. It has one writer at a time: never resume it while a run is active. Round s53 is running; waiters already exist for s55 and then s57 (`orders/W34_followup_s55.md`, `s57.md`: s57 is a rolling merge of every finished branch). If a round dies or no STEP line appears for 75 minutes, stop it with `./stop_worker.sh` and relaunch from where it was.
+- `auto_push.sh` is running: every new `STEP n OK <hash>` line is merged with `origin/main`, gated, pushed with an auto-sync of docs, and smoke-tested; it writes `PUSHED` or `PUSH FAIL` to `.secretary/events.log`. Never push to main by hand except through `./merge_and_push.sh` or `./push_tested.sh`. A `PUSH FAIL` from conflicts goes to the integrator's next round.
+
+## Your job
+1. Every 10–15 minutes (sleep in the shell between checks): read new events, read `last.md` of each finished worker, and act. Blocked on a contract: authorize additive, backward-compatible changes to `src/contracts/` (you act for JL) and resume it. Failing or incomplete work: resume with a precise follow-up. Passing work: make sure rolling integration picks it up.
+2. Open items now: W147 immersive full-screen never started (order `orders/W147_immersive_game.md`, branch and worktree `w147-immersive-game`: find out why and launch it). W145-f1 onboarding, W151-f1 souvenir plumbing, W148-f1 personal space, W141-f1 late join, W143-f1 Dressing Room, W128-f1 choreography, W121-f1 compat, W133 performance are done: confirm each reaches production. W131-f3 Web Push, W114 four-party, W159 and W160 QA, W161 core loop, W163 Penny shop are running: read their reports, then act on open blockers and majors (the QA docs are `docs/qa/*.md`).
+3. W162 did not find the root cause of the intermittent `/api/mcp` 500 / "Unexpected end of JSON input". You may read production logs with the Vercel CLI (`~/.npm/_npx/67eb4586ca667318/node_modules/.bin/vercel logs --environment production --since 30m`, run from `~/Downloads/agent-social-world`; read-only) and use `scripts/e2e/mcp-stress.mjs` in branch `w162-mcp-500`. Find and fix it if you can.
+4. Keep the board current with `dashboard/board` (`set`, `add`, `note`, project `asw`); log decisions in `CURRENT_STATE.md`.
+5. 07:30 feature freeze: only fixes after that. By 08:15: refresh `docs/FACTS.md` and the pitch facts to production reality (a worker, docs only, with the production commit and smoke results), and make sure that lands. By 08:30: production smoke (`./prod_verify.sh <commit>`) green, then write `reports/FINAL_HANDOFF_2026-11-08.md` in Chinese for JL: what is live, what is not, known bugs, what he must do before 09:00. Stop at 08:40.
+
+## Hard rules
+- NO drawing and NO animation art by Codex: JL rejected Codex art. W156 stays stopped; do not resume it. Do not create or restyle images. Art backlog goes in the final handoff: souvenir pictures per `docs/activities/SOUVENIR_ART_CONTRACT.md`, activity scene art and broadcast, thought-bubble sprites (uncommitted work in `w152-home-thought-bubbles` stays out), map touch-up (night arcade neon, hills).
+- Never create accounts on production. Never put secrets in the repo, URLs, logs or chat. Security settings and team permissions are JL's. No live Stripe charges.
+- Do not merge `w127-location-coarsen` (needs JL's approval to rewrite user data). Do not merge Dongju's PRs #5–#8 (JL: he fixes them first).
+- Keep Model Armor on. If production breaks (health `dbOk` false, or real smoke failures), roll back to the last good deployment first, then fix.
+- The Windows laptop runs JL's important Codex work: never close its apps. `./wincheck.sh` is optional and only with the memory guard.
+- Do not disturb the SpaceFree workers on this Mac.
