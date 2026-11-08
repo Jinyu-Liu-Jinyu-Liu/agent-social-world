@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useGameAudio } from "@/components/ui/audio/provider";
 import { Avatar } from "./avatars";
 import { motionFrames, PENNY_ART, spriteSkin, type MotionFrame, type Pose, type SceneActor } from "./world-scene";
 
-export function SceneCharacter({ actor, label }: { actor: SceneActor; label?: string }) {
+export function SceneCharacter({ actor, label, visible = true }: { actor: SceneActor; label?: string; visible?: boolean }) {
+ const { play } = useGameAudio();
  const ref = useRef<HTMLDivElement>(null);
  const current = useRef<MotionFrame>({ x: 9, y: 90, z: 0, phase: "idle" });
  const previousScene = useRef(actor.scene);
@@ -11,6 +13,7 @@ export function SceneCharacter({ actor, label }: { actor: SceneActor; label?: st
  const [facing, setFacing] = useState(1);
  const [reduced, setReduced] = useState(false);
  const { x, y, z, support } = actor.pose;
+ useEffect(() => { if (frame.phase !== "walk" || !visible || reduced) return; play("footstep"); const timer = window.setInterval(() => play("footstep"), 450); return () => window.clearInterval(timer); }, [frame.phase, visible, reduced, play]);
  useEffect(() => {
   const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   if (!media) return;
