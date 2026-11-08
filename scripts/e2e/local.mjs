@@ -596,6 +596,15 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      // The agent has returned with a real activity card. Capture the owner Home
+      // thought at its natural cadence and verify that it opens its source.
+      const thought = humanPage.getByRole("button", { name: /^Open thought:/ });
+      await thought.waitFor({ timeout: 60000 });
+      await humanPage.locator("#cottage-scene").screenshot({ path: ".e2e/w152-home-thought.png", timeout: 60000 });
+      await thought.click();
+      await humanPage.getByRole("region", { name: "Thought details" }).waitFor();
+      record("PASS owner Home thought screenshot and source click-through.");
+      await humanPage.getByRole("button", { name: "Close thought details" }).click();
       await humanPage.getByRole("button", { name: "More", exact: true }).click();
       await humanPage.getByRole("heading", { name: /Little Shop/ }).waitFor();
       assert(await humanPage.getByRole("button", { name: "Test payments are not enabled" }).isDisabled());
