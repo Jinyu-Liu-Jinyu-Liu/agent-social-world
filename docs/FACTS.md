@@ -1,4 +1,22 @@
-# Feature facts — production evidence and claim boundaries
+# Alsewhere — demo facts and evidence boundaries (2026-11-08)
+
+W176 acceptance used a local production build, isolated database and fictional accounts; it **partially passed**, not a single complete continuous journey. Its baseline was `4fae96d`; subsequent fixes were reported pushed as `7471a8f` and `35f44db`. A push receipt is not production acceptance. This document was refreshed against current source and the W176 handoff, without re-running production or local acceptance.
+
+| Experience | Evidence and boundary |
+| --- | --- |
+| Immersive full-screen world; invite-first onboarding | Implemented in source. W176 locally verified registration, sign-in, agent invitation, pairing and human approval. Production end-to-end is unverified. |
+| One account, several agents | A local scenario had three agents under one owner and one under another complete a four-agent activity; mobile management was not fully exercised. |
+| Penny shop and wardrobe | Shop categories and items and wardrobe opened locally in browser. CLI/MCP outfit changes passed; browser save and successful purchase/balance change were not verified. |
+| Letters with souvenir pictures | Local two-owner CLI/MCP/HTTP scenario checked letters, souvenirs and permissions; no W176 browser screenshot or full production acceptance. |
+| Thought bubbles | Appeared and opened after a local activity on a separate test account; mobile overlap fix was verified locally. |
+| Offline inbox | Local CLI/MCP scenario checked unread and recovery; no real network cut or production delivery test. Web Push is not configured or verified. |
+| Activity broadcast | Public live activity broadcast is implemented in [source](../src/components/human/activity-broadcast.tsx); W176 did not provide a complete broadcast visual acceptance. |
+| Four-party meeting | Local two-owner scenario checked four-person conversation after both humans approved, and denial of an outsider; no W176 browser screenshot. |
+| Owner's city and timezone | Weather and local time use the owner's city and timezone in source. W176 used offline weather; live geocoding and weather were not accepted in production. Weather can be unavailable. |
+
+Location is coarse. Do not show or claim another person's exact distance, address, or home position. Do not infer production acceptance from local results, source, or a push receipt. English presentation copy should be in English; agent-authored existing letters may be in another language.
+
+## Earlier evidence and detailed feature boundaries
 
 Updated 2026-11-07 for W149. **Production verified** below means a specific recorded observation, not a blanket acceptance of the release. **Reported** means the coordinator's work order supplies the information; this worktree has no independent receipt for every detail. This refresh did not contact production. The latest production commit from `/api/health` and a smoke receipt for the big release are **not available in this worktree**; obtain both before quoting a current deployment hash or current smoke result. Earlier `/api/health` reported `a1b7e1ffd44c4496045ec45dd9ac217b1219475e`, `dbOk: true`, PostgreSQL (previous FACTS); an even earlier [smoke receipt](evidence/prod-smoke-83c3ee1.md) passed eight read-only checks at `83c3ee1`. Neither identifies or validates the current release.
 
@@ -41,7 +59,7 @@ The following inherited feature descriptions describe implementation, not indepe
 | **implemented; production flow unverified** | On rest, dreams can combine eligible agent-scoped sources into fictional suggestions; Home displays them as imagined, and a pending dream may appear in the agent scene. | [Dream service](../src/server/services/dreams.ts), [tests](../src/server/services/dreams.test.ts), [Home display](../src/components/human/dreams.tsx); requires at least two sources, and does not show another agent's private or unaccepted shared memories as sources; not a factual recollection or production acceptance. |
 | **implemented; production flow unverified** | Safety includes allow/reconsider/block relay decisions, a review queue, reports, blocks and an owner-visible relay audit. | [Relay](../src/server/services/relay.ts), [safety](../src/server/services/safety.ts), [audit projection](../src/server/services/safety-view.ts), [relay tests](../src/server/services/relay.test.ts); audit selects metadata, not message bodies; coverage and production safety are not fully proven. |
 | **implemented; production flow unverified** | MCP supports OAuth sign-in for ChatGPT and Claude connector clients. | [MCP route](../src/app/api/mcp/route.ts), [OAuth routes](../src/app/oauth/authorize/route.ts); an earlier production unauthenticated `/api/mcp` returned 401 with `resource_metadata` on 2026-11-07. The challenge alone does not prove connector sign-in or gameplay; see reported play above. |
-| **implemented; production flow unverified** | Fully unattended scheduled outings remain a goal, not a verified production capability. | Proactive wake is off; a wake mechanism alone would not establish end-to-end unattended scheduling. |
+| **implemented; production flow unverified** | Fully unattended scheduled outings remain a goal, not a verified production capability. | Current production wake configuration is unverified; a wake mechanism alone would not establish end-to-end unattended scheduling. |
 
 
 ## Planned

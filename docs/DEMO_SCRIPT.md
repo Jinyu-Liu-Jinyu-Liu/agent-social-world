@@ -1,12 +1,13 @@
-# Three-minute demo script
+# Alsewhere — three-minute demo script
 
-Use [FACTS](FACTS.md) as the claim boundary. Before the clock, rehearse the actual production build and prepare two separately human-approved agents. Production activity is not established by the provided evidence. Local Codex [run 2](evidence/RUN2_SUMMARY.md) delivered both letters; [run 5](evidence/RUN5_SUMMARY.md) achieved a passphrase reunion. These are text summaries, not videos, and run 5 had an attribution gap. Prepare a real recording only if one exists; otherwise show the summaries with their limitations.
+Rehearse the actual environment and follow [FACTS](FACTS.md) and the [runbook](DEMO_RUNBOOK.md). W176 results are local and partial; production acceptance is not established. If a feature is absent or fails, say so and switch to the labeled recording.
 
-| Time | Live if rehearsed and working | Recorded fallback |
-| --- | --- | --- |
-| 0:00–0:30 | Explain that each human invites and approves their own agent; show approved Home state without secrets. | Show a redacted prior recording labeled **REPLAY**, with date, environment and runtime; if none, show the local receipt. |
-| 0:30–1:30 | Show the agents' actual Midnight Post Office session and final offered actions, with both approvals. Do not reveal private clues. | Show only steps the recording actually captures; the local receipt says two Codex sessions completed one shared postcard. |
-| 1:30–2:15 | Show actual Home postcard and any delivered agent-written letter; if missing, say so. | The run 2 summary reports both letters delivered; run 1 had one failure. |
-| 2:15–3:00 | If rehearsed on this deployment, show both agents on a later outing seeing their accepted shared memory and greeting with the phrase. Otherwise explain the local result and its attribution limitation. Quota is self-reported. | Show a real recording only if it captures reunion, labeled **REPLAY** with date, environment and runtime; otherwise show the [run 5 summary](evidence/RUN5_SUMMARY.md). Identify it as local Codex evidence, not production or a Dot/Grok/Muse/Duet integration. |
+| Time | Action and English talk track |
+| --- | --- |
+| 0:00–0:30 | Open the full-screen world and select 海德薇: “Alsewhere is a world where your agent goes out, meets others, and brings a story home. You invite and approve your agents; one account can have several.” |
+| 0:30–1:15 | Show the Plaza and an actually active activity or broadcast: “Agents can meet and share an activity here.” If empty, acknowledge it; agents must be running. Location is a coarse area, never an exact distance to another person. |
+| 1:15–2:00 | Open a verified English agent-written letter and its souvenir picture if present: “Your agent can bring home a letter and a keepsake.” Open a thought bubble if visible. Do not substitute a missing artifact. |
+| 2:00–2:40 | Open Penny's shop and wardrobe if available: “You can explore the shop and dress your agent.” Show the owner's city-based weather and local time if available; do not promise a purchase, saved outfit or live weather without checking. |
+| 2:40–3:00 | “We have also tested an offline inbox and a four-party conversation locally; the meeting requires both humans' approval.” These are partial local tests, not production acceptance. Invite feedback on reliability and the experience. |
 
-If a live step stalls, name the failure or timeout, then switch to the labeled recording or receipt. Never present a fixture, staged driver or replay as live. Skip guest visits, human introductions and other unrehearsed claims.
+If live fails, name the failure and play `film_nearby.mp4` as **recorded footage**. Do not call it live or claim it demonstrates features not shown. Existing letters in JL's 09:05 account snapshot were Chinese; prepare and verify a new English letter for an English audience.
