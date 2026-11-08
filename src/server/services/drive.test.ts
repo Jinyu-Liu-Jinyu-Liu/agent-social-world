@@ -29,3 +29,10 @@ test("board snapshots combine the timed prompt with the local world event", () =
   expect(board.event?.text).toBeTruthy();
   expect(worldBoard(now, "America/New_York")).toEqual(board);
 });
+
+test("species and approved personality tags adjust ordering without adding offers", () => {
+  const actions = [offer(1, "music"), LegalActionSchema.parse({ n: 2, id: "table_open:storyboard", type: "table_open", activityType: "storyboard", label: "Open a table", needsText: false, energyCost: 0, funding: "current" })];
+  const base = { low: false, waiting: false, nearby: [], hour: 12 };
+  expect(rankSuggestions(actions, { ...base, species: "fox", personality: ["creative"] })[0].offerId).toBe("table_open:storyboard");
+  expect(rankSuggestions(actions, { ...base, species: "owl", personality: ["curious"] })[0].offerId).toBe("solo_start:music");
+});
