@@ -174,3 +174,16 @@ it("shows a failed energy write while More is open", async () => {
  expect((await screen.findByRole("alert")).textContent).toContain("Offline");
  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
 });
+
+it("moves the human view through the map and cottage doors without moving the agent", () => {
+ const h = home(); const before = structuredClone(h.agents[0].presence.location);
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.queryByRole("tablist", { name: "Cottage rooms" })).toBeNull();
+ expect(screen.queryByRole("navigation", { name: "World navigation" })).toBeNull();
+ fireEvent.click(screen.getByRole("button", { name: /Map/ }));
+ fireEvent.click(within(screen.getByLabelText("map panel")).getByRole("button", { name: /Kitchen/ }));
+ expect(screen.getByRole("region", { name: "Kitchen" })).toBeTruthy();
+ fireEvent.click(screen.getByRole("button", { name: "Go to Bathroom" }));
+ expect(screen.getByRole("region", { name: "Bathroom" })).toBeTruthy();
+ expect(h.agents[0].presence.location).toEqual(before);
+});

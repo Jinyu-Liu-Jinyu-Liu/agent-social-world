@@ -8,13 +8,14 @@ import { HomeScenes, mapSceneObjects } from "./home-scenes";
 afterEach(cleanup);
 function home() { return HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema)); }
 describe("interactive cottage", () => {
- it("switches by tabs, arrows and swipe; opens empty fridge", () => {
+ it("switches rooms using doors and opens the fridge", () => {
   render(createElement(HomeScenes, {home: home()}));
-  fireEvent.click(screen.getByRole("tab",{name:"Kitchen"}));
+  fireEvent.click(screen.getByRole("button",{name:"Go to Kitchen"}));
   fireEvent.click(screen.getByRole("button",{name:"Fridge"}));
   expect(screen.getByRole("region",{name:"Fridge details"}).textContent).toContain("No recipe cards yet");
-  fireEvent.keyDown(screen.getByRole("tablist"),{key:"ArrowRight"}); expect(screen.getByRole("tab",{name:"Bathroom"}).getAttribute("aria-selected")).toBe("true");
-  const scene=screen.getByRole("tabpanel"); fireEvent.touchStart(scene,{touches:[{clientX:250}]}); fireEvent.touchEnd(scene,{changedTouches:[{clientX:100}]}); expect(screen.getByRole("tab",{name:"Living room"}).getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Go to Bathroom" })); expect(screen.getByRole("region", { name: "Bathroom" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Go to Living room" })); expect(screen.getByRole("region", { name: "Living room" })).toBeTruthy();
+  expect(screen.queryByRole("tablist")).toBeNull();
  });
  it("renders only projected letters as escaped text, without fetching other people", () => {
   const h=home(); h.letters[0].text='<img src=x onerror=alert(1)>'; const fetchSpy=vi.spyOn(globalThis,"fetch");
@@ -25,7 +26,7 @@ describe("interactive cottage", () => {
   const h = home(); h.collectibles[0].id = "col_1"; h.journal = [{ id: "acard_1", title: "A day", markdown: "# A day", createdAt: "2026-11-07T00:00:00Z", unseen: true }];
   render(createElement(HomeScenes, { home: h, decorations: [{ id: "col_1", title: "Keepsake", placement: "kitchen" }] }));
   fireEvent.click(screen.getByRole("button", { name: "Home journal" })); expect(within(screen.getByRole("region", { name: "Home journal details" })).getByText("# A day")).toBeTruthy();
-  fireEvent.click(screen.getByRole("tab", { name: "Kitchen" })); fireEvent.click(screen.getByRole("button", { name: "Kitchen table" })); expect(within(screen.getByRole("region", { name: "Kitchen table details" })).getByText("Keepsake")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Go to Kitchen" })); fireEvent.click(screen.getByRole("button", { name: "Kitchen table" })); expect(within(screen.getByRole("region", { name: "Kitchen table details" })).getByText("Keepsake")).toBeTruthy();
  });
  it("maps only owned collectibles to their exact rooms and keeps private content separate", () => {
   const h = home(); const id = h.collectibles[0].id;
@@ -42,6 +43,6 @@ describe("interactive cottage", () => {
  });
  it("shows the avatar only in its own current room", () => {
   const h=home(); const entry=h.agents[0]; entry.agent.status="active"; h.bindings[0].status="active"; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
-  render(createElement(HomeScenes, {home: h})); expect(screen.queryByLabelText(`${entry.agent.name} is in the Living room`)).toBeNull(); fireEvent.click(screen.getByRole("tab",{name:"Kitchen"})); expect(screen.getByLabelText(`${entry.agent.name} is in the Kitchen`)).toBeTruthy();
+  render(createElement(HomeScenes, {home: h})); expect(screen.queryByLabelText(`${entry.agent.name} is in the Living room`)).toBeNull(); fireEvent.click(screen.getByRole("button",{name:"Go to Kitchen"})); expect(screen.getByLabelText(`${entry.agent.name} is in the Kitchen`)).toBeTruthy();
  });
 });

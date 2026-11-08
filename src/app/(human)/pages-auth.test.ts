@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import HumanLayout from "./layout";
 
 const mocks = vi.hoisted(() => ({ requireHuman: vi.fn(), currentHuman: vi.fn(), select: vi.fn() }));
 vi.mock("./require-human", () => ({ requireHuman: mocks.requireHuman, currentHuman: mocks.currentHuman }));
@@ -26,4 +29,14 @@ describe.each([
   await expect(renderPage()).resolves.toBeTruthy();
   expect(mocks.requireHuman).toHaveBeenLastCalledWith(path);
  });
+});
+
+it("replaces signed-in outer navigation with the map and account menu", async () => {
+ mocks.currentHuman.mockResolvedValueOnce({ kind: "human", humanId: "hum_1" });
+ const html = renderToStaticMarkup(await HumanLayout({ children: createElement("main", null, "Content") }));
+ expect(html).not.toContain('aria-label="Main navigation"');
+ expect(html).toContain('href="/home?panel=map"');
+ expect(html).toContain('aria-label="Menu"');
+ expect(html).toContain('aria-label="Language"');
+ expect(html).toContain('href="/settings#account-data"');
 });

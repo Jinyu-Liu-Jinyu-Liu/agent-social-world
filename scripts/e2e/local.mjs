@@ -45,6 +45,13 @@ async function act(actor, predicate, text) {
   assert(offer, `Missing offer for ${actor.name}: ${scene.actions.map(o => o.id).join(",")}`);
   if (actor.page) {
     await actor.page.goto(`${origin}/play`);
+    if (!actor.mapChecked) {
+      const movement = scene.actions.find(offer => offer.type === "go" || offer.type === "go_home");
+      const map = actor.page.getByRole("region", { name: "World map" });
+      await map.waitFor();
+      if (movement) assert.equal(await map.locator(`a[href="#offer-${movement.n}"]`).count(), 1, "map must link to the current travel offer");
+      actor.mapChecked = true;
+    }
     const escaped = offer.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const button = actor.page.getByRole("button", { name: new RegExp(escaped, "i") }).last();
     if (offer.type === "ready_check") {
@@ -162,7 +169,15 @@ try {
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
-      await humanPage.getByRole("tab", { name: "Kitchen" }).click();
+      assert.equal(await humanPage.getByRole("tablist", { name: "Cottage rooms" }).count(), 0);
+      assert.equal(await humanPage.getByRole("navigation", { name: "Main navigation" }).count(), 0);
+      await humanPage.getByRole("button", { name: /Map/ }).click();
+      await humanPage.getByLabel("map panel").getByRole("button", { name: /Kitchen/ }).click();
+      await humanPage.getByRole("region", { name: "Kitchen" }).waitFor();
+      await humanPage.getByLabel("Menu").click();
+      await humanPage.getByRole("button", { name: "中文", exact: true }).click();
+      await humanPage.getByRole("button", { name: "EN", exact: true }).click();
+      await humanPage.getByLabel("Menu").click();
       await humanPage.getByRole("button", { name: "Fridge" }).click();
       assert.match(await humanPage.getByRole("region", { name: "Fridge details" }).innerText(), /No recipe cards yet/);
       record("PASS Home kitchen switch and fridge details.");
@@ -213,6 +228,8 @@ try {
     }
   }
   const initial = await look(a), go = initial.actions.find(o => o.type === "go" && o.destination.area === "plaza"); assert(go);
+  assert.deepEqual(initial.map.destinations.map(d => [d.offerId, d.n, d.energyCost]), initial.actions.filter(a => a.type === "go" || a.type === "go_home").map(a => [a.id, a.n, a.energyCost]));
+  record("PASS agent look map matches offered travel, numbers and costs.");
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
@@ -418,10 +435,10 @@ try {
       await humanPage.getByRole("button", { name: "Collection", exact: true }).click();
       await humanPage.getByLabel(`Place ${collectible.title}`).selectOption("kitchen");
       await humanPage.getByRole("button", { name: "Close panel" }).click();
-      await humanPage.getByRole("tab", { name: "Kitchen" }).click();
+      await humanPage.getByRole("button", { name: "Go to Kitchen" }).click();
       await humanPage.getByRole("button", { name: "Kitchen table" }).click();
       await humanPage.getByRole("region", { name: "Kitchen table details" }).getByText(collectible.title, { exact: true }).waitFor();
-      await humanPage.getByRole("tab", { name: "Living room" }).click();
+      await humanPage.getByRole("button", { name: "Go to Living room" }).click();
       await humanPage.getByRole("button", { name: "Bookshelf" }).click();
       assert.equal(await humanPage.getByRole("region", { name: "Bookshelf details" }).getByText(collectible.title, { exact: true }).count(), 0);
       record("PASS placed collectible appears in the kitchen, not the living room.");
