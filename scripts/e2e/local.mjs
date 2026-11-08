@@ -222,6 +222,7 @@ try {
     assert(pendingHome.bindings.some(b => b.id === binding.id && b.pairingCode === binding.pairingCode), "pairing code must match Home");
     if (browserMode) {
       const humanPage = await browser.newPage();
+      configurePage(humanPage, record);
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
