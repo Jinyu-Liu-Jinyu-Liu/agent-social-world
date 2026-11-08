@@ -23,3 +23,4 @@ export * from "./inventory";
 export * from "./chat";
 
 export * from "./daily";
+export * from "./shop";

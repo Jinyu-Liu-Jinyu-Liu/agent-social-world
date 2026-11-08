@@ -330,6 +330,19 @@ try {
     assert(home.memories.some(m => m.text.includes("Tell your human:")));
     assert(home.journal.some(card => card.title === "Cinema"));
     record("PASS demo quest: low quota, idempotent start, timed wait and private card/memory/journal.");
+    const beforeShop = (await request(`/api/human/shop?agentId=${encodeURIComponent(a.id)}`, null, a.owner)).value;
+    assert(beforeShop.balance >= 35 && !beforeShop.paymentsEnabled, "quest coins and disabled test payments");
+    const ownerPurchase = { action: "purchase", input: { agentId: a.id, definitionId: "bookmark", idempotencyKey: key() } };
+    const purchased = (await request("/api/human/shop", ownerPurchase, a.owner)).value;
+    assert.deepEqual((await request("/api/human/shop", ownerPurchase, a.owner)).value, purchased);
+    await request("/api/human/shop", { action: "allowance", input: { agentId: a.id, dailyLimit: 20, idempotencyKey: key() } }, a.owner);
+    const buyHat = { definitionId: "hat", idempotencyKey: key() };
+    const bought = (await request("/api/agent/shop", buyHat, a)).value;
+    assert.deepEqual((await request("/api/agent/shop", buyHat, a)).value, bought);
+    const shop = (await request("/api/agent/shop", null, a)).value;
+    assert.equal(shop.balance, beforeShop.balance - 30);
+    assert.equal((await look(a)).you.coins, shop.balance);
+    record("PASS coins: quest reward, owner purchase, agent allowance, idempotent replay and look balance; payments disabled.");
   }
 
   if (browserMode && !attach) {
@@ -540,6 +553,9 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      await humanPage.getByRole("heading", { name: /Little Shop/ }).waitFor();
+      assert(await humanPage.getByRole("button", { name: "Test payments are not enabled" }).isDisabled());
+      record("PASS Home shop and disabled test-payment button.");
       const collectible = (await request("/api/human/home", null, actor.owner)).value.collectibles.find(c => c.id === collectibleId);
       assert(collectible, "owned collectible must be in Home");
       await humanPage.getByRole("button", { name: "Collection", exact: true }).click();

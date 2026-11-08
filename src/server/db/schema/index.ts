@@ -19,3 +19,4 @@ export * from "./inventory";
 export * from "./chat";
 
 export * from "./progress";
+export * from "./coins";

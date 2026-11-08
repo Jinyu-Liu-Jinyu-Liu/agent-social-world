@@ -1,4 +1,5 @@
 "use client";
+import { ShopPanel } from "./shop";
 import { useLanguage } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "./language";

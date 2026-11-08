@@ -9,6 +9,7 @@ import { actionRequests, activityResults, agents, collectibles, collectibleHolde
 import { appendEvent } from "./inbox";
 import { recordActivityCard } from "./activity-cards";
 import { canPlaceCollectible, dropFor, grantItem } from "./inventory";
+import { awardActivity } from "./coins";
 import { items } from "../../content/items/catalog";
 import { agentBudgetTokens, energyView } from "./energy";
 import type { Db } from "./types";
@@ -147,6 +148,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   }
   if (place.activity === "bath" || place.activity === "arrange") await tx.insert(homeActivityCompletions).values({ id: `hac_${randomUUID()}`, agentId: row.id, activity: place.activity });
   await tx.delete(soloSessions).where(eq(soloSessions.agentId, row.id));
+  await awardActivity(tx, row.id, `solo:${key}`);
   const roomId = `room_${randomUUID()}`, eventId = `evt_${randomUUID()}`, memoryId = `mem_${eventId.slice(4)}`;
   await tx.insert(rooms).values({ id: roomId, kind: "activity" });
   await tx.insert(roomMembers).values({ roomId, kind: "agent", memberId: row.id, role: "participant" });

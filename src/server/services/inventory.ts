@@ -103,19 +103,22 @@ async function consume(tx: Tx, row: typeof inventoryItems.$inferSelect) {
   else await tx.update(inventoryItems).set({ quantity: row.quantity - 1 }).where(eq(inventoryItems.id, row.id));
 }
 /** Serialize inventory operations using agent row locks and persist receipts for every result. */
-export async function inventoryAction(principal: Principal, db: Db, input: InventoryAction): Promise<ServiceResult<{ summary: string }>> {
-  if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+export async function inventoryAction(principal: Principal, db: Db, input: InventoryAction, ownedAgentId?: string): Promise<ServiceResult<{ summary: string }>> {
+  if (principal.kind === "human" && (input.action !== "give" || !ownedAgentId)) return { ok: false, error: apiError("forbidden") };
+  const agentId = principal.kind === "agent" ? principal.agentId : ownedAgentId!;
+  const ownerId = principal.kind === "agent" ? principal.ownerId : principal.humanId;
+  const actorId = principal.kind === "agent" ? principal.agentId : principal.humanId;
   const { idempotencyKey, ...command } = input;
-  const hash = createHash("sha256").update(JSON.stringify(command)).digest("hex");
+  const hash = createHash("sha256").update(JSON.stringify(principal.kind === "agent" ? command : [agentId, command])).digest("hex");
   return db.transaction(async tx => {
-    const ids = [principal.agentId, ...(command.action === "give" ? [command.recipientId] : [])].sort();
+    const ids = [agentId, ...(command.action === "give" ? [command.recipientId] : [])].sort();
     await lockEnergyOwners(tx, ids);
     const locked = await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update");
-    const actor = locked.find(row => row.id === principal.agentId);
-    if (!actor || actor.ownerId !== principal.ownerId || actor.status !== "active") return { ok: false, error: apiError("forbidden") };
-    const [claim] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: actor.id, idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
+    const actor = locked.find(row => row.id === agentId);
+    if (!actor || actor.ownerId !== ownerId || actor.status !== "active") return { ok: false, error: apiError("forbidden") };
+    const [claim] = await tx.insert(actionRequests).values({ actorKind: principal.kind, actorId, idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
     if (!claim) {
-      const [old] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, actor.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
+      const [old] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, principal.kind), eq(actionRequests.actorId, actorId), eq(actionRequests.idempotencyKey, idempotencyKey)));
       return old && old.requestHash === hash && old.status === "completed" ? old.receipt as ServiceResult<{ summary: string }> : { ok: false, error: apiError("conflict") };
     }
     const rows = await projectedItems(tx, actor.id);
@@ -190,7 +193,7 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
       else if (!await grantItem(tx, recipient.id, item.definitionId, `gift:${actor.id}`)) outcome = failure("Recipient inventory is full.");
       else { await consume(tx, item); await tx.insert(gifts).values({ id: `gift_${randomUUID()}`, senderId: actor.id, recipientId: recipient.id, definitionId: item.definitionId, letter: "A little gift for you, my friend." }); outcome = { ok: true, value: { summary: `Sent ${item.definition.name}.` } }; }
     }
-    await tx.update(actionRequests).set({ status: "completed", receipt: outcome, expiresAt: null }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, actor.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
+    await tx.update(actionRequests).set({ status: "completed", receipt: outcome, expiresAt: null }).where(and(eq(actionRequests.actorKind, principal.kind), eq(actionRequests.actorId, actorId), eq(actionRequests.idempotencyKey, idempotencyKey)));
     return outcome;
   });
 }

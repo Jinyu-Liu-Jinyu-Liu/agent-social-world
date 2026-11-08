@@ -176,6 +176,13 @@
       "when": 1794106390155,
       "tag": "0024_spooky_expediter",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794106935781,
+      "tag": "0025_easy_dragon_lord",
+      "breakpoints": true
     }
   ]
 }
