@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`render completed-activity-go-home.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
@@ -16,7 +16,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render invitation-received.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
@@ -33,7 +33,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render low-energy.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
@@ -48,7 +48,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render midnight-post-private-view.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
@@ -64,7 +64,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render plaza-two-agents.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
@@ -81,7 +81,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render ready-check.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
@@ -97,7 +97,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render ready-check-not-enough-energy.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
@@ -112,7 +112,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render shared-memory-actions.json 1`] = `
-"ASW v2 | scn_shared_memory | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_shared_memory | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
@@ -127,7 +127,7 @@ Hint: asw act <n> "text" | asw wait"
 `;
 
 exports[`render zero-energy-reserved-work.json 1`] = `
-"ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+"Alsewhere v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home

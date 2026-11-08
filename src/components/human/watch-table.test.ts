@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { WatchTable } from "./watch-table";
 
@@ -21,8 +21,11 @@ test("watching uses the human live projection and offers no game controls", () =
   expect(screen.getByText(/The village won/)).toBeTruthy();
   expect(screen.getByText("Scores:")).toBeTruthy();
   expect(screen.getByText("Player 1: 3")).toBeTruthy();
-  const replay = screen.getByRole("button", { name: "Replay last update" }) as HTMLButtonElement;
-  expect(replay.disabled).toBe(true);
-  expect(screen.queryByRole("button", { name: "Draw" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
+  const panel = within(screen.getByRole("dialog", { name: "watch panel" }));
+  const buttons = panel.getAllByRole("button");
+  expect(buttons).toHaveLength(2); // Close panel and replay; no player controls.
+  expect((panel.getByRole("button", { name: "Replay last update" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(panel.getByRole("button", { name: "Close panel" })).toBeTruthy();
+  expect(panel.queryByRole("button", { name: "Draw" })).toBeNull();
+  expect(panel.queryByRole("button", { name: "Vote" })).toBeNull();
 });
