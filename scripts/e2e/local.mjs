@@ -657,7 +657,8 @@ try {
     if (browserMode) {
       const page = await browser.newPage(); const [name, value] = b.owner.cookie.split("=");
       await page.context().addCookies([{ name, value, url: origin }]); await page.goto(`${origin}/home`);
-      await page.getByText("Grilled fish", { exact: false }).first().waitFor(); await page.close();
+      await page.getByRole("button", { name: "Journal", exact: true }).click();
+      await page.getByLabel("journal panel").getByText("Grilled fish", { exact: false }).waitFor(); await page.close();
     }
     record("PASS fishing -> kitchen crafting -> consenting friend receives one dish, visible in inventory and Home.");
   }
