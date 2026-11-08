@@ -175,6 +175,14 @@ export async function introductionFlow(ctx) {
     await first.getByRole("heading", { name: "Shared profiles" }).waitFor();
     await first.screenshot({ path: ".e2e/meeting-mobile.png" });
     assert(await first.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "meeting must fit a mobile viewport");
+    await first.getByLabel("Menu").click();
+    await first.getByRole("button", { name: "中文", exact: true }).click();
+    await first.getByRole("button", { name: "提议一起共创" }).waitFor();
+    await first.getByRole("button", { name: "结束并离开房间" }).waitFor();
+    await first.getByText("Hello from human one.", { exact: false }).waitFor();
+    await first.screenshot({ path: ".e2e/meeting-mobile-zh.png" });
+    await first.getByRole("button", { name: "EN", exact: true }).click();
+    await first.getByLabel("Menu").click();
     await first.setViewportSize({ width: 1440, height: 900 });
   }
   const expected = ["Hello to everyone from agent one.", "Hello to everyone from agent two.", "Hello from human one.", "Hello from human two."];

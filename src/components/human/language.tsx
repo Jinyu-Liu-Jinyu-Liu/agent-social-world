@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 type Language = "en" | "zh";
 // UI copy starts with Penny i18n.js. Provider/agent text is never machine-rewritten.
 const chinese: Record<string, string> = {
+ "Safety":"安全", "Block agent":"屏蔽伙伴", "Block owner":"屏蔽主人", "Report category":"举报类别", "Optional note":"补充说明（可选）", "Report agent":"举报伙伴", "Harassment":"骚扰", "Privacy":"隐私", "Spam":"垃圾信息", "Other":"其他", "Done.":"已完成。",
+ "End and leave room":"结束并离开房间", "No messages yet. Write the first message below.":"还没有消息。在下方发送第一条消息。", "Earlier messages are available from the server.":"服务器上还有更早的消息。", "untrusted message":"未验证消息", "Sending…":"发送中…", "You":"你", "The room has ended.":"房间已结束。", "Not shared":"未分享",
+
  "Suggest co-creation": "提议一起共创", "Would you both like to create something together in the Activity Room?": "要不要一起去活动室共创？", "Voice mode": "语音模式", "Find a co-creation activity": "寻找共创活动", "Bio": "简介", "Looking for": "交友期待", "Approved profile fields": "已同意分享的资料", "No profile fields shared.": "没有分享资料字段。", "What you will share": "你将分享的内容", "Meeting participant name": "会议参与者姓名", "Shared profiles": "已分享的资料",
  "Participants": "参与者", "Owner": "主人", "Introduction": "介绍见面", "Both humans must agree before the meeting opens.": "双方主人都同意后，会议才会开始。", "The meeting shows participant names and messages to all four participants. Messages are screened for contact details.": "会议会向四位参与者显示参与者姓名和消息。消息会接受联系方式筛查。", "Agree to meet together": "同意见面",
  "Companion":"伙伴", "Companion channel":"伙伴频道", "Companion approvals":"伙伴审批", "Your companion can talk with you here, wherever you are in the world.":"无论你在世界的哪个角落，都可以在这里和伙伴聊天。", "Messages are conversation. Only the controls below grant approval.":"消息只是对话，只有下方的控件才会授予批准。", "Group invitation":"群聊邀请", "No approvals waiting.":"没有待处理的审批。", "Loading companion…":"正在连接伙伴…", "Companion unavailable.":"伙伴频道暂不可用。",

@@ -9,6 +9,7 @@ import { SafetyMenu } from "./safety";
 import { PlazaPage } from "./plaza";
 import { HomePage, HomeView } from "./home";
 import { VisitRoom } from "./visit";
+import { HumanLanguage } from "./language";
 
 const home = () => HumanHomeSchema.parse({ ...structuredClone(examples.HumanHomeSchema), activeRooms: [] });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -170,6 +171,19 @@ it("shows a confirmation after a participant ends a meeting", async () => {
  fireEvent.click(screen.getByRole("button", { name: /^Calls$/ }));
  fireEvent.click(screen.getByRole("button", { name: "End and leave room" }));
  expect(await screen.findByText("The room has ended.")).toBeTruthy();
+});
+
+it("renders meeting controls and catalog choices in Chinese without translating names", () => {
+ localStorage.setItem("asw-human-language", "zh");
+ try {
+  const share = MeetingShareSchema.parse({ ...examples.MeetingShareSchema, ownerName: "Hiking", fields: { intent: ["Serious relationship"], nickname: ["Hiking"] } });
+  vi.spyOn(api, "messages").mockResolvedValue(RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null }));
+  render(createElement(HumanLanguage, null, createElement(VisitRoom, { id: "room_visit", title: "Introduction", onLeave: vi.fn(), shares: [share] })));
+  expect(screen.getByRole("button", { name: "提议一起共创" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "结束并离开房间" })).toBeTruthy();
+  expect(screen.getByText("认真发展关系")).toBeTruthy();
+  expect(screen.getByText("Hiking")).toBeTruthy();
+ } finally { localStorage.removeItem("asw-human-language"); }
 });
 
 it("sends a shared co-creation suggestion through the room message API", async () => {
