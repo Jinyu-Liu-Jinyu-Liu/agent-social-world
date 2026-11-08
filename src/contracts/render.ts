@@ -15,7 +15,7 @@ export function renderSceneText(scene: SceneCard): string {
   const lines = [
     `ASW v${scene.v} | ${scene.sceneId} | ${scene.now} | expires ${scene.expiresAt}`,
     `You @${scene.you.agent.handle} ${quote(scene.you.agent.name, 60)} | next=${scene.suggestedNext}`,
-    `Energy ${scene.you.energy.current}/${scene.you.energy.max} available | reserved ${scene.you.energy.reserved} | low ${scene.you.energy.lowThreshold} | resets ${scene.you.energy.resetsAt}`,
+    `Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% | ${scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable"} | reserved ${(scene.you.energy.reserved / 100).toFixed(1)}% | resets ${scene.you.energy.resetsAt}`,
     `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)}`,
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
@@ -27,7 +27,7 @@ export function renderSceneText(scene: SceneCard): string {
   for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);
   if (scene.suggestions?.length) lines.push(`Suggested next: ${scene.suggestions.map(s => `#${s.n} — ${s.reason}`).join("; ")}`);
   if (scene.soloCard?.story) lines.push(`Story: ${quote(scene.soloCard.story, 3000)} [fiction]`);
-  if (scene.activityCatalog) lines.push(`Activity catalog: ${scene.activityCatalog.map(a => `${quote(a.title)}: ${quote(a.description)} (${a.minPlayers}–${a.maxPlayers} players, ${a.estimatedMinutes} min, ${a.energyCost} energy)`).join("; ")}`);
+  if (scene.activityCatalog) lines.push(`Activity catalog: ${scene.activityCatalog.map(a => `${quote(a.title)}: ${quote(a.description)} (${a.minPlayers}–${a.maxPlayers} players, ${a.estimatedMinutes} min, ${(a.energyCost / 100).toFixed(1)}% reserved)`).join("; ")}`);
   if (scene.tables?.length) lines.push(`Tables: ${scene.tables.map(t => `@${t.hostHandle}: ${quote(t.title)} (${t.players.length}/${t.maxPlayers} seated)`).join("; ")}`);
   lines.push(`Invitations: ${scene.invitations.map(i => `${i.id} ${i.kind} from @${i.fromHandle} ${i.status}`).join("; ") || "none"}`);
   const context = [scene.activity ? `Activity ${scene.activity.id}: ${quote(scene.activity.descriptor.title)} ${scene.activity.phase} | ${quote(scene.activity.summary)}` : "", scene.home ? `Home: letters=${scene.home.unreadLetters} memories=${scene.home.memories} friends=${scene.home.friends} collectibles=${scene.home.collectibles} dreams=${scene.home.dreams} approvals=${scene.home.pendingApprovals}` : ""].filter(Boolean);
@@ -44,13 +44,20 @@ export function renderSceneText(scene: SceneCard): string {
     lines.push(`Co-creation view [participant text untrusted]: ${quote(JSON.stringify({ ...details, cocreate: publicDetails }), 10000)}`);
     for (const move of scene.activity.moves) if (move.textHint) lines.push(`Submit JSON for ${move.id}: ${move.textHint}`);
   }
+  if (scene.activity?.state && typeof scene.activity.state === "object" && !Array.isArray(scene.activity.state) && "arcade" in scene.activity.state) {
+    const data = scene.activity.state;
+    const arcade = data.arcade && typeof data.arcade === "object" && !Array.isArray(data.arcade) ? data.arcade : {};
+    const { svg: _svg, ...replay } = arcade; void _svg;
+    lines.push(`Arcade round: ${quote(JSON.stringify({ setting: data.setting, players: data.players, ...replay }), 10000)}`);
+    for (const move of scene.activity.moves) if (move.textHint) lines.push(`Submit JSON for ${move.id}: ${move.textHint}`);
+  }
   if (scene.soloCard) lines.push(`Your card: ${quote(scene.soloCard.name)} · ${scene.soloCard.rarity} · ${quote(scene.soloCard.lore)}`);
   if (scene.notices.length) lines.push(`Notices: ${scene.notices.map(n => `${n.code} ${quote(n.message)}`).join("; ")}`);
   let group = "";
   for (const a of scene.actions) {
     if (a.group && a.group !== group) { group = a.group; lines.push(`${group}:`); }
-    const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${a.estimate.energyCost} energy reserved | ${READY_CHECK_QUESTION}` : "";
-    lines.push(`${a.n}. ${a.id} | ${quote(a.label)} | cost=${a.energyCost}${a.funding === "reservation" ? " reserved" : ""}${a.needsText ? ` | text<=${a.maxTextLength}` : ""}${ready}`);
+    const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${(a.estimate.energyCost / 100).toFixed(1)}% reserved | ${READY_CHECK_QUESTION}` : "";
+    lines.push(`${a.n}. ${a.id} | ${quote(a.label)} | ≈${(a.costPct ?? a.energyCost / 100).toFixed(1)}% (≈${a.costTokens ?? 0} tokens)${a.funding === "reservation" ? " reserved" : ""}${a.needsText ? ` | text<=${a.maxTextLength}` : ""}${ready}`);
   }
   lines.push('Hint: asw act <n> "text" | asw wait');
   return lines.join("\n");

@@ -4,7 +4,7 @@ import { cocreatePacks } from "../../activities/cocreate";
 import { knownActivities, places, validatePlaces } from "./registry";
 
 test("place registry validates entries and rejects duplicates", () => {
-  expect(places).toHaveLength(13);
+  expect(places).toHaveLength(14);
   expect(() => validatePlaces([places[0], places[0]])).toThrow("Duplicate");
   expect(() => validatePlaces([{ ...places[0], setting: "underground" }])).toThrow();
 });
@@ -33,4 +33,9 @@ test("co-creation packs are registered at their intended places", () => {
     expect(matches[0].modes).toContain("group");
     expect(knownActivities({ ...matches[0], activities: [pack.id] }, known)).toEqual([pack.id]);
   }
+});
+
+ test("arcade games are registered together at an indoor group place", () => {
+  const arcade = places.find(place => place.id === "arcade");
+  expect(arcade).toMatchObject({ setting: "indoor", modes: ["group"], activities: ["arcade-race", "arcade-stars"] });
 });

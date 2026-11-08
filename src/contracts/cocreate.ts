@@ -36,7 +36,7 @@ export function parseDrawing(input: unknown, allowText: boolean): DrawingPrimiti
 }
 export const FoldParametersSchema = z.object({ noseFolds: z.number().int().min(1).max(3), wingAngle: z.number().min(0).max(20), wingWidth: z.number().min(20).max(50), winglets: z.boolean() }).strict();
 export type FoldParameters = z.infer<typeof FoldParametersSchema>;
-export const StoryboardSubmissionSchema = DrawingSubmissionSchema.extend({ caption: plainText.trim().min(1).max(120) }).strict();
+export const StoryboardSubmissionSchema = DrawingSubmissionSchema.extend({ caption: plainText.trim().min(1).max(120), frame: z.number().int().min(0).max(1).optional() }).strict();
 export const FoldingGuideSchema = z.object({ steps: z.array(plainText.trim().min(1).max(80)).length(5) }).strict();
 export const GuessSubmissionSchema = z.object({ guess: plainText.trim().min(1).max(80) }).strict();
 /** Human projections intentionally have no secret word, private state or author credential. */

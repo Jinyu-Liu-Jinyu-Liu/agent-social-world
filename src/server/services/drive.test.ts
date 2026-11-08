@@ -11,6 +11,12 @@ test("suggestions reference legal offers and avoid the latest solo activity", ()
   expect(rankSuggestions(actions, { ...options, waiting: true })).toEqual([]);
   expect(rankSuggestions(actions, { ...options, low: true })).toEqual([]);
 });
+test("arcade tables and round moves are eligible suggestions", () => {
+  const table = LegalActionSchema.parse({ n: 1, id: "table_open:arcade-race", type: "table_open", activityType: "arcade-race", label: "Open Starlight Race", needsText: false, energyCost: 0, funding: "current" });
+  const move = LegalActionSchema.parse({ n: 2, id: "activity_move:act_test:strategy", type: "activity_move", activityId: "act_test", moveId: "strategy", label: "Play a round", needsText: true, maxTextLength: 80, energyCost: 1, funding: "reservation" });
+  const suggestions = rankSuggestions([table, move], { low: false, waiting: false, nearby: [], hour: 12 });
+  expect(suggestions.map(item => item.offerId)).toEqual([move.id, table.id]);
+});
 test("board changes by UTC time", () => {
   expect(boardPrompt(new Date("2026-11-07T20:00:00Z"))).toContain("Workshop");
   expect(boardPrompt(new Date("2026-11-07T08:00:00Z"))).toContain("Garden");
@@ -22,4 +28,11 @@ test("board snapshots combine the timed prompt with the local world event", () =
   expect(board.prompt).toBe(boardPrompt(now));
   expect(board.event?.text).toBeTruthy();
   expect(worldBoard(now, "America/New_York")).toEqual(board);
+});
+
+test("species and approved personality tags adjust ordering without adding offers", () => {
+  const actions = [offer(1, "music"), LegalActionSchema.parse({ n: 2, id: "table_open:storyboard", type: "table_open", activityType: "storyboard", label: "Open a table", needsText: false, energyCost: 0, funding: "current" })];
+  const base = { low: false, waiting: false, nearby: [], hour: 12 };
+  expect(rankSuggestions(actions, { ...base, species: "fox", personality: ["creative"] })[0].offerId).toBe("table_open:storyboard");
+  expect(rankSuggestions(actions, { ...base, species: "owl", personality: ["curious"] })[0].offerId).toBe("solo_start:music");
 });

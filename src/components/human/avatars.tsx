@@ -1,8 +1,40 @@
-import { skinUrl } from "./skin";
+"use client";
+import { useEffect, useState } from "react";
 import type { Species } from "../../contracts";
-const colors: Record<Species, string> = { frog: "#87b888", fox: "#df9b6d", cat: "#d2ae94", dog: "#c79d72", dinosaur: "#8fbca9", rabbit: "#d8c9c0", penguin: "#81949c", turtle: "#a4b77b", bear: "#b78e70", owl: "#bc9c87" };
-export function Avatar({ species, className = "h-16 w-16" }: { species: Species; className?: string }) {
-  const src = skinUrl(`avatar.${species}`);
-  if (src) return <img src={src} alt={`${species} avatar`} className={className}/>;
-  return <svg viewBox="0 0 100 100" className={className} role="img" aria-label={`${species} avatar`}>{["fox", "cat", "dog", "rabbit", "owl"].includes(species) ? <><path d={species === "rabbit" ? "M18 39 Q10 -8 32 7 L40 38 M60 38 L68 7 Q90 -8 82 39" : "M15 40 L19 5 L42 25 M58 25 L81 5 L85 40"} fill={colors[species]}/></> : <><circle cx="24" cy="25" r="15" fill={colors[species]}/><circle cx="76" cy="25" r="15" fill={colors[species]}/></>}<circle cx="50" cy="52" r="40" fill={colors[species]}/><circle cx="36" cy="48" r="4" fill="#433b36"/><circle cx="64" cy="48" r="4" fill="#433b36"/>{species === "penguin" || species === "owl" ? <path d="M44 58 L56 58 L50 67 Z" fill="#d7944f"/> : species === "frog" ? <path d="M35 64 Q50 75 65 64" fill="none" stroke="#433b36" strokeWidth="3"/> : null}<path d="M44 63 Q50 69 56 63" fill="none" stroke="#433b36" strokeWidth="3" strokeLinecap="round"/></svg>;
+import { PET_BY_SPECIES, PET_NAMES, petUrl } from "./pets";
+
+const key = (id: string) => `asw-pet-look:${id}`;
+function readLook(id: string | undefined, fallback: number) {
+ if (!id) return fallback;
+ try { const value = localStorage.getItem(key(id)); const n = value === null ? NaN : Number(value); return Number.isInteger(n) && n >= 0 && n < PET_NAMES.length ? n : fallback; } catch { return fallback; }
+}
+export function usePetLook(species: Species, id?: string) {
+ const fallback = PET_BY_SPECIES[species];
+ const [look, setLook] = useState(fallback);
+ useEffect(() => {
+  const update = () => setLook(readLook(id, fallback));
+  update(); window.addEventListener("storage", update); window.addEventListener("pet-look", update);
+  return () => { window.removeEventListener("storage", update); window.removeEventListener("pet-look", update); };
+ }, [id, fallback]);
+ return look;
+}
+export function PetImage({ species, id, frame = "idle", className = "h-16 w-16" }: { species: Species; id?: string; frame?: string; className?: string }) {
+ const look = usePetLook(species, id);
+ const [step, setStep] = useState(0);
+ useEffect(() => {
+  if (frame !== "activity") return;
+  const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const update = () => { if (timer) clearInterval(timer); if (!media?.matches) timer = setInterval(() => setStep(n => (n + 1) % 4), 250); };
+  update(); media?.addEventListener("change", update);
+  return () => { if (timer) clearInterval(timer); media?.removeEventListener("change", update); };
+ }, [frame]);
+ const actualFrame = frame === "activity" ? (look >= 6 ? `fly-${[0, 1, 2, 1][step]}` : `board-${step}`) : look >= 6 && frame.startsWith("board") ? "fly-1" : frame;
+ return <img src={petUrl(look, actualFrame)} alt={`${species} avatar`} aria-label={`${species} avatar`} className={className} onError={e => { const fallback = petUrl(0); if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}/>
+}
+export const Avatar = PetImage;
+export function PetPicker({ id, species, name }: { id: string; species: Species; name: string }) {
+ const selected = usePetLook(species, id);
+ const [error, setError] = useState("");
+ return <label className="block mt-3">{name}&apos;s look (this browser) <select aria-label={`${name} look`} value={selected} onChange={e => { try { localStorage.setItem(key(id), e.target.value); window.dispatchEvent(new Event("pet-look")); setError(""); } catch { setError("Could not save this look in your browser."); } }}>{PET_NAMES.map((label, i) => <option key={label} value={i}>{label}</option>)}</select>{error && <span role="alert">{error}</span>}</label>;
 }

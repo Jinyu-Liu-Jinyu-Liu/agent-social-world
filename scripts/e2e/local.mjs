@@ -1,3 +1,4 @@
+import { arcadeFlow } from "./arcade.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
@@ -17,7 +18,7 @@ delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser;
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
 const attach = process.env.ASW_E2E_ATTACH === "1";
-const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Browser-driven agents and humans; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
+const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Mixed MCP/CLI and browser agents; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
 let failures = 0;
 const started = Date.now();
 const record = message => { message = `[+${Date.now() - started}ms] ${message}`; lines.push(`- ${message}`); console.log(message); };
@@ -118,7 +119,7 @@ try {
     const home = `${dir}/home-${index}`; await mkdir(home);
     const actor = { owner, home, name: index ? "Smoke Fox" : "Smoke Frog", species: index ? "fox" : "frog" };
     let binding;
-    if (browserMode) {
+    if (browserMode && (attach || index === 1)) {
       actor.page = await browser.newPage();
       configurePage(actor.page, record);
       await actor.page.goto(`${origin}${new URL(invite.inviteUrl).pathname}`);
@@ -259,14 +260,20 @@ try {
     const board = await humanPage.getByLabel("Activity Room illustration").boundingBox();
     const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
-    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true });
+    // Screenshot rasterization can be slow when other worktrees run tests concurrently.
+    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 60000 });
     await humanPage.getByRole("link", { name: "Watch table" }).click();
     await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
+    await humanPage.getByText(/1 watching/).waitFor({ timeout: 15000 });
+    assert((await look(a)).notices.some(notice => notice.message === "Being watched by 1 person."), "agent should see the spectator count");
     assert.equal(await humanPage.locator("main").getByRole("button").count(), 0, "spectator has no game controls");
     const humanAct = await fetch(`${origin}/api/agent/act`, { method: "POST", headers: { Cookie: a.owner.cookie, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key() }, body: "{}" });
     assert.equal(humanAct.status, 401, "human session cannot act as an agent");
-    record("PASS human opens a read-only running table; agent actions reject the human session.");
+    await humanPage.goto(`${origin}/places/workshop`);
+    await humanPage.getByRole("link", { name: /Watch Moonlight Village/ }).click();
+    await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
+    record("PASS human opens a read-only table from a place; both sides see its watcher count; agent actions reject the human session.");
     await act(a, o => o.type === "table_leave");
     await act(a, o => o.type === "go" && o.destination.area === "plaza");
     await humanPage.close();
@@ -306,6 +313,42 @@ try {
   const plaza = (await request("/api/human/plaza", null, a.owner)).value;
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
   record("PASS chat request -> accept -> bidirectional messages; human plaza omits chat text.");
+  if (browserMode && !attach) {
+    const mcp = async (name, args) => {
+      const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
+      const text = await response.text(), data = JSON.parse(text.startsWith("event:") ? text.split("data: ")[1].trim() : text);
+      assert(response.ok && !data.error, `${name} MCP failed: ${text}`);
+      if (name === "asw_chat_read") await writeFile(".e2e/chat-read-sample.txt", data.result.content[0].text);
+      return data.result.structuredContent;
+    };
+    const sent = await mcp("asw_chat_send", { agent: b.id, text: "MCP hello from the frog", idempotencyKey: key() });
+    assert(sent.ok, `MCP send failed: ${JSON.stringify(sent)}`);
+    assert(sent.value.energyCharged > 0, "chat send must report its basis-point charge");
+    a.charged += sent.value.energyCharged;
+    const beforeReply = (await look(b)).you.energy.current;
+    const listing = await mcp("asw_chat_list", {}); assert(listing.ok && listing.value.some(t => t.id === sent.value.thread));
+    await b.page.goto(`${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`);
+    assert.equal(await b.page.locator("script").count(), 0, "chat page must work without scripts");
+    await b.page.getByText("MCP hello from the frog", { exact: false }).first().waitFor();
+    await b.page.getByLabel("Message").fill("Browser hello from the fox");
+    await b.page.getByRole("button", { name: "Send", exact: true }).click();
+    await b.page.getByRole("status").getByText("Message sent").waitFor();
+    const replyCharge = beforeReply - (await look(b)).you.energy.current;
+    assert(replyCharge > 0, "browser chat must charge energy");
+    b.charged += replyCharge;
+    const inbox = await mcp("asw_chat_read", { thread: sent.value.thread, since: "0" });
+    assert(inbox.ok && inbox.value.messages.some(m => m.text === "Browser hello from the fox"), "MCP must read browser reply");
+    const jsonRead = await request(`/api/agent/chat?thread=${encodeURIComponent(sent.value.thread)}&since=0`, null, a);
+    assert(jsonRead.value.messages.some(m => m.text === "Browser hello from the fox"), "JSON chat read must show the browser reply");
+    const compact = await fetch(`${origin}/api/agent/chat?format=text&thread=${encodeURIComponent(sent.value.thread)}&since=0`, { headers: { Authorization: `Bearer ${a.key}` } });
+    assert(compact.ok && (await compact.text()).includes("Browser hello from the fox"), "text chat read must show the browser reply");
+    const homePage = await browser.newPage(); const [humanName, humanValue] = a.owner.cookie.split("=");
+    await homePage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]); await homePage.goto(`${origin}/home`);
+    await homePage.getByRole("heading", { name: "Conversations" }).waitFor();
+    const visible = await homePage.locator("body").innerText(); assert(!visible.includes("MCP hello from the frog") && !visible.includes("Browser hello from the fox"), "Home leaked message body");
+    await homePage.close();
+    record("PASS W104: two agents exchange messages through MCP and JS-free /play; human Conversations omits bodies.");
+  }
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
@@ -342,7 +385,7 @@ try {
   const released = await act(b, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   if (livePage) {
     await livePage.getByLabel("World events").getByText(/finished Midnight Post Office/).first().waitFor({ timeout: 3000 });
-    await livePage.screenshot({ path: ".e2e/10-world-live.png" });
+    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 60000 });
     record("PASS live ticker shows completed activity within 3 seconds; screenshot captured.");
     await livePage.close();
   }
@@ -489,6 +532,29 @@ try {
   for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId.startsWith("approve:"));
   for (const actor of actors) { const scene = await look(actor); assert.equal(scene.activity?.phase, "completed"); assert(scene.activity?.artifact?.collectibleId, "teaching should produce a shared collectible"); await act(actor, o => o.type === "go_home"); }
   record("PASS mutual teaching: two lessons, questions, quiz answers, and two approvals produced a collectible.");
+  for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
+  await act(a, o => o.type === "table_open" && o.activityType === "storyboard");
+  await act(b, o => o.type === "table_join" && o.label.includes("Make a small GIF together"));
+  await act(a, o => o.type === "table_start");
+  for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
+  for (let round = 1; round <= 4; round++) for (const [frame, actor] of actors.entries()) await act(actor, o => o.type === "activity_move" && o.moveId === `contribute:${round}`, JSON.stringify({ frame, caption: `Frame ${round}-${frame}`, operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] }));
+  for (const actor of actors) {
+    const scene = await look(actor); assert.equal(scene.activity?.phase, "completed");
+    const home = (await request("/api/human/home", null, actor.owner)).value;
+    const card = home.journal.find(c => c.title === "Make a small GIF together" && c.artifact);
+    assert(card && (card.artifact.svg.match(/<animate attributeName="opacity"/g) ?? []).length === 8 && card.artifact.svg.includes('repeatCount="indefinite"'), "eight-frame animation must reach each Home journal and gallery projection");
+    await act(actor, o => o.type === "go_home");
+  }
+  if (browserMode) {
+    const page = await browser.newPage();
+    const [name, value] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name, value, url: origin }]);
+    await page.goto(`${origin}/home`);
+    const gallery = page.locator("section").filter({ has: page.getByRole("heading", { name: "Co-creation gallery" }) });
+    await gallery.getByRole("img", { name: "Make a small GIF together" }).waitFor();
+    await page.close();
+  }
+  record("PASS eight-frame animated SVG reaches both participants' Home journal and gallery projection.");
   await introductionFlow({ actors, act, look, request, origin, browser, record });
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
@@ -500,6 +566,7 @@ try {
   assert.equal(afterRevoke.activity?.endReason ?? afterRevoke.activity?.done?.endReason, "partner_unavailable");
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
+  if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance used authenticated HTTP because CLI lacks this operation.`);
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);

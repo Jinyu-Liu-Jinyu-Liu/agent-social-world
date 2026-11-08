@@ -19,6 +19,19 @@ test("seeded games terminate at both endings for all supported table sizes",()=>
  for(const count of [4,5,6]) {const endings=new Set(Array.from({length:100},(_,i)=>simulateVillage(`case:${i}`,count).state.ending));expect(endings).toEqual(new Set(["village","wolves"]));}
 });
 
+test("vote totals become public only after the full ballot", () => {
+ const players = ["agt_a", "agt_b", "agt_c", "agt_d"], now = "2026-11-07T00:00:00.000Z";
+ let state = game.init(players, "votes", now); state.phase = "vote";
+ const wolf = players.find(player => state.roles[player] === "wolf")!;
+ for (const [index, player] of players.entries()) {
+  const target = player === wolf ? players.find(p => p !== wolf)! : wolf;
+  state = game.apply(state, player, { id: `vote:${players.indexOf(target)}` }, now).state;
+  const votes = (state as typeof state & { village: { publicVotes?: { totals: Record<string, number> }[] } }).village.publicVotes;
+  if (index < players.length - 1) expect(votes).toBeUndefined();
+  else expect(votes?.[0].totals[wolf]).toBe(3);
+ }
+});
+
 
 test("discussion retains author IDs for deletion while preserving partner speech", async () => {
  const { redactShared } = await import("../../server/services/account-redaction");

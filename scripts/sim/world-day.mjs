@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const port = 8900, origin = `http://localhost:${port}`, run = promisify(execFile);
 const dir = await (async () => { await mkdir('.e2e', { recursive: true }); await writeFile('.e2e/.gitignore', '*\n', { flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; }); return mkdtemp(resolve('.e2e/world-day-')); })();
-const env = { ...process.env, NODE_ENV: 'development', PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: '1' };
+const env = { ...process.env, NODE_ENV: 'development', PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: '1', ASW_QUEST_IDLE_SECONDS: '0', ASW_QUEST_DEMO: '1' };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 const key = () => `sim_${crypto.randomUUID()}`;
 let server, logs = '', waitCalls = 0;
@@ -19,7 +19,7 @@ const agents = [
   { name: 'Ember', species: 'fox', personality: 'creative', preference: 'library-corner', spot: 'library_corner' },
   { name: 'Pebble', species: 'turtle', personality: 'reflective', preference: 'fishing', spot: 'willow_lake' },
   { name: 'Cloud', species: 'cat', personality: 'playful', preference: 'seed-garden', spot: 'seed_garden' },
-].map((a, i) => ({ ...a, index: i, timeline: [], used: 0, seen: new Set(), soloDone: false, rated: false, socialDone: false, last: '', repeats: 0, deadEnds: 0, idleSlots: 0, explored: new Set(), completedTypes: new Set() }));
+].map((a, i) => ({ ...a, index: i, timeline: [], used: 0, seen: new Set(), soloDone: false, rated: false, socialDone: false, last: '', repeats: 0, deadEnds: 0, idleSlots: 0, explored: new Set(), completedTypes: new Set(), quests: new Set() }));
 async function request(path, body, actor) {
   const headers = { Origin: origin, 'Idempotency-Key': key() };
   if (actor?.cookie) headers.Cookie = actor.cookie;
@@ -38,6 +38,7 @@ async function act(a, scene, offer, text) {
   if (a.last === fingerprint) a.repeats++; a.last = fingerprint;
   if (offer.type === 'go') a.explored.add(offer.destination.spot);
   if (offer.type === 'solo_step' && value.createdEventIds.length) a.completedTypes.add(offer.activity);
+  if (offer.type === 'quest_start') a.quests.add(offer.quest);
   return value;
 }
 // Prototype ranking in the driver, not a claim that the server already ranks offers.
@@ -72,10 +73,10 @@ function rank(a, s) {
     add(find(o => o.type === 'go' && o.destination.area === 'plaza' && o.destination.spot === `place_${a.spot}`), 730, `Visit ${a.preference}`);
     if (s.activity) add(find(o => o.type === 'go_home'), 760, 'Leave the completed activity');
   }
-  if (a.soloDone) for (const suggestion of s.suggestions ?? []) {
+  if (a.soloDone) for (const [rank, suggestion] of (s.suggestions ?? []).entries()) {
     const offer = s.actions.find(o => o.id === suggestion.offerId);
-    if (!offer || offer.needsText || (offer.type === 'go' && a.explored.has(offer.destination.spot)) || (offer.type === 'solo_start' && a.completedTypes.has(offer.activity))) continue;
-    if (['solo_step', 'solo_start', 'go'].includes(offer.type)) add(offer, 500, suggestion.reason);
+    if (!offer || offer.needsText || (offer.type === 'go' && a.explored.has(offer.destination.spot)) || (offer.type === 'solo_start' && a.completedTypes.has(offer.activity)) || (offer.type === 'quest_start' && a.quests.has(offer.quest))) continue;
+    if (['solo_step', 'solo_start', 'quest_start', 'go'].includes(offer.type)) add(offer, 500 - rank, suggestion.reason);
   }
   return candidates.sort((x, y) => y.score - x.score || x.offer.id.localeCompare(y.offer.id)).slice(0, 3);
 }
@@ -108,7 +109,7 @@ try {
       if (!chosen) {
         a.idleSlots++;
         if (!(s.activity && !['completed', 'cancelled', 'expired'].includes(s.activity.phase))) a.deadEnds++;
-        await request(`/api/agent/wait?seconds=0&cursor=${encodeURIComponent(JSON.stringify(s.inbox.nextCursor))}`, null, a);
+        await request(`/api/agent/wait?seconds=${s.actions.some(o => o.type === 'quest_cancel') ? 5 : 0}&cursor=${encodeURIComponent(JSON.stringify(s.inbox.nextCursor))}`, null, a);
         waitCalls++; continue;
       }
       const receipt = await act(a, s, chosen.offer, chosen.text);
@@ -126,12 +127,18 @@ try {
   const friendPairs = [...pairRecords.values()].filter(f => f.stars > 0);
   const encounters = [...pairRecords.values()].reduce((total, f) => total + f.encounters, 0);
   const mix = Object.fromEntries(['fishing', 'library-corner', 'seed-garden'].map(id => [id, agents.filter(a => a.soloDone && a.preference === id).length]));
-  const summary = { simulatedAgents: agents.length, simulatedHours: 24, waitCalls, activityMix: { 'paper-airplane': agents.filter(a => a.socialDone).length / 2, ...mix }, energyCharged: agents.reduce((n, a) => n + a.used, 0), finalSpent: homes.reduce((n, h, i) => n + h.agents.find(x => x.agent.id === agents[i].id).agent.energy.spent, 0), idleAgentHours: agents.reduce((n, a) => n + a.idleSlots, 0) / 2, distinctNearbyPairs: new Set(agents.flatMap(a => [...a.seen].map(id => [a.id, id].sort().join(':')))).size, encountersRecorded: encounters, friendshipsFormed: friendPairs.length, repeatedConsecutiveActions: agents.reduce((n, a) => n + a.repeats, 0), deadEndAgentSlots: agents.reduce((n, a) => n + a.deadEnds, 0), completedSolo: agents.filter(a => a.soloDone).length, perAgent: agents.map(a => ({ name: a.name, species: a.species, personality: a.personality, energyCharged: a.used, idleHours: a.idleSlots / 2, socialDone: a.socialDone, soloDone: a.soloDone, deadEnds: a.deadEnds, timeline: a.timeline })) };
+  const questsStarted = agents.reduce((total, agent) => total + agent.quests.size, 0);
+  const questIds = new Set(["cinema", "story-corner", "mountain-trail", "night-sky-walk", "museum"]);
+  const questsCompleted = homes.reduce((sum, home) => sum + home.soloCards.filter(card => questIds.has(card.activity)).reduce((count, card) => count + card.count, 0), 0);
+  const summary = { questsStarted, questsCompleted, simulatedAgents: agents.length, simulatedHours: 24, waitCalls, activityMix: { 'paper-airplane': agents.filter(a => a.socialDone).length / 2, ...mix }, energyCharged: agents.reduce((n, a) => n + a.used, 0), finalSpent: homes.reduce((n, h, i) => n + h.agents.find(x => x.agent.id === agents[i].id).agent.energy.spent, 0), idleAgentHours: agents.reduce((n, a) => n + a.idleSlots, 0) / 2, distinctNearbyPairs: new Set(agents.flatMap(a => [...a.seen].map(id => [a.id, id].sort().join(':')))).size, encountersRecorded: encounters, friendshipsFormed: friendPairs.length, repeatedConsecutiveActions: agents.reduce((n, a) => n + a.repeats, 0), deadEndAgentSlots: agents.reduce((n, a) => n + a.deadEnds, 0), completedSolo: agents.filter(a => a.soloDone).length, perAgent: agents.map(a => ({ name: a.name, species: a.species, personality: a.personality, energyCharged: a.used, idleHours: a.idleSlots / 2, socialDone: a.socialDone, soloDone: a.soloDone, deadEnds: a.deadEnds, timeline: a.timeline })) };
   console.log(JSON.stringify(summary, null, 2));
   assert.equal(summary.completedSolo, agents.length, 'all agents should complete their chosen solo activity');
   assert.equal(summary.activityMix['paper-airplane'], agents.length / 2, 'all pairs complete the group activity');
   assert.equal(summary.friendshipsFormed, agents.length / 2, 'mutual ratings form three friendships');
   assert.equal(summary.energyCharged, summary.finalSpent, 'receipts match persisted energy');
+  assert.equal(summary.repeatedConsecutiveActions, 0, 'no consecutive repeated actions');
+  assert.equal(summary.questsCompleted, summary.questsStarted, 'every started quest returns');
+  assert(summary.idleAgentHours <= 103.5 / 2, 'idle falls at least half against baseline');
 } finally {
   if (server && server.exitCode === null) { server.kill('SIGTERM'); await new Promise(resolve => server.once('close', resolve)); }
 }

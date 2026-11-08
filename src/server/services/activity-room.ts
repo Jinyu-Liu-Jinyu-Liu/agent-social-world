@@ -1,6 +1,7 @@
+import { arcadePreview, isArcadeState } from "../../activities/arcade";
 import { cocreatePacks, cocreatePreview, isCocreateState } from "../../activities/cocreate";
 import type { CocreatePreview } from "../../contracts/cocreate";
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
 import { activityModules, scenarios } from "../../activities/modules";
 import { ACTION_ENERGY_COSTS, apiError, type Principal } from "../../contracts";
 import { activities, activityPlayers, agents, humans, collectibles, collectibleHolders } from "../db/schema";
@@ -8,10 +9,13 @@ import { getPlazaView } from "./plaza";
 import { disclosureGuard } from "./owner-disclosure";
 import { soloPlaces } from "./solo";
 import type { Db } from "./types";
+import { spectatorCounts } from "./spectators";
+import { publicActivityState, type PublicMove, type PublicVote } from "./spectator-projection";
 
 export const roomCatalog = activityModules.map(module => ({
   ...module.descriptor,
-  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? cocreatePacks.find(p => p.id === module.descriptor.type)?.description ?? "A group game under the moonlight.",
+  energyCost: module.descriptor.energyCost * ACTION_ENERGY_COSTS.activity_move,
+  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? cocreatePacks.find(p => p.id === module.descriptor.type)?.description ?? (module.descriptor.type.startsWith("arcade-") ? "Choose a strategy and watch a seeded arcade round." : "A group game under the moonlight."),
 }));
 export const quietCornerActivities = Object.entries(soloPlaces).filter(([spot]) => !["kitchen", "bathroom", "living_room"].includes(spot)).flatMap(([spot, places]) => places.map(place => ({
   type: place.activity, title: place.activity.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" "),
@@ -34,10 +38,12 @@ export async function getActivityRoomView(principal: Principal, db: Db) {
   const agentOwners = new Map(rows.map(agent => [agent.id, agent.ownerId]));
   const own = new Set(rows.filter(a => a.ownerId === principal.humanId).map(a => a.id));
   const inRoom = new Set(rows.filter(a => a.locationArea === "activity" && a.locationSpot === "lobby").map(a => a.id));
-  const running = await db.select().from(activities).where(and(inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
-  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[]; linesAllowed: boolean; lines: string[]; canvas?: CocreatePreview }[] = [];
+  // Retain recent results for thirty minutes after their last deadline, without exposing old sessions indefinitely.
+  const running = await db.select().from(activities).where(or(and(inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())), and(inArray(activities.phase, ["completed", "expired", "cancelled"]), gt(activities.deadlineAt, new Date(Date.now() - 30 * 60_000)))));
+  const counts = await spectatorCounts(db, running.map(activity => activity.id));
+  const sessions: { id: string; type: string; title: string; station: ReturnType<typeof stationFor>; phase: string; seats: number; maxSeats: number; participants: string[]; linesAllowed: boolean; lines: string[]; watchers: number; place?: string; stage?: string; moves: PublicMove[]; votes: PublicVote[]; result?: string; canvas?: CocreatePreview }[] = [];
   for (const activity of running) {
-    const state = activity.state as { moduleState?: unknown };
+    const state = activity.state as { moduleState?: unknown; roomOrigin?: boolean; location?: { area: string; spot: string }; table?: { area: string; spot: string } };
     const members = await db.select({ id: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, activity.id));
     const spec = roomCatalog.find(item => item.type === activity.type);
     for (const member of members) if (own.has(member.id)) inRoom.add(member.id);
@@ -50,7 +56,11 @@ export async function getActivityRoomView(principal: Principal, db: Db) {
     const restricted = consent && !!publicText && (await Promise.all(members.map(member => disclosureGuard(db, member.id, publicText, activity.roomId ?? "", [])))).some(Boolean);
     const linesAllowed = consent && !restricted;
     const lines = linesAllowed && Array.isArray(moduleState.transcript) ? moduleState.transcript.filter((line): line is string => typeof line === "string" && line.length <= 1000).slice(-100) : [];
-    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), linesAllowed, lines, ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState, linesAllowed) } : {}) });
+    const origin = state.location ?? state.table ?? (state.roomOrigin ? { area: "activity", spot: "lobby" } : undefined);
+    const place = origin?.area === "activity" && origin.spot === "lobby" ? "activity_room" : origin?.area === "plaza" && origin.spot.startsWith("place_") ? origin.spot.slice(6) : undefined;
+    const publicState = publicActivityState(activity.type, state.moduleState, new Map(members.map(member => [member.id, visible.get(member.id)!.handle])), activity.phase);
+    if (["cancelled", "expired"].includes(activity.phase)) publicState.result = activity.phase === "expired" ? "Activity expired." : "Activity ended early.";
+    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), linesAllowed, lines, watchers: counts.get(activity.id) ?? 0, ...(place ? { place } : {}), ...publicState, ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState, linesAllowed) } : isArcadeState(state.moduleState) ? { canvas: (({ replay: _replay, replayRound: _replayRound, teamCatches: _teamCatches, ...canvas }) => { void _replay; void _replayRound; void _teamCatches; return canvas; })(arcadePreview(state.moduleState)) } : {}) });
   }
   const keepsakeRows = own.size ? await db.select({ id: collectibles.id, data: collectibles.data }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, [...own])).orderBy(desc(collectibles.createdAt)).limit(6) : [];
   const keepsakes = keepsakeRows.map(row => ({ id: row.id, kind: (row.data as { kind?: string }).kind === "postcard" ? "postcard" : "keepsake" }));

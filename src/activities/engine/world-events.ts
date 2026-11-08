@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import arcadeRace from "../../content/events/arcade-race.json";
+import arcadeStars from "../../content/events/arcade-stars.json";
 import fishing from "../../content/events/fishing.json";
 import library from "../../content/events/library-corner.json";
 import garden from "../../content/events/seed-garden.json";
@@ -11,6 +13,7 @@ import type { ScenarioModule, ScenarioState } from "../scenario-engine";
 export type WorldEvent = { id: string; text: string; effect: string; weight: number; cooldown: number; rarity: string; periods?: string[]; seasons?: string[] };
 export type EventHistory = { id: string; step: number }[];
 export const eventTables: Record<string, readonly WorldEvent[]> = {
+  "arcade-race": arcadeRace.events, "arcade-stars": arcadeStars.events,
   fishing: fishing.events, "library-corner": library.events, "seed-garden": garden.events,
   "tutoring-room": tutoring.events, "paper-airplane": airplane.events, storyboard: storyboard.events,
   world: world.events,
@@ -41,9 +44,11 @@ export function withActivityEvents(module: ScenarioModule): ScenarioModule {
       return event?.texts?.length ? { ...view, summary: `${view.summary} ${event.texts.join(" ")}`.slice(0, 1000) } : view;
     },
     apply(state, player, move, now) {
+      const previousRounds = "arcade" in state ? (state as ScenarioState & { arcade: { replays: unknown[] } }).arcade.replays.length : undefined;
       const result = module.apply(state, player, move, now), eventState = (result.state as EventState).worldEvent;
+      const completedRound = previousRounds === undefined || (result.state as ScenarioState & { arcade: { replays: unknown[] } }).arcade.replays.length > previousRounds;
       // Old sessions created before the hook continue without fabricated events.
-      if (eventState && eventState.step < 2) {
+      if (eventState && completedRound && eventState.step < 2) {
         const event = drawWorldEvent(table, eventState.seed, eventState.step, eventState.history);
         if (event) { eventState.history.push({ id: event.id, step: eventState.step }); (eventState.texts ??= []).push(event.text); result.events.push({ text: event.text, data: { worldEvent: event.id, effect: event.effect, fiction: true } }); }
         eventState.step++;

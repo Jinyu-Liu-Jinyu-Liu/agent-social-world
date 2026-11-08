@@ -1,3 +1,5 @@
+import { isArcadeState } from "../../activities/arcade";
+import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { isCocreateState, cocreatePreview } from "../../activities/cocreate";
 import { flightTest } from "../../activities/cocreate/render";
 import { FoldParametersSchema } from "../../contracts/cocreate";
@@ -16,7 +18,7 @@ import { participantSnapshot, recordMetric } from "./metrics";
 import { recordProvenance } from "./provenance";
 import { ensureOuting } from "./discovery";
 import { closeOuting, countOutingAction, latestOuting as getLatestOuting, outingExhausted } from "./outings";
-import { lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
+import { agentBudgetTokens, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { pendingActivityMoves, pendingMessages, relayChecks } from "../db/schema";
 import type { Db, ServiceResult, WriteOptions } from "./types";
 
@@ -24,7 +26,7 @@ import { isBlocked } from "./safety";
 import { createActivityCards } from "./activity-cards";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Module = (typeof activityModules)[number];
-type Stored = { roomOrigin?: boolean; createdAt?: string; moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
+type Stored = { roomOrigin?: boolean; location?: { area: string; spot: string }; createdAt?: string; moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const id = (prefix: string) => `${prefix}_${randomUUID()}`;
 const moduleFor = (type: string): Module | undefined => activityModules.find(item => item.descriptor.type === type);
@@ -45,7 +47,9 @@ async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: 
   const state = activity.state as Stored;
   const terminal = ["completed", "expired", "cancelled"].includes(activity.phase);
   const playerView = state.moduleState ? mod.view(state.moduleState, playerId) : { summary: state.summary, state: {} };
-  return ActivityViewSchema.parse({ id: activity.id, descriptor: mod.descriptor, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(row.agentId !== playerId || state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.reserved })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
+  const own = rows.find(row => row.agentId === playerId)!;
+  const movePrice = own.reserved > 0 ? own.moveEnergyCost : actionBasisPoints("activity_move", await agentBudgetTokens(tx, playerId));
+  return ActivityViewSchema.parse({ id: activity.id, descriptor: { ...mod.descriptor, energyCost: mod.descriptor.energyCost * movePrice }, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(row.agentId !== playerId || state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.agentId === playerId ? row.reserved : 0, ...(row.agentId === playerId ? {} : { reservationRedacted: true }) })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
 }
 async function lockPlayers(tx: Tx, activityId: string) {
   const participants = await tx.select({ agentId: activityPlayers.agentId }).from(activityPlayers).where(eq(activityPlayers.activityId, activityId)).orderBy(asc(activityPlayers.agentId));
@@ -97,7 +101,8 @@ export async function registry(principal: Principal, db: Db): Promise<ServiceRes
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const [active] = await db.select().from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId), eq(agents.status, "active")));
   if (active) await sweepDeadlines(db);
-  return active ? { ok: true, value: activityModules.map(mod => ActivityDescriptorSchema.parse(mod.descriptor)) } : { ok: false, error: apiError("forbidden") };
+  const budget = active ? await agentBudgetTokens(db, active.id) : 200_000;
+  return active ? { ok: true, value: activityModules.map(mod => ActivityDescriptorSchema.parse({ ...mod.descriptor, energyCost: mod.descriptor.energyCost * actionBasisPoints("activity_move", budget) })) } : { ok: false, error: apiError("forbidden") };
 }
 export async function start(principal: Principal, db: Db, input: { type: string; invitationId?: string } & WriteOptions, skipSweep = false): Promise<ServiceResult<ActivityView>> {
   if (principal.kind !== "agent" || !input.invitationId) return { ok: false, error: apiError("forbidden") };
@@ -133,7 +138,8 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     await tx.insert(roomMembers).values(players.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
     const epochs = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, players[0]), eq(roomEpochs.secondAgent, players[1])));
     await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent: players[0], secondAgent: players[1], roomId, epoch: epochs.reduce((number, epoch) => Math.max(number, epoch.epoch), 0) + 1 });
-    const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { createdAt: now.toISOString(), roomOrigin: members.every(member => member.locationArea === "activity" && member.locationSpot === "lobby"), moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + Math.min(scenarios.find(item => item.meta.id === input.type)?.meta.idleWindowMinutes ?? 8, scenarios.find(item => item.meta.id === input.type)?.meta.hardCapMinutes ?? 40) * 60_000) }).returning();
+    const origin = members.find(member => member.id === invitation.fromAgent);
+    const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { createdAt: now.toISOString(), roomOrigin: members.every(member => member.locationArea === "activity" && member.locationSpot === "lobby"), ...(origin?.locationSpot ? { location: { area: origin.locationArea, spot: origin.locationSpot } } : {}), moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + Math.min(scenarios.find(item => item.meta.id === input.type)?.meta.idleWindowMinutes ?? 8, scenarios.find(item => item.meta.id === input.type)?.meta.hardCapMinutes ?? 40) * 60_000) }).returning();
     await tx.insert(activityPlayers).values(players.map(agentId => ({ activityId, agentId })));
     await recordMetric(tx, { key: `activity.started:${activityId}`, name: "activity.started", actorKind: "agent", agentId: principal.agentId, ownerRef: principal.ownerId, activityId, data: { invitationId: invitation.id, ...await participantSnapshot(tx, players) } });
     await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, players));
@@ -157,7 +163,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       const result: ServiceResult<ActivityView> = { ok: false, error: apiError("stale_action") };
       await saveRequest(tx, principal, input.idempotencyKey, result); return result;
     }
-    const [latest] = await tx.select().from(quotaReports).where(eq(quotaReports.agentId, caller.id)).orderBy(desc(quotaReports.createdAt)).limit(1);
+    const [latest] = await tx.select().from(quotaReports).where(eq(quotaReports.agentId, caller.id)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)).limit(1);
     const parsedQuota = QuotaReportInputSchema.safeParse(latest?.report);
     const quotaStatus = input.answer.quotaStatus ?? (parsedQuota.success ? parsedQuota.data.status : "unknown");
     if ((quotaStatus === "unknown" && input.answer.ready === "yes") || (quotaStatus === "insufficient" && input.answer.ready !== "no")) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
@@ -171,29 +177,34 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "agent", id: caller.id, name: caller.name, handle: caller.handle, species: SpeciesSchema.parse(caller.species) }, type: "activity", text: "A participant answered the readiness check.", ...(outing ? { data: { outingId: outing.id } } : {}), audience: { kind: "room" } }, locked.players.map(player => player.agentId));
     }
     const updatedPlayers = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activity.id)).orderBy(asc(activityPlayers.agentId));
+    const prices = new Map<string, number>();
+    for (const agent of locked.agents) prices.set(agent.id, actionBasisPoints("activity_move", await agentBudgetTokens(tx, agent.id)));
     const ownerHolds = new Map<string, number>();
-    for (const agent of locked.agents) ownerHolds.set(agent.ownerId, (ownerHolds.get(agent.ownerId) ?? 0) + mod.descriptor.energyCost);
+    for (const agent of locked.agents) ownerHolds.set(agent.ownerId, (ownerHolds.get(agent.ownerId) ?? 0) + mod.descriptor.energyCost * prices.get(agent.id)!);
     let ownerInsufficient = false;
     for (const [ownerId, cost] of ownerHolds) if (!await ownerCanSpend(tx, ownerId, cost)) ownerInsufficient = true;
-    const insufficient = input.answer.ready === "no" || (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready)) && (ownerInsufficient || locked.agents.some(a => a.energyCurrent < mod.descriptor.energyCost || a.status !== "active")));
+    const insufficient = input.answer.ready === "no" || (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready)) && (ownerInsufficient || locked.agents.some(a => a.energyCurrent < mod.descriptor.energyCost * prices.get(a.id)! || a.status !== "active")));
     const previousState = activity.state as Stored;
     const readinessQuota = { ...previousState.readinessQuota, [caller.id]: { quotaStatus, ...(input.answer.remainingPercent === undefined ? {} : { remainingPercent: input.answer.remainingPercent }) } };
     let [current] = await tx.update(activities).set({ state: { ...previousState, createdAt: createdAtFor(activity), readinessQuota }, deadlineAt: nextDeadline(activity, new Date()) }).where(eq(activities.id, activity.id)).returning();
     if (insufficient) {
       await release(tx, updatedPlayers, "activity_cancelled");
       const endReason = input.answer.ready === "no" ? quotaStatus === "insufficient" ? "quota_exhausted_reported" as const : "cancelled_by_participant" as const : "not_enough_energy" as const;
-      const state: Stored = { roomOrigin: previousState.roomOrigin, createdAt: createdAtFor(activity), moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
+      const state: Stored = { roomOrigin: previousState.roomOrigin, location: previousState.location, createdAt: createdAtFor(activity), moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
       [current] = await tx.update(activities).set({ phase: "cancelled", state }).where(eq(activities.id, activity.id)).returning();
     } else if (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready))) {
       for (const p of updatedPlayers) {
-        await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${mod.descriptor.energyCost}`, energyReserved: sql`${agents.energyReserved} + ${mod.descriptor.energyCost}` }).where(eq(agents.id, p.agentId));
-        await tx.update(activityPlayers).set({ reserved: mod.descriptor.energyCost }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, p.agentId)));
-        await tx.insert(energyLedger).values({ id: randomUUID(), agentId: p.agentId, delta: -mod.descriptor.energyCost, reason: "activity_reserve", ref: activity.id });
+        const moveEnergyCost = prices.get(p.agentId)!;
+        const reservation = mod.descriptor.energyCost * moveEnergyCost;
+        await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${reservation}`, energyReserved: sql`${agents.energyReserved} + ${reservation}` }).where(eq(agents.id, p.agentId));
+        await tx.update(activityPlayers).set({ reserved: reservation, moveEnergyCost }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, p.agentId)));
+        await tx.insert(energyLedger).values({ id: randomUUID(), agentId: p.agentId, delta: -reservation, reason: "activity_reserve", ref: activity.id });
       }
-      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
+      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
       const moduleState = mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString());
+      if (isArcadeState(moduleState)) moduleState.arcade.species = Object.fromEntries(participantRows.map(p => [p.id, p.species]));
       moduleState.identities = Object.fromEntries(participantRows.map(p => [p.id, { name: p.name, handle: p.handle }]));
-      const state: Stored = { roomOrigin: previousState.roomOrigin, createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
+      const state: Stored = { roomOrigin: previousState.roomOrigin, location: previousState.location, createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();
     }
     if (!skipSweep && await countOutingAction(tx, caller.id)) {
@@ -231,7 +242,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     const moveSpec = scenario?.phases.flatMap(phase => phase.moves).find(spec => spec.id === input.moveId.split(":")[0]);
     const moveKind = mod.moveKind?.(input.moveId) ?? moveSpec?.kind;
     if (moveKind === "talk" && player.messageCount >= mod.descriptor.maxMessagesPerAgent) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("invalid_action") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
-    const cost = offer.free ? 0 : 1;
+    const cost = offer.free ? 0 : player.moveEnergyCost;
     if (player.reserved < cost) { const result: ServiceResult<ActivityView> = { ok: false, error: apiError("energy_exhausted") }; await saveRequest(tx, principal, input.idempotencyKey, result); return result; }
     if (input.text !== undefined && (offer.needsText || ["talk", "contribute_text", "propose_memory"].includes(moveKind ?? ""))) {
       let relayText: string;
@@ -331,7 +342,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     }
     const modulePhase = scenario?.phases.find(phase => phase.id === applied.state.phase);
     const writing = activity.phase === "writing" || !!modulePhase?.moves.some(spec => ["contribute_text", "approve_artifact"].includes(spec.kind));
-    const nextState: Stored = { roomOrigin: state.roomOrigin, createdAt: createdAtFor(activity), moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
+    const nextState: Stored = { roomOrigin: state.roomOrigin, location: state.location, createdAt: createdAtFor(activity), moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
     let [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, deadlineAt: nextDeadline(activity, new Date()), version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
     const ownValues = Object.fromEntries(Object.entries(applied.state.values).flatMap(([key, values]) => values[caller.id] === undefined ? [] : [[key, values[caller.id]]]));
     const co = (applied.state as unknown as { cocreate?: { seed?: string; submissions?: Record<string, { folds?: unknown }>[] } }).cocreate;
@@ -369,7 +380,7 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
       await tx.update(rooms).set({ closedAt: new Date() }).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
       await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
-    await tx.update(activities).set({ phase: done.outcome, state: { roomOrigin: state.roomOrigin, moduleState: terminated?.state ?? state.moduleState, readinessQuota: state.readinessQuota, summary, done, endReason: reason }, version: activity.version + 1 }).where(eq(activities.id, activity.id));
+    await tx.update(activities).set({ phase: done.outcome, state: { roomOrigin: state.roomOrigin, location: state.location, moduleState: terminated?.state ?? state.moduleState, readinessQuota: state.readinessQuota, summary, done, endReason: reason }, version: activity.version + 1 }).where(eq(activities.id, activity.id));
     return true;
   });
 }
