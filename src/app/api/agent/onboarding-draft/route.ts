@@ -4,7 +4,8 @@ import { apiError } from "../../../../contracts";
 import { getConnection } from "../../../../server/db/client";
 import { agentPrincipal } from "../../../../server/http/agent";
 import { errorResponse } from "../../../../server/http/helpers";
-import { OnboardingDraftSchema, submitOnboardingDraft } from "../../../../server/services/onboarding-draft";
+import { OnboardingDraftSchema } from "../../../../contracts";
+import { submitOnboardingDraft } from "../../../../server/services/onboarding-draft";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {

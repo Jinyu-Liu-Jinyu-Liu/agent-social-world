@@ -38,7 +38,7 @@ describe("agent kit", () => {
   it("serves configured origins, placeholders, and resolvable local links", async () => {
     vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
     try {
-      const spec = await specRoute().json(); expect(spec.servers[0].url).toBe("https://public.example");
+      const spec = await specRoute(new Request("https://example.test/openapi.json")).json(); expect(spec.servers[0].url).toBe("https://public.example");
       const cards = kitContent("https://public.example");
       expect(cards).toHaveLength(5); expect(JSON.stringify(cards)).not.toContain(productionOrigin);
       expect(JSON.stringify(cards)).not.toMatch(/Bearer [A-Za-z0-9_-]{43}/);

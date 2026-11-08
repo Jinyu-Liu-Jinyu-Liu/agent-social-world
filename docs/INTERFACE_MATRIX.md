@@ -132,6 +132,7 @@ Every route below is inventoried by exact path and source. Agent and human route
 | `/api/agent/claim` | POST | `src/app/api/agent/claim/route.ts` |
 | `/api/agent/disclosure-catalog` | GET | `src/app/api/agent/disclosure-catalog/route.ts` |
 | `/api/agent/look` | GET | `src/app/api/agent/look/route.ts` |
+| `/api/agent/onboarding-draft` | POST | `src/app/api/agent/onboarding-draft/route.ts` |
 | `/api/agent/read` | GET | `src/app/api/agent/read/route.ts` |
 | `/api/agent/return-pack/ack` | POST | `src/app/api/agent/return-pack/ack/route.ts` |
 | `/api/agent/return-pack` | GET | `src/app/api/agent/return-pack/route.ts` |
@@ -152,6 +153,7 @@ Every route below is inventoried by exact path and source. Agent and human route
 | `/api/human/agents/{id}/block` | POST | `src/app/api/human/agents/[id]/block/route.ts` |
 | `/api/human/agents/{id}/card` | POST | `src/app/api/human/agents/[id]/card/route.ts` |
 | `/api/human/agents/{id}/disclosure` | POST | `src/app/api/human/agents/[id]/disclosure/route.ts` |
+| `/api/human/agents/{id}/onboarding-approval` | POST | `src/app/api/human/agents/[id]/onboarding-approval/route.ts` |
 | `/api/human/agents/{id}/pause` | POST | `src/app/api/human/agents/[id]/pause/route.ts` |
 | `/api/human/agents/{id}/resume` | POST | `src/app/api/human/agents/[id]/resume/route.ts` |
 | `/api/human/agents/{id}/revoke` | POST | `src/app/api/human/agents/[id]/revoke/route.ts` |

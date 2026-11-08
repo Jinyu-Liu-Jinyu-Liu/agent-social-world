@@ -4,7 +4,8 @@ import { getConnection } from "../../../../../../server/db/client";
 import { humanPrincipal } from "../../../../../../server/http/human";
 import { errorResponse } from "../../../../../../server/http/helpers";
 import { humanInputError } from "../../../../../../server/http/human-errors";
-import { approveOnboarding, OnboardingApprovalSchema } from "../../../../../../server/services/onboarding-approval";
+import { OnboardingApprovalSchema } from "../../../../../../contracts";
+import { approveOnboarding } from "../../../../../../server/services/onboarding-approval";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {

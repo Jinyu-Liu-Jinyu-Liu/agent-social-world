@@ -1,21 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { z } from "zod";
-import { apiError, DisclosureProposalSchema, IdempotencyKeySchema, PublicCardSchema, type Principal } from "../../contracts";
+import { apiError, OnboardingDraftSchema, type OnboardingDraft, type Principal } from "../../contracts";
 import { actionRequests, agents, approvals, ownerDisclosures, publicCards } from "../db/schema";
 import { cardTextAllowed, publicCardText } from "./cards";
 import { screenAtBarrier, withMessageScreening } from "./message-screening";
 import type { Db, ServiceResult } from "./types";
 
-export const OnboardingDraftSchema = z.object({
-  card: PublicCardSchema.refine(card => card.status === "draft" && card.version === 1),
-  disclosure: DisclosureProposalSchema.nullable(),
-  idempotencyKey: IdempotencyKeySchema,
-}).strict();
-type Draft = z.infer<typeof OnboardingDraftSchema>;
+export { OnboardingDraftSchema } from "../../contracts";
 
 /** The agent may only submit an unpublished first draft for its own owner. */
-export async function submitOnboardingDraft(principal: Principal, db: Db, input: Draft): Promise<ServiceResult<{ ok: true }>> {
+export async function submitOnboardingDraft(principal: Principal, db: Db, input: OnboardingDraft): Promise<ServiceResult<{ ok: true }>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
   const parsed = OnboardingDraftSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: apiError("invalid_action") };

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { z } from "zod";
-import { apiError, DisclosureFieldsSchema, DisclosureProposalSchema, IdempotencyKeySchema, PublicCardSchema, type Principal } from "../../contracts";
+import { apiError, DisclosureProposalSchema, OnboardingApprovalSchema, PublicCardSchema, type OnboardingApproval, type Principal } from "../../contracts";
 import { actionRequests, agents, approvals, ownerDisclosures, publicCards } from "../db/schema";
 import { cardTextAllowed, publicCardText } from "./cards";
 import { containsUndisclosed, projectPublicCard } from "./owner-disclosure";
@@ -9,9 +8,8 @@ import { safeDisplayName } from "./display-name";
 import { screenPublicAtBarrier, withMessageScreening } from "./message-screening";
 import type { Db, ServiceResult } from "./types";
 
-export const OnboardingApprovalSchema = z.object({ approvalId: z.string().min(1).max(128), cardVersion: z.number().int().positive(), disclosureVersion: z.number().int().nonnegative(), fields: DisclosureFieldsSchema, card: PublicCardSchema.optional(), idempotencyKey: IdempotencyKeySchema }).strict();
-type Input = z.infer<typeof OnboardingApprovalSchema>;
-export async function approveOnboarding(principal: Principal, db: Db, agentId: string, input: Input): Promise<ServiceResult<{ ok: true }>> {
+export { OnboardingApprovalSchema } from "../../contracts";
+export async function approveOnboarding(principal: Principal, db: Db, agentId: string, input: OnboardingApproval): Promise<ServiceResult<{ ok: true }>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const parsed = OnboardingApprovalSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: apiError("invalid_action") };

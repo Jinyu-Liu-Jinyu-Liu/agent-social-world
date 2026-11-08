@@ -1,7 +1,7 @@
 import { humanPaths } from "./human-openapi";
 import { ChatThreadsPageSchema, AgentIntroductionSchema, ActivityStatePageSchema, ActivityCardsPageSchema, OutputPageLimitSchema, CardPageCursorSchema, InboxSeqSchema as PackSeqSchema } from "../../contracts";
 import { z } from "zod";
-import { OnboardingDraftSchema } from "../../server/services/onboarding-draft";
+import { OnboardingDraftSchema } from "../../contracts";
 import { HomeCallActionRequestSchema, ShopPurchaseSchema, DailyBoardSchema, InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });

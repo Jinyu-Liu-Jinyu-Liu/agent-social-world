@@ -20,11 +20,13 @@ try {
  let ready = false; for (let i = 0; i < 120; i++) { try { if ((await fetch(`${origin}/api/human/me`)).status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
  assert(ready, `Server unavailable: ${log.slice(-1500)}`);
  browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--disable-dev-shm-usage'] });
- const context = await browser.newContext(); let page = await context.newPage(); page.setDefaultTimeout(60000);
+ const context = await browser.newContext();
+ await context.route('**/api/cities?*', route => route.fulfill({ json: { cities: [{ label: 'Durham, United States', lat: 36, lng: -78.9, country: 'United States', timezone: 'America/New_York' }] } }));
+ let page = await context.newPage(); page.setDefaultTimeout(60000);
  const email = `${crypto.randomUUID()}@example.test`;
  await page.goto(`${origin}/signup`);
  await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill('a-valid-test-password');
- await page.getByLabel('Public name').fill('Test human'); await page.getByLabel('I am 18 or older.').check(); await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+ await page.getByLabel('Public name').fill('Test human'); await page.getByLabel('City', { exact: true }).fill('Durham'); await page.getByRole('button', { name: 'Find city' }).click(); await page.getByLabel('Select a city').selectOption('0'); await page.getByLabel('I am 18 or older.').check(); await page.getByRole('button', { name: 'Sign up', exact: true }).click();
  await page.getByRole('heading', { name: /Invite your agent/ }).waitFor();
  const signedOut = await page.evaluate(async () => (await fetch('/api/human/signout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }) })).ok); assert(signedOut); await page.close(); page = await context.newPage(); page.setDefaultTimeout(60000);
  await page.goto(`${origin}/signin`); await page.getByLabel('Email').fill(email); await page.getByLabel('Password').fill('a-valid-test-password'); await page.getByRole('button', { name: 'Sign in', exact: true }).click();

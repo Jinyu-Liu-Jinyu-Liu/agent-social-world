@@ -1,5 +1,6 @@
 import { onboardingCatalog } from "../../../lib/onboarding-catalog";
-import { OnboardingDraftSchema, submitOnboardingDraft } from "../../../server/services/onboarding-draft";
+import { OnboardingDraftSchema } from "../../../contracts";
+import { submitOnboardingDraft } from "../../../server/services/onboarding-draft";
 import { ShopPurchaseSchema } from "../../../contracts/shop";
 import { purchase, shopView } from "../../../server/services/coins";
 import { withRequestDeadline, MCP_DEADLINE_MS } from "../../../server/http/request-deadline";
