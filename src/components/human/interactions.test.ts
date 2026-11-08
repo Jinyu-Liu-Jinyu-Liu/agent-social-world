@@ -155,3 +155,11 @@ it("opens each Home panel, displays badges and navigates the map", () => {
  fireEvent.keyDown(window, { key: "Escape" });
  expect(screen.getByLabelText("map panel", { selector: "aside" }).hasAttribute("hidden")).toBe(true);
 });
+
+it("opens the place panel when a Plaza gate is selected", async () => {
+ vi.spyOn(api, "plaza").mockResolvedValue(PlazaViewSchema.parse(examples.PlazaViewSchema));
+ render(createElement(PlazaPage));
+ fireEvent.click(await screen.findByRole("button", { name: /Indoor ↗/ }));
+ expect(screen.getByLabelText("nearby panel").hasAttribute("hidden")).toBe(false);
+ expect(screen.getByRole("button", { name: /Library/ })).toBeTruthy();
+});
