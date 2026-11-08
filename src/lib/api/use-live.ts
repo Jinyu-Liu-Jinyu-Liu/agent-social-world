@@ -4,7 +4,7 @@ import { ChoreographyEventSchema, InboxSeqSchema, PlazaViewSchema, type PlazaVie
 import { PlazaDeltaSchema, applyPlazaDelta } from "../realtime/plaza-delta";
 import { attachChoreography, publishChoreography, synchronizeChoreographyClock } from "../realtime/choreography-bus";
 
-/** SSE invalidations plus periodic reconciliation for missed or time-dependent changes. */
+/** SSE invalidations with polling fallback; explicit refresh can reconcile a live snapshot. */
 export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "activity-room", ms = 4000, watching?: string) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
@@ -94,7 +94,9 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
       };
       connect();
     }
-    const timer = setInterval(run, ms);
+    // The Plaza stream already sends a snapshot followed by ordered deltas.
+    // Continue polling if the stream has not supplied a valid snapshot or disconnects.
+    const timer = setInterval(() => { if (!snapshotActive.current) run(); }, ms);
     document.addEventListener("visibilitychange", run);
     return () => { detachChoreography(); resync.current = undefined; plazaSnapshot.current = undefined; snapshotActive.current = false; clearInterval(timer); document.removeEventListener("visibilitychange", run); source?.close(); source = undefined; };
   }, [ms, refresh, section, watching]);

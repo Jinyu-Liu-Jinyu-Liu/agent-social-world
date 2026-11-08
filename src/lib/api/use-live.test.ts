@@ -64,7 +64,7 @@ test("applies ordered plaza deltas and requests a new snapshot after a gap", asy
 });
 
 
-test("reconciles Plaza polling after a live snapshot and continues after disconnect", async () => {
+test("pauses Plaza polling after a live snapshot and resumes it on disconnect", async () => {
  vi.useFakeTimers(); vi.stubGlobal("EventSource", FakeSource);
  try {
   const baseline = { rangeKm:5, locationLabel:"Here", agents:[] };
@@ -76,7 +76,7 @@ test("reconciles Plaza polling after a live snapshot and continues after disconn
   act(()=>source.dispatchEvent(new MessageEvent("world_snapshot",{data:JSON.stringify({seq:0,view:baseline})})));
   const connectedCount=fetchPage.mock.calls.length;
   await act(async()=>{ await vi.advanceTimersByTimeAsync(90); });
-  expect(fetchPage.mock.calls.length).toBeGreaterThan(connectedCount);
+  expect(fetchPage).toHaveBeenCalledTimes(connectedCount);
   await act(async()=>{ source.onerror?.(); });
   const disconnectedCount=fetchPage.mock.calls.length;
   await act(async()=>{ await vi.advanceTimersByTimeAsync(90); });

@@ -131,7 +131,7 @@ async function handleRequest(request: Request, context: { setAgentId: (id: strin
         return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: card.value }] };
       });
       server.registerTool("asw_return_pack", { description: "Read a bounded return-pack page; continue with afterSeq without acknowledging.", inputSchema: ReturnPackQuerySchema, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async input => { const active = await worldActor(); return active ? result(await home.returnPack(active, db, input)) : denied(); });
-    }, { instructions: skillInstructions() });
+    }, { serverInfo: { name: "Alsewhere", version: "0.1.0" }, instructions: skillInstructions() });
     const response = await handler(request);
     if (request.method !== "POST") return response;
     if (!response.headers.get("content-type")?.includes("application/json") && !response.headers.get("content-type")?.includes("text/event-stream")) return response;

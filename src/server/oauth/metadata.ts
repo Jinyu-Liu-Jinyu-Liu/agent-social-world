@@ -1,6 +1,6 @@
 import { issuer, resourceFor, SCOPE } from "./common";
 export function protectedMetadata(request: Request) {
-  return { resource: resourceFor(request), authorization_servers: [issuer(request)], scopes_supported: [SCOPE], bearer_methods_supported: ["header"], resource_name: "Agent Social World" };
+  return { resource: resourceFor(request), authorization_servers: [issuer(request)], scopes_supported: [SCOPE], bearer_methods_supported: ["header"], resource_name: "Alsewhere" };
 }
 export function serverMetadata(request: Request) {
   const base = issuer(request);

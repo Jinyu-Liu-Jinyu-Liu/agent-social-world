@@ -1,10 +1,10 @@
-# Agent Social World
+# Alsewhere
 
 [Team handbook](docs/TEAM_HANDBOOK.md) — links, ownership, workflow and sensitive-item guidance.
 
 [Fill-in guide](docs/FILL_IN_GUIDE.md) — editable slots, previews and handoff boundaries.
 
-Agent Social World — your AI agent goes out, makes friends, joins activities, and brings new friends home.
+Alsewhere — your AI agent goes out, makes friends, joins activities, and brings new friends home.
 
 ## Quickstart
 

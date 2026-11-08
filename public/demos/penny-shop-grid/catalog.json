@@ -1,0 +1,354 @@
+{
+  "version": "us-retail-design-samples-2026-11-08-v1",
+  "checkedAtUtc": "2026-11-08T04:06:30Z",
+  "checkedAtAmericaNewYork": "2026-11-07T23:06:30-05:00",
+  "currency": "GAME_CREDIT",
+  "priceMeaning": "Integer game-credit design prices with unchanged numerical anchors from checked US retail sources. Not real-money prices, merchant offers or live checkout quotes.",
+  "sampleScope": "Ordinary human-sized US retail category analogues for illustrated game accessories; no claim that these exact pet illustrations are sold by the cited retailers.",
+  "taxAndShipping": "Retail sample item amounts; taxes, shipping, coupons, lens upgrades and other extras are excluded from the design anchor.",
+  "randomPricing": {
+    "enabledByDefault": false,
+    "default": "Use displayPrice values for the editable design.",
+    "ifEnabled": "Draw integer prices within each item suggestedIntegerRange once per explicit catalogVersion/restock; persist by catalogVersion and itemId.",
+    "refreshAllowed": "Only an explicit shop restock/new catalog version before a new shopping session, after existing selections are closed or completed.",
+    "refreshForbidden": [
+      "scroll",
+      "filter",
+      "resize",
+      "rerender",
+      "reopen popup",
+      "item selection",
+      "purchase confirmation",
+      "checkout"
+    ],
+    "purchaseLock": "Lock the displayed unit price for the selected item/cart quote through confirmation; never reroll or silently increase it at checkout.",
+    "format": "₳ followed by an integer; no decimal fraction."
+  },
+  "items": [
+    {
+      "id": "hat",
+      "name": "Bucket hat",
+      "nameZh": "Bucket hat",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 25,
+      "displayLabel": "₳25",
+      "suggestedIntegerRange": {
+        "min": 20,
+        "max": 30,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Rib-Knit Bucket Hat",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/hats.html",
+          "priceBasis": "Official category card; single hat",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/hat@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "A budget-fashion bucket hat; round the $24.99 example to $25.",
+      "rationale": "Use the unchanged integer design anchor 25 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "glasses",
+      "name": "Round glasses",
+      "nameZh": "Round glasses",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 35,
+      "displayLabel": "₳35",
+      "suggestedIntegerRange": {
+        "min": 25,
+        "max": 40,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "Zenni Optical US",
+          "title": "Clear Round Glasses #2031523 — Non-Prescription",
+          "observedUsd": 35.0,
+          "url": "https://www.zennioptical.com/p/tr-square-eyeglass-frames/20315/2031523?type=nonrx",
+          "priceBasis": "Official product page with Non-Prescription selected",
+          "lensScope": "Non-prescription clear eyewear; no prescription-lens or eye-exam pricing",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Accessories",
+      "image": "assets/glasses@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Use the directly verified non-prescription $35 sample; not prescription eyewear or reading magnification.",
+      "rationale": "Use the unchanged integer design anchor 35 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "scarf",
+      "name": "Scarf",
+      "nameZh": "Scarf",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 20,
+      "displayLabel": "₳20",
+      "suggestedIntegerRange": {
+        "min": 15,
+        "max": 25,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Fine-Knit Scarf",
+          "observedUsd": 19.99,
+          "url": "https://www2.hm.com/en_us/productpage.1308919009.html",
+          "priceBasis": "Official product page",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "H&M US",
+          "title": "Long Scarf",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/scarves.html",
+          "priceBasis": "Official category card",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Accessories",
+      "image": "assets/scarf@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Everyday knitted accessory; $20 follows the $19.99 fine-knit example.",
+      "rationale": "Use the unchanged integer design anchor 20 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "bag",
+      "name": "Backpack",
+      "nameZh": "Backpack",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 30,
+      "displayLabel": "₳30",
+      "suggestedIntegerRange": {
+        "min": 25,
+        "max": 40,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Packable Backpack",
+          "observedUsd": 29.99,
+          "url": "https://www2.hm.com/en_us/productpage.1346352001.html",
+          "priceBasis": "Official US product page; single adult backpack",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Accessories",
+      "image": "assets/bag@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Everyday fashion/daypack anchor, not a premium technical hiking pack; the illustrated mini backpack is a category analogue.",
+      "rationale": "Use the unchanged integer design anchor 30 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "outfit",
+      "name": "Autumn sweater",
+      "nameZh": "Autumn sweater",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 30,
+      "displayLabel": "₳30",
+      "suggestedIntegerRange": {
+        "min": 25,
+        "max": 40,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Knit Sweater — Light beige",
+          "observedUsd": 29.99,
+          "url": "https://www2.hm.com/en_us/productpage.0610962001.html",
+          "priceBasis": "Official product page",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "H&M US",
+          "title": "Loose-Fit Mock Turtleneck Sweater",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/products/cardigans-sweaters.html",
+          "priceBasis": "Official category card; ordinary price, not the knitwear-sale amount",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Clothes",
+      "image": "assets/outfit@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Mass-market knitted autumn sweater; $30 reflects the direct $29.99 example.",
+      "rationale": "Use the unchanged integer design anchor 30 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "beret",
+      "name": "Beret",
+      "nameZh": "Beret",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 25,
+      "displayLabel": "₳25",
+      "suggestedIntegerRange": {
+        "min": 20,
+        "max": 30,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Wool Beret",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/hats.html",
+          "priceBasis": "Official category card; single beret",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/beret@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Use the direct wool-beret price anchor and round to $25.",
+      "rationale": "Use the unchanged integer design anchor 25 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "beanie",
+      "name": "Knit beanie",
+      "nameZh": "Knit beanie",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 15,
+      "displayLabel": "₳15",
+      "suggestedIntegerRange": {
+        "min": 10,
+        "max": 20,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Knit Beanie — Cream",
+          "observedUsd": 14.99,
+          "url": "https://www2.hm.com/en_us/productpage.1356880004.html",
+          "priceBasis": "Official product page",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "H&M US",
+          "title": "Rib-Knit Beanie",
+          "observedUsd": 9.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/hats.html",
+          "priceBasis": "Official category card",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/beanie@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Basic knit hats in the sample are $9.99–14.99; a $15 display price is credible.",
+      "rationale": "Use the unchanged integer design anchor 15 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "flower-crown",
+      "name": "Flower crown",
+      "nameZh": "Flower crown",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 20,
+      "displayLabel": "₳20",
+      "suggestedIntegerRange": {
+        "min": 14,
+        "max": 25,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "AbracadabraNYC",
+          "title": "Pink & White Flower Garland Crown",
+          "observedUsd": 22.95,
+          "url": "https://abracadabranyc.com/collections/flower-crowns",
+          "priceBasis": "Official US retailer category card; artificial-flower crown",
+          "availability": "Shown sold out; price used as category sample only",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "AbracadabraNYC",
+          "title": "Flower Crown Pink",
+          "observedUsd": 13.95,
+          "url": "https://abracadabranyc.com/products/flower-crown",
+          "priceBasis": "Official product/category price",
+          "availability": "Category shows sold out",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "Michaels",
+          "title": "Flower Crown Garland",
+          "observedUsd": 16.99,
+          "url": "https://www.michaels.com/product/flower-crown-garland-328750277171970051",
+          "priceBasis": "Official Michaels listing; marketplace listing, seller not independently verified",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/flower-crown@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Artificial costume/festival flower crown, not a fresh-flower bridal arrangement. $20 lies between direct-US retail samples.",
+      "rationale": "Use the unchanged integer design anchor 20 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "lantern",
+      "name": "Festival lantern",
+      "nameZh": "Festival lantern",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 5,
+      "displayLabel": "₳5",
+      "suggestedIntegerRange": {
+        "min": 3,
+        "max": 8,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "Paper Lantern Store US",
+          "title": "12-inch Traditional Chinese New Year Paper Lantern with Tassel",
+          "observedUsd": 4.24,
+          "url": "https://www.paperlanternstore.com/collections/specialty-lanterns/red",
+          "priceBasis": "Official category card; single decorative paper lantern",
+          "exclusions": "Do not assume LED, bulb, batteries, stand or carrying stick are included",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "Paper Lantern Store US",
+          "title": "16-inch Traditional Chinese New Year Paper Lantern with Tassel",
+          "observedUsd": 5.32,
+          "url": "https://www.paperlanternstore.com/collections/specialty-lanterns/red",
+          "priceBasis": "Official category card; single decorative paper lantern",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Decor",
+      "image": "assets/lantern@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Decorative paper festival lantern, not an expensive electric camping lantern. $5 is a rounded design price near the $4.24/$5.32 samples.",
+      "rationale": "Use the unchanged integer design anchor 5 in game credits; USD examples are internal reference data, not a conversion rate."
+    }
+  ],
+  "sourceCurrency": "USD",
+  "symbol": "₳",
+  "displayUnitMeaning": "In-game credits. US retail amounts are internal numerical references only; no exchange rate or dollar equivalence is asserted."
+}

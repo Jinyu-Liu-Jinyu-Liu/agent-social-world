@@ -1,0 +1,54 @@
+{
+  "mask_path": "/Users/kimjerry/Documents/Codex/2026-11-07/vercel-github-https-github-com-jinyu/work/production-audit/bench-foreground-mask.png",
+  "recommended_asset_path": "public/assets/penny-kit/shop/bench-foreground-mask.png",
+  "dimensions": [
+    768,
+    512
+  ],
+  "mode": "RGBA",
+  "bytes": 2332,
+  "sha256": "6e74df0cdd3dcf788e35b8d4b3bf8e84d882c8f429fc3932ccf77d6ce300c314",
+  "alpha_semantics": "RGB is white throughout. Alpha255 means show the original bench foreground image; alpha0 means hide it. Compatible with CSS default alpha masking; mask-mode:alpha is explicit.",
+  "recipe": "Original bench foreground polygon minus the union of day/night shop alpha >=128, dilated by 1px (3x3 max filter).",
+  "original_polygon_normalized": [
+    [
+      0.1,
+      0.4
+    ],
+    [
+      0.33,
+      0.4
+    ],
+    [
+      0.33,
+      0.43
+    ],
+    [
+      0.1,
+      0.43
+    ]
+  ],
+  "placement_pixels": {
+    "left": 8,
+    "top": 88
+  },
+  "source_hashes": {
+    "/Users/kimjerry/Developer/agent-social-world/public/assets/penny-kit/shop/exterior-day.png": "a012499f504d2ad006fa49486202c444224657fee75ec7008181963e0bc6f9fe",
+    "/Users/kimjerry/Developer/agent-social-world/public/assets/penny-kit/shop/exterior-night.png": "d0fd59a7fafb81c82d4cb72c0433ad96775499d17743be2451ea9c927713c963"
+  },
+  "shop_opaque_overlap_remaining": 0,
+  "bench_approximate_silhouette_pixels_removed": 0,
+  "bench_silhouette_note": "Hand-traced against original plaza art, not a source alpha mask; visual comparison confirms the visible bench remains intact.",
+  "layering": {
+    "shop": 47,
+    "door_actor": 53,
+    "bench_foreground": 51,
+    "hotspot": "Keep the clickable transparent hotspot above both art and actor layers."
+  },
+  "recommended_door": {
+    "xPct": 12.5,
+    "yPct": 53.125
+  },
+  "implementation": "Render day/night shop PNGs at placement.json before actors with z-index:47. Apply this 768x512 mask to the existing original-art bench foreground layer at z-index:51, replacing the broad clipPath. Keep actor depth calculation unchanged; correct the door point to (12.5%,53.125%), so its actor has z-index:53. Set mask-size:100% 100%, mask-repeat:no-repeat and mask-mode:alpha. Preserve the live day/night blend inside the masked original-art layer.",
+  "status": "Audited against worker final PNGs; they match reviewed round3 hashes. Door point correction is for the output copy only; source placement is untouched."
+}

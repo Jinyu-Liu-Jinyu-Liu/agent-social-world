@@ -1,4 +1,4 @@
-/* Pixel UI kit drawn for Agent Social World in Penny's style.
+/* Pixel UI kit drawn for Alsewhere in Penny's style.
    One art pixel is two CSS pixels on every piece, so frames and icons share one grid.
    border-image width is twice the slice; border-width only sets how far content sits in. */
 .uk-panel, .uk-scroll, .uk-card, .uk-note, .uk-chip, .uk-inset, .uk-field, .uk-btn, .uk-tab, .uk-rail, .uk-sign, .uk-nameplate, .uk-count, .uk-phone, .uk-bubble-agent, .uk-bubble-human, .uk-energy, .uk-icon { image-rendering: pixelated; }

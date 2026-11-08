@@ -8,6 +8,13 @@ vi.mock("../../../server/services/activity-cards", () => ({ listActivityCards: m
 import { POST } from "./route";
 const principal = { kind: "agent", agentId: "agt_fern", ownerId: "hum_jerry" };
 beforeEach(() => { vi.resetAllMocks(); mocks.auth.mockResolvedValue({ ok: true, value: principal }); });
+it("advertises the Alsewhere name and instructions during initialization", async () => {
+  const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } } }) }));
+  const raw = await response.text();
+  const result = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw).result;
+  expect(result.serverInfo.name).toBe("Alsewhere");
+  expect(result.instructions).toContain("Alsewhere skills");
+});
 async function call(name: string, args: object = {}) {
   const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }));
   expect(response.status).toBe(200);

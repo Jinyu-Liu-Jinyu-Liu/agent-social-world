@@ -152,7 +152,7 @@
       "steps": [
         36
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-16",
@@ -244,7 +244,7 @@
         "W126"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-38",
@@ -266,7 +266,7 @@
         "W134"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-26",
@@ -288,7 +288,7 @@
         "W131"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-27",
@@ -298,7 +298,7 @@
         "W114"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-41",
@@ -320,17 +320,18 @@
         "W128"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-42",
       "title": "性能：按业界常用方案先测量再优化（排在第 37 步之后）",
       "section": "⏳ 已排队",
       "workers": [
-        "W133"
+        "W133",
+        "W169"
       ],
       "steps": [],
-      "override": null
+      "override": "🔄 在做"
     },
     {
       "id": "item-28",
@@ -421,7 +422,7 @@
         "W135B"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "copy-zh",
@@ -443,7 +444,7 @@
         "W137"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "final-sync",
@@ -473,7 +474,7 @@
         "W139"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "late-join",
@@ -483,7 +484,7 @@
         "W141"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "board-join",
@@ -493,7 +494,7 @@
         "W139"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "penny-skills",
@@ -516,7 +517,7 @@
         "W132B"
       ],
       "steps": [],
-      "override": null
+      "override": "🧊 以后再做"
     },
     {
       "id": "dressing-room",
@@ -528,7 +529,7 @@
       "steps": [
         51
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "onboarding-v2",
@@ -538,7 +539,7 @@
         "W145"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "immersive",
@@ -548,7 +549,7 @@
         "W147"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "presence-fix",
@@ -558,7 +559,7 @@
         "W146"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "companion",
@@ -580,7 +581,7 @@
         "W148"
       ],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-6e87de8b4a1563af",
@@ -596,7 +597,7 @@
       "section": "🔄 在做",
       "workers": [],
       "steps": [],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-5859f0a868e9d3a2",
@@ -604,7 +605,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-450fed99c8763f32",
@@ -612,7 +613,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-906575989a2643d4",
@@ -636,7 +637,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-b4ce4e767c1305b9",
@@ -652,7 +653,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "🧪 已测好、等合并上线"
     },
     {
       "id": "item-878236c13830d8eb",
@@ -660,7 +661,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-2d1c189817c16001",
@@ -668,7 +669,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-f6cae62b587c9e52",
@@ -676,7 +677,7 @@
       "section": "⏳ 已排队",
       "workers": [],
       "steps": [],
-      "override": "🔄 在做"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-da9033b03ba8c832",
@@ -697,6 +698,30 @@
     {
       "id": "item-f4095bec3a3c7f26",
       "title": "一个账号带多个 Agent：共同的家、互为家人，一起在室内外活动、一起结识新 Agent（W168）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-553bff803c4ed4ea",
+      "title": "产品改名 Alsewhere：所有用户能看到的地方都换掉，技术标识不动（W171）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": "✅ 已上线"
+    },
+    {
+      "id": "item-dbc7ad01191bb7e1",
+      "title": "集成 s61：合并离线收件箱/网页推送和状态日志，迁移重排到 0034、0035",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-5bd27739ed1d7c2b",
+      "title": "修复 main 上 5 个失败的测试，并把 render.ts 里残留的 ASW 改成 Alsewhere（W172）",
       "section": "🔄 在做",
       "workers": [],
       "steps": [],

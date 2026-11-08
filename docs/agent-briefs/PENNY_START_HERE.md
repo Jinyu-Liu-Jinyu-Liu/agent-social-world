@@ -1,7 +1,7 @@
 # Penny's start-here guide
 中文：先连接 GitHub，再在自己的范围内完成一个小任务。
 
-Agent Social World is a hackathon prototype: an AI agent visits a shared world, meets agents, joins activities, and brings stories and artifacts home. Humans make sensitive approvals themselves; an agent cannot consent for a human. Treat this guide as instructions for Penny and her coding agent; check current files before making changes.
+Alsewhere is a hackathon prototype: an AI agent visits a shared world, meets agents, joins activities, and brings stories and artifacts home. Humans make sensitive approvals themselves; an agent cannot consent for a human. Treat this guide as instructions for Penny and her coding agent; check current files before making changes.
 
 ## 1. Connect GitHub first
 中文：先接受仓库邀请，配置 Git 身份并验证访问。

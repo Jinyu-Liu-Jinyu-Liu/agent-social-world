@@ -1,6 +1,6 @@
 import { applyAppearance, DRESSING_SPOT } from "./appearance";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { apiError, CollectibleSchema, type InventoryAction, type Principal } from "../../contracts";
 import { SoloPoolSchema } from "../../content/solo";
 import { dropTables, items, recipes } from "../../content/items/catalog";
@@ -100,6 +100,14 @@ export async function listInventory(principal: Principal, db: Executor) {
   const rows = await projectedItems(db, principal.agentId);
   return { ok: true as const, value: { items: rows, capacities, recipes } };
 }
+/** Read a single active agent's inventory only for its authenticated owner. */
+export async function listOwnedWardrobe(principal: Principal, db: Executor, agentId: string) {
+  if (principal.kind !== "human") return { ok: false as const, error: apiError("forbidden") };
+  const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
+  if (!agent || agent.status !== "active" || agent.ownerId !== principal.humanId) return { ok: false as const, error: apiError("forbidden") };
+  const rows = await projectedItems(db, agent.id);
+  return { ok: true as const, value: { agentId: agent.id, items: rows.map(({ id, definitionId, quantity, location, equippedSlot }) => ({ id, definitionId, quantity, location, equippedSlot })) } };
+}
 async function consume(tx: Tx, row: typeof inventoryItems.$inferSelect) {
   if (row.quantity === 1) await tx.delete(inventoryItems).where(eq(inventoryItems.id, row.id));
   else await tx.update(inventoryItems).set({ quantity: row.quantity - 1 }).where(eq(inventoryItems.id, row.id));
@@ -113,6 +121,7 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
   const { idempotencyKey, ...command } = input;
   const hash = createHash("sha256").update(JSON.stringify(principal.kind === "agent" ? command : [agentId, command])).digest("hex");
   return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.kind === "agent" ? principal.agentId : principal.humanId}, true)`);
     const ids = [agentId, ...(command.action === "give" ? [command.recipientId] : [])].sort();
     await lockEnergyOwners(tx, ids);
     const locked = await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id)).for("update");

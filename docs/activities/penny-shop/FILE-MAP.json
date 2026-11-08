@@ -1,0 +1,106 @@
+{
+  "provided": [
+    {
+      "path": "public/demos/penny-shop-grid/index.html",
+      "role": "Exact standalone visual and interaction reference; not production application code"
+    },
+    {
+      "path": "public/demos/penny-shop-grid/catalog.json",
+      "role": "Full prototype/research data; contains internal USD samples; do not expose research in grid"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/*@2x.png",
+      "role": "Nine unchanged production card PNGs,128x128; never equip as pet overlays"
+    },
+    {
+      "path": "docs/activities/penny-shop/presentation-catalog.json",
+      "role": "Nine-item explicit art/category/order/definition/target-price mapping"
+    },
+    {
+      "path": "docs/activities/penny-shop/",
+      "role": "Integration contract, plan, baseline, approved screenshots and previous style evidence"
+    },
+    {
+      "path": "public/assets/penny-kit/shop/{exterior-day.png,exterior-night.png,bench-foreground-mask.png,placement.json}",
+      "role": "Unchanged approved Plaza storefront layers and logical-scene hotspot geometry; click opens the shop grid directly"
+    },
+    {
+      "path": "public/assets/penny-kit/home/",
+      "role": "All retained production living-room/wardrobe bases, overlays, inside views, slot and hotspot JSON; already placed in repository paths"
+    },
+    {
+      "path": "public/assets/wardrobe/",
+      "role": "All530 earlier accepted PNGs plus anchors; no second art branch required"
+    },
+    {
+      "path": "docs/activities/penny-shop/art-reference/",
+      "role": "English art README, source inputs, review images and offline home-only generator; root public/assets paths are the production copies"
+    },
+    {
+      "path": "docs/activities/penny-shop/PULL-AND-INTEGRATE.md",
+      "role": "Exact checkout, integrity-check, preview and implementation entry point"
+    }
+  ],
+  "plannedChanges": [
+    {
+      "path": "src/components/human/shop.tsx",
+      "action": "Adapt existing ShopPanel container; keep export, add optional onPurchased callback; modal outside More panel"
+    },
+    {
+      "path": "src/components/human/shop-grid.tsx",
+      "action": "Create React popup, validated API data, selection, confirmation and purchase state"
+    },
+    {
+      "path": "src/components/human/shop-grid.module.css",
+      "action": "Create scoped reference modal styles; no document-global demo selectors"
+    },
+    {
+      "path": "src/components/human/shop-account-controls.tsx",
+      "action": "Extract existing gifting/allowance/top-up/general products into separate reachable account view; preserve existing behavior"
+    },
+    {
+      "path": "src/components/human/home.tsx",
+      "action": "Mount ShopPanel directly inside GameShell; trigger from More, pass home refresh"
+    },
+    {
+      "path": "src/components/human/plaza.tsx",
+      "action": "Mount same ShopPanel for owned active agent; selected little_shop opens shop panel over Plaza"
+    },
+    {
+      "path": "src/components/human/game-shell.tsx",
+      "action": "Coordinate Escape and programmatic opener focus for shop modal; preserve other panels"
+    },
+    {
+      "path": "src/content/shop/penny-grid.catalog.json",
+      "action": "Copy presentation metadata from this docs directory; import it in the native UI"
+    },
+    {
+      "path": "src/content/items/catalog.ts",
+      "action": "Merge three missing hat definitions without replacing existing definitions"
+    },
+    {
+      "path": "src/content/shop/catalog.ts",
+      "action": "Merge nine target server prices; preserve unrelated entries/rewards/coinPacks"
+    },
+    {
+      "path": "src/contracts/shop.ts",
+      "action": "Only if enabling dynamic price locking: JL adds backward-compatible guard, not an already supported field"
+    },
+    {
+      "path": "src/server/services/coins.ts",
+      "action": "Keep existing purchase transaction; any quote guard requires coordinated change and tests"
+    },
+    {
+      "path": "src/components/human/closet.tsx",
+      "action": "Implement shared-panel owned-item wardrobe view and details according to CLOSET-INTEGRATION.md"
+    },
+    {
+      "path": "src/components/human/home-scenes.tsx",
+      "action": "Use revised living-room bases and wardrobe layer, supplied hotspot patch and closet entry; preserve other interactions"
+    },
+    {
+      "path": "src/app/api/human/wardrobe/route.ts",
+      "action": "Proposed new owner-authenticated read-only inventory route; JL coordinates authorization/service/schema and tests; not shipped by this handoff"
+    }
+  ]
+}

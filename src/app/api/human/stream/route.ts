@@ -17,6 +17,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const kinds = ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] as const;
 const fallbackMs = 500, reconcileMs = 1000, lifetimeMs = 55_000;
+// Match the Plaza client's former four-second polling cadence for time-based expiry.
+const plazaReconcileMs = 4_000;
 
 export async function GET(request: Request): Promise<Response> {
   const auth = await humanPrincipal(request);
@@ -53,6 +55,7 @@ export async function GET(request: Request): Promise<Response> {
       const started = Date.now();
       let versions = new Map<string, string>();
       let plazaSnapshot: PlazaView | undefined;
+      let nextPlazaReconcile = 0;
       let sequence = 0;
       let choreographyCursor: bigint | undefined = cursor?.success ? BigInt(cursor.data) : undefined;
       let nextArrival = Infinity;
@@ -100,10 +103,11 @@ export async function GET(request: Request): Promise<Response> {
           if (initialized) {
             for (let i = 0; i < kinds.length; i++) if (versions.get(keys[i]) !== next.get(keys[i])) send(kinds[i]);
           }
-          if (plazaSnapshot === undefined || versions.get("plaza") !== next.get("plaza")) {
+          if (plazaSnapshot === undefined || versions.get("plaza") !== next.get("plaza") || (visualSlots && Date.now() >= nextPlazaReconcile)) {
             const result = await getPlazaView(auth.principal, db, { visualSlots });
             if (!result.ok) throw new Error("plaza unavailable");
             const snapshot = result.value;
+            nextPlazaReconcile = Date.now() + plazaReconcileMs;
             nextArrival = Math.min(Infinity, ...snapshot.agents.flatMap(agent => agent.movement ? [Date.parse(agent.movement.endsAt)] : []));
             if (plazaSnapshot === undefined) {
               controller.enqueue(encoder.encode(`event: world_snapshot\ndata: ${JSON.stringify({ seq: sequence, view: snapshot })}\n\n`));

@@ -1,4 +1,5 @@
-# Wardrobe layers
+# Wardrobe layers and accepted art
+
 
 Each transparent PNG is a 128 × 96 full-frame overlay aligned to `public/assets/penny-demo/assets/animation/pet-0-idle.png`. Name shared art `<itemId>.png`; an optional `<itemId>--pet-<n>.png` (n = 0–8) takes precedence. Use the item IDs in `src/content/items/catalog.ts` as the manifest. Images use the same box and mirroring as the pet, with pixelated rendering; only shared fallback art receives the manifest's per-look pixel offsets. Layer order is pet, bag, outfit, scarf, glasses, hat. One static overlay is used for idle, walk, board and fly; all accessories are hidden on sleep frames because those sprites curl away from the upright reference. Missing art is invisible in world scenes and shown as an outline only in the wardrobe panel.
 
@@ -18,7 +19,7 @@ Penny-style pixel accessories for the nine pet looks, drawn to the team hand-off
 | `beret` | 贝雷帽 | Beret | hat | extra |
 | `beanie` | 毛线帽 | Knit beanie | hat | extra |
 | `flower-crown` | 花冠 | Flower crown | hat | extra |
-| `lantern` | 节日灯笼 | Festival lantern | bag (proposed) | extra; there is no held/hand slot yet — JL to confirm the slot |
+| `lantern` | 节日灯笼 | Festival lantern | decoration | Shop display maps to the existing `paper-lantern` definition; no wearable slot is enabled. |
 
 Stacking order, bottom to top: pet → bag → outfit → scarf → glasses → hat.
 
@@ -48,3 +49,5 @@ This batch contains 530 accepted accessory PNGs: 77 flat overlays, 435 pose over
 ## Style
 
 Drawn to match Penny's pets. Outlines are 2 px warm brown, darkened from the fill's own hue, never black or grey. Shading uses a 5-step ramp lit from the top-front, with 1 px highlights and her edge-alpha rule. See `docs/activities/penny-style-guide.md`. Sheets in `docs/activities/wardrobe-previews/` are review-only visual references, not the shipped inventory. In particular, `idle-hats.png` shows the omitted berets for looks 2–5 and may predate their latest redraw. The shipped inventory is the file list described above.
+
+See `docs/activities/penny-shop/ANIMATION-COVERAGE.md` for the accepted exclusions and current loader coverage. The four hat pose directories and beret looks 2–5 remain excluded pending review.

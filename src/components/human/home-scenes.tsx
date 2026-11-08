@@ -12,10 +12,13 @@ import { WeatherEffects, useWeather } from "./weather-effects";
 import { KitIcon } from "./ui-kit";
 import { lightColors, lightPhase, solarPosition } from "./solar";
 import { sceneImage } from "./place-scene";
+import { useGamePanels } from "./game-shell";
 
 type Room = HomeRoom;
+
 const collectionLabels: Partial<Record<ObjectName,string>> = {fridge:"Open recipes",stove:"View cooking",table:"View kitchen keepsakes",tub:"View bathing",mirror:"View dreams",shelf:"View bathroom keepsakes"};
 const rooms: {id: Room; label: string}[] = [{id:"living_room",label:"Living room"},{id:"kitchen",label:"Kitchen"},{id:"bathroom",label:"Bathroom"}];
+
 type Decoration = { id: string; title: string; placement: string };
 export function mapSceneObjects(home: HumanHome, decorations: Decoration[]) {
  const placed = (room: Room) => decorations.filter(item => item.placement === room && (home.collectibles.some(c => c.id === item.id) || home.inventoryDecorations?.some(c => c.id === item.id && c.placement === room)));
@@ -39,7 +42,7 @@ function ObjectContent({name,home,phase,time,weather,decorations}: {name:ObjectN
  return <p>{t(name === "fridge" ? "No recipe cards yet." : "No music cards yet.")}</p>;
 }
 export function HomeScenes({home, decorations = [], room: controlledRoom, onRoomChange}: {home:HumanHome;decorations?: Decoration[]; room?: Room; onRoomChange?: (room: Room) => void}) {
- const { t, language } = useLanguage();
+ const { t, language } = useLanguage(); const { open } = useGamePanels();
  const weather=useWeather(home.human.location.label);
  const [localRoom,setLocalRoom]=useState<Room>("living_room"); const room = controlledRoom ?? localRoom; const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null);
  const { play } = useGameAudio();
@@ -53,19 +56,24 @@ export function HomeScenes({home, decorations = [], room: controlledRoom, onRoom
  const night=1-Math.max(0,Math.min(1,(position.elevation+6)/18));
  const time=now ? new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en",{timeZone:home.human.timezone,hour:"numeric",minute:"2-digit"}).format(now) : "Local time";
  const active=objects[room].find(o=>o.id===selected); const actors=homeActors(home); const finds=thoughtfulFinds(home);
- const background=(mode: "day" | "night")=>room === "bathroom" ? sceneImage("bathroom", mode) : `${PENNY_ART}${roomArt[room]}-${mode}.webp`;
+
+ const background=(mode: "day" | "night")=>room === "living_room" ? `/assets/penny-kit/home/living-room-${mode}.png` : room === "bathroom" ? sceneImage("bathroom", mode) : `${PENNY_ART}${roomArt[room]}-${mode}.webp`;
  return <section data-cottage-scene aria-label={t("Interactive cottage")} className="overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#fffbed]">
- <div id="cottage-scene" role="region" aria-label={t(rooms[index].label)} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall}}>
+ <div id="cottage-scene" role="region" aria-label={t(rooms[index].label)} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall,containerType:"size"}}><div style={{position:"absolute",width:"max(100%, 150cqh)",height:"max(100%, 66.666667cqw)",left:"50%",top:"50%",transform:"translate(-50%, -50%)"}}>
  {rooms.filter(r => r.id !== room).map((r, i) => <button key={r.id} type="button" data-room-door aria-label={language === "zh" ? `前往${t(r.label)}` : `Go to ${r.label}`} onClick={() => change(r.id)} className="uk-btn uk-with-icon absolute z-[130] min-h-11 px-1 text-xs font-semibold" style={{left: i === 0 ? "max(3%,5rem)" : undefined, right: i === 1 ? "3%" : undefined, top:"45%"}}><KitIcon name="door"/> {t(r.label)}</button>)}
+
  <img src={background("day")} alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]"/>
  <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/>
+ {room === "living_room" && <><img src="/assets/penny-kit/home/closet-day.png" alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src="/assets/penny-kit/home/closet-night.png" alt="" className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></>}
  {room === "living_room" && <WeatherEffects kind={weather} windowView/>}
- {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
+
+ {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>o.id === "closet" ? open("closet") : selectObject(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
  {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} thoughtHome={home} onThought={thought => { setSelected(null); setSelectedThought({ agentId: actor.id, thought }); }} visible={actor.scene===room} label={language === "zh" ? `${actor.name} 在${t(rooms.find(r => r.id === actor.scene)?.label ?? actor.scene)}` : `${actor.name} is in the ${rooms.find(r => r.id === actor.scene)?.label ?? actor.scene}`}/></div>)}
  {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" style={{opacity:night}}/></div>)}
  {room === "living_room" && finds.length > 0 && <a href="#thoughtful-finds" aria-label={t("Thoughtful finds")} className="uk-chip absolute left-[53%] top-[51%] z-[120] px-0.5 text-sm"><KitIcon name="mini-find"/> <span className="sr-only">{t("Thoughtful finds")}</span></a>}
- </div>
+ </div>{room === "living_room" && <button type="button" onClick={()=>open("closet")} className="uk-btn absolute bottom-16 right-3 z-[140] min-h-11 px-3 min-[701px]:hidden">{t("Wardrobe")}</button>}</div>
  {room !== "living_room" && <div className="flex flex-wrap gap-2 border-b border-[#d3b795] px-3 py-2">{objects[room].map(o=><button key={o.id} type="button" aria-label={t(collectionLabels[o.id] ?? o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="uk-btn min-h-11 px-2 text-xs">{t(o.label)}</button>)}</div>}
+
  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-[#72523f]"><span>{t(rooms[index].label)} · {t(now ? phase : "checking the sky")}</span><span>{t("Explore the room")}</span></div>
  {selectedThought && <ThoughtDetail home={home} agentId={selectedThought.agentId} thought={selectedThought.thought} onClose={() => setSelectedThought(null)}/>}
  {active && <div role="region" aria-label={language === "zh" ? `${t(active.label)}${t("details")}` : `${active.label} details`} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="mb-2 flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{t(active.label)}</h3><button type="button" onClick={()=>selectObject(null)} aria-label={t("Close details")} className="min-h-11 rounded px-3"><KitIcon name="mini-close"/></button></div><ObjectContent name={active.id} home={home} phase={phase} time={time} weather={weather} decorations={decorations}/></div>}

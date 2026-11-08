@@ -243,8 +243,22 @@
     {
       "idx": 34,
       "version": "7",
-      "when": 1794129798712,
-      "tag": "0034_dear_victor_mancha",
+      "when": 1794131125484,
+      "tag": "0034_high_tarot",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794131178100,
+      "tag": "0035_reflective_pestilence",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794131599372,
+      "tag": "0036_light_northstar",
       "breakpoints": true
     }
   ]

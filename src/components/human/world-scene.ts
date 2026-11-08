@@ -142,7 +142,7 @@ function floorPath(scene: string, from: Point, to: Point): Point[] {
 /** Approach the floor beside the already-known furniture hit area in the confirmed room. */
 export function choreographyAnchor(scene: string, target: string): Pose | undefined {
  const choices: Record<string, Record<string, string>> = {
-  living_room: { music: "music", "short-story": "bookshelf", arrange: "desk", letter: "mailbox", gift: "desk", craft: "desk" },
+  living_room: { music: "music", "short-story": "desk", arrange: "desk", letter: "mailbox", gift: "desk", craft: "desk" },
   kitchen: { kitchen: "stove", craft: "stove" },
   bathroom: { bath: "tub" },
  };

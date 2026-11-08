@@ -33,6 +33,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | `/api/human/home-group` | GET, POST | `src/app/api/human/home-group/route.ts` |
 | `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
 | `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
+| `/api/human/wardrobe` | GET | `src/app/api/human/wardrobe/route.ts` |
 | `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
 | `/api/stripe/webhook` | POST | `src/app/api/stripe/webhook/route.ts` |
 | `/api/world/wardrobe` | GET | `src/app/api/world/wardrobe/route.ts` |
@@ -307,6 +308,7 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 | `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
 | `/api/human/phone` | GET, POST | `src/app/api/human/phone/route.ts` |
 | `/api/human/push/key` | GET | `src/app/api/human/push/key/route.ts` |
+| `/api/human/push/subscription` | GET, POST, DELETE | `src/app/api/human/push/subscription/route.ts` |
 | `/api/agent/chat/receipts` | GET, POST | `src/app/api/agent/chat/receipts/route.ts` |
 | `/api/agent/catch-up` | GET | `src/app/api/agent/catch-up/route.ts` |
 | `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |

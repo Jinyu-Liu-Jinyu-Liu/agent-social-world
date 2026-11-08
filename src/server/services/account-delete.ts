@@ -5,6 +5,8 @@ import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
 import { agentPhones, phoneInvitations, invitations, chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions, homeCalls, choreographyEvents, worldMovements, worldMovementResults, dailyCycles, dailyRewards, placeVisits, coinLedger, coinAllowances } from "../db/schema";
 import { giftConsents, gifts, inventoryItems, legacyCardOwners } from "../db/schema/inventory";
+import { webPushSubscriptions } from "../db/schema/phone";
+import { stateChanges } from "../db/schema/state-changes";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
@@ -29,6 +31,7 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
     if (!human) return { ok: false as const, error: apiError("unauthenticated") };
     const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: human.id, idempotencyKey, requestHash: createHash("sha256").update("delete_account").digest("hex"), status: "pending" }).onConflictDoNothing().returning();
     if (!claim) return { ok: false as const, error: apiError("conflict") };
+    await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.ownerId, human.id));
     const owned = await tx.select().from(agents).where(eq(agents.ownerId, human.id)).for("update");
     const ids = owned.map(a => a.id);
     const ownedOutings = ids.length ? await tx.select({ id: outings.id }).from(outings).where(inArray(outings.agentId, ids)) : [];
@@ -185,6 +188,10 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
     await tx.delete(humanSessions).where(eq(humanSessions.humanId, human.id));
     await tx.delete(humans).where(eq(humans.id, human.id));
     await tx.delete(liveVersions).where(or(eq(liveVersions.key, `choreography:cursor:${human.id}`), sql`left(${liveVersions.key}, length(${`choreography:room:${human.id}:`})) = ${`choreography:room:${human.id}:`}`, sql`left(${liveVersions.key}, length(${`home:${human.id}:`})) = ${`home:${human.id}:`}`));
+    // Only this authenticated account-deletion transaction may purge its audit rows.
+    await tx.execute(sql`select set_config('asw.account_purge', 'on', true)`);
+    await tx.delete(stateChanges).where(or(inArray(stateChanges.actor, [human.id, ...ids]), ...(ids.length ? [inArray(stateChanges.subjectAgentId, ids)] : [])));
+    await tx.execute(sql`select set_config('asw.account_purge', 'off', true)`);
     return { ok: true as const, value: { ok: true as const } };
   });
 }

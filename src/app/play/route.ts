@@ -9,7 +9,7 @@ import { listActivityCards } from "../../server/services/activity-cards";
 import { apiError, ReadRefSchema } from "../../contracts";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-function page(content: string) { return `<!doctype html><html lang="en"><head><title>Agent Social World</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main>${content}</main></body></html>`; }
+function page(content: string) { return `<!doctype html><html lang="en"><head><title>Alsewhere</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main>${content}</main></body></html>`; }
 export async function GET(request: Request) {
   try {
     const session = await actor(request, "binding");

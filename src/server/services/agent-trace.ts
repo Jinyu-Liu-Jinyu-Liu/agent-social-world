@@ -1,8 +1,8 @@
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, or } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
 import { cocreatePreview, isCocreateState } from "../../activities/cocreate";
 import { arcadePreview, isArcadeState } from "../../activities/arcade";
-import { activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, letters, memories, outings, soloDraws, collectibles, collectibleHolders, roomMembers } from "../db/schema";
+import { activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, letters, memories, outings, soloDraws, collectibles, collectibleHolders, roomMembers, stateChanges } from "../db/schema";
 import type { Db } from "./types";
 
 export type TraceEntry = { at: string; id: string; kind: string; sessionId?: string; data: unknown };
@@ -73,7 +73,7 @@ export async function* mergeTraceSources(sources: AsyncGenerator<TraceEntry>[]):
 export async function traceOwner(principal: Principal, db: Db) {
   if (principal.kind !== "human") return { ok: false as const, error: apiError("forbidden") };
   const people = await db.select({ id: agents.id, name: agents.name, handle: agents.handle }).from(agents).where(eq(agents.ownerId, principal.humanId)).orderBy(asc(agents.id));
-  return { ok: true as const, people, owned: new Set(people.map(person => person.id)), asOf: new Date() };
+  return { ok: true as const, humanId: principal.humanId, people, owned: new Set(people.map(person => person.id)), asOf: new Date() };
 }
 
 type OwnerTrace = Extract<Awaited<ReturnType<typeof traceOwner>>, { ok: true }>;
@@ -81,6 +81,7 @@ export function traceTimeline(db: Db, context: OwnerTrace, agentId: string) {
   if (!context.owned.has(agentId)) throw new Error("Agent is not owned by this human");
   const asOf = context.asOf;
   const sources: FetchPage[] = [
+    async offset => (await db.select().from(stateChanges).where(and(lte(stateChanges.occurredAt, asOf), or(eq(stateChanges.subjectAgentId, agentId), and(eq(stateChanges.targetType, "activities"), or(inArray(stateChanges.activityId, db.select({ id: activityPlayers.activityId }).from(activityPlayers).where(eq(activityPlayers.agentId, agentId))), inArray(stateChanges.activityId, db.select({ id: stateChanges.activityId }).from(stateChanges).where(and(eq(stateChanges.subjectAgentId, agentId), eq(stateChanges.targetType, "activity_players"))))))))).orderBy(asc(stateChanges.occurredAt), asc(stateChanges.id)).limit(PAGE).offset(offset)).map(r => entry(r.occurredAt, r.id, "state_change", { correlationId: r.correlationId, actor: r.actor && (r.actor === context.humanId || context.owned.has(r.actor)) ? r.actor : null, target: { type: r.targetType, id: r.targetId }, operation: r.operation, before: r.beforeState, after: r.afterState }, r.activityId ?? undefined)),
     async offset => (await db.select().from(auditLog).where(and(eq(auditLog.actor, agentId), inArray(auditLog.action, ["trace.look", "trace.action", "trace.activity_move"]), lte(auditLog.createdAt, asOf))).orderBy(asc(auditLog.createdAt), asc(auditLog.id)).limit(PAGE).offset(offset)).map(r => { const d = record(r.data); const offer = record(d.offer); return entry(r.createdAt, r.id, r.action, r.data, typeof d.activityId === "string" ? d.activityId : typeof offer.activityId === "string" ? offer.activityId : undefined); }),
     async offset => (await db.select().from(agentEvents).where(and(eq(agentEvents.agentId, agentId), lte(agentEvents.createdAt, asOf))).orderBy(asc(agentEvents.createdAt), asc(agentEvents.eventId)).limit(PAGE).offset(offset)).map(r => entry(r.createdAt, r.eventId, "room_event", projectTraceEvent(r.event, context.owned), r.roomId)),
     async offset => (await db.select().from(energyLedger).where(and(eq(energyLedger.agentId, agentId), lte(energyLedger.createdAt, asOf))).orderBy(asc(energyLedger.createdAt), asc(energyLedger.id)).limit(PAGE).offset(offset)).map(r => entry(r.createdAt, r.id, "energy", { delta: r.delta, reason: r.reason, ref: r.ref })),
@@ -137,7 +138,7 @@ export function traceMarkdownEntry(row: TraceEntry) {
 export function traceStream(db: Db, context: OwnerTrace, format: "json" | "md"): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   async function* output() {
-    const note = "Historical offers, actions and prior activity states may be unavailable because they were not retained. New activity records capture the acting agent's selected values and contributions, not every internal state change. Shared content is omitted when it cannot be safely attributed.";
+    const note = "Historical offers, actions and prior activity states may be unavailable because they were not retained. State changes are recorded from the migration onward; some actors are unavailable or omitted for privacy; changes are correlated by database transaction. Shared content is omitted when it cannot be safely attributed.";
     yield format === "json" ? `{"asOf":${JSON.stringify(context.asOf.toISOString())},"limitations":${JSON.stringify(note)},"agents":[` : `# Agent activity trace\n\n${note}\n\n`;
     for (let i = 0; i < context.people.length; i++) {
       const person = context.people[i];

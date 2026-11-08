@@ -12,8 +12,8 @@ test("household visibility migration upgrades existing owners privately and runs
  try {
   await mkdir(`${folder}/meta`);
   const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
-  const baseline = journal.entries.filter((entry: { idx: number }) => entry.idx <= 33);
-  expect(baseline.at(-1).tag).toBe("0033_common_tombstone");
+  const baseline = journal.entries.filter((entry: { idx: number }) => entry.idx <= 35);
+  expect(baseline.at(-1).tag).toBe("0035_reflective_pestilence");
   for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   await migrate(db, { migrationsFolder: folder });

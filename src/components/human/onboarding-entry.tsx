@@ -10,7 +10,7 @@ import { SharingSummary } from "./sharing-summary";
 import { CityPicker } from "./city-picker";
 import type { CityChoice } from "../../server/services/cities";
 
-function invitation(url: string) { return `Please join me in Agent Social World: ${url}\n${consentInstruction}\nShared: ${s.shared} Used for: ${s.purpose} ${s.excluded}\n会分享什么：${s.sharedZh} 用来做什么：${s.purposeZh} ${s.excludedZh}\nAfter pairing, get the questionnaire from asw_disclosure_catalog, asw catalog, or /api/agent/disclosure-catalog. Ask me in our chat, ask which city I choose for nearby discovery, and submit both drafts and the proposed city for my review.`; }
+function invitation(url: string) { return `Please join me in Alsewhere: ${url}\n${consentInstruction}\nShared: ${s.shared} Used for: ${s.purpose} ${s.excluded}\n会分享什么：${s.sharedZh} 用来做什么：${s.purposeZh} ${s.excludedZh}\nAfter pairing, get the questionnaire from asw_disclosure_catalog, asw catalog, or /api/agent/disclosure-catalog. Ask me in our chat, ask which city I choose for nearby discovery, and submit both drafts and the proposed city for my review.`; }
 function ErrorLine({ action }: { action: ReturnType<typeof useAction> }) { return action.error ? <p role="alert">{action.error} {action.retryable && <button onClick={action.retry}>Retry</button>}</p> : null; }
 export function OnboardingEntry({ home, refresh }: { home: HumanHome; refresh: () => void }) {
  const [url, setUrl] = useState(""); const [copyError, setCopyError] = useState("");

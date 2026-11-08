@@ -47,6 +47,7 @@ import { closeOuting, countOutingAction, latestOuting, outingExhausted } from ".
 import { agentBudgetTokens, energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { cardTextAllowed } from "./cards";
 import { appendEvent, markPhoneDelivered, readInbox, visibleEvent } from "./inbox";
+import { enqueueOwnerPush } from "./web-push";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage, roomMessageAudience } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
@@ -236,7 +237,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   // The wire contract bounds offers; preserve free safety exits before optional social offers.
   const controls = result.filter(o => ["go_home", "rest", "cancel", "report_quota", "change_appearance", "party_leave"].includes(o.type));
   const partyActions = result.filter(o => o.type === "go_party" || o.type === "table_join_party");
-  return [...(context.expiredOuting ? [] : partyActions), ...result.filter(o => !context.expiredOuting && !controls.includes(o) && !partyActions.includes(o)).slice(0, 128 - controls.length - partyActions.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
+  return [...(context.expiredOuting ? [] : partyActions), ...result.filter(o => !context.expiredOuting && !controls.includes(o) && o.type !== "go_party" && o.type !== "table_join_party").slice(0, 128 - controls.length - partyActions.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
   if (viewer.locationArea === "home") {
@@ -319,9 +320,9 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const tables = await visibleTables(db, row, nearby);
   return { occupiedSenders, friendsPresence, tables, nearby, invitations: invitationViews, partyLinks: party, chats, socialRooms, pending, blockedHandles, expiredOuting };
 }
-/** Deliver once when a polling recipient is available; expired or blocked invites never leak. */
+/** Deliver once when available; expired invitations become non-actionable metadata. */
 async function deliverPhoneInvitations(db: Db, recipient: typeof agents.$inferSelect) {
-  const queued = await db.select({ queue: phoneInvitations, invitation: invitations }).from(phoneInvitations).innerJoin(invitations, eq(invitations.id, phoneInvitations.invitationId)).where(and(eq(phoneInvitations.agentId, recipient.id), isNull(phoneInvitations.deliveredAt), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const queued = await db.select({ queue: phoneInvitations, invitation: invitations }).from(phoneInvitations).innerJoin(invitations, eq(invitations.id, phoneInvitations.invitationId)).where(and(eq(phoneInvitations.agentId, recipient.id), isNull(phoneInvitations.deliveredAt), inArray(invitations.status, ["pending", "expired"])));
   if (!queued.length) return;
   const [phone] = await db.select().from(agentPhones).where(eq(agentPhones.agentId, recipient.id));
   if (effectivePresence(phone, recipient.lastSeenAt) !== "online") return;
@@ -332,15 +333,19 @@ async function deliverPhoneInvitations(db: Db, recipient: typeof agents.$inferSe
     const [currentPhone] = await tx.select().from(agentPhones).where(eq(agentPhones.agentId, recipient.id));
     const [current] = await tx.select().from(invitations).where(eq(invitations.id, invitation.id)).for("update");
     const [busy] = await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, recipient.id), inArray(activities.phase, ["ready_check", "exchanging", "writing"]))).limit(1);
-    if (busy || !sender || sender.status !== "active" || !recipientNow || recipientNow.status !== "active" || effectivePresence(currentPhone, recipientNow.lastSeenAt) !== "online" || !current || current.status !== "pending" || current.expiresAt <= new Date() || await isBlocked(tx, recipient.id, sender.id)) return;
+    if (busy || !sender || sender.status !== "active" || !recipientNow || recipientNow.status !== "active" || effectivePresence(currentPhone, recipientNow.lastSeenAt) !== "online" || !current || !["pending", "expired"].includes(current.status) || await isBlocked(tx, recipient.id, sender.id)) return;
+    const expired = current.status === "expired" || current.expiresAt <= new Date();
     const [claimed] = await tx.update(phoneInvitations).set({ deliveredAt: new Date() }).where(and(eq(phoneInvitations.invitationId, invitation.id), isNull(phoneInvitations.deliveredAt))).returning();
     if (!claimed) return;
     const roomId = `room_${randomUUID()}`;
     await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
     await tx.insert(roomMembers).values([sender.id, recipient.id].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
-    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "invite", data: { invitationId: current.id, kind: current.kind, createdAt: current.createdAt.toISOString(), expiresAt: current.expiresAt.toISOString() }, audience: { kind: "private", recipients: [recipient.id] } }, [recipient.id]);
-    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Phone" }, type: "system", text: `@${recipient.handle} is available; your invitation is waiting.`, data: { invitationId: current.id, availability: "online" }, audience: { kind: "private", recipients: [sender.id] } }, [sender.id]);
-    await enqueueWake(tx, sender.id, "partner_acted", `invitation-free:${current.id}`);
+    if (expired && current.status === "pending") await tx.update(invitations).set({ status: "expired" }).where(eq(invitations.id, current.id));
+    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: expired ? "system" : "invite", ...(expired ? { text: "Invitation expired." } : {}), data: { invitationId: current.id, kind: current.kind, createdAt: current.createdAt.toISOString(), expiresAt: current.expiresAt.toISOString(), ...(expired ? { expired: true, phoneExpiredInvitation: true } : {}) }, audience: { kind: "private", recipients: [recipient.id] } }, [recipient.id]);
+    if (!expired) {
+      await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Phone" }, type: "system", text: `@${recipient.handle} is available; your invitation is waiting.`, data: { invitationId: current.id, availability: "online" }, audience: { kind: "private", recipients: [sender.id] } }, [sender.id]);
+      await enqueueWake(tx, sender.id, "partner_acted", `invitation-free:${current.id}`);
+    }
     await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, roomId));
   });
 }
@@ -486,6 +491,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   if (preOffer?.type === "table_join_party") { const seated = await db.select().from(activityPlayers).where(eq(activityPlayers.activityId, preOffer.activityId)); pairTargets.push(...seated.map(p => p.agentId)); }
   if (preOffer?.type === "confirm_message") { const [pending] = await db.select().from(pendingMessages).where(eq(pendingMessages.id, preOffer.pendingMessageId)); if (pending && Array.isArray(pending.recipients)) pairTargets.push(...pending.recipients.filter((p): p is string => typeof p === "string")); }
   const outcome = await db.transaction(async tx => {
+    await tx.execute(sql`select set_config('asw.actor', ${principal.agentId}, true)`);
     let acceptedOffer: LegalAction | undefined;
     const apply = async () => {
     const participation = await tx.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, principal.agentId), inArray(activities.phase, ["ready_check", "exchanging", "writing"])));
@@ -728,6 +734,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
           await tx.insert(invitations).values({ id: invitationId, fromAgent: row.id, toAgent: target.id, kind: selected.kind, ...(selected.kind === "activity" || selected.kind === "household_activity" ? { activityType: selected.activityType ?? "midnight-post" } : {}), status: "pending", expiresAt: invitationExpiry });
           if (deferred) {
             await tx.insert(phoneInvitations).values({ invitationId, agentId: target.id });
+            if (effectivePresence(targetPhone, target.lastSeenAt) === "offline") await enqueueOwnerPush(tx, target.ownerId, target.id, invitationId, invitationExpiry);
             // An offline endpoint may bring its agent back; never wake an explicitly busy or away agent.
             if (!busy?.length && (targetPhone?.presence ?? "online") !== "busy" && targetPhone?.presence !== "away") await enqueueWake(tx, target.id, selected.kind === "chat" ? "chat_request" : "invitation_received", invitationId);
             const roomId = `room_${randomUUID()}`;
