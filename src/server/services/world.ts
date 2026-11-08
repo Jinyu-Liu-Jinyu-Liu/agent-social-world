@@ -1,4 +1,4 @@
-import { getWeather, localHour, weatherLine } from "./weather";
+import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
 import { rankSuggestions } from "./drive";
@@ -271,7 +271,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const here = location(fresh, current);
   const [weatherOwner] = await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
   const weather = await getWeather(weatherOwner?.label ?? "", weatherOwner?.timezone ?? "UTC");
-  const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow);
+  const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby), actions = (await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow)).filter(action => action.type !== "solo_start" || action.activity !== "stargazing" || canStargaze(weather, now));
   // Successful movement receipts are private to this agent and expire after a day.
   const recentReceipts = await db.select({ receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"), gt(actionRequests.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)))).orderBy(desc(actionRequests.createdAt)).limit(100);
   const recentPlaces = recentReceipts.flatMap(({ receipt }) => { const value = receipt as { ok?: boolean; result?: { summary?: unknown } } | null; return value?.ok && typeof value.result?.summary === "string" ? [value.result.summary] : []; });
@@ -289,6 +289,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const quest = await activeQuest(db, row.id);
   const notices = low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [];
   notices.push({ code: "info", message: weatherLine(weather, now) });
+  if (here.area === "plaza" && here.spot === "place_star_hill" && !canStargaze(weather, now)) notices.push({ code: "info", message: "Stargazing needs clear night skies; please check again later." });
   if (here.area === "plaza" && here.spot === "place_seed_garden") {
     const plants = await db.select().from(soloDraws).where(and(eq(soloDraws.agentId, row.id), eq(soloDraws.activity, "seed-garden"))).orderBy(desc(soloDraws.createdAt)).limit(3);
     if (plants.length) notices.push({ code: "info", message: `Your garden: ${plants.map(p => `${gardenStage(p.createdAt, now)} (planted ${p.createdAt.toISOString()})`).join(", ")}.` });
@@ -347,6 +348,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const [preScene] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, principal.agentId)));
   const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
+  const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
+  const activityWeather = conditionsOwner ? await getWeather(conditionsOwner.label, conditionsOwner.timezone) : undefined;
   let wakeUrlValid = true;
   if (preOffer?.type === "wake_subscribe") {
     const [permission] = await db.select({ allowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
@@ -457,7 +460,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (selected.type === "solo_start" || selected.type === "solo_step") {
-      const value = await applySolo(tx, row, selected, input.idempotencyKey);
+      const value: ActionResult = selected.type === "solo_start" && selected.activity === "stargazing" && (!activityWeather || !canStargaze(activityWeather, new Date())) ? { ok: false, error: { ...apiError("invalid_action"), message: "Stargazing needs clear night skies." }, energyCharged: 0, createdEventIds: [] } : await applySolo(tx, row, selected, input.idempotencyKey, activityWeather?.kind === "drizzle");
       await saveSoloReceipt(tx, row.id, input.idempotencyKey, value);
       return { kind: "result" as const, value };
     }

@@ -67,3 +67,12 @@ export function weatherLine(weather: Weather, now: Date): string {
  const name = ({ clear: "Clear skies", clouds: "Cloudy", fog: "Fog", drizzle: "Light drizzle", rain: "Rain", snow: "Snow", wind: "Windy", unknown: "Weather unknown" } as const)[weather.kind];
  return `${name} in ${weather.city}${weather.temperature === null ? "" : `, ${Math.round(weather.temperature)}°C`}, ${period}`;
 }
+
+/** Require observed clear skies and a local time outside today's sunrise/sunset. */
+export function canStargaze(weather: Weather, now: Date): boolean {
+ if (weather.kind !== "clear" || !weather.sunrise || !weather.sunset) return false;
+ const parse = (value: string) => { const match = /T(\d{2}):(\d{2})/.exec(value); return match ? Number(match[1]) * 60 + Number(match[2]) : NaN; };
+ const rise = parse(weather.sunrise), set = parse(weather.sunset);
+ if (!Number.isFinite(rise) || !Number.isFinite(set) || rise >= set) return false;
+ try { const parts = new Intl.DateTimeFormat("en-US", { timeZone: weather.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now); const get = (type: string) => Number(parts.find(part => part.type === type)?.value); const minute = get("hour") * 60 + get("minute"); return Number.isFinite(minute) && (minute < rise || minute >= set); } catch { return false; }
+}
