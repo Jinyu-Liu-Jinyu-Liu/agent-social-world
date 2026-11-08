@@ -9,6 +9,7 @@ export * from "./world";
 export * from "./events";
 export * from "./relay";
 export * from "./activity";
+export * from "./activity-room";
 export * from "./home";
 export * from "./scene";
 export * from "./actions";

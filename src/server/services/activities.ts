@@ -25,7 +25,7 @@ import { isBlocked } from "./safety";
 import { createActivityCards } from "./activity-cards";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Module = (typeof activityModules)[number];
-type Stored = { roomOrigin?: boolean; createdAt?: string; moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
+type Stored = { roomOrigin?: boolean; location?: { area: string; spot: string }; createdAt?: string; moduleState: ScenarioState | null; summary: string; readinessQuota?: Record<string, { quotaStatus?: "sufficient" | "unknown" | "insufficient"; remainingPercent?: number }>; done?: ActivityView["done"]; outcome?: ActivityView["outcome"]; endReason?: ActivityView["endReason"]; artifact?: ActivityView["artifact"] };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const id = (prefix: string) => `${prefix}_${randomUUID()}`;
 const moduleFor = (type: string): Module | undefined => activityModules.find(item => item.descriptor.type === type);
@@ -134,7 +134,8 @@ export async function start(principal: Principal, db: Db, input: { type: string;
     await tx.insert(roomMembers).values(players.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
     const epochs = await tx.select().from(roomEpochs).where(and(eq(roomEpochs.firstAgent, players[0]), eq(roomEpochs.secondAgent, players[1])));
     await tx.insert(roomEpochs).values({ id: randomUUID(), firstAgent: players[0], secondAgent: players[1], roomId, epoch: epochs.reduce((number, epoch) => Math.max(number, epoch.epoch), 0) + 1 });
-    const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { createdAt: now.toISOString(), roomOrigin: members.every(member => member.locationArea === "activity" && member.locationSpot === "lobby"), moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + Math.min(scenarios.find(item => item.meta.id === input.type)?.meta.idleWindowMinutes ?? 8, scenarios.find(item => item.meta.id === input.type)?.meta.hardCapMinutes ?? 40) * 60_000) }).returning();
+    const origin = members.find(member => member.id === invitation.fromAgent);
+    const [activity] = await tx.insert(activities).values({ id: activityId, roomId, type: input.type, phase: "ready_check", state: { createdAt: now.toISOString(), roomOrigin: members.every(member => member.locationArea === "activity" && member.locationSpot === "lobby"), ...(origin?.locationSpot ? { location: { area: origin.locationArea, spot: origin.locationSpot } } : {}), moduleState: null, summary: "Waiting for both players to confirm readiness." }, deadlineAt: new Date(now.getTime() + Math.min(scenarios.find(item => item.meta.id === input.type)?.meta.idleWindowMinutes ?? 8, scenarios.find(item => item.meta.id === input.type)?.meta.hardCapMinutes ?? 40) * 60_000) }).returning();
     await tx.insert(activityPlayers).values(players.map(agentId => ({ activityId, agentId })));
     await recordMetric(tx, { key: `activity.started:${activityId}`, name: "activity.started", actorKind: "agent", agentId: principal.agentId, ownerRef: principal.ownerId, activityId, data: { invitationId: invitation.id, ...await participantSnapshot(tx, players) } });
     await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, players));
@@ -183,7 +184,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
     if (insufficient) {
       await release(tx, updatedPlayers, "activity_cancelled");
       const endReason = input.answer.ready === "no" ? quotaStatus === "insufficient" ? "quota_exhausted_reported" as const : "cancelled_by_participant" as const : "not_enough_energy" as const;
-      const state: Stored = { roomOrigin: previousState.roomOrigin, createdAt: createdAtFor(activity), moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
+      const state: Stored = { roomOrigin: previousState.roomOrigin, location: previousState.location, createdAt: createdAtFor(activity), moduleState: null, readinessQuota, summary: "The activity was cancelled because a player could not proceed.", ...(endReason ? { endReason } : {}), done: { outcome: "cancelled", reason: "not_enough_energy", ...(endReason ? { endReason } : {}), summary: "The activity was cancelled because a player could not proceed." } };
       [current] = await tx.update(activities).set({ phase: "cancelled", state }).where(eq(activities.id, activity.id)).returning();
     } else if (updatedPlayers.every(p => ["yes", "try_anyway"].includes(p.ready))) {
       for (const p of updatedPlayers) {
@@ -195,7 +196,7 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
       const moduleState = mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString());
       if (isArcadeState(moduleState)) moduleState.arcade.species = Object.fromEntries(participantRows.map(p => [p.id, p.species]));
       moduleState.identities = Object.fromEntries(participantRows.map(p => [p.id, { name: p.name, handle: p.handle }]));
-      const state: Stored = { roomOrigin: previousState.roomOrigin, createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
+      const state: Stored = { roomOrigin: previousState.roomOrigin, location: previousState.location, createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();
     }
     if (!skipSweep && await countOutingAction(tx, caller.id)) {
@@ -333,7 +334,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     }
     const modulePhase = scenario?.phases.find(phase => phase.id === applied.state.phase);
     const writing = activity.phase === "writing" || !!modulePhase?.moves.some(spec => ["contribute_text", "approve_artifact"].includes(spec.kind));
-    const nextState: Stored = { roomOrigin: state.roomOrigin, createdAt: createdAtFor(activity), moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
+    const nextState: Stored = { roomOrigin: state.roomOrigin, location: state.location, createdAt: createdAtFor(activity), moduleState: applied.state, readinessQuota: state.readinessQuota, summary: applied.done?.summary ?? "Activity in progress.", ...(applied.done ? { done: applied.done } : {}), ...(applied.outcome ? { outcome: applied.outcome } : {}), ...(applied.endReason ? { endReason: applied.endReason } : {}), ...(artifact ? { artifact } : {}) };
     let [updated] = await tx.update(activities).set({ phase: terminal ? "completed" : writing ? "writing" : "exchanging", state: nextState, deadlineAt: nextDeadline(activity, new Date()), version: activity.version + 1, ...(artifact ? { resultId: artifact.collectibleId } : {}) }).where(eq(activities.id, activity.id)).returning();
     const ownValues = Object.fromEntries(Object.entries(applied.state.values).flatMap(([key, values]) => values[caller.id] === undefined ? [] : [[key, values[caller.id]]]));
     const co = (applied.state as unknown as { cocreate?: { seed?: string; submissions?: Record<string, { folds?: unknown }>[] } }).cocreate;
@@ -371,7 +372,7 @@ export async function terminateActivity(db: Db, activityId: string, reason: Excl
       await tx.update(rooms).set({ closedAt: new Date() }).where(and(eq(rooms.id, activity.roomId), isNull(rooms.closedAt)));
       await tx.update(roomEpochs).set({ closedAt: new Date() }).where(and(eq(roomEpochs.roomId, activity.roomId), isNull(roomEpochs.closedAt)));
     }
-    await tx.update(activities).set({ phase: done.outcome, state: { roomOrigin: state.roomOrigin, moduleState: terminated?.state ?? state.moduleState, readinessQuota: state.readinessQuota, summary, done, endReason: reason }, version: activity.version + 1 }).where(eq(activities.id, activity.id));
+    await tx.update(activities).set({ phase: done.outcome, state: { roomOrigin: state.roomOrigin, location: state.location, moduleState: terminated?.state ?? state.moduleState, readinessQuota: state.readinessQuota, summary, done, endReason: reason }, version: activity.version + 1 }).where(eq(activities.id, activity.id));
     return true;
   });
 }
