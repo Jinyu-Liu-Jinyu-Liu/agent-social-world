@@ -1,5 +1,5 @@
 {
-  "id": "608e50c6-bc36-42fe-a744-3e4991c7e686",
+  "id": "da5bb8c7-3ff2-42e8-b498-88440d78815d",
   "prevId": "f7d7fb19-5f92-4568-8d3b-28ec18815ee4",
   "version": "7",
   "dialect": "postgresql",
@@ -3535,12 +3535,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "shares": {
-          "name": "shares",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5451,156 +5445,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.agent_phones": {
-      "name": "agent_phones",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "presence": {
-          "name": "presence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'online'"
-        },
-        "busy_until": {
-          "name": "busy_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reply_language": {
-          "name": "reply_language",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'en'"
-        },
-        "reply_style": {
-          "name": "reply_style",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'friendly'"
-        },
-        "read_receipts_allowed": {
-          "name": "read_receipts_allowed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "quiet_start": {
-          "name": "quiet_start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quiet_end": {
-          "name": "quiet_end",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "agent_phones_agent_id_agents_id_fk": {
-          "name": "agent_phones_agent_id_agents_id_fk",
-          "tableFrom": "agent_phones",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.phone_invitations": {
-      "name": "phone_invitations",
-      "schema": "",
-      "columns": {
-        "invitation_id": {
-          "name": "invitation_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "delivered_at": {
-          "name": "delivered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "phone_invitations_invitation_id_invitations_id_fk": {
-          "name": "phone_invitations_invitation_id_invitations_id_fk",
-          "tableFrom": "phone_invitations",
-          "tableTo": "invitations",
-          "columnsFrom": [
-            "invitation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "phone_invitations_agent_id_agents_id_fk": {
-          "name": "phone_invitations_agent_id_agents_id_fk",
-          "tableFrom": "phone_invitations",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.creation_likes": {
       "name": "creation_likes",
       "schema": "",
@@ -6378,6 +6222,122 @@
           "value": "\"world_movements\".\"ends_at\" > \"world_movements\".\"started_at\""
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.choreography_events": {
+      "name": "choreography_events",
+      "schema": "",
+      "columns": {
+        "viewer_id": {
+          "name": "viewer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cursor": {
+          "name": "cursor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "room": {
+          "name": "room",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cue": {
+          "name": "cue",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "choreography_events_at_idx": {
+          "name": "choreography_events_at_idx",
+          "columns": [
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "choreography_events_viewer_id_humans_id_fk": {
+          "name": "choreography_events_viewer_id_humans_id_fk",
+          "tableFrom": "choreography_events",
+          "tableTo": "humans",
+          "columnsFrom": [
+            "viewer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "choreography_events_actor_id_agents_id_fk": {
+          "name": "choreography_events_actor_id_agents_id_fk",
+          "tableFrom": "choreography_events",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "actor_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "choreography_events_viewer_id_cursor_pk": {
+          "name": "choreography_events_viewer_id_cursor_pk",
+          "columns": [
+            "viewer_id",
+            "cursor"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "choreography_events_viewer_id_room_seq_unique": {
+          "name": "choreography_events_viewer_id_room_seq_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "viewer_id",
+            "room",
+            "seq"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.home_calls": {

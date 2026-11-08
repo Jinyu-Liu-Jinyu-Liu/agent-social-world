@@ -11,12 +11,12 @@ export function placeHomeThought(scene: ThoughtRect, actor: ThoughtRect, name: T
  const sides = center - scene.left > scene.right - center ? ["left", "right"] as const : ["right", "left"] as const;
  for (const side of sides) {
   const sign = side === "left" ? -1 : 1;
-  // Three 8/6/4px puffs descend diagonally around the outside of the name tag.
+  // Three 10/8/6px puffs (the 5/4/3px pixel sprites at 2x) descend diagonally outside the name tag.
   const anchor = side === "left" ? name.left - 7 : name.right + 3;
   const panelLeft = Math.round(Math.max(scene.left + 2, Math.min(scene.right - width - 2, anchor - width / 2)));
   const panelTop = Math.round(Math.min(actor.top, name.top) - height - 28);
   const panel = { left: panelLeft, top: panelTop, right: panelLeft + width, bottom: panelTop + height };
-  const puffs = [8, 6, 4].map((size, index) => ({ left: Math.round(anchor + sign * (10 - index * 5)), top: Math.round(panel.bottom + 3 + index * 10), size }));
+  const puffs = [10, 8, 6].map((size, index) => ({ left: Math.round(anchor + sign * (10 - index * 5)), top: Math.round(panel.bottom + 3 + index * 10), size }));
   const rects = [panel, ...puffs.map(puff => ({ left: puff.left, top: puff.top, right: puff.left + puff.size, bottom: puff.top + puff.size }))];
   if (rects.every(rect => within(rect, scene) && obstacles.every(obstacle => !overlaps(rect, obstacle)))) return { left: panel.left, top: panel.top, puffs };
  }

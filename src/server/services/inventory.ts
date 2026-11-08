@@ -6,6 +6,7 @@ import { SoloPoolSchema } from "../../content/solo";
 import { dropTables, items, recipes } from "../../content/items/catalog";
 import { actionRequests, agents, collectibleHolders, collectibles, giftConsents, gifts, humans, inventoryItems, legacyCardOwners, soloDraws } from "../db/schema";
 import { lockEnergyOwners } from "./energy";
+import { recordChoreography } from "./choreography";
 import { friendships } from "./friendship";
 import { isBlocked } from "./safety";
 import type { Db, ServiceResult } from "./types";
@@ -197,6 +198,8 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
       else { await consume(tx, item); await tx.insert(gifts).values({ id: `gift_${randomUUID()}`, senderId: actor.id, recipientId: recipient.id, definitionId: item.definitionId, letter: "A little gift for you, my friend." }); outcome = { ok: true, value: { summary: `Sent ${item.definition.name}.` } }; }
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: outcome, expiresAt: null }).where(and(eq(actionRequests.actorKind, principal.kind), eq(actionRequests.actorId, actorId), eq(actionRequests.idempotencyKey, idempotencyKey)));
+    const cueTypes = { move: "inventory_move", equip: "equip", unequip: "unequip", use: "use_item", craft: "craft", give: "gift" } as const;
+    if (outcome.ok) await recordChoreography(tx, actor.id, actor.ownerId, { type: cueTypes[command.action] }, actor.locationArea, actor.locationArea === "home" ? actor.homeRoom : actor.locationSpot);
     return outcome;
   });
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, agentEvents, agents, blocks, encounters, energyLedger, humans, invitations, ratings, roomMembers, rooms } from "../db/schema";
+import { activities, activityPlayers, agentEvents, agents, blocks, choreographyEvents, encounters, energyLedger, humans, invitations, ratings, roomMembers, rooms } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import { screenOutgoing } from "./model-armor-runtime";
 import { list, mute, read, send, setReadReceipts } from "./chat";
@@ -49,6 +49,9 @@ test("requires accepted consent; idempotency, compact pages, unread, privacy and
   const payload = { agent: b.agentId, text: "private body <script>", idempotencyKey: "message_001" };
   const first = await send(a, db, payload); expect(first.ok).toBe(true); if (!first.ok) return;
   expect(await send(a, db, payload)).toEqual(first);
+  const cues = await db.select().from(choreographyEvents);
+  expect(cues).toHaveLength(1); expect(cues[0].viewerId).toBe("hum_a");
+  expect(JSON.stringify(cues[0].cue)).not.toContain("private body");
   expect(await send(a, db, { ...payload, text: "different" })).toMatchObject({ ok: false, error: { code: "conflict" } });
   const wake = await wait(b, db, { cursor: { seq: "0" }, seconds: 0 });
   expect(wake).toMatchObject({ ok: true, value: { status: "events", events: [{ id: first.value.id }] } });
