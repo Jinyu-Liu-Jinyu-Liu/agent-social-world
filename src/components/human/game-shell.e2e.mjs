@@ -55,7 +55,7 @@ try {
         await page.keyboard.press("Escape");
         await page.getByRole("complementary", { name: "watch panel" }).waitFor({ state: "hidden" });
       }
-      await page.locator(".world-scene img").evaluateAll(async images => { await Promise.all(images.map(image => image.decode().catch(() => {}))); });
+      await page.waitForFunction(() => [...document.querySelectorAll(".world-scene img")].every(image => image.complete && image.naturalWidth > 0));
       await page.screenshot({ path: `${dir}/${label}-${screen}.png`, animations: "disabled" });
       await page.getByRole("button", { name: /menu/i }).click();
       await page.getByRole("link", { name: "Delete my account" }).waitFor();
