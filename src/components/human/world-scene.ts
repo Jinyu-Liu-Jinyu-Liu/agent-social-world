@@ -1,4 +1,4 @@
-import type { HumanHome, PlazaView, Species, WorldLocation } from "../../contracts";
+import type { HumanHome, Movement, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
 import { isActive, PET_BY_SPECIES } from "./pets";
 
@@ -6,7 +6,7 @@ export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
 export type Point = { x: number; y: number };
 export type Pose = Point & { z: number; support?: string };
-export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; scale?: number; startAtPose?: boolean };
+export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; movement?: Movement; scale?: number; startAtPose?: boolean };
 // Contact, approach, exit and occlusion coordinates are Penny physics.js support geometry.
 export const supports = {
  sofa: { scene: "living_room", floor: { x: 44, y: 57 }, contact: { x: 44, y: 42.5 }, approach: { x: 32, y: 64 }, exit: { x: 30, y: 66 }, front: "polygon(35% 45%,67% 45%,67% 49%,35% 49%)" },
@@ -51,6 +51,11 @@ export function locationPoint(location: WorldLocation): { scene: string; pose: P
  return { scene: "plaza", pose: { ...(point ?? { x: 48, y: 82 }), z: 0 } };
 }
 export function tablePoint(index: number): Point { return { x: 18 + index % 4 * 21, y: 80 + Math.floor(index / 4) * 6 }; }
+/** Stable across viewers whose visibility filters produce different table arrays. */
+export function tablePointForId(id: string): Point {
+ const hash = Array.from(id).reduce((value, c) => (Math.imul(value, 31) + c.charCodeAt(0)) >>> 0, 0);
+ return tablePoint(hash % 12);
+}
 export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
  // The server's active-agent projection is authoritative; Home can lag behind it.
  return plaza.agents.map(agent => {
@@ -59,12 +64,14 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;
   const seat = table?.participants.findIndex(p => p.agentId === agent.agentId) ?? 0;
   const angle = 2 * Math.PI * seat / (table?.participants.length ?? 1);
-  const point = tablePoint(tableIndex);
+  const point = table ? tablePointForId(table.activityId) : tablePoint(tableIndex);
   // Exact own presence beats disk layout; other agents use only disclosed coordinates/table membership.
   const placement = owned ? locationPoint(owned.presence.location) : agent.location ? locationPoint(agent.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
-  const atTable = table && (!owned || owned.presence.location.area === "activity" && owned.presence.location.spot === "session" && owned.presence.location.activityId === table.activityId);
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  const ownLocation = owned?.presence.location;
+  const matchesTable = !ownLocation || ownLocation.area === "activity" && ownLocation.spot === "session" && ownLocation.activityId === table?.activityId || !!table?.location && ownLocation.area === table.location.area && ownLocation.spot === table.location.spot;
+  const atTable = table && !agent.movement && matchesTable;
+  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
 /** Only agents with a disclosed matching place appear in its scene. */
@@ -117,7 +124,7 @@ function floorPath(scene: string, from: Point, to: Point): Point[] {
  // Keep corners, collapsing only collinear grid steps so easing cannot cut through furniture.
  return route.filter((point,index)=>index===0 || index===route.length-1 || (point.x-route[index-1].x)!==(route[index+1].x-point.x) || (point.y-route[index-1].y)!==(route[index+1].y-point.y));
 }
-export type MotionFrame = Pose & { phase: "walk" | "board" | "idle" };
+export type MotionFrame = Pose & { phase: "walk" | "board" | "idle"; movementStartedAt?: string };
 /** Safe landing before a new route, front aisle around furniture, then board. No world writes. */
 export function motionFrames(from: Pose, to: Pose, scene: string, species: Species, reduced: boolean): MotionFrame[] {
  if (reduced) return [{ ...to, phase: "idle" }];

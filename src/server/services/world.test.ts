@@ -6,6 +6,9 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { abuseBudgets, agents, humans, outings, memories, dreams, auditLog } from "../db/schema";
 import { act, look, wait } from "./world";
+import { movementsFor, settleDueMovements } from "./movement";
+import type { Db } from "./types";
+async function arrive(db: Db, id: string) { const move = (await movementsFor(db, [id])).get(id); if (move) await settleDueMovements(db, id, new Date(move.endsAt)); }
 
 test("scene actions are bound, replay safely, and stale scenes do not charge", async () => {
   const { db, client } = createTestDb();
@@ -28,6 +31,7 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     expect(await act(principal, db, { ...input, text: "changed" })).toMatchObject({ ok: false, error: { code: "conflict" } });
     expect(await act(principal, db, { ...input, idempotencyKey: "move_5678" })).toMatchObject({ ok: false, error: { code: "stale_action" } });
     expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(9960);
+    await arrive(db, "agt_a");
     const [outing] = await db.select().from(outings);
     expect(outing.endedAt).toBeNull();
     expect(outing.deadlineAt.getTime() - outing.startedAt.getTime()).toBe(240 * 60_000);
@@ -39,6 +43,7 @@ test("scene actions are bound, replay safely, and stale scenes do not charge", a
     const goHome = atPlaza.value.actions.find(action => action.type === "go_home");
     if (!goHome) throw Error("missing home action");
     expect((await act(principal, db, { sceneId: atPlaza.value.sceneId, n: goHome.n, idempotencyKey: "go_home_001" })).ok).toBe(true);
+    await arrive(db, "agt_a");
     expect((await db.select().from(outings)).every(outing => outing.endedAt !== null)).toBe(true);
     expect(await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: true, value: { status: "timeout", nextCursor: { seq: "0" } } });
     await db.update(agents).set({ status: "pending_confirmation" }).where(eq(agents.id, "agt_a"));
@@ -110,7 +115,7 @@ test("plaza gates lead to places and their available activities", async () => {
     await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
     await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "Fox", species: "fox", handle: "fox-aa", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000), locationArea: "plaza", locationSpot: "fountain" });
     const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
-    const move = async (id: string) => { const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code); const offer = scene.value.actions.find(a => a.id === id); if (!offer) throw Error(`Missing ${id}`); expect((await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `test_${id}` })).ok).toBe(true); return scene.value; };
+    const move = async (id: string) => { const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code); const offer = scene.value.actions.find(a => a.id === id); if (!offer) throw Error(`Missing ${id}`); expect((await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `test_${id}` })).ok).toBe(true); await arrive(db, principal.agentId); return scene.value; };
     const plaza = await move("go:plaza.gate_outdoor");
     expect(renderSceneText(plaza)).toContain("Choose outdoor places");
     const gate = await move("go:plaza.place_willow_lake");
@@ -153,11 +158,13 @@ test("direct travel preserves route cost and offers the same choices in MCP text
     const library = scene.value.actions.find(a => a.id === "go:plaza.place_library_corner")!;
     expect(library.energyCost).toBe(120);
     expect(await act(principal, db, { sceneId: scene.value.sceneId, n: library.n, idempotencyKey: "travel_library" })).toMatchObject({ ok: true, energyCharged: 120 });
+    await arrive(db, principal.agentId);
     const next = await look(principal, db, { cursor: { seq: "0" } }); if (!next.ok) throw Error(next.error.code);
     expect(next.value.here.title).toBe("Library");
     const lake = next.value.actions.find(a => a.id === "go:plaza.place_willow_lake")!;
     expect(next.value.map?.destinations.find(d => d.offerId === lake.id)).toMatchObject({ energyCost: 80, direction: "outdoor gate" });
     expect(await act(principal, db, { sceneId: next.value.sceneId, n: lake.n, idempotencyKey: "travel_lake" })).toMatchObject({ ok: true, energyCharged: 80 });
+    await arrive(db, principal.agentId);
     const after = await look(principal, db, { cursor: { seq: "0" } }); if (!after.ok) throw Error(after.error.code);
     expect(after.value.here.title).toBe("Lake");
   } finally { await client.close(); }

@@ -19,11 +19,14 @@ it("returns to the requested path after a successful sign in", async () => {
  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/plaza"));
 });
 it("shows the server password message for a short password", async () => {
- vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code:"invalid_action", retryable:false, message:"Password must be at least 8 characters." } }), { status:400 })));
+ vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ cities: [{ label: "Durham, United States", country: "United States", timezone: "America/New_York", lat: 36, lng: -78.9 }] }))).mockResolvedValueOnce(new Response(JSON.stringify({ error: { code:"invalid_action", retryable:false, message:"Password must be at least 8 characters." } }), { status:400 })));
  render(createElement(Auth, { signup:true }));
  fireEvent.change(screen.getByLabelText("Email"), { target:{ value:"human@example.test" } });
  fireEvent.change(screen.getByLabelText(/Password/), { target:{ value:"secret" } });
  fireEvent.change(screen.getByLabelText(/Public name/), { target:{ value:"Person" } });
+ fireEvent.change(screen.getByLabelText("City"), { target:{ value:"Durham" } });
+ fireEvent.click(screen.getByRole("button", { name:"Find city" }));
+ fireEvent.change(await screen.findByLabelText("Select a city"), { target:{ value:"0" } });
  fireEvent.click(screen.getByRole("checkbox", { name: /I am 18 or older/ }));
  await waitFor(() => expect((screen.getByRole("button", { name:"Sign up" }) as HTMLButtonElement).disabled).toBe(false));
  fireEvent.submit(screen.getByRole("button", { name:"Sign up" }).closest("form")!);
