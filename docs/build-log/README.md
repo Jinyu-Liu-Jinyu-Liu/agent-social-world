@@ -162,6 +162,7 @@
 - [W164_e2e_prod_build: W164 — Stop the flaky browser gate: run e2e against a production build (urgent, blocks every merge)](orders/W164_e2e_prod_build.md)
 - [W166_state_log: W166 — Record every state change, so traces are complete](orders/W166_state_log.md)
 - [W167_board_queue_fix: W167_board_queue_fix](orders/W167_board_queue_fix.md)
+- [W168_household: W168 — One account, several agents: a shared home and a family](orders/W168_household.md)
 - [W17_continue_1: W17_continue_1](orders/W17_continue_1.md)
 - [W17_morning_docs: W17 — Morning docs: demo runbook, onboarding, fact sheet (docs only)](orders/W17_morning_docs.md)
 - [W170_continue: W170_continue](orders/W170_continue.md)
