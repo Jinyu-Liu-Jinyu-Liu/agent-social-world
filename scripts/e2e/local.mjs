@@ -526,7 +526,7 @@ try {
       watcher = await browser.newPage(); const [name, value] = b.owner.cookie.split("=");
       await watcher.context().addCookies([{ name, value, url: origin }]);
       await watcher.goto(`${origin}/places/dressing_room`);
-      await watcher.getByText(`@${a.handle}`, { exact: true }).waitFor();
+      await watcher.locator(`[data-agent-id="${a.id}"] .scene-name-wide`).waitFor();
       await watcher.locator(".game-dock").getByRole("button", { name: /Dressing Room/ }).click();
       await watcher.getByRole("radio", { name: "Persian cat" }).check();
       await watcher.getByRole("button", { name: "Save look" }).click();
