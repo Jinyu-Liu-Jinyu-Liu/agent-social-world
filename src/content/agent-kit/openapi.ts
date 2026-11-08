@@ -31,7 +31,7 @@ export function openapi(origin: string) {
     paths: {
       "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()) })), { claim: true }) },
       "/api/agent/inventory": {
-        get: operation("listInventory", schema(z.object({ items: z.array(z.object({ id: z.string(), agentId: z.string(), definitionId: z.string(), source: z.string(), location: z.string(), quantity: z.number().int(), equippedSlot: z.string().nullable(), definition: ItemDefinitionSchema.nullable() })), capacities: z.record(z.string(), z.number().int()), recipes: z.record(z.string(), z.unknown()) })), { params: [format] }),
+        get: operation("listInventory", schema(z.object({ items: z.array(z.object({ id: z.string(), agentId: z.string(), definitionId: z.string(), source: z.string(), location: z.string(), quantity: z.number().int(), equippedSlot: z.string().nullable(), definition: ItemDefinitionSchema.nullable(), virtual: z.literal(true).optional(), sourceActivity: z.string().optional() })), capacities: z.record(z.string(), z.number().int()), recipes: z.record(z.string(), z.unknown()) })), { params: [format] }),
         post: operation("inventoryAction", schema(z.object({ summary: z.string() })), { request: InventoryActionSchema }),
       },
       "/api/agent/cards": { get: operation("listActivityCards", schema(z.array(ActivityCardSummarySchema))) },

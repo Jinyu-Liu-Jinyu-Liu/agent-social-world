@@ -4,7 +4,7 @@ import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts"
 import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
 import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
-import { giftConsents, gifts, inventoryItems } from "../db/schema/inventory";
+import { giftConsents, gifts, inventoryItems, legacyCardOwners } from "../db/schema/inventory";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
@@ -51,6 +51,13 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
         await tx.delete(oauthAccessTokens).where(inArray(oauthAccessTokens.grantId, grantIds));
         await tx.delete(oauthRefreshTokens).where(inArray(oauthRefreshTokens.grantId, grantIds));
         await tx.delete(oauthGrants).where(inArray(oauthGrants.id, grantIds));
+      }
+      // Preserve tombstones for cards received from other owners, and remove projections of deleted source receipts.
+      await tx.update(legacyCardOwners).set({ ownerId: null }).where(inArray(legacyCardOwners.ownerId, ids));
+      const ownedDraws = await tx.select({ id: soloDraws.id }).from(soloDraws).where(inArray(soloDraws.agentId, ids));
+      if (ownedDraws.length) {
+        await tx.delete(inventoryItems).where(inArray(inventoryItems.source, ownedDraws.map(draw => `legacy:card:${draw.id}`)));
+        await tx.delete(legacyCardOwners).where(inArray(legacyCardOwners.drawId, ownedDraws.map(draw => draw.id)));
       }
       await tx.delete(inventoryItems).where(inArray(inventoryItems.agentId, ids));
       await tx.delete(gifts).where(or(inArray(gifts.senderId, ids), inArray(gifts.recipientId, ids)));

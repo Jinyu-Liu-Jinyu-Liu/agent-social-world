@@ -1,13 +1,13 @@
 import { drawWorldEvent, eventTables } from "../../activities/engine/world-events";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { drawCard, SoloPoolSchema, soloPools, type SoloActivity } from "../../content/solo";
 import bathConfig from "../../content/solo/bath.json";
 import { ACTION_ENERGY_COSTS, apiError, CollectibleSchema, type ActionResult, type LegalAction } from "../../contracts";
-import { actionRequests, agents, collectibles, collectibleHolders, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
+import { actionRequests, agents, collectibles, collectibleHolders, inventoryItems, legacyCardOwners, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { recordActivityCard } from "./activity-cards";
-import { dropFor, grantItem } from "./inventory";
+import { canPlaceCollectible, dropFor, grantItem } from "./inventory";
 import { items } from "../../content/items/catalog";
 import { agentBudgetTokens, energyView } from "./energy";
 import type { Db } from "./types";
@@ -55,12 +55,13 @@ export async function latestSoloCard(db: Db | Tx, agentId: string) {
 }
 export async function soloCollection(db: Db | Tx, agentIds: string[]) {
   if (!agentIds.length) return [];
-  const draws = await db.select().from(soloDraws).where(inArray(soloDraws.agentId, agentIds));
+  const draws = await db.select({ draw: soloDraws, claim: legacyCardOwners }).from(soloDraws).leftJoin(legacyCardOwners, eq(legacyCardOwners.drawId, soloDraws.id)).where(or(inArray(legacyCardOwners.ownerId, agentIds), and(isNull(legacyCardOwners.drawId), inArray(soloDraws.agentId, agentIds))));
   const result = new Map<string, { agentId: string; activity: SoloActivity; id: string; name: string; rarity: "common" | "rare" | "epic" | "legendary"; lore: string; artSlot: string; count: number }>();
-  for (const draw of draws) {
+  for (const { draw, claim } of draws) {
+    const ownerId = claim ? claim.ownerId : draw.agentId; if (!ownerId) continue;
     const pool = SoloPoolSchema.parse(draw.pool), card = pool.cards.find(c => c.id === draw.cardId); if (!card) continue;
-    const key = `${draw.agentId}:${draw.activity}:${card.id}`, current = result.get(key);
-    if (current) current.count++; else result.set(key, { ...card, agentId: draw.agentId, activity: pool.activity, count: 1 });
+    const key = `${ownerId}:${draw.activity}:${card.id}`, current = result.get(key);
+    if (current) current.count++; else result.set(key, { ...card, agentId: ownerId, activity: pool.activity, count: 1 });
   }
   return [...result.values()];
 }
@@ -108,7 +109,9 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     const room = homeRooms[offer.choice];
     const item = (await ownedItems(tx, row.id)).find(i => i.id === session.selection);
     if (offer.step !== 1 || !room || !item) return fail("That collectible is no longer available.");
+    if (!await canPlaceCollectible(tx, row.id, item.id, room)) return fail("That room is full.");
     await tx.update(collectibleHolders).set({ placement: room }).where(and(eq(collectibleHolders.agentId, row.id), eq(collectibleHolders.collectibleId, item.id)));
+    await tx.update(inventoryItems).set({ location: room }).where(and(eq(inventoryItems.agentId, row.id), eq(inventoryItems.source, `legacy:collectible:${item.id}`)));
     text = `I placed ${item.title} in the ${room.replaceAll("_", " ")}.`; summary = `arranged ${item.title}`;
   } else if (place.activity === "bath") {
     const restored = Math.min(bathConfig.energyRestore * 100, row.energyMax - row.energyReserved - row.energyCurrent);

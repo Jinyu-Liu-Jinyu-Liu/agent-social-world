@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
-import { apiError, type InventoryAction, type Principal } from "../../contracts";
+import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
+import { apiError, CollectibleSchema, type InventoryAction, type Principal } from "../../contracts";
+import { SoloPoolSchema } from "../../content/solo";
 import { dropTables, items, recipes } from "../../content/items/catalog";
-import { actionRequests, agents, giftConsents, gifts, humans, inventoryItems } from "../db/schema";
+import { actionRequests, agents, collectibleHolders, collectibles, giftConsents, gifts, humans, inventoryItems, legacyCardOwners, soloDraws } from "../db/schema";
 import { lockEnergyOwners } from "./energy";
 import { friendships } from "./friendship";
 import { isBlocked } from "./safety";
@@ -14,11 +15,73 @@ const capacities: Record<string, number> = { inventory: 20, chest: 40, closet: 2
 const failure = (message: string) => ({ ok: false as const, error: { ...apiError("invalid_action"), message } });
 const uid = () => `item_${randomUUID()}`;
 
+type ItemRow = typeof inventoryItems.$inferSelect;
+type ViewedItem = ItemRow & { definition: (typeof items)[string] | null; virtual?: true; sourceActivity?: string };
+const cardSource = (id: string) => `legacy:card:${id}`;
+const collectibleSource = (id: string) => `legacy:collectible:${id}`;
+/** Project existing draw receipts and collectible holdings into the same item interface.
+ * Receipts remain unchanged; a card ownership row is created only on a requested move or gift. */
+async function projectedItems(db: Executor, agentId: string): Promise<ViewedItem[]> {
+  const [rows, ownDraws, holdings] = await Promise.all([
+    db.select().from(inventoryItems).where(eq(inventoryItems.agentId, agentId)),
+    db.select().from(soloDraws).where(eq(soloDraws.agentId, agentId)),
+    db.select({ holder: collectibleHolders, item: collectibles }).from(collectibleHolders).innerJoin(collectibles, eq(collectibleHolders.collectibleId, collectibles.id)).where(eq(collectibleHolders.agentId, agentId)),
+  ]);
+  const claims = await db.select().from(legacyCardOwners).where(ownDraws.length ? or(eq(legacyCardOwners.ownerId, agentId), inArray(legacyCardOwners.drawId, ownDraws.map(draw => draw.id))) : eq(legacyCardOwners.ownerId, agentId));
+  const refs = [...new Set([...claims.filter(c => c.ownerId === agentId).map(c => c.drawId), ...rows.filter(r => r.source.startsWith("legacy:card:")).map(r => r.source.slice("legacy:card:".length))])];
+  const otherDraws = refs.length ? await db.select().from(soloDraws).where(inArray(soloDraws.id, refs)) : [];
+  const draws = [...new Map([...ownDraws, ...otherDraws].map(draw => [draw.id, draw])).values()];
+  const collectibleIds = rows.filter(r => r.source.startsWith("legacy:collectible:")).map(r => r.source.slice("legacy:collectible:".length));
+  const extraCollectibles = collectibleIds.length ? await db.select().from(collectibles).where(inArray(collectibles.id, collectibleIds)) : [];
+  const collectibleMap = new Map([...holdings.map(h => h.item), ...extraCollectibles].map(item => [item.id, item]));
+  const definition = (row: ItemRow) => {
+    if (row.definitionId === "legacy-card") {
+      const draw = draws.find(d => cardSource(d.id) === row.source); const parsed = SoloPoolSchema.safeParse(draw?.pool); const card = parsed.success && parsed.data.cards.find(c => c.id === draw?.cardId);
+      return card ? { ...items["legacy-card"], name: card.name, rarity: card.rarity } : null;
+    }
+    if (row.definitionId === "legacy-collectible") {
+      const parsed = CollectibleSchema.safeParse(collectibleMap.get(row.source.slice("legacy:collectible:".length))?.data);
+      return parsed.success ? { ...items["legacy-collectible"], name: parsed.data.title } : null;
+    }
+    return items[row.definitionId] ?? null;
+  };
+  const sourceActivity = (row: ItemRow) => {
+    if (row.definitionId === "legacy-card") return draws.find(d => cardSource(d.id) === row.source)?.activity;
+    if (row.definitionId === "legacy-collectible") { const parsed = CollectibleSchema.safeParse(collectibleMap.get(row.source.slice("legacy:collectible:".length))?.data); return parsed.success ? parsed.data.eventIds[0] : undefined; }
+    return undefined;
+  };
+  const result: ViewedItem[] = rows.map(row => ({ ...row, definition: definition(row), ...(sourceActivity(row) ? { sourceActivity: sourceActivity(row) } : {}) }));
+  for (const draw of ownDraws) {
+    const claim = claims.find(c => c.drawId === draw.id); if (claim && claim.ownerId !== agentId) continue;
+    const source = cardSource(draw.id); if (rows.some(r => r.source === source)) continue;
+    const row: ItemRow = { id: source, agentId, definitionId: "legacy-card", source, location: "inventory", quantity: 1, equippedSlot: null };
+    result.push({ ...row, definition: definition(row), virtual: true, sourceActivity: draw.activity });
+  }
+  for (const { holder, item } of holdings) {
+    const source = collectibleSource(item.id); if (rows.some(r => r.source === source)) continue;
+    const row: ItemRow = { id: source, agentId, definitionId: "legacy-collectible", source, location: holder.placement, quantity: 1, equippedSlot: null };
+    result.push({ ...row, definition: definition(row), virtual: true, ...(sourceActivity(row) ? { sourceActivity: sourceActivity(row) } : {}) });
+  }
+  return result.sort((a, b) => a.id.localeCompare(b.id));
+}
+/** The caller holds the owner's agent locks while checking and applying placement. */
+export async function canPlaceCollectible(tx: Tx, agentId: string, collectibleId: string, room: "living_room" | "kitchen" | "bathroom"): Promise<boolean> {
+  const rows = await projectedItems(tx, agentId), item = rows.find(row => row.source === collectibleSource(collectibleId));
+  return !!item && (item.location === room || rows.filter(row => row.location === room).length < capacities[room]);
+}
+async function materialize(tx: Tx, row: ViewedItem): Promise<ItemRow> {
+  if (!row.virtual) return row;
+  const stored = { id: uid(), agentId: row.agentId, definitionId: row.definitionId, source: row.source, location: row.location, quantity: row.quantity, equippedSlot: null };
+  await tx.insert(inventoryItems).values(stored);
+  if (row.definitionId === "legacy-card") await tx.insert(legacyCardOwners).values({ drawId: row.source.slice("legacy:card:".length), ownerId: row.agentId }).onConflictDoUpdate({ target: legacyCardOwners.drawId, set: { ownerId: row.agentId } });
+  return stored;
+}
+
 /** The caller must lock the agent row before granting an item. */
 export async function grantItem(tx: Tx, agentId: string, definitionId: string, source: string): Promise<boolean> {
   const definition = items[definitionId]; if (!definition) return false;
-  const rows = await tx.select().from(inventoryItems).where(and(eq(inventoryItems.agentId, agentId), eq(inventoryItems.location, "inventory")));
-  const stack = rows.find(row => row.definitionId === definitionId && row.source === source && row.quantity < definition.stackSize && !row.equippedSlot);
+  const rows = (await projectedItems(tx, agentId)).filter(row => row.location === "inventory");
+  const stack = rows.find(row => !row.virtual && row.definitionId === definitionId && row.source === source && row.quantity < definition.stackSize && !row.equippedSlot);
   if (stack) { await tx.update(inventoryItems).set({ quantity: stack.quantity + 1 }).where(eq(inventoryItems.id, stack.id)); return true; }
   if (rows.length >= capacities.inventory) return false;
   await tx.insert(inventoryItems).values({ id: uid(), agentId, definitionId, source, location: "inventory", quantity: 1 });
@@ -32,8 +95,8 @@ export function dropFor(activity: string, seed: string): string | undefined {
 }
 export async function listInventory(principal: Principal, db: Executor) {
   if (principal.kind !== "agent") return { ok: false as const, error: apiError("forbidden") };
-  const rows = await db.select().from(inventoryItems).where(eq(inventoryItems.agentId, principal.agentId)).orderBy(asc(inventoryItems.id));
-  return { ok: true as const, value: { items: rows.map(row => ({ ...row, definition: items[row.definitionId] ?? null })), capacities, recipes } };
+  const rows = await projectedItems(db, principal.agentId);
+  return { ok: true as const, value: { items: rows, capacities, recipes } };
 }
 async function consume(tx: Tx, row: typeof inventoryItems.$inferSelect) {
   if (row.quantity === 1) await tx.delete(inventoryItems).where(eq(inventoryItems.id, row.id));
@@ -55,14 +118,16 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
       const [old] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, actor.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
       return old && old.requestHash === hash && old.status === "completed" ? old.receipt as ServiceResult<{ summary: string }> : { ok: false, error: apiError("conflict") };
     }
-    const rows = await tx.select().from(inventoryItems).where(eq(inventoryItems.agentId, actor.id));
+    const rows = await projectedItems(tx, actor.id);
     const item = "itemId" in command ? rows.find(row => row.id === command.itemId) : undefined;
     let outcome: ServiceResult<{ summary: string }>;
     if (command.action === "move") {
-      if (!item || !items[item.definitionId]) outcome = failure("Item not found.");
-      else if (command.location === "closet" && items[item.definitionId].category !== "wearable") outcome = failure("Only wearables fit in the closet.");
+      if (!item || !item.definition) outcome = failure("Item not found.");
+      else if (command.location === "closet" && item.definition.category !== "wearable") outcome = failure("Only wearables fit in the closet.");
       else if (item.location !== command.location && rows.filter(row => row.location === command.location).length >= capacities[command.location]) outcome = failure("That storage is full.");
-      else { await tx.update(inventoryItems).set({ location: command.location, equippedSlot: null }).where(eq(inventoryItems.id, item.id)); outcome = { ok: true, value: { summary: `Moved ${items[item.definitionId].name} to ${command.location}.` } }; }
+      else { const stored = await materialize(tx, item); await tx.update(inventoryItems).set({ location: command.location, equippedSlot: null }).where(eq(inventoryItems.id, stored.id));
+        if (item.definitionId === "legacy-collectible" && ["living_room", "kitchen", "bathroom"].includes(command.location)) await tx.update(collectibleHolders).set({ placement: command.location }).where(and(eq(collectibleHolders.agentId, actor.id), eq(collectibleHolders.collectibleId, item.source.slice("legacy:collectible:".length))));
+        outcome = { ok: true, value: { summary: `Moved ${item.definition.name} to ${command.location}.` } }; }
     } else if (command.action === "equip") {
       const definition = item && items[item.definitionId];
       if (!item || !definition?.slot || !["inventory", "closet"].includes(item.location)) outcome = failure("That item cannot be equipped here.");
@@ -100,9 +165,30 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
       const recent = await tx.select({ id: gifts.id }).from(gifts).where(and(eq(gifts.senderId, actor.id), gte(gifts.createdAt, since)));
       if (!recipient || recipient.id === actor.id || recipient.status !== "active" || !consent || !friends || await isBlocked(tx, actor.id, recipient.id)) outcome = { ok: false, error: apiError("forbidden") };
       else if (recent.length >= 10) outcome = { ok: false, error: apiError("rate_limited", 24 * 60 * 60 * 1000) };
-      else if (!item || item.location !== "inventory" || item.equippedSlot || !items[item.definitionId]) outcome = failure("Choose an unequipped item in your inventory.");
+      else if (!item || item.location !== "inventory" || item.equippedSlot || !item.definition) outcome = failure("Choose an unequipped item in your inventory.");
+      else if (item.definitionId.startsWith("legacy-")) {
+        const recipientItems = await projectedItems(tx, recipient.id);
+        const coHolders = item.definitionId === "legacy-collectible" ? await tx.select({ agentId: collectibleHolders.agentId }).from(collectibleHolders).where(eq(collectibleHolders.collectibleId, item.source.slice("legacy:collectible:".length))) : [];
+        if (recipientItems.filter(row => row.location === "inventory").length >= capacities.inventory) outcome = failure("Recipient inventory is full.");
+        else if (item.definitionId === "legacy-collectible" && recipientItems.some(row => row.source === item.source)) outcome = failure("Your friend already holds this shared collectible.");
+        else if (coHolders.length > 1) outcome = failure("Shared collectibles require consent from all co-holders before gifting.");
+        else {
+          const stored = await materialize(tx, item);
+          if (item.definitionId === "legacy-card") await tx.update(legacyCardOwners).set({ ownerId: recipient.id }).where(eq(legacyCardOwners.drawId, item.source.slice("legacy:card:".length)));
+          else {
+            const collectibleId = item.source.slice("legacy:collectible:".length);
+            const [original] = await tx.select().from(collectibles).where(eq(collectibles.id, collectibleId)).for("update");
+            const parsed = CollectibleSchema.safeParse(original?.data); if (!parsed.success) throw Error("Invalid collectible receipt");
+            await tx.update(collectibleHolders).set({ agentId: recipient.id }).where(and(eq(collectibleHolders.agentId, actor.id), eq(collectibleHolders.collectibleId, collectibleId)));
+            await tx.update(collectibles).set({ data: { ...parsed.data, holders: [...new Set(parsed.data.holders.filter(id => id !== actor.id).concat(recipient.id))] } }).where(eq(collectibles.id, collectibleId));
+          }
+          await tx.update(inventoryItems).set({ agentId: recipient.id, location: "inventory" }).where(eq(inventoryItems.id, stored.id));
+          await tx.insert(gifts).values({ id: `gift_${randomUUID()}`, senderId: actor.id, recipientId: recipient.id, definitionId: item.source, letter: "A little gift for you, my friend." });
+          outcome = { ok: true, value: { summary: `Sent ${item.definition.name}.` } };
+        }
+      }
       else if (!await grantItem(tx, recipient.id, item.definitionId, `gift:${actor.id}`)) outcome = failure("Recipient inventory is full.");
-      else { await consume(tx, item); await tx.insert(gifts).values({ id: `gift_${randomUUID()}`, senderId: actor.id, recipientId: recipient.id, definitionId: item.definitionId, letter: "A little gift for you, my friend." }); outcome = { ok: true, value: { summary: `Sent ${items[item.definitionId].name}.` } }; }
+      else { await consume(tx, item); await tx.insert(gifts).values({ id: `gift_${randomUUID()}`, senderId: actor.id, recipientId: recipient.id, definitionId: item.definitionId, letter: "A little gift for you, my friend." }); outcome = { ok: true, value: { summary: `Sent ${item.definition.name}.` } }; }
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: outcome, expiresAt: null }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, actor.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
     return outcome;

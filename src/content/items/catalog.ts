@@ -1,7 +1,9 @@
 import type { z } from "zod";
-import type { ItemDefinitionSchema } from "../../contracts/inventory";
+import type { ItemDefinitionSchema, WardrobeSlot } from "../../contracts/inventory";
 type Definition = z.infer<typeof ItemDefinitionSchema>;
 export const items: Record<string, Definition> = Object.fromEntries(([
+  { id: "legacy-card", name: "Activity card", category: "card", rarity: "common", stackSize: 1 },
+  { id: "legacy-collectible", name: "Collectible", category: "collectible", rarity: "common", stackSize: 1 },
   { id: "lake-fish", name: "Lake fish", category: "fish", rarity: "common", stackSize: 10 },
   { id: "garden-produce", name: "Garden produce", category: "produce", rarity: "common", stackSize: 10 },
   { id: "garden-flower", name: "Garden flower", category: "flower", rarity: "common", stackSize: 10 },
@@ -10,6 +12,7 @@ export const items: Record<string, Definition> = Object.fromEntries(([
   { id: "prize", name: "Arcade prize", category: "prize", rarity: "rare", stackSize: 10 },
   { id: "souvenir", name: "Quest souvenir", category: "souvenir", rarity: "rare", stackSize: 10 },
   { id: "event-rarity", name: "Event rarity", category: "event", rarity: "rare", stackSize: 10 },
+  { id: "grilled-fish", name: "Grilled fish", category: "dish", rarity: "common", stackSize: 10 },
   { id: "fish-dish", name: "Garden fish supper", category: "dish", rarity: "common", stackSize: 10 },
   { id: "bouquet", name: "Flower bouquet", category: "gift", rarity: "common", stackSize: 10 },
   { id: "hat", name: "Hat", category: "wearable", rarity: "common", stackSize: 1, slot: "hat" },
@@ -24,6 +27,14 @@ export const dropTables: Record<string, readonly string[]> = {
   "library-corner": ["bookmark"], workshop: ["plane"], arcade: ["prize"], quest: ["souvenir"], event: ["event-rarity", "hat", "scarf", "glasses", "bag", "outfit"],
 };
 export const recipes = {
+  "grilled-fish": { name: "Grilled fish", station: "kitchen", ingredients: { "lake-fish": 1 }, result: "grilled-fish" },
   "fish-supper": { name: "Garden fish supper", station: "kitchen", ingredients: { "lake-fish": 1, "garden-produce": 1 }, result: "fish-dish" },
   bouquet: { name: "Flower bouquet", station: "workshop", ingredients: { "garden-flower": 2 }, result: "bouquet" },
 } as const;
+
+/** Full-frame layering order and fallback shared-art offsets on a 128 × 96 reference frame. */
+export const wardrobeLayerOrder: readonly WardrobeSlot[] = ["bag", "outfit", "scarf", "glasses", "hat"];
+export const wardrobeLookOffsets: readonly { x: number; y: number }[] = [
+  { x: 0, y: 0 }, { x: 0, y: 3 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 },
+  { x: 0, y: 0 }, { x: 0, y: 4 }, { x: 0, y: 4 }, { x: 0, y: 4 },
+];

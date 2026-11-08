@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const auth = await agentPrincipal(request, "world"); if (!auth.ok) return errorResponse(auth.error);
   try {
     const result = await listInventory(auth.principal, getConnection().db); if (!result.ok) return errorResponse(result.error);
-    if (wantsText(request)) return new Response(result.value.items.map(item => `${item.id} ${item.definition?.name ?? "Unknown"} x${item.quantity} [${item.location}${item.equippedSlot ? `, equipped ${item.equippedSlot}` : ""}]`).join("\n") || "Inventory empty.", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    if (wantsText(request)) return new Response(result.value.items.map(item => `${item.id} ${item.definition?.name ?? "Unknown"} x${item.quantity} [${item.location}${item.equippedSlot ? `, equipped ${item.equippedSlot}` : ""}] · ${item.definition?.rarity ?? "unknown"} · from ${item.sourceActivity ?? item.source}`).join("\n") || "Inventory empty.", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
     return Response.json(result.value, { headers: { "Cache-Control": "no-store" } });
   } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }
