@@ -13,7 +13,7 @@ export function safeEventIdentity(event: EventEnvelope): EventEnvelope {
 }
 
 /** Caller must already hold its enclosing transaction; recipients are locked in canonical order. */
-export async function appendEvent(tx: Executor, event: EventEnvelope, recipients: readonly string[]): Promise<void> {
+export async function appendEvent(tx: Executor, event: EventEnvelope, recipients: readonly string[], deliveryAt?: Date): Promise<void> {
   const envelope = safeEventIdentity(EventEnvelopeSchema.parse(event));
   const targets = [...new Set(recipients)].sort();
   // Serialize all return-pack producers with ACK before allocating queue sequences.
@@ -24,7 +24,7 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
     const [stream] = await tx.update(agentStreams).set({ nextSeq: sql`${agentStreams.nextSeq} + 1` })
       .where(eq(agentStreams.agentId, agentId)).returning();
     await tx.insert(returnPackEntries).values({ agentId, kind: "memory", itemId: `mem_${envelope.id.slice(4)}` }).onConflictDoNothing();
-    await tx.insert(agentEvents).values({ agentId, seq: stream.nextSeq - 1n, eventId: envelope.id, roomId: envelope.roomId, event: envelope });
+    await tx.insert(agentEvents).values({ agentId, seq: stream.nextSeq - 1n, eventId: envelope.id, roomId: envelope.roomId, event: envelope, ...(deliveryAt ? { createdAt: deliveryAt } : {}) });
   }
 }
 

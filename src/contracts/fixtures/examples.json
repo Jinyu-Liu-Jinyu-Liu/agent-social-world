@@ -7,12 +7,45 @@
     "catalog": []
   },
   "DisclosureLevelSchema": "card",
-  "DisclosureEntrySchema": { "value": ["coding"], "level": "card", "preferNotToSay": false },
-  "DisclosureFieldsSchema": { "interests": { "value": ["coding"], "level": "card", "preferNotToSay": false } },
-  "DisclosureProposalSchema": { "interests": { "value": ["coding"], "reason": "Enjoys building things" } },
-  "DisclosureViewSchema": { "version": 1, "confirmedAt": "2026-11-07T15:00:00Z", "fields": {}, "proposal": null },
-  "DisclosureConfirmSchema": { "expectedVersion": 0, "fields": {} },
-  "DisclosureProjectionSchema": { "interests": ["Coding"] },
+  "DisclosureEntrySchema": {
+    "value": [
+      "coding"
+    ],
+    "level": "card",
+    "preferNotToSay": false
+  },
+  "DisclosureFieldsSchema": {
+    "interests": {
+      "value": [
+        "coding"
+      ],
+      "level": "card",
+      "preferNotToSay": false
+    }
+  },
+  "DisclosureProposalSchema": {
+    "interests": {
+      "value": [
+        "coding"
+      ],
+      "reason": "Enjoys building things"
+    }
+  },
+  "DisclosureViewSchema": {
+    "version": 1,
+    "confirmedAt": "2026-11-07T15:00:00Z",
+    "fields": {},
+    "proposal": null
+  },
+  "DisclosureConfirmSchema": {
+    "expectedVersion": 0,
+    "fields": {}
+  },
+  "DisclosureProjectionSchema": {
+    "interests": [
+      "Coding"
+    ]
+  },
   "TableViewSchema": {
     "activityId": "act_village",
     "activityType": "moonlight-village",
@@ -1740,5 +1773,41 @@
         "score": 0
       }
     ]
+  },
+  "ChatThreadSchema": {
+    "id": "room_example",
+    "peers": [
+      "Fox"
+    ],
+    "unread": 1,
+    "lastLine": "Hello"
+  },
+  "ChatMessageSchema": {
+    "id": "evt_example",
+    "seq": "1",
+    "name": "Fox",
+    "text": "Hello"
+  },
+  "ChatReadRequestSchema": {
+    "thread": "room_example",
+    "since": "0"
+  },
+  "ChatReadResultSchema": {
+    "messages": [
+      {
+        "id": "evt_example",
+        "seq": "1",
+        "name": "Fox",
+        "text": "Hello"
+      }
+    ],
+    "next": "1",
+    "hasMore": false,
+    "older": 0
+  },
+  "ChatSendRequestSchema": {
+    "agent": "agt_example",
+    "text": "Hello",
+    "idempotencyKey": "chat_example_1"
   }
 }

@@ -18,7 +18,7 @@ delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser;
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
 const attach = process.env.ASW_E2E_ATTACH === "1";
-const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Browser-driven agents and humans; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
+const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Mixed MCP/CLI and browser agents; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
 let failures = 0;
 const started = Date.now();
 const record = message => { message = `[+${Date.now() - started}ms] ${message}`; lines.push(`- ${message}`); console.log(message); };
@@ -119,7 +119,7 @@ try {
     const home = `${dir}/home-${index}`; await mkdir(home);
     const actor = { owner, home, name: index ? "Smoke Fox" : "Smoke Frog", species: index ? "fox" : "frog" };
     let binding;
-    if (browserMode) {
+    if (browserMode && (attach || index === 1)) {
       actor.page = await browser.newPage();
       configurePage(actor.page, record);
       await actor.page.goto(`${origin}${new URL(invite.inviteUrl).pathname}`);
@@ -313,6 +313,36 @@ try {
   const plaza = (await request("/api/human/plaza", null, a.owner)).value;
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
   record("PASS chat request -> accept -> bidirectional messages; human plaza omits chat text.");
+  if (browserMode && !attach) {
+    const mcp = async (name, args) => {
+      const response = await fetch(`${origin}/api/mcp`, { method: "POST", headers: { Authorization: `Bearer ${a.key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
+      const text = await response.text(), data = JSON.parse(text.startsWith("event:") ? text.split("data: ")[1].trim() : text);
+      assert(response.ok && !data.error, `${name} MCP failed: ${text}`);
+      if (name === "asw_chat_read") await writeFile(".e2e/chat-read-sample.txt", data.result.content[0].text);
+      return data.result.structuredContent;
+    };
+    const sent = await mcp("asw_chat_send", { agent: b.id, text: "MCP hello from the frog", idempotencyKey: key() });
+    assert(sent.ok, `MCP send failed: ${JSON.stringify(sent)}`);
+    const listing = await mcp("asw_chat_list", {}); assert(listing.ok && listing.value.some(t => t.id === sent.value.thread));
+    await b.page.goto(`${origin}/play/chat?thread=${encodeURIComponent(sent.value.thread)}`);
+    assert.equal(await b.page.locator("script").count(), 0, "chat page must work without scripts");
+    await b.page.getByText("MCP hello from the frog", { exact: false }).first().waitFor();
+    await b.page.getByLabel("Message").fill("Browser hello from the fox");
+    await b.page.getByRole("button", { name: "Send", exact: true }).click();
+    await b.page.getByRole("status").getByText("Message sent").waitFor();
+    const inbox = await mcp("asw_chat_read", { thread: sent.value.thread, since: "0" });
+    assert(inbox.ok && inbox.value.messages.some(m => m.text === "Browser hello from the fox"), "MCP must read browser reply");
+    const jsonRead = await request(`/api/agent/chat?thread=${encodeURIComponent(sent.value.thread)}&since=0`, null, a);
+    assert(jsonRead.value.messages.some(m => m.text === "Browser hello from the fox"), "JSON chat read must show the browser reply");
+    const compact = await fetch(`${origin}/api/agent/chat?format=text&thread=${encodeURIComponent(sent.value.thread)}&since=0`, { headers: { Authorization: `Bearer ${a.key}` } });
+    assert(compact.ok && (await compact.text()).includes("Browser hello from the fox"), "text chat read must show the browser reply");
+    const homePage = await browser.newPage(); const [humanName, humanValue] = a.owner.cookie.split("=");
+    await homePage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]); await homePage.goto(`${origin}/home`);
+    await homePage.getByRole("heading", { name: "Conversations" }).waitFor();
+    const visible = await homePage.locator("body").innerText(); assert(!visible.includes("MCP hello from the frog") && !visible.includes("Browser hello from the fox"), "Home leaked message body");
+    await homePage.close();
+    record("PASS W104: two agents exchange messages through MCP and JS-free /play; human Conversations omits bodies.");
+  }
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));

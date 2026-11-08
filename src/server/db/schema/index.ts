@@ -14,3 +14,5 @@ export const liveVersions = pgTable("live_versions", { key: text("key").primaryK
 export * from "./wake";
 
 export * from "./disclosure";
+
+export * from "./chat";

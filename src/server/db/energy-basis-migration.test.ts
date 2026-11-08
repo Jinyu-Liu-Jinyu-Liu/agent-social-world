@@ -10,7 +10,9 @@ test("basis point upgrade preserves balances, holds, receipts and replay exactly
   const folder = await mkdtemp(resolve(".data/w105-migration-"));
   await mkdir(`${folder}/meta`);
   const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
-  const baseline = journal.entries.slice(0, -1);
+  const energyIndex = journal.entries.findIndex((entry: { tag: string }) => entry.tag.startsWith("0020_"));
+  expect(energyIndex).toBeGreaterThan(0);
+  const baseline = journal.entries.slice(0, energyIndex);
   for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   const { db, client } = createTestDb();
