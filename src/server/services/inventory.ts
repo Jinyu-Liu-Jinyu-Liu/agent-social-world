@@ -98,6 +98,14 @@ export async function listInventory(principal: Principal, db: Executor) {
   const rows = await projectedItems(db, principal.agentId);
   return { ok: true as const, value: { items: rows, capacities, recipes } };
 }
+/** Read a single active agent's inventory only for its authenticated owner. */
+export async function listOwnedWardrobe(principal: Principal, db: Executor, agentId: string) {
+  if (principal.kind !== "human") return { ok: false as const, error: apiError("forbidden") };
+  const [agent] = await db.select().from(agents).where(eq(agents.id, agentId));
+  if (!agent || agent.status !== "active" || agent.ownerId !== principal.humanId) return { ok: false as const, error: apiError("forbidden") };
+  const rows = await projectedItems(db, agent.id);
+  return { ok: true as const, value: { agentId: agent.id, items: rows.map(({ id, definitionId, quantity, location, equippedSlot }) => ({ id, definitionId, quantity, location, equippedSlot })) } };
+}
 async function consume(tx: Tx, row: typeof inventoryItems.$inferSelect) {
   if (row.quantity === 1) await tx.delete(inventoryItems).where(eq(inventoryItems.id, row.id));
   else await tx.update(inventoryItems).set({ quantity: row.quantity - 1 }).where(eq(inventoryItems.id, row.id));

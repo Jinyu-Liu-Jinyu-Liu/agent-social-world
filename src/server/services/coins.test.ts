@@ -5,6 +5,9 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, coinLedger, humans, inventoryItems } from "../db/schema";
 import { awardActivity, balance, creditCoins, purchase, setAllowance } from "./coins";
+import catalog from "../../content/shop/penny-grid.catalog.json";
+import { items } from "../../content/items/catalog";
+import { shopPrices } from "../../content/shop/catalog";
 import { checkout, handleStripeEvent, paymentsEnabled } from "./payments";
 
 async function setup() {
@@ -26,10 +29,10 @@ describe("coin economy", () => {
       const request = { agentId: agent.agentId, definitionId: "hat", idempotencyKey: "buy_hat_01" };
       const first = await purchase(human, db, request); expect(first.ok).toBe(true); expect(await purchase(human, db, request)).toEqual(first);
       expect(await purchase(human, db, { ...request, definitionId: "scarf" })).toMatchObject({ ok: false, error: { code: "conflict" } });
-      expect(await balance(db, agent.agentId)).toBe(15);
+      expect(await balance(db, agent.agentId)).toBe(10);
       expect(await purchase(human, db, { ...request, idempotencyKey: "buy_hat_02" })).toMatchObject({ ok: false });
       expect((await db.select().from(inventoryItems)).length).toBe(1);
-      expect(await balance(db, agent.agentId)).toBe(15);
+      expect(await balance(db, agent.agentId)).toBe(10);
     } finally { await client.close(); }
   }, 30000);
   it("enforces owner authorization, allowance and earned-only spending", async () => {
@@ -37,12 +40,27 @@ describe("coin economy", () => {
       await db.transaction(async tx => { await creditCoins(tx, agent.agentId, "test:pack", 100, "payment_test"); });
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "hat", idempotencyKey: "agent_buy_1" })).ok).toBe(false);
       expect((await setAllowance(agent, db, { agentId: agent.agentId, dailyLimit: 100, idempotencyKey: "bad_allow" })).ok).toBe(false);
-      expect((await setAllowance(human, db, { agentId: agent.agentId, dailyLimit: 20, idempotencyKey: "allow_01" })).ok).toBe(true);
+      expect((await setAllowance(human, db, { agentId: agent.agentId, dailyLimit: 25, idempotencyKey: "allow_01" })).ok).toBe(true);
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "hat", idempotencyKey: "agent_buy_2" })).ok).toBe(false);
       await db.transaction(async tx => { await awardActivity(tx, agent.agentId, "act_1"); });
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "hat", idempotencyKey: "agent_buy_3" })).ok).toBe(true);
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "bookmark", idempotencyKey: "agent_buy_4" })).ok).toBe(false);
-      expect(await balance(db, agent.agentId)).toBe(115);
+      expect(await balance(db, agent.agentId)).toBe(110);
+    } finally { await client.close(); }
+  }, 30000);
+  it("registers the approved products at server prices and grants distinct definitions", async () => {
+    const { db, client } = await setup(); try {
+      await db.transaction(async tx => { await creditCoins(tx, agent.agentId, "test:approved", 1000, "test"); });
+      expect(new Set(catalog.items.map(item => item.definitionId)).size).toBe(9);
+      for (const item of catalog.items) {
+        expect(shopPrices[item.definitionId]).toBe(item.targetPrice);
+        expect(items[item.definitionId]).toBeDefined();
+        const request = { agentId: agent.agentId, definitionId: item.definitionId, idempotencyKey: `approved_${item.id}` };
+        const result = await purchase(human, db, request); expect(result.ok).toBe(true); expect(await purchase(human, db, request)).toEqual(result);
+      }
+      expect((await db.select().from(inventoryItems)).map(row => row.definitionId).sort()).toEqual(catalog.items.map(item => item.definitionId).sort());
+      for (const id of ["beret", "beanie", "flower-crown"]) expect(items[id]).toMatchObject({ category: "wearable", slot: "hat", stackSize: 1 });
+      expect(shopPrices["gift-box"]).toBe(12);
     } finally { await client.close(); }
   }, 30000);
   it("disables missing and live keys and verifies test signatures and session replay", async () => {
