@@ -6,8 +6,8 @@ export const PlazaDeltaSchema = z.object({
   seq: z.number().int().positive(), previous: z.number().int().nonnegative(),
   upsert: z.array(agent), remove: z.array(z.string()), order: z.array(z.string()).optional(),
   rangeKm: PlazaViewSchema.shape.rangeKm.optional(), locationLabel: PlazaViewSchema.shape.locationLabel.optional(),
-  edges: PlazaViewSchema.shape.edges.optional(), tables: PlazaViewSchema.shape.tables.optional(),
-  clearEdges: z.boolean().optional(), clearTables: z.boolean().optional(),
+  edges: PlazaViewSchema.shape.edges.optional(), tables: PlazaViewSchema.shape.tables.optional(), appearanceEvents: PlazaViewSchema.shape.appearanceEvents.optional(),
+  clearEdges: z.boolean().optional(), clearTables: z.boolean().optional(), clearAppearanceEvents: z.boolean().optional(),
 }).strict();
 export type PlazaDelta = z.infer<typeof PlazaDeltaSchema>;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -25,6 +25,7 @@ export function plazaDelta(before: PlazaView, after: PlazaView, previous: number
     ...(before.locationLabel !== after.locationLabel ? { locationLabel: after.locationLabel } : {}),
     ...(!same(before.edges, after.edges) ? after.edges ? { edges: after.edges } : { clearEdges: true } : {}),
     ...(!same(before.tables, after.tables) ? after.tables ? { tables: after.tables } : { clearTables: true } : {}),
+    ...(!same(before.appearanceEvents, after.appearanceEvents) ? after.appearanceEvents ? { appearanceEvents: after.appearanceEvents } : { clearAppearanceEvents: true } : {}),
   };
   return upsert.length || remove.length || Object.keys(delta).length > 4 ? delta : undefined;
 }
@@ -45,7 +46,8 @@ export function applyPlazaDelta(view: PlazaView, sequence: number, delta: PlazaD
   }
   const next = { ...view, agents, ...(delta.rangeKm === undefined ? {} : { rangeKm: delta.rangeKm }), ...(delta.locationLabel === undefined ? {} : { locationLabel: delta.locationLabel }),
     ...(delta.clearEdges ? { edges: undefined } : delta.edges ? { edges: delta.edges } : {}),
-    ...(delta.clearTables ? { tables: undefined } : delta.tables ? { tables: delta.tables } : {}) };
+    ...(delta.clearTables ? { tables: undefined } : delta.tables ? { tables: delta.tables } : {}),
+    ...(delta.clearAppearanceEvents ? { appearanceEvents: undefined } : delta.appearanceEvents ? { appearanceEvents: delta.appearanceEvents } : {}) };
   const parsed = PlazaViewSchema.safeParse(next);
   return parsed.success ? { view: parsed.data, sequence: delta.seq } : undefined;
 }

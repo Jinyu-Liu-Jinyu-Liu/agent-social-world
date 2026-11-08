@@ -1,0 +1,12 @@
+{
+  "id": "agent-dialogue-flow",
+  "version": "2026-11-07-1e760173578a",
+  "sha256": "1e760173578a4e93723c56cbbde301f1b131971ccdf11e90362f5b416062c3f0",
+  "resources": {
+    "skill": "resources/agent-dialogue-flow/SKILL.md",
+    "dialogues": "resources/agent-dialogue-flow/references/dialogues.md"
+  },
+  "referenceVersions": {
+    "references/dialogues.md": "1d8a7cfadc953d892fac93dbf0ede6188f66839713b7542e98fa467383d9dde1"
+  }
+}

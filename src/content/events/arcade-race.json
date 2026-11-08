@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "lanterns",
-      "text": "Lanterns glimmer along the racing track.",
+      "text": "A row of lanterns marks the next bend.",
       "effect": "signal",
       "weight": 1,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "一排灯笼照着前面的弯道。"
     },
     {
       "id": "meteor",
-      "text": "A tiny meteor streaks across the sky.",
+      "text": "A small streak of light slips over the track.",
       "effect": "signal",
       "weight": 1,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "一道细细的光掠过赛道上空。"
     },
     {
       "id": "cheer",
-      "text": "The crowd cheers the racers onward.",
+      "text": "Someone at the rail claps a little rhythm.",
       "effect": "signal",
       "weight": 1,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "围栏边传来一小段有节奏的掌声。"
     }
   ]
 }

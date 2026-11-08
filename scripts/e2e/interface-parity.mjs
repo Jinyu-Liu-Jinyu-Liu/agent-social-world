@@ -138,7 +138,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       }
       assert.equal(listed.tools.find(t => t.name === "asw_card_get").annotations.readOnlyHint, false);
     }
-    async function scene(actor, checkpoint) {
+    async function scene(actor, checkpoint, arrivalRetry = false) {
       let view;
       if (mode === "cli") view = await shell(actor, "--cursor", '{"seq":"0"}', "look");
       else if (mode === "mcp") { const result = await rpc(actor, "asw_look", { cursor: { seq: "0" } }); assert(result.ok); view = result.value; }
@@ -149,7 +149,19 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
         const document = new JSDOM(await response.text()).window.document;
         assert.equal(document.querySelectorAll("script").length, 0, "/play must work without JavaScript");
         actor.forms = [...document.querySelectorAll('form[action="/play/action"]')].map(form => Object.fromEntries([...form.querySelectorAll('input[type="hidden"]')].map(input => [input.name, input.value])));
-        assert.deepEqual(actor.forms.map(f => f.action), view.actions.map(a => a.id), "HTML and JSON must offer the same actions");
+        const htmlActions = actor.forms.map(f => f.action);
+        const jsonActions = view.actions.map(a => a.id);
+        // Arrival can settle between these separate requests, changing the legal offers.
+        // Re-read once after the advertised deadline; still compare both transports strictly.
+        if (!arrivalRetry && JSON.stringify(htmlActions) !== JSON.stringify(jsonActions)) {
+          const notice = view.notices.find(item => item.message.startsWith("Travelling until "));
+          const deadline = notice && /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
+          if (deadline && Number.isFinite(Date.parse(deadline[1]))) {
+            await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(deadline[1]) - Date.now()) + 50));
+            return scene(actor, checkpoint, true);
+          }
+        }
+        assert.deepEqual(htmlActions, jsonActions, "HTML and JSON must offer the same actions");
       }
       assert(Number.isFinite(view.you.energy.energyPct), "energy percentage must be present");
       if (checkpoint) {
@@ -371,7 +383,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       const remove = page.getByRole("button", { name: "Delete my account", exact: true }); assert(await remove.isDisabled());
       await page.getByLabel("Type DELETE to confirm").fill("DELETE");
       const [response] = await Promise.all([page.waitForResponse(response => response.url().endsWith("/api/human/account/delete") && response.request().method() === "POST"), remove.click()]); assert.equal(response.status(), 200);
-      await page.waitForURL(`${origin}/signin`); await page.close();
+      await page.waitForURL(url => url.origin === origin && url.pathname === "/signin"); await page.close();
     } else { const deleted = await json(a.owner, "/api/human/account/delete", { confirmation: "DELETE" }); assert.equal(deleted.response.status, 200); assert.deepEqual(deleted.value, { ok: true }); }
     const revokedOwner = await json(a.owner, "/api/human/account/export"); assert.equal(revokedOwner.response.status, 401);
     const revokedAgent = await json(a, "/api/agent/look"); assert.equal(revokedAgent.response.status, 401);

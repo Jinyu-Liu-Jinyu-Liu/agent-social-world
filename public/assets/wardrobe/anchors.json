@@ -1,0 +1,3801 @@
+{
+ "version": 1,
+ "canvas": {
+  "w": 128,
+  "h": 96
+ },
+ "baseline": 91,
+ "notes": {
+  "grid": "Integer pixel indices in the un-mirrored 128x96 PNG; x right, y down.",
+  "facing": "All 9 pets face right (+1) in every PNG frame. The runtime mirrors the pet with CSS scaleX(-1) when it walks left; draw accessories on the same 128x96 canvas and they mirror with it.",
+  "LR": "eyeL/eyeR and earL/earR are image-left/image-right, not anatomical left/right.",
+  "ears": "earL/earR: tip of pointed ears (German shepherd, cats); root of the floppy flap (golden retriever, dachshund). Owls have none.",
+  "headTilt": "Degrees, clockwise-positive in the PNG (y down): positive = head tipped nose-down toward the facing side. Rotate head/face items by this angle about head/eyes.",
+  "headWidth": "Skull width in px at hat height, idle width x tracked head scale.",
+  "mouth": "Extra: mouth/beak point, an alternative grip for a held lantern.",
+  "talons": "Extra (owls): front talons, an alternative grip for a held lantern.",
+  "visible": "Optional flags; eyes:false = eyes closed (sleep), glasses optional."
+ },
+ "pets": {
+  "0": {
+   "name": "golden retriever",
+   "kind": "dog",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 74,
+      "y": 29
+     },
+     "eyes": {
+      "x": 80,
+      "y": 38
+     },
+     "eyeL": {
+      "x": 75,
+      "y": 39
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 38
+     },
+     "earL": {
+      "x": 61,
+      "y": 33
+     },
+     "earR": {
+      "x": 88,
+      "y": 36
+     },
+     "neck": {
+      "x": 80,
+      "y": 57
+     },
+     "mouth": {
+      "x": 87,
+      "y": 50
+     },
+     "back": {
+      "x": 55,
+      "y": 60
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 30,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 75,
+      "y": 59
+     },
+     "eyes": {
+      "x": 81,
+      "y": 67
+     },
+     "eyeL": {
+      "x": 76,
+      "y": 68
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 67
+     },
+     "earL": {
+      "x": 64,
+      "y": 63
+     },
+     "earR": {
+      "x": 89,
+      "y": 65
+     },
+     "neck": {
+      "x": 82,
+      "y": 84
+     },
+     "mouth": {
+      "x": 88,
+      "y": 78
+     },
+     "back": {
+      "x": 59,
+      "y": 55
+     },
+     "hand": {
+      "x": 88,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": -2,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 80,
+      "y": 31
+     },
+     "eyes": {
+      "x": 86,
+      "y": 40
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 41
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 40
+     },
+     "earL": {
+      "x": 67,
+      "y": 35
+     },
+     "earR": {
+      "x": 94,
+      "y": 38
+     },
+     "neck": {
+      "x": 86,
+      "y": 59
+     },
+     "mouth": {
+      "x": 93,
+      "y": 52
+     },
+     "back": {
+      "x": 61,
+      "y": 62
+     },
+     "hand": {
+      "x": 92,
+      "y": 88
+     },
+     "headWidth": 30,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 80,
+      "y": 33
+     },
+     "eyes": {
+      "x": 86,
+      "y": 43
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 43
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 43
+     },
+     "earL": {
+      "x": 67,
+      "y": 36
+     },
+     "earR": {
+      "x": 94,
+      "y": 41
+     },
+     "neck": {
+      "x": 85,
+      "y": 61
+     },
+     "mouth": {
+      "x": 93,
+      "y": 55
+     },
+     "back": {
+      "x": 60,
+      "y": 63
+     },
+     "hand": {
+      "x": 81,
+      "y": 88
+     },
+     "headWidth": 29,
+     "headTilt": 4,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 80,
+      "y": 32
+     },
+     "eyes": {
+      "x": 86,
+      "y": 41
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 42
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 41
+     },
+     "earL": {
+      "x": 66,
+      "y": 36
+     },
+     "earR": {
+      "x": 95,
+      "y": 39
+     },
+     "neck": {
+      "x": 87,
+      "y": 60
+     },
+     "mouth": {
+      "x": 94,
+      "y": 53
+     },
+     "back": {
+      "x": 61,
+      "y": 64
+     },
+     "hand": {
+      "x": 90,
+      "y": 88
+     },
+     "headWidth": 30,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 80,
+      "y": 31
+     },
+     "eyes": {
+      "x": 86,
+      "y": 40
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 41
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 40
+     },
+     "earL": {
+      "x": 67,
+      "y": 35
+     },
+     "earR": {
+      "x": 94,
+      "y": 39
+     },
+     "neck": {
+      "x": 86,
+      "y": 59
+     },
+     "mouth": {
+      "x": 93,
+      "y": 52
+     },
+     "back": {
+      "x": 61,
+      "y": 62
+     },
+     "hand": {
+      "x": 71,
+      "y": 88
+     },
+     "headWidth": 30,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "board-0": {
+     "head": {
+      "x": 81,
+      "y": 37
+     },
+     "eyes": {
+      "x": 87,
+      "y": 46
+     },
+     "eyeL": {
+      "x": 82,
+      "y": 47
+     },
+     "eyeR": {
+      "x": 93,
+      "y": 45
+     },
+     "earL": {
+      "x": 68,
+      "y": 42
+     },
+     "earR": {
+      "x": 95,
+      "y": 43
+     },
+     "neck": {
+      "x": 89,
+      "y": 64
+     },
+     "mouth": {
+      "x": 95,
+      "y": 57
+     },
+     "back": {
+      "x": 64,
+      "y": 70
+     },
+     "hand": {
+      "x": 89,
+      "y": 88
+     },
+     "headWidth": 29,
+     "headTilt": -4,
+     "facing": 1
+    },
+    "board-1": {
+     "head": {
+      "x": 72,
+      "y": 19
+     },
+     "eyes": {
+      "x": 79,
+      "y": 27
+     },
+     "eyeL": {
+      "x": 74,
+      "y": 28
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 26
+     },
+     "earL": {
+      "x": 61,
+      "y": 24
+     },
+     "earR": {
+      "x": 87,
+      "y": 24
+     },
+     "neck": {
+      "x": 81,
+      "y": 44
+     },
+     "mouth": {
+      "x": 87,
+      "y": 37
+     },
+     "back": {
+      "x": 57,
+      "y": 51
+     },
+     "hand": {
+      "x": 57,
+      "y": 88
+     },
+     "headWidth": 28,
+     "headTilt": -6,
+     "facing": 1
+    },
+    "board-2": {
+     "head": {
+      "x": 74,
+      "y": 29
+     },
+     "eyes": {
+      "x": 81,
+      "y": 37
+     },
+     "eyeL": {
+      "x": 76,
+      "y": 38
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 36
+     },
+     "earL": {
+      "x": 63,
+      "y": 34
+     },
+     "earR": {
+      "x": 88,
+      "y": 34
+     },
+     "neck": {
+      "x": 84,
+      "y": 53
+     },
+     "mouth": {
+      "x": 89,
+      "y": 46
+     },
+     "back": {
+      "x": 61,
+      "y": 60
+     },
+     "hand": {
+      "x": 64,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": -8,
+     "facing": 1
+    },
+    "board-3": {
+     "head": {
+      "x": 85,
+      "y": 37
+     },
+     "eyes": {
+      "x": 89,
+      "y": 46
+     },
+     "eyeL": {
+      "x": 84,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 95,
+      "y": 47
+     },
+     "earL": {
+      "x": 71,
+      "y": 38
+     },
+     "earR": {
+      "x": 98,
+      "y": 46
+     },
+     "neck": {
+      "x": 87,
+      "y": 65
+     },
+     "mouth": {
+      "x": 95,
+      "y": 59
+     },
+     "back": {
+      "x": 62,
+      "y": 65
+     },
+     "hand": {
+      "x": 85,
+      "y": 88
+     },
+     "headWidth": 30,
+     "headTilt": 10,
+     "facing": 1
+    }
+   }
+  },
+  "1": {
+   "name": "dachshund",
+   "kind": "dog",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 77,
+      "y": 46
+     },
+     "eyes": {
+      "x": 80,
+      "y": 53
+     },
+     "eyeL": {
+      "x": 76,
+      "y": 54
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 52
+     },
+     "earL": {
+      "x": 68,
+      "y": 48
+     },
+     "earR": {
+      "x": 88,
+      "y": 51
+     },
+     "neck": {
+      "x": 82,
+      "y": 68
+     },
+     "mouth": {
+      "x": 89,
+      "y": 63
+     },
+     "back": {
+      "x": 62,
+      "y": 74
+     },
+     "hand": {
+      "x": 79,
+      "y": 88
+     },
+     "headWidth": 24,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 77,
+      "y": 63
+     },
+     "eyes": {
+      "x": 79,
+      "y": 70
+     },
+     "eyeL": {
+      "x": 75,
+      "y": 70
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 71
+     },
+     "earL": {
+      "x": 68,
+      "y": 64
+     },
+     "earR": {
+      "x": 87,
+      "y": 70
+     },
+     "neck": {
+      "x": 79,
+      "y": 86
+     },
+     "mouth": {
+      "x": 87,
+      "y": 82
+     },
+     "back": {
+      "x": 59,
+      "y": 64
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 24,
+     "headTilt": 7,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 82,
+      "y": 37
+     },
+     "eyes": {
+      "x": 86,
+      "y": 45
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 45
+     },
+     "earL": {
+      "x": 72,
+      "y": 39
+     },
+     "earR": {
+      "x": 95,
+      "y": 44
+     },
+     "neck": {
+      "x": 87,
+      "y": 63
+     },
+     "mouth": {
+      "x": 95,
+      "y": 58
+     },
+     "back": {
+      "x": 64,
+      "y": 68
+     },
+     "hand": {
+      "x": 90,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 82,
+      "y": 40
+     },
+     "eyes": {
+      "x": 85,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 49
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 49
+     },
+     "earL": {
+      "x": 72,
+      "y": 42
+     },
+     "earR": {
+      "x": 94,
+      "y": 48
+     },
+     "neck": {
+      "x": 86,
+      "y": 66
+     },
+     "mouth": {
+      "x": 94,
+      "y": 61
+     },
+     "back": {
+      "x": 63,
+      "y": 70
+     },
+     "hand": {
+      "x": 80,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": 3,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 82,
+      "y": 38
+     },
+     "eyes": {
+      "x": 85,
+      "y": 47
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 47
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 47
+     },
+     "earL": {
+      "x": 72,
+      "y": 40
+     },
+     "earR": {
+      "x": 94,
+      "y": 46
+     },
+     "neck": {
+      "x": 86,
+      "y": 64
+     },
+     "mouth": {
+      "x": 94,
+      "y": 59
+     },
+     "back": {
+      "x": 63,
+      "y": 68
+     },
+     "hand": {
+      "x": 88,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": 3,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 80,
+      "y": 37
+     },
+     "eyes": {
+      "x": 83,
+      "y": 46
+     },
+     "eyeL": {
+      "x": 78,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 88,
+      "y": 46
+     },
+     "earL": {
+      "x": 70,
+      "y": 39
+     },
+     "earR": {
+      "x": 92,
+      "y": 45
+     },
+     "neck": {
+      "x": 84,
+      "y": 63
+     },
+     "mouth": {
+      "x": 92,
+      "y": 58
+     },
+     "back": {
+      "x": 61,
+      "y": 67
+     },
+     "hand": {
+      "x": 76,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": 3,
+     "facing": 1
+    },
+    "board-0": {
+     "head": {
+      "x": 82,
+      "y": 44
+     },
+     "eyes": {
+      "x": 85,
+      "y": 51
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 52
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 51
+     },
+     "earL": {
+      "x": 73,
+      "y": 46
+     },
+     "earR": {
+      "x": 93,
+      "y": 50
+     },
+     "neck": {
+      "x": 87,
+      "y": 68
+     },
+     "mouth": {
+      "x": 95,
+      "y": 63
+     },
+     "back": {
+      "x": 66,
+      "y": 73
+     },
+     "hand": {
+      "x": 81,
+      "y": 88
+     },
+     "headWidth": 25,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "board-1": {
+     "head": {
+      "x": 77,
+      "y": 29
+     },
+     "eyes": {
+      "x": 81,
+      "y": 35
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 37
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 34
+     },
+     "earL": {
+      "x": 69,
+      "y": 33
+     },
+     "earR": {
+      "x": 88,
+      "y": 32
+     },
+     "neck": {
+      "x": 86,
+      "y": 50
+     },
+     "mouth": {
+      "x": 92,
+      "y": 44
+     },
+     "back": {
+      "x": 66,
+      "y": 59
+     },
+     "hand": {
+      "x": 52,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": -12,
+     "facing": 1
+    },
+    "board-2": {
+     "head": {
+      "x": 77,
+      "y": 38
+     },
+     "eyes": {
+      "x": 81,
+      "y": 45
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 44
+     },
+     "earL": {
+      "x": 69,
+      "y": 41
+     },
+     "earR": {
+      "x": 88,
+      "y": 43
+     },
+     "neck": {
+      "x": 84,
+      "y": 59
+     },
+     "mouth": {
+      "x": 90,
+      "y": 54
+     },
+     "back": {
+      "x": 65,
+      "y": 66
+     },
+     "hand": {
+      "x": 57,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": -6,
+     "facing": 1
+    },
+    "board-3": {
+     "head": {
+      "x": 81,
+      "y": 43
+     },
+     "eyes": {
+      "x": 85,
+      "y": 50
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 51
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 50
+     },
+     "earL": {
+      "x": 72,
+      "y": 46
+     },
+     "earR": {
+      "x": 93,
+      "y": 49
+     },
+     "neck": {
+      "x": 88,
+      "y": 67
+     },
+     "mouth": {
+      "x": 95,
+      "y": 61
+     },
+     "back": {
+      "x": 67,
+      "y": 73
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 25,
+     "headTilt": -3,
+     "facing": 1
+    }
+   }
+  },
+  "2": {
+   "name": "German shepherd",
+   "kind": "dog",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 73,
+      "y": 34
+     },
+     "eyes": {
+      "x": 77,
+      "y": 42
+     },
+     "eyeL": {
+      "x": 73,
+      "y": 43
+     },
+     "eyeR": {
+      "x": 82,
+      "y": 42
+     },
+     "earL": {
+      "x": 61,
+      "y": 24
+     },
+     "earR": {
+      "x": 81,
+      "y": 24
+     },
+     "neck": {
+      "x": 79,
+      "y": 58
+     },
+     "mouth": {
+      "x": 86,
+      "y": 52
+     },
+     "back": {
+      "x": 61,
+      "y": 63
+     },
+     "hand": {
+      "x": 81,
+      "y": 88
+     },
+     "headWidth": 22,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 80,
+      "y": 59
+     },
+     "eyes": {
+      "x": 84,
+      "y": 69
+     },
+     "eyeL": {
+      "x": 78,
+      "y": 69
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 70
+     },
+     "earL": {
+      "x": 68,
+      "y": 46
+     },
+     "earR": {
+      "x": 92,
+      "y": 49
+     },
+     "neck": {
+      "x": 83,
+      "y": 88
+     },
+     "mouth": {
+      "x": 92,
+      "y": 82
+     },
+     "back": {
+      "x": 61,
+      "y": 89
+     },
+     "hand": {
+      "x": 94,
+      "y": 88
+     },
+     "headWidth": 25,
+     "headTilt": 9,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 82,
+      "y": 32
+     },
+     "eyes": {
+      "x": 86,
+      "y": 40
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 41
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 40
+     },
+     "earL": {
+      "x": 70,
+      "y": 21
+     },
+     "earR": {
+      "x": 91,
+      "y": 22
+     },
+     "neck": {
+      "x": 88,
+      "y": 57
+     },
+     "mouth": {
+      "x": 96,
+      "y": 51
+     },
+     "back": {
+      "x": 69,
+      "y": 61
+     },
+     "hand": {
+      "x": 94,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 82,
+      "y": 36
+     },
+     "eyes": {
+      "x": 86,
+      "y": 44
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 45
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 44
+     },
+     "earL": {
+      "x": 70,
+      "y": 25
+     },
+     "earR": {
+      "x": 91,
+      "y": 26
+     },
+     "neck": {
+      "x": 88,
+      "y": 61
+     },
+     "mouth": {
+      "x": 96,
+      "y": 55
+     },
+     "back": {
+      "x": 69,
+      "y": 65
+     },
+     "hand": {
+      "x": 79,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 82,
+      "y": 34
+     },
+     "eyes": {
+      "x": 86,
+      "y": 42
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 43
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 42
+     },
+     "earL": {
+      "x": 70,
+      "y": 23
+     },
+     "earR": {
+      "x": 91,
+      "y": 24
+     },
+     "neck": {
+      "x": 88,
+      "y": 59
+     },
+     "mouth": {
+      "x": 96,
+      "y": 53
+     },
+     "back": {
+      "x": 69,
+      "y": 63
+     },
+     "hand": {
+      "x": 91,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 82,
+      "y": 31
+     },
+     "eyes": {
+      "x": 86,
+      "y": 40
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 40
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 40
+     },
+     "earL": {
+      "x": 70,
+      "y": 20
+     },
+     "earR": {
+      "x": 92,
+      "y": 21
+     },
+     "neck": {
+      "x": 88,
+      "y": 56
+     },
+     "mouth": {
+      "x": 96,
+      "y": 50
+     },
+     "back": {
+      "x": 68,
+      "y": 60
+     },
+     "hand": {
+      "x": 71,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": 3,
+     "facing": 1
+    },
+    "board-0": {
+     "head": {
+      "x": 80,
+      "y": 43
+     },
+     "eyes": {
+      "x": 85,
+      "y": 50
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 51
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 49
+     },
+     "earL": {
+      "x": 69,
+      "y": 34
+     },
+     "earR": {
+      "x": 88,
+      "y": 33
+     },
+     "neck": {
+      "x": 88,
+      "y": 64
+     },
+     "mouth": {
+      "x": 94,
+      "y": 58
+     },
+     "back": {
+      "x": 71,
+      "y": 70
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 20,
+     "headTilt": -4,
+     "facing": 1
+    },
+    "board-1": {
+     "head": {
+      "x": 74,
+      "y": 25
+     },
+     "eyes": {
+      "x": 80,
+      "y": 31
+     },
+     "eyeL": {
+      "x": 76,
+      "y": 32
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 30
+     },
+     "earL": {
+      "x": 62,
+      "y": 20
+     },
+     "earR": {
+      "x": 79,
+      "y": 15
+     },
+     "neck": {
+      "x": 85,
+      "y": 43
+     },
+     "mouth": {
+      "x": 89,
+      "y": 37
+     },
+     "back": {
+      "x": 70,
+      "y": 52
+     },
+     "hand": {
+      "x": 56,
+      "y": 88
+     },
+     "headWidth": 18,
+     "headTilt": -15,
+     "facing": 1
+    },
+    "board-2": {
+     "head": {
+      "x": 78,
+      "y": 43
+     },
+     "eyes": {
+      "x": 82,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 50
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 49
+     },
+     "earL": {
+      "x": 67,
+      "y": 37
+     },
+     "earR": {
+      "x": 84,
+      "y": 35
+     },
+     "neck": {
+      "x": 86,
+      "y": 61
+     },
+     "mouth": {
+      "x": 91,
+      "y": 56
+     },
+     "back": {
+      "x": 71,
+      "y": 68
+     },
+     "hand": {
+      "x": 68,
+      "y": 88
+     },
+     "headWidth": 17,
+     "headTilt": -8,
+     "facing": 1
+    },
+    "board-3": {
+     "head": {
+      "x": 84,
+      "y": 42
+     },
+     "eyes": {
+      "x": 88,
+      "y": 50
+     },
+     "eyeL": {
+      "x": 83,
+      "y": 51
+     },
+     "eyeR": {
+      "x": 93,
+      "y": 50
+     },
+     "earL": {
+      "x": 73,
+      "y": 32
+     },
+     "earR": {
+      "x": 93,
+      "y": 33
+     },
+     "neck": {
+      "x": 90,
+      "y": 65
+     },
+     "mouth": {
+      "x": 96,
+      "y": 60
+     },
+     "back": {
+      "x": 72,
+      "y": 70
+     },
+     "hand": {
+      "x": 87,
+      "y": 88
+     },
+     "headWidth": 21,
+     "headTilt": 2,
+     "facing": 1
+    }
+   }
+  },
+  "3": {
+   "name": "Maine coon",
+   "kind": "cat",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 74,
+      "y": 37
+     },
+     "eyes": {
+      "x": 77,
+      "y": 47
+     },
+     "eyeL": {
+      "x": 73,
+      "y": 48
+     },
+     "eyeR": {
+      "x": 82,
+      "y": 47
+     },
+     "earL": {
+      "x": 59,
+      "y": 26
+     },
+     "earR": {
+      "x": 85,
+      "y": 26
+     },
+     "neck": {
+      "x": 78,
+      "y": 60
+     },
+     "mouth": {
+      "x": 82,
+      "y": 55
+     },
+     "back": {
+      "x": 56,
+      "y": 63
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 26,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 77,
+      "y": 55
+     },
+     "eyes": {
+      "x": 82,
+      "y": 65
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 66
+     },
+     "eyeR": {
+      "x": 87,
+      "y": 65
+     },
+     "earL": {
+      "x": 62,
+      "y": 45
+     },
+     "earR": {
+      "x": 89,
+      "y": 43
+     },
+     "neck": {
+      "x": 83,
+      "y": 78
+     },
+     "mouth": {
+      "x": 87,
+      "y": 73
+     },
+     "back": {
+      "x": 61,
+      "y": 82
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 26,
+     "headTilt": -3,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 81,
+      "y": 36
+     },
+     "eyes": {
+      "x": 84,
+      "y": 47
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 48
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 47
+     },
+     "earL": {
+      "x": 64,
+      "y": 23
+     },
+     "earR": {
+      "x": 94,
+      "y": 24
+     },
+     "neck": {
+      "x": 86,
+      "y": 61
+     },
+     "mouth": {
+      "x": 90,
+      "y": 55
+     },
+     "back": {
+      "x": 62,
+      "y": 63
+     },
+     "hand": {
+      "x": 94,
+      "y": 88
+     },
+     "headWidth": 28,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 81,
+      "y": 38
+     },
+     "eyes": {
+      "x": 84,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 50
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 49
+     },
+     "earL": {
+      "x": 65,
+      "y": 25
+     },
+     "earR": {
+      "x": 94,
+      "y": 26
+     },
+     "neck": {
+      "x": 85,
+      "y": 63
+     },
+     "mouth": {
+      "x": 90,
+      "y": 58
+     },
+     "back": {
+      "x": 61,
+      "y": 26
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 29,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 82,
+      "y": 36
+     },
+     "eyes": {
+      "x": 85,
+      "y": 47
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 48
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 47
+     },
+     "earL": {
+      "x": 65,
+      "y": 23
+     },
+     "earR": {
+      "x": 95,
+      "y": 24
+     },
+     "neck": {
+      "x": 87,
+      "y": 61
+     },
+     "mouth": {
+      "x": 91,
+      "y": 56
+     },
+     "back": {
+      "x": 63,
+      "y": 63
+     },
+     "hand": {
+      "x": 95,
+      "y": 88
+     },
+     "headWidth": 29,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 82,
+      "y": 36
+     },
+     "eyes": {
+      "x": 85,
+      "y": 47
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 48
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 47
+     },
+     "earL": {
+      "x": 65,
+      "y": 23
+     },
+     "earR": {
+      "x": 95,
+      "y": 24
+     },
+     "neck": {
+      "x": 87,
+      "y": 61
+     },
+     "mouth": {
+      "x": 91,
+      "y": 56
+     },
+     "back": {
+      "x": 63,
+      "y": 63
+     },
+     "hand": {
+      "x": 76,
+      "y": 88
+     },
+     "headWidth": 29,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "board-0": {
+     "head": {
+      "x": 84,
+      "y": 45
+     },
+     "eyes": {
+      "x": 87,
+      "y": 53
+     },
+     "eyeL": {
+      "x": 83,
+      "y": 54
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 53
+     },
+     "earL": {
+      "x": 72,
+      "y": 36
+     },
+     "earR": {
+      "x": 93,
+      "y": 36
+     },
+     "neck": {
+      "x": 88,
+      "y": 63
+     },
+     "mouth": {
+      "x": 91,
+      "y": 59
+     },
+     "back": {
+      "x": 70,
+      "y": 35
+     },
+     "hand": {
+      "x": 86,
+      "y": 88
+     },
+     "headWidth": 21,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "board-1": {
+     "head": {
+      "x": 76,
+      "y": 30
+     },
+     "eyes": {
+      "x": 80,
+      "y": 38
+     },
+     "eyeL": {
+      "x": 76,
+      "y": 39
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 37
+     },
+     "earL": {
+      "x": 64,
+      "y": 23
+     },
+     "earR": {
+      "x": 84,
+      "y": 21
+     },
+     "neck": {
+      "x": 82,
+      "y": 47
+     },
+     "mouth": {
+      "x": 85,
+      "y": 43
+     },
+     "back": {
+      "x": 65,
+      "y": 52
+     },
+     "hand": {
+      "x": 59,
+      "y": 88
+     },
+     "headWidth": 20,
+     "headTilt": -7,
+     "facing": 1
+    },
+    "board-2": {
+     "head": {
+      "x": 78,
+      "y": 26
+     },
+     "eyes": {
+      "x": 82,
+      "y": 34
+     },
+     "eyeL": {
+      "x": 78,
+      "y": 35
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 33
+     },
+     "earL": {
+      "x": 65,
+      "y": 18
+     },
+     "earR": {
+      "x": 87,
+      "y": 16
+     },
+     "neck": {
+      "x": 84,
+      "y": 44
+     },
+     "mouth": {
+      "x": 87,
+      "y": 40
+     },
+     "back": {
+      "x": 66,
+      "y": 49
+     },
+     "hand": {
+      "x": 79,
+      "y": 88
+     },
+     "headWidth": 21,
+     "headTilt": -4,
+     "facing": 1
+    },
+    "board-3": {
+     "head": {
+      "x": 86,
+      "y": 47
+     },
+     "eyes": {
+      "x": 88,
+      "y": 55
+     },
+     "eyeL": {
+      "x": 84,
+      "y": 56
+     },
+     "eyeR": {
+      "x": 93,
+      "y": 55
+     },
+     "earL": {
+      "x": 74,
+      "y": 37
+     },
+     "earR": {
+      "x": 96,
+      "y": 38
+     },
+     "neck": {
+      "x": 89,
+      "y": 66
+     },
+     "mouth": {
+      "x": 93,
+      "y": 62
+     },
+     "back": {
+      "x": 71,
+      "y": 68
+     },
+     "hand": {
+      "x": 87,
+      "y": 88
+     },
+     "headWidth": 21,
+     "headTilt": 2,
+     "facing": 1
+    }
+   }
+  },
+  "4": {
+   "name": "Siamese",
+   "kind": "cat",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 72,
+      "y": 36
+     },
+     "eyes": {
+      "x": 76,
+      "y": 47
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 48
+     },
+     "eyeR": {
+      "x": 82,
+      "y": 46
+     },
+     "earL": {
+      "x": 57,
+      "y": 30
+     },
+     "earR": {
+      "x": 83,
+      "y": 29
+     },
+     "neck": {
+      "x": 76,
+      "y": 58
+     },
+     "mouth": {
+      "x": 80,
+      "y": 55
+     },
+     "back": {
+      "x": 58,
+      "y": 60
+     },
+     "hand": {
+      "x": 76,
+      "y": 88
+     },
+     "headWidth": 22,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 78,
+      "y": 61
+     },
+     "eyes": {
+      "x": 81,
+      "y": 72
+     },
+     "eyeL": {
+      "x": 75,
+      "y": 73
+     },
+     "eyeR": {
+      "x": 87,
+      "y": 72
+     },
+     "earL": {
+      "x": 63,
+      "y": 55
+     },
+     "earR": {
+      "x": 88,
+      "y": 55
+     },
+     "neck": {
+      "x": 80,
+      "y": 83
+     },
+     "mouth": {
+      "x": 84,
+      "y": 80
+     },
+     "back": {
+      "x": 62,
+      "y": 84
+     },
+     "hand": {
+      "x": 87,
+      "y": 88
+     },
+     "headWidth": 21,
+     "headTilt": 1,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 82,
+      "y": 32
+     },
+     "eyes": {
+      "x": 85,
+      "y": 45
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 44
+     },
+     "earL": {
+      "x": 66,
+      "y": 25
+     },
+     "earR": {
+      "x": 94,
+      "y": 26
+     },
+     "neck": {
+      "x": 84,
+      "y": 57
+     },
+     "mouth": {
+      "x": 89,
+      "y": 54
+     },
+     "back": {
+      "x": 64,
+      "y": 57
+     },
+     "hand": {
+      "x": 94,
+      "y": 88
+     },
+     "headWidth": 24,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 82,
+      "y": 36
+     },
+     "eyes": {
+      "x": 85,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 50
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 48
+     },
+     "earL": {
+      "x": 66,
+      "y": 29
+     },
+     "earR": {
+      "x": 94,
+      "y": 30
+     },
+     "neck": {
+      "x": 84,
+      "y": 61
+     },
+     "mouth": {
+      "x": 89,
+      "y": 58
+     },
+     "back": {
+      "x": 64,
+      "y": 60
+     },
+     "hand": {
+      "x": 81,
+      "y": 88
+     },
+     "headWidth": 24,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 83,
+      "y": 33
+     },
+     "eyes": {
+      "x": 86,
+      "y": 46
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 47
+     },
+     "eyeR": {
+      "x": 93,
+      "y": 45
+     },
+     "earL": {
+      "x": 67,
+      "y": 26
+     },
+     "earR": {
+      "x": 94,
+      "y": 27
+     },
+     "neck": {
+      "x": 85,
+      "y": 58
+     },
+     "mouth": {
+      "x": 90,
+      "y": 54
+     },
+     "back": {
+      "x": 65,
+      "y": 56
+     },
+     "hand": {
+      "x": 95,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 83,
+      "y": 32
+     },
+     "eyes": {
+      "x": 86,
+      "y": 45
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 93,
+      "y": 44
+     },
+     "earL": {
+      "x": 67,
+      "y": 25
+     },
+     "earR": {
+      "x": 94,
+      "y": 26
+     },
+     "neck": {
+      "x": 85,
+      "y": 57
+     },
+     "mouth": {
+      "x": 90,
+      "y": 53
+     },
+     "back": {
+      "x": 65,
+      "y": 56
+     },
+     "hand": {
+      "x": 73,
+      "y": 88
+     },
+     "headWidth": 23,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "board-0": {
+     "head": {
+      "x": 82,
+      "y": 48
+     },
+     "eyes": {
+      "x": 86,
+      "y": 58
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 59
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 57
+     },
+     "earL": {
+      "x": 70,
+      "y": 43
+     },
+     "earR": {
+      "x": 92,
+      "y": 42
+     },
+     "neck": {
+      "x": 85,
+      "y": 67
+     },
+     "mouth": {
+      "x": 89,
+      "y": 64
+     },
+     "back": {
+      "x": 69,
+      "y": 68
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 19,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "board-1": {
+     "head": {
+      "x": 73,
+      "y": 29
+     },
+     "eyes": {
+      "x": 78,
+      "y": 38
+     },
+     "eyeL": {
+      "x": 74,
+      "y": 40
+     },
+     "eyeR": {
+      "x": 83,
+      "y": 36
+     },
+     "earL": {
+      "x": 61,
+      "y": 26
+     },
+     "earR": {
+      "x": 81,
+      "y": 22
+     },
+     "neck": {
+      "x": 79,
+      "y": 47
+     },
+     "mouth": {
+      "x": 82,
+      "y": 44
+     },
+     "back": {
+      "x": 64,
+      "y": 52
+     },
+     "hand": {
+      "x": 57,
+      "y": 88
+     },
+     "headWidth": 18,
+     "headTilt": -11,
+     "facing": 1
+    },
+    "board-2": {
+     "head": {
+      "x": 75,
+      "y": 23
+     },
+     "eyes": {
+      "x": 80,
+      "y": 32
+     },
+     "eyeL": {
+      "x": 76,
+      "y": 34
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 30
+     },
+     "earL": {
+      "x": 63,
+      "y": 21
+     },
+     "earR": {
+      "x": 83,
+      "y": 17
+     },
+     "neck": {
+      "x": 81,
+      "y": 41
+     },
+     "mouth": {
+      "x": 84,
+      "y": 38
+     },
+     "back": {
+      "x": 66,
+      "y": 44
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 18,
+     "headTilt": -11,
+     "facing": 1
+    },
+    "board-3": {
+     "head": {
+      "x": 83,
+      "y": 50
+     },
+     "eyes": {
+      "x": 86,
+      "y": 60
+     },
+     "eyeL": {
+      "x": 81,
+      "y": 61
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 59
+     },
+     "earL": {
+      "x": 70,
+      "y": 44
+     },
+     "earR": {
+      "x": 92,
+      "y": 44
+     },
+     "neck": {
+      "x": 85,
+      "y": 69
+     },
+     "mouth": {
+      "x": 88,
+      "y": 67
+     },
+     "back": {
+      "x": 69,
+      "y": 70
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 19,
+     "headTilt": 0,
+     "facing": 1
+    }
+   }
+  },
+  "5": {
+   "name": "Persian",
+   "kind": "cat",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 71,
+      "y": 38
+     },
+     "eyes": {
+      "x": 77,
+      "y": 48
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 49
+     },
+     "eyeR": {
+      "x": 83,
+      "y": 48
+     },
+     "earL": {
+      "x": 58,
+      "y": 35
+     },
+     "earR": {
+      "x": 84,
+      "y": 35
+     },
+     "neck": {
+      "x": 78,
+      "y": 60
+     },
+     "mouth": {
+      "x": 80,
+      "y": 56
+     },
+     "back": {
+      "x": 52,
+      "y": 65
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 30,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 73,
+      "y": 58
+     },
+     "eyes": {
+      "x": 79,
+      "y": 69
+     },
+     "eyeL": {
+      "x": 73,
+      "y": 69
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 69
+     },
+     "earL": {
+      "x": 60,
+      "y": 54
+     },
+     "earR": {
+      "x": 87,
+      "y": 55
+     },
+     "neck": {
+      "x": 79,
+      "y": 81
+     },
+     "mouth": {
+      "x": 82,
+      "y": 77
+     },
+     "back": {
+      "x": 53,
+      "y": 48
+     },
+     "hand": {
+      "x": 70,
+      "y": 88
+     },
+     "headWidth": 31,
+     "headTilt": 3,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 77,
+      "y": 36
+     },
+     "eyes": {
+      "x": 83,
+      "y": 46
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 47
+     },
+     "eyeR": {
+      "x": 89,
+      "y": 46
+     },
+     "earL": {
+      "x": 64,
+      "y": 32
+     },
+     "earR": {
+      "x": 91,
+      "y": 33
+     },
+     "neck": {
+      "x": 84,
+      "y": 59
+     },
+     "mouth": {
+      "x": 86,
+      "y": 55
+     },
+     "back": {
+      "x": 58,
+      "y": 63
+     },
+     "hand": {
+      "x": 91,
+      "y": 88
+     },
+     "headWidth": 31,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 77,
+      "y": 39
+     },
+     "eyes": {
+      "x": 83,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 50
+     },
+     "eyeR": {
+      "x": 89,
+      "y": 49
+     },
+     "earL": {
+      "x": 64,
+      "y": 36
+     },
+     "earR": {
+      "x": 90,
+      "y": 36
+     },
+     "neck": {
+      "x": 84,
+      "y": 61
+     },
+     "mouth": {
+      "x": 86,
+      "y": 57
+     },
+     "back": {
+      "x": 58,
+      "y": 66
+     },
+     "hand": {
+      "x": 84,
+      "y": 88
+     },
+     "headWidth": 31,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 78,
+      "y": 36
+     },
+     "eyes": {
+      "x": 84,
+      "y": 46
+     },
+     "eyeL": {
+      "x": 78,
+      "y": 47
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 46
+     },
+     "earL": {
+      "x": 65,
+      "y": 32
+     },
+     "earR": {
+      "x": 92,
+      "y": 33
+     },
+     "neck": {
+      "x": 85,
+      "y": 59
+     },
+     "mouth": {
+      "x": 87,
+      "y": 55
+     },
+     "back": {
+      "x": 59,
+      "y": 63
+     },
+     "hand": {
+      "x": 91,
+      "y": 88
+     },
+     "headWidth": 31,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 77,
+      "y": 35
+     },
+     "eyes": {
+      "x": 83,
+      "y": 45
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 89,
+      "y": 45
+     },
+     "earL": {
+      "x": 64,
+      "y": 31
+     },
+     "earR": {
+      "x": 91,
+      "y": 32
+     },
+     "neck": {
+      "x": 84,
+      "y": 58
+     },
+     "mouth": {
+      "x": 86,
+      "y": 54
+     },
+     "back": {
+      "x": 58,
+      "y": 62
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 31,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "board-0": {
+     "head": {
+      "x": 80,
+      "y": 44
+     },
+     "eyes": {
+      "x": 84,
+      "y": 53
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 54
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 53
+     },
+     "earL": {
+      "x": 68,
+      "y": 41
+     },
+     "earR": {
+      "x": 91,
+      "y": 42
+     },
+     "neck": {
+      "x": 85,
+      "y": 64
+     },
+     "mouth": {
+      "x": 87,
+      "y": 60
+     },
+     "back": {
+      "x": 62,
+      "y": 68
+     },
+     "hand": {
+      "x": 88,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": 3,
+     "facing": 1
+    },
+    "board-1": {
+     "head": {
+      "x": 73,
+      "y": 25
+     },
+     "eyes": {
+      "x": 79,
+      "y": 33
+     },
+     "eyeL": {
+      "x": 74,
+      "y": 35
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 32
+     },
+     "earL": {
+      "x": 61,
+      "y": 25
+     },
+     "earR": {
+      "x": 84,
+      "y": 21
+     },
+     "neck": {
+      "x": 82,
+      "y": 44
+     },
+     "mouth": {
+      "x": 83,
+      "y": 40
+     },
+     "back": {
+      "x": 59,
+      "y": 52
+     },
+     "hand": {
+      "x": 58,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": -9,
+     "facing": 1
+    },
+    "board-2": {
+     "head": {
+      "x": 70,
+      "y": 30
+     },
+     "eyes": {
+      "x": 76,
+      "y": 39
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 40
+     },
+     "eyeR": {
+      "x": 82,
+      "y": 38
+     },
+     "earL": {
+      "x": 58,
+      "y": 29
+     },
+     "earR": {
+      "x": 82,
+      "y": 26
+     },
+     "neck": {
+      "x": 79,
+      "y": 49
+     },
+     "mouth": {
+      "x": 80,
+      "y": 45
+     },
+     "back": {
+      "x": 56,
+      "y": 57
+     },
+     "hand": {
+      "x": 98,
+      "y": 88
+     },
+     "headWidth": 27,
+     "headTilt": -6,
+     "facing": 1
+    },
+    "board-3": {
+     "head": {
+      "x": 80,
+      "y": 45
+     },
+     "eyes": {
+      "x": 86,
+      "y": 55
+     },
+     "eyeL": {
+      "x": 80,
+      "y": 56
+     },
+     "eyeR": {
+      "x": 92,
+      "y": 55
+     },
+     "earL": {
+      "x": 68,
+      "y": 42
+     },
+     "earR": {
+      "x": 93,
+      "y": 42
+     },
+     "neck": {
+      "x": 87,
+      "y": 67
+     },
+     "mouth": {
+      "x": 89,
+      "y": 63
+     },
+     "back": {
+      "x": 62,
+      "y": 71
+     },
+     "hand": {
+      "x": 87,
+      "y": 88
+     },
+     "headWidth": 29,
+     "headTilt": 0,
+     "facing": 1
+    }
+   }
+  },
+  "6": {
+   "name": "snowy owl",
+   "kind": "owl",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 72,
+      "y": 27
+     },
+     "eyes": {
+      "x": 78,
+      "y": 39
+     },
+     "eyeL": {
+      "x": 70,
+      "y": 40
+     },
+     "eyeR": {
+      "x": 87,
+      "y": 39
+     },
+     "neck": {
+      "x": 82,
+      "y": 52
+     },
+     "mouth": {
+      "x": 80,
+      "y": 47
+     },
+     "back": {
+      "x": 82,
+      "y": 54
+     },
+     "hand": {
+      "x": 80,
+      "y": 88
+     },
+     "headWidth": 34,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 76,
+      "y": 20
+     },
+     "eyes": {
+      "x": 79,
+      "y": 34
+     },
+     "eyeL": {
+      "x": 70,
+      "y": 33
+     },
+     "eyeR": {
+      "x": 88,
+      "y": 36
+     },
+     "neck": {
+      "x": 79,
+      "y": 49
+     },
+     "mouth": {
+      "x": 79,
+      "y": 43
+     },
+     "back": {
+      "x": 79,
+      "y": 51
+     },
+     "hand": {
+      "x": 82,
+      "y": 88
+     },
+     "headWidth": 37,
+     "headTilt": 15,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 72,
+      "y": 18
+     },
+     "eyes": {
+      "x": 79,
+      "y": 33
+     },
+     "eyeL": {
+      "x": 69,
+      "y": 34
+     },
+     "eyeR": {
+      "x": 90,
+      "y": 33
+     },
+     "neck": {
+      "x": 84,
+      "y": 48
+     },
+     "mouth": {
+      "x": 81,
+      "y": 42
+     },
+     "back": {
+      "x": 84,
+      "y": 51
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 40,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 74,
+      "y": 19
+     },
+     "eyes": {
+      "x": 81,
+      "y": 33
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 34
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 33
+     },
+     "neck": {
+      "x": 85,
+      "y": 48
+     },
+     "mouth": {
+      "x": 83,
+      "y": 42
+     },
+     "back": {
+      "x": 85,
+      "y": 51
+     },
+     "hand": {
+      "x": 78,
+      "y": 88
+     },
+     "headWidth": 40,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 70,
+      "y": 18
+     },
+     "eyes": {
+      "x": 77,
+      "y": 33
+     },
+     "eyeL": {
+      "x": 67,
+      "y": 34
+     },
+     "eyeR": {
+      "x": 88,
+      "y": 33
+     },
+     "neck": {
+      "x": 82,
+      "y": 48
+     },
+     "mouth": {
+      "x": 79,
+      "y": 42
+     },
+     "back": {
+      "x": 82,
+      "y": 51
+     },
+     "hand": {
+      "x": 81,
+      "y": 88
+     },
+     "headWidth": 41,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 76,
+      "y": 19
+     },
+     "eyes": {
+      "x": 83,
+      "y": 34
+     },
+     "eyeL": {
+      "x": 73,
+      "y": 35
+     },
+     "eyeR": {
+      "x": 94,
+      "y": 34
+     },
+     "neck": {
+      "x": 87,
+      "y": 49
+     },
+     "mouth": {
+      "x": 85,
+      "y": 43
+     },
+     "back": {
+      "x": 87,
+      "y": 52
+     },
+     "hand": {
+      "x": 78,
+      "y": 88
+     },
+     "headWidth": 40,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "fly-0": {
+     "head": {
+      "x": 72,
+      "y": 30
+     },
+     "eyes": {
+      "x": 79,
+      "y": 44
+     },
+     "eyeL": {
+      "x": 70,
+      "y": 45
+     },
+     "eyeR": {
+      "x": 88,
+      "y": 44
+     },
+     "neck": {
+      "x": 82,
+      "y": 58
+     },
+     "mouth": {
+      "x": 80,
+      "y": 53
+     },
+     "back": {
+      "x": 82,
+      "y": 61
+     },
+     "hand": {
+      "x": 68,
+      "y": 88
+     },
+     "headWidth": 37,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "fly-1": {
+     "head": {
+      "x": 69,
+      "y": 36
+     },
+     "eyes": {
+      "x": 75,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 67,
+      "y": 49
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 49
+     },
+     "neck": {
+      "x": 79,
+      "y": 62
+     },
+     "mouth": {
+      "x": 77,
+      "y": 57
+     },
+     "back": {
+      "x": 79,
+      "y": 65
+     },
+     "hand": {
+      "x": 70,
+      "y": 88
+     },
+     "headWidth": 34,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "fly-2": {
+     "head": {
+      "x": 81,
+      "y": 21
+     },
+     "eyes": {
+      "x": 87,
+      "y": 34
+     },
+     "eyeL": {
+      "x": 78,
+      "y": 34
+     },
+     "eyeR": {
+      "x": 96,
+      "y": 35
+     },
+     "neck": {
+      "x": 89,
+      "y": 48
+     },
+     "mouth": {
+      "x": 88,
+      "y": 43
+     },
+     "back": {
+      "x": 89,
+      "y": 51
+     },
+     "hand": {
+      "x": 104,
+      "y": 88
+     },
+     "headWidth": 36,
+     "headTilt": 4,
+     "facing": 1
+    }
+   }
+  },
+  "7": {
+   "name": "barn owl",
+   "kind": "owl",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 72,
+      "y": 29
+     },
+     "eyes": {
+      "x": 77,
+      "y": 45
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 46
+     },
+     "eyeR": {
+      "x": 83,
+      "y": 44
+     },
+     "neck": {
+      "x": 80,
+      "y": 57
+     },
+     "mouth": {
+      "x": 80,
+      "y": 52
+     },
+     "back": {
+      "x": 80,
+      "y": 61
+     },
+     "hand": {
+      "x": 78,
+      "y": 88
+     },
+     "headWidth": 32,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 72,
+      "y": 20
+     },
+     "eyes": {
+      "x": 78,
+      "y": 38
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 39
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 38
+     },
+     "neck": {
+      "x": 81,
+      "y": 53
+     },
+     "mouth": {
+      "x": 81,
+      "y": 47
+     },
+     "back": {
+      "x": 81,
+      "y": 57
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 37,
+     "headTilt": 1,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 73,
+      "y": 17
+     },
+     "eyes": {
+      "x": 79,
+      "y": 35
+     },
+     "eyeL": {
+      "x": 72,
+      "y": 36
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 35
+     },
+     "neck": {
+      "x": 83,
+      "y": 50
+     },
+     "mouth": {
+      "x": 83,
+      "y": 44
+     },
+     "back": {
+      "x": 83,
+      "y": 54
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 75,
+      "y": 17
+     },
+     "eyes": {
+      "x": 80,
+      "y": 35
+     },
+     "eyeL": {
+      "x": 73,
+      "y": 36
+     },
+     "eyeR": {
+      "x": 87,
+      "y": 35
+     },
+     "neck": {
+      "x": 83,
+      "y": 51
+     },
+     "mouth": {
+      "x": 83,
+      "y": 45
+     },
+     "back": {
+      "x": 83,
+      "y": 55
+     },
+     "hand": {
+      "x": 78,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 72,
+      "y": 17
+     },
+     "eyes": {
+      "x": 78,
+      "y": 35
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 36
+     },
+     "eyeR": {
+      "x": 85,
+      "y": 35
+     },
+     "neck": {
+      "x": 82,
+      "y": 50
+     },
+     "mouth": {
+      "x": 82,
+      "y": 44
+     },
+     "back": {
+      "x": 82,
+      "y": 54
+     },
+     "hand": {
+      "x": 82,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 76,
+      "y": 18
+     },
+     "eyes": {
+      "x": 82,
+      "y": 36
+     },
+     "eyeL": {
+      "x": 75,
+      "y": 37
+     },
+     "eyeR": {
+      "x": 89,
+      "y": 36
+     },
+     "neck": {
+      "x": 86,
+      "y": 51
+     },
+     "mouth": {
+      "x": 86,
+      "y": 45
+     },
+     "back": {
+      "x": 86,
+      "y": 55
+     },
+     "hand": {
+      "x": 77,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": -1,
+     "facing": 1
+    },
+    "fly-0": {
+     "head": {
+      "x": 70,
+      "y": 17
+     },
+     "eyes": {
+      "x": 74,
+      "y": 33
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 34
+     },
+     "eyeR": {
+      "x": 81,
+      "y": 33
+     },
+     "neck": {
+      "x": 77,
+      "y": 47
+     },
+     "mouth": {
+      "x": 77,
+      "y": 42
+     },
+     "back": {
+      "x": 77,
+      "y": 51
+     },
+     "hand": {
+      "x": 35,
+      "y": 88
+     },
+     "headWidth": 34,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "fly-1": {
+     "head": {
+      "x": 71,
+      "y": 34
+     },
+     "eyes": {
+      "x": 76,
+      "y": 50
+     },
+     "eyeL": {
+      "x": 70,
+      "y": 51
+     },
+     "eyeR": {
+      "x": 82,
+      "y": 50
+     },
+     "neck": {
+      "x": 79,
+      "y": 63
+     },
+     "mouth": {
+      "x": 79,
+      "y": 58
+     },
+     "back": {
+      "x": 79,
+      "y": 67
+     },
+     "hand": {
+      "x": 70,
+      "y": 88
+     },
+     "headWidth": 32,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "fly-2": {
+     "head": {
+      "x": 81,
+      "y": 19
+     },
+     "eyes": {
+      "x": 85,
+      "y": 35
+     },
+     "eyeL": {
+      "x": 79,
+      "y": 36
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 35
+     },
+     "neck": {
+      "x": 87,
+      "y": 48
+     },
+     "mouth": {
+      "x": 87,
+      "y": 43
+     },
+     "back": {
+      "x": 87,
+      "y": 52
+     },
+     "hand": {
+      "x": 105,
+      "y": 88
+     },
+     "headWidth": 33,
+     "headTilt": 4,
+     "facing": 1
+    }
+   }
+  },
+  "8": {
+   "name": "great grey owl",
+   "kind": "owl",
+   "frames": {
+    "idle": {
+     "head": {
+      "x": 71,
+      "y": 24
+     },
+     "eyes": {
+      "x": 75,
+      "y": 42
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 43
+     },
+     "eyeR": {
+      "x": 83,
+      "y": 42
+     },
+     "neck": {
+      "x": 78,
+      "y": 56
+     },
+     "mouth": {
+      "x": 77,
+      "y": 51
+     },
+     "back": {
+      "x": 78,
+      "y": 61
+     },
+     "hand": {
+      "x": 79,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "sleep": {
+     "head": {
+      "x": 71,
+      "y": 22
+     },
+     "eyes": {
+      "x": 75,
+      "y": 40
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 41
+     },
+     "eyeR": {
+      "x": 83,
+      "y": 40
+     },
+     "neck": {
+      "x": 78,
+      "y": 54
+     },
+     "mouth": {
+      "x": 77,
+      "y": 49
+     },
+     "back": {
+      "x": 78,
+      "y": 59
+     },
+     "hand": {
+      "x": 82,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": -1,
+     "facing": 1,
+     "visible": {
+      "eyes": false
+     }
+    },
+    "walk-0": {
+     "head": {
+      "x": 71,
+      "y": 17
+     },
+     "eyes": {
+      "x": 76,
+      "y": 36
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 37
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 36
+     },
+     "neck": {
+      "x": 78,
+      "y": 51
+     },
+     "mouth": {
+      "x": 77,
+      "y": 46
+     },
+     "back": {
+      "x": 78,
+      "y": 56
+     },
+     "hand": {
+      "x": 83,
+      "y": 88
+     },
+     "headWidth": 40,
+     "headTilt": 1,
+     "facing": 1
+    },
+    "walk-1": {
+     "head": {
+      "x": 75,
+      "y": 19
+     },
+     "eyes": {
+      "x": 78,
+      "y": 37
+     },
+     "eyeL": {
+      "x": 71,
+      "y": 38
+     },
+     "eyeR": {
+      "x": 86,
+      "y": 37
+     },
+     "neck": {
+      "x": 80,
+      "y": 51
+     },
+     "mouth": {
+      "x": 80,
+      "y": 46
+     },
+     "back": {
+      "x": 80,
+      "y": 56
+     },
+     "hand": {
+      "x": 79,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "walk-2": {
+     "head": {
+      "x": 71,
+      "y": 17
+     },
+     "eyes": {
+      "x": 76,
+      "y": 36
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 37
+     },
+     "eyeR": {
+      "x": 84,
+      "y": 36
+     },
+     "neck": {
+      "x": 78,
+      "y": 51
+     },
+     "mouth": {
+      "x": 77,
+      "y": 46
+     },
+     "back": {
+      "x": 78,
+      "y": 56
+     },
+     "hand": {
+      "x": 82,
+      "y": 88
+     },
+     "headWidth": 40,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "walk-3": {
+     "head": {
+      "x": 77,
+      "y": 19
+     },
+     "eyes": {
+      "x": 80,
+      "y": 37
+     },
+     "eyeL": {
+      "x": 73,
+      "y": 38
+     },
+     "eyeR": {
+      "x": 88,
+      "y": 37
+     },
+     "neck": {
+      "x": 82,
+      "y": 51
+     },
+     "mouth": {
+      "x": 82,
+      "y": 46
+     },
+     "back": {
+      "x": 82,
+      "y": 56
+     },
+     "hand": {
+      "x": 77,
+      "y": 88
+     },
+     "headWidth": 38,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "fly-0": {
+     "head": {
+      "x": 72,
+      "y": 32
+     },
+     "eyes": {
+      "x": 75,
+      "y": 49
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 50
+     },
+     "eyeR": {
+      "x": 82,
+      "y": 49
+     },
+     "neck": {
+      "x": 77,
+      "y": 62
+     },
+     "mouth": {
+      "x": 76,
+      "y": 57
+     },
+     "back": {
+      "x": 77,
+      "y": 67
+     },
+     "hand": {
+      "x": 66,
+      "y": 88
+     },
+     "headWidth": 35,
+     "headTilt": 2,
+     "facing": 1
+    },
+    "fly-1": {
+     "head": {
+      "x": 70,
+      "y": 38
+     },
+     "eyes": {
+      "x": 74,
+      "y": 53
+     },
+     "eyeL": {
+      "x": 68,
+      "y": 53
+     },
+     "eyeR": {
+      "x": 80,
+      "y": 53
+     },
+     "neck": {
+      "x": 76,
+      "y": 64
+     },
+     "mouth": {
+      "x": 75,
+      "y": 60
+     },
+     "back": {
+      "x": 76,
+      "y": 69
+     },
+     "hand": {
+      "x": 71,
+      "y": 88
+     },
+     "headWidth": 32,
+     "headTilt": 0,
+     "facing": 1
+    },
+    "fly-2": {
+     "head": {
+      "x": 81,
+      "y": 20
+     },
+     "eyes": {
+      "x": 84,
+      "y": 36
+     },
+     "eyeL": {
+      "x": 77,
+      "y": 36
+     },
+     "eyeR": {
+      "x": 91,
+      "y": 36
+     },
+     "neck": {
+      "x": 86,
+      "y": 48
+     },
+     "mouth": {
+      "x": 85,
+      "y": 44
+     },
+     "back": {
+      "x": 86,
+      "y": 53
+     },
+     "hand": {
+      "x": 103,
+      "y": 88
+     },
+     "headWidth": 33,
+     "headTilt": 3,
+     "facing": 1
+    }
+   }
+  }
+ }
+}
