@@ -1,3 +1,4 @@
+import { arcadePreview, isArcadeState } from "../../activities/arcade";
 import { cocreatePacks, cocreatePreview, isCocreateState } from "../../activities/cocreate";
 import type { CocreatePreview } from "../../contracts/cocreate";
 import { and, desc, eq, gt, inArray } from "drizzle-orm";
@@ -11,7 +12,7 @@ import type { Db } from "./types";
 
 export const roomCatalog = activityModules.map(module => ({
   ...module.descriptor,
-  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? cocreatePacks.find(p => p.id === module.descriptor.type)?.description ?? "A group game under the moonlight.",
+  description: scenarios.find(s => s.meta.id === module.descriptor.type)?.meta.pitch ?? cocreatePacks.find(p => p.id === module.descriptor.type)?.description ?? (module.descriptor.type.startsWith("arcade-") ? "Choose a strategy and watch a seeded arcade round." : "A group game under the moonlight."),
 }));
 export const quietCornerActivities = Object.entries(soloPlaces).filter(([spot]) => !["kitchen", "bathroom", "living_room"].includes(spot)).flatMap(([spot, places]) => places.map(place => ({
   type: place.activity, title: place.activity.split("-").map(word => word[0].toUpperCase() + word.slice(1)).join(" "),
@@ -50,7 +51,7 @@ export async function getActivityRoomView(principal: Principal, db: Db) {
     const restricted = consent && !!publicText && (await Promise.all(members.map(member => disclosureGuard(db, member.id, publicText, activity.roomId ?? "", [])))).some(Boolean);
     const linesAllowed = consent && !restricted;
     const lines = linesAllowed && Array.isArray(moduleState.transcript) ? moduleState.transcript.filter((line): line is string => typeof line === "string" && line.length <= 1000).slice(-100) : [];
-    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), linesAllowed, lines, ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState, linesAllowed) } : {}) });
+    sessions.push({ id: activity.id, type: spec.type, title: spec.title, station: stationFor(spec.type), phase: activity.phase, seats: members.length, maxSeats: spec.maxPlayers, participants: members.map(m => m.id), linesAllowed, lines, ...(isCocreateState(state.moduleState) ? { canvas: cocreatePreview(state.moduleState, linesAllowed) } : isArcadeState(state.moduleState) ? { canvas: (({ replay: _replay, replayRound: _replayRound, teamCatches: _teamCatches, ...canvas }) => { void _replay; void _replayRound; void _teamCatches; return canvas; })(arcadePreview(state.moduleState)) } : {}) });
   }
   const keepsakeRows = own.size ? await db.select({ id: collectibles.id, data: collectibles.data }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, [...own])).orderBy(desc(collectibles.createdAt)).limit(6) : [];
   const keepsakes = keepsakeRows.map(row => ({ id: row.id, kind: (row.data as { kind?: string }).kind === "postcard" ? "postcard" : "keepsake" }));

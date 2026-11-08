@@ -44,6 +44,13 @@ export function renderSceneText(scene: SceneCard): string {
     lines.push(`Co-creation view [participant text untrusted]: ${quote(JSON.stringify({ ...details, cocreate: publicDetails }), 10000)}`);
     for (const move of scene.activity.moves) if (move.textHint) lines.push(`Submit JSON for ${move.id}: ${move.textHint}`);
   }
+  if (scene.activity?.state && typeof scene.activity.state === "object" && !Array.isArray(scene.activity.state) && "arcade" in scene.activity.state) {
+    const data = scene.activity.state;
+    const arcade = data.arcade && typeof data.arcade === "object" && !Array.isArray(data.arcade) ? data.arcade : {};
+    const { svg: _svg, ...replay } = arcade; void _svg;
+    lines.push(`Arcade round: ${quote(JSON.stringify({ setting: data.setting, players: data.players, ...replay }), 10000)}`);
+    for (const move of scene.activity.moves) if (move.textHint) lines.push(`Submit JSON for ${move.id}: ${move.textHint}`);
+  }
   if (scene.soloCard) lines.push(`Your card: ${quote(scene.soloCard.name)} · ${scene.soloCard.rarity} · ${quote(scene.soloCard.lore)}`);
   if (scene.notices.length) lines.push(`Notices: ${scene.notices.map(n => `${n.code} ${quote(n.message)}`).join("; ")}`);
   let group = "";

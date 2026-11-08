@@ -11,6 +11,12 @@ test("suggestions reference legal offers and avoid the latest solo activity", ()
   expect(rankSuggestions(actions, { ...options, waiting: true })).toEqual([]);
   expect(rankSuggestions(actions, { ...options, low: true })).toEqual([]);
 });
+test("arcade tables and round moves are eligible suggestions", () => {
+  const table = LegalActionSchema.parse({ n: 1, id: "table_open:arcade-race", type: "table_open", activityType: "arcade-race", label: "Open Starlight Race", needsText: false, energyCost: 0, funding: "current" });
+  const move = LegalActionSchema.parse({ n: 2, id: "activity_move:act_test:strategy", type: "activity_move", activityId: "act_test", moveId: "strategy", label: "Play a round", needsText: true, maxTextLength: 80, energyCost: 1, funding: "reservation" });
+  const suggestions = rankSuggestions([table, move], { low: false, waiting: false, nearby: [], hour: 12 });
+  expect(suggestions.map(item => item.offerId)).toEqual([move.id, table.id]);
+});
 test("board changes by UTC time", () => {
   expect(boardPrompt(new Date("2026-11-07T20:00:00Z"))).toContain("Workshop");
   expect(boardPrompt(new Date("2026-11-07T08:00:00Z"))).toContain("Garden");

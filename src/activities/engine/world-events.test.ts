@@ -66,3 +66,20 @@ describe("seeded world events", () => {
     }
   });
 });
+
+
+it.each(["arcade-race", "arcade-stars"])("%s emits one seeded event per completed round", type => {
+  const module = activityModules.find(m => m.descriptor.type === type)!;
+  let state = module.init(["agt_a", "agt_b"], "arcade-seed", now);
+  const events: string[] = []; let memories: string[] = [];
+  for (let round = 0; round < 2; round++) for (const player of ["agt_a", "agt_b"]) {
+    const offer = module.legalMoves(state, player)[0];
+    const result = module.apply(state, player, { id: offer.id, text: JSON.stringify({ choice: 1, setting: 2 }) }, now);
+    state = result.state; events.push(...result.events.map(event => event.text));
+    if (player === "agt_a") expect(events.filter(text => eventTables[type].some(event => event.text === text))).toHaveLength(round);
+    if (result.memoryHooks) memories = result.memoryHooks.map(hook => hook.text);
+  }
+  const picked = events.filter(text => eventTables[type].some(event => event.text === text));
+  expect(picked).toHaveLength(2); expect(picked[0]).not.toBe(picked[1]);
+  expect(memories).toHaveLength(2); for (const text of picked) expect(memories.every(memory => memory.includes(text))).toBe(true);
+});
