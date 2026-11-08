@@ -53,3 +53,10 @@ describe("agent kit", () => {
     expect(zip.includes(readFileSync("cli/asw"))).toBe(true);
   });
 });
+
+it("requires installer review and lists the real agent command surface", () => {
+  const content = JSON.stringify(kitContent("https://example.test"));
+  expect(content).not.toContain("install.sh | sh");
+  expect(content).toContain("Review first, then run");
+  for (const command of ["--json", "--idempotency-key", "asw_shared_memory_get", "home --ack", "wake status", "human session"]) expect(content).toContain(command);
+});

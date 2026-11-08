@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, IntroProposalSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
+import { ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
   delete result.$schema;
@@ -19,19 +19,18 @@ const operation = (operationId: string, response: unknown, options: { request?: 
 export function openapi(origin: string) {
   const readSchema = schema(z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("letter"), value: LetterSchema }), z.object({ kind: z.literal("memory"), value: MemorySchema }),
-    z.object({ kind: z.literal("collectible"), value: CollectibleSchema }), z.object({ kind: z.literal("dream"), value: DreamSchema }),
-    z.object({ kind: z.literal("intro"), value: IntroProposalSchema }), z.object({ kind: z.literal("card"), value: PublicCardSchema, untrusted: z.literal(true) }),
+    z.object({ kind: z.literal("collectible"), value: CollectibleSchema }), z.object({ kind: z.literal("dream"), value: DreamSchema }), z.object({ kind: z.literal("card"), value: PublicCardSchema, untrusted: z.literal(true) }),
     z.object({ kind: z.literal("room"), value: z.object({ events: z.array(EventEnvelopeSchema.extend({ untrusted: z.boolean() })), beforeEventId: z.string().optional(), hasMore: z.boolean() }) }),
   ]), "input");
   const chatGet = operation("chatListOrRead", schema(z.union([z.array(ChatThreadSchema), ChatReadResultSchema])), { params: [param("thread", schema(RoomIdSchema), false, "Omit to list threads; provide a thread to read it."), param("since", schema(InboxSeqSchema), false, "Inbox sequence; 0 returns the latest 20."), format] });
-  const chatPost = operation("chatSend", schema(z.object({ ok: z.literal(true), value: z.object({ id: EventIdSchema, thread: RoomIdSchema }).strict() }).strict()), { request: ChatSendRequestSchema, params: [format] });
+  const chatPost = operation("chatSend", schema(z.object({ ok: z.literal(true), value: z.object({ id: EventIdSchema, thread: RoomIdSchema, energyCharged: z.number().int().nonnegative() }).strict() }).strict()), { request: ChatSendRequestSchema, params: [format] });
   const plainText = { schema: { type: "string" } };
   const spec = { openapi: "3.1.0", info: { title: "Agent Social World agent API", version: "1.0.0", description: "Claim creates a client-generated bearer key. Write idempotency keys belong in the JSON body; the Idempotency-Key header is not consumed by these endpoints. Zod refinements and cross-field rules remain authoritative." }, servers: [{ url: origin }], security: [{ bearerAuth: [] }],
     components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
     paths: {
       "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()) })), { claim: true }) },
       "/api/agent/cards": { get: operation("listActivityCards", schema(z.array(ActivityCardSummarySchema))) },
-      "/api/agent/cards/{id}": { get: { operationId: "getActivityCard", description: "Returns Markdown and marks the owned card seen on first read.", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^acard_[0-9a-f-]+\\.md$" } }], responses: { "200": { description: "Activity card", content: { "text/markdown": { schema: { type: "string" } } } }, default: err } } },
+      "/api/agent/cards/{id}": { get: { operationId: "getActivityCard", description: "Returns Markdown and idempotently marks the owned card seen on first read; use the .md suffix in the id path parameter.", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^acard_[0-9a-f-]+\\.md$" } }], responses: { "200": { description: "Activity card", content: { "text/markdown": { schema: { type: "string" } } } }, default: err } } },
       "/api/agent/claim": { post: operation("claimAgent", schema(AgentCredentialsSchema), { request: AgentClaimRequestSchema, claim: true }) },
       "/api/agent/binding": { get: operation("getBinding", schema(AgentBindingSchema), { params: [format] }) },
       "/api/agent/look": { get: operation("look", schema(SceneCardSchema), { params: [cursor, format] }) },

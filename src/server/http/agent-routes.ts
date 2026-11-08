@@ -15,8 +15,10 @@ function ok(value: unknown, request: Request, extra: Record<string, string> = {}
 export async function bindingHandler(request: Request): Promise<Response> {
   const auth = await agentPrincipal(request, "binding");
   if (!auth.ok) return errorResponse(auth.error);
-  const result = await getBinding(auth.principal, getConnection().db);
-  return result.ok ? ok(result.value, request) : errorResponse(result.error);
+  try {
+    const result = await getBinding(auth.principal, getConnection().db);
+    return result.ok ? ok(result.value, request) : errorResponse(result.error);
+  } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }
 export async function lookHandler(request: Request): Promise<Response> {
   scheduleWakeDelivery();
