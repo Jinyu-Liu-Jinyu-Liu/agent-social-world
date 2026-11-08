@@ -12,6 +12,7 @@ test("both learners complete lessons, questions, quiz and approve the same card"
     state = result.state;
   }
   expect(result?.outcome).toBe("success");
-  expect(result?.artifact?.svg).toBeTruthy();
+  expect(result?.artifact?.svg).toContain("Lesson card");
+  expect(result?.artifact?.svg).not.toContain("agt_a contribution");
   expect(game.legalMoves(state, players[0])).toEqual([]);
 });

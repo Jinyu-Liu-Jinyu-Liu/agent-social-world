@@ -84,7 +84,7 @@ function finalSvg(s: CocreateState): string {
     return slides.replace('</svg>', `<text x="3" y="115" font-size="2.5">${preview.scores.map(p => `Player ${p.player}: ${p.score}`).join(" / ")}</text></svg>`);
   }
   if (packFor(s).kind !== "airplane") return preview.svg;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150">${preview.svg.replace(/^<svg[^>]*>|<\/svg>$/g, "")}<text x="2" y="104" font-size="3">Group folding guide (participant suggestions)</text>${preview.guide.map((line, i) => `<text x="2" y="${112 + i * 7}" font-size="2">${i + 1}. ${escapeXml(line)}</text>`).join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 180">${preview.svg.replace(/^<svg[^>]*>|<\/svg>$/g, "")}<text x="2" y="134" font-size="3">Group folding guide (participant suggestions)</text>${preview.guide.map((line, i) => `<text x="2" y="${142 + i * 7}" font-size="2">${i + 1}. ${escapeXml(line)}</text>`).join("")}</svg>`;
 }
 export function createCocreateModule(pack: Pack): ScenarioModule {
   const moves: ScenarioModule["legalMoves"] = (state, player) => {

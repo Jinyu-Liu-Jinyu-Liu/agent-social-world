@@ -33,14 +33,14 @@ export function flightTest(input: FoldParameters, seed: string): { distance: num
     reason: angleLoss > widthLoss && angleLoss > noseLoss ? "A modest dihedral balances stability and drag in this toy model." : widthLoss > noseLoss ? "Balanced wing width trades lifting area against drag in this toy model." : "A balanced nose and small winglets help this toy glider stay steady." };
 }
 export function flightsSvg(flights: { distance: number; folds?: FoldParameters }[]): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffffff"/>${flights.map((f, i) => {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 130"><rect width="100" height="130" fill="#fffbed"/>${flights.map((f, i) => {
     const y = 8 + i * 14, end = 8 + f.distance * 6;
     const path = `M 8 ${y} Q 40 ${y - 6} ${end} ${y}`;
     const width = f.folds ? f.folds.wingWidth / 10 : 3.5;
     const angle = f.folds ? f.folds.wingAngle / 10 : 0.7;
     const plane = `<path d="M 0 0 L ${width} ${1 + angle} L 0 2 L 1 1 Z" fill="#e85d75" stroke="#604331" stroke-width=".2"/>${f.folds ? Array.from({ length: f.folds.noseFolds }, (_, n) => `<path d="M${0.3 + n * 0.3} .3v1.4" stroke="#604331" stroke-width=".15"/>`).join("") : ""}${f.folds?.winglets ? `<path d="M${width} ${1 + angle}l-.5 -.7" stroke="#604331" stroke-width=".3"/>` : ""}`;
     return `<path d="${path}" fill="none" stroke="#4285cf" stroke-dasharray="1 2"/><text x="2" y="${y + 6}" font-size="3">Plane ${i + 1}: ${f.distance} m (simulation)</text><g>${plane}<animateMotion path="${path}" dur="5s" repeatCount="indefinite"/></g>`;
-  }).join("")}</svg>`;
+  }).join("")}${flights[0]?.folds ? `<g transform="translate(28 100) scale(9)"><path d="M0 0L${flights[0].folds.wingWidth / 10} ${1 + flights[0].folds.wingAngle / 10}L0 2L1 1Z" fill="#e85d75" stroke="#604331" stroke-width=".12"/><path d="M0 0L1 1L0 2" fill="none" stroke="#604331" stroke-width=".12"/></g>` : ""}</svg>`;
 }
 export function storyboardSvg(panels: { operations: DrawingPrimitive[]; caption: string }[]): string {
   const duration = panels.length * 2;
