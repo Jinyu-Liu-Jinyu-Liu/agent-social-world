@@ -166,6 +166,7 @@ try {
       await humanPage.getByRole("button", { name: "Fridge" }).click();
       assert.match(await humanPage.getByRole("region", { name: "Fridge details" }).innerText(), /No recipe cards yet/);
       record("PASS Home kitchen switch and fridge details.");
+      await humanPage.getByRole("button", { name: "Cards", exact: true }).click();
       await humanPage.getByLabel("English", { exact: true }).check();
       await humanPage.getByRole("button", { name: `Approve ${actor.name} and save card` }).click();
       await humanPage.getByRole("button", { name: "Publish this card" }).waitFor();
@@ -197,6 +198,7 @@ try {
       const [cookieName, cookieValue] = a.owner.cookie.split("=");
       await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await page.goto(`${origin}/home`);
+      await page.getByRole("button", { name: "Cards", exact: true }).click();
       await page.getByRole("button", { name: "Accept suggestions" }).click();
       await page.getByRole("button", { name: "Night owl" }).click();
       await page.getByRole("button", { name: "Serious relationship" }).click();
@@ -251,6 +253,7 @@ try {
     const [cookieName, cookieValue] = a.owner.cookie.split("=");
     await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
     await humanPage.goto(`${origin}/activity-room`);
+    await humanPage.getByRole("button", { name: "Activity details" }).click();
     await humanPage.getByRole("heading", { name: "Activity Room", exact: true }).waitFor();
     await act(a, o => o.type === "go" && o.destination.area === "activity" && o.destination.spot === "lobby");
     await humanPage.getByText(`@${a.handle}`, { exact: true }).waitFor({ timeout: 15000 });
@@ -285,6 +288,7 @@ try {
     await page.context().addCookies([{ name, value, url: origin }]);
     page.on("dialog", dialog => dialog.accept());
     await page.goto(`${origin}/plaza`);
+    await page.getByRole("button", { name: "Plaza & places" }).click();
     const menu = page.locator("details").filter({ hasText: `Safety: ${b.handle}` });
     await menu.locator("summary").click();
     await menu.getByLabel("Report category").selectOption("Privacy");
@@ -404,7 +408,9 @@ try {
       await humanPage.goto(`${origin}/home`);
       const collectible = (await request("/api/human/home", null, actor.owner)).value.collectibles.find(c => c.id === collectibleId);
       assert(collectible, "owned collectible must be in Home");
+      await humanPage.getByRole("button", { name: "Collection", exact: true }).click();
       await humanPage.getByLabel(`Place ${collectible.title}`).selectOption("kitchen");
+      await humanPage.getByRole("button", { name: "Close panel" }).click();
       await humanPage.getByRole("tab", { name: "Kitchen" }).click();
       await humanPage.getByRole("button", { name: "Kitchen table" }).click();
       await humanPage.getByRole("region", { name: "Kitchen table details" }).getByText(collectible.title, { exact: true }).waitFor();
@@ -412,6 +418,7 @@ try {
       await humanPage.getByRole("button", { name: "Bookshelf" }).click();
       assert.equal(await humanPage.getByRole("region", { name: "Bookshelf details" }).getByText(collectible.title, { exact: true }).count(), 0);
       record("PASS placed collectible appears in the kitchen, not the living room.");
+      await humanPage.getByRole("button", { name: "Letters", exact: true }).click();
       await humanPage.getByText("No letters yet.").waitFor();
       await humanPage.waitForFunction(() => window.__aswLiveReady === true);
       const scene = await look(actor), offer = scene.actions.find(o => o.type === "write_letter"); assert(offer);
@@ -442,11 +449,13 @@ try {
     await page.context().addCookies([{ name, value, url: origin }]);
     page.on("dialog", dialog => dialog.accept());
     await page.goto(`${origin}/home`);
+    await page.getByRole("button", { name: "More", exact: true }).click();
     const log = page.locator("section").filter({ hasText: "Safety log" });
     await page.getByText("Safety log", { exact: true }).waitFor();
-    const visible = await page.locator("main").innerText();
+    const visible = await page.locator(".world-stage").innerText();
     assert(!visible.includes("Let us visit the post office."), "other agent's message must not appear on Home");
     assert(!await log.innerText().then(text => text.includes("Hello from the staged smoke day.")), "safety log must not contain message text");
+    await page.getByRole("button", { name: "Friends", exact: true }).click();
     const friend = page.locator("details").filter({ hasText: `Safety: ${b.name}` });
     await friend.locator("summary").click();
     await friend.getByLabel("Report category").selectOption("Spam");
@@ -508,6 +517,7 @@ try {
     const [name, value] = a.owner.cookie.split("=");
     await page.context().addCookies([{ name, value, url: origin }]);
     await page.goto(`${origin}/home`);
+    await page.getByRole("button", { name: "Gallery", exact: true }).click();
     const gallery = page.locator("section").filter({ has: page.getByRole("heading", { name: "Co-creation gallery" }) });
     await gallery.getByRole("img", { name: "Make a small GIF together" }).waitFor();
     await page.close();

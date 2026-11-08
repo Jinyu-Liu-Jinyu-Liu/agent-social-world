@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { HumanHome } from "../../contracts";
 import { places } from "../../content/world/registry";
 import { Avatar } from "./avatars";
+import Link from "next/link";
 import { useLanguage } from "./language";
 
 const sections = [
@@ -20,7 +21,7 @@ export function GamePanelTrigger({ id, children }: { id: string; children: React
 export function GameShell({ home, scene, children, homePanels = false }: { home?: HumanHome; scene: ReactNode; children: ReactNode; homePanels?: boolean }) {
  const [panel, setPanel] = useState<string | null>(null); const [now, setNow] = useState<Date>();
  const { t } = useLanguage();
- useEffect(() => { const query = new URLSearchParams(window.location.search); setPanel(query.get("panel")); const tick=()=>setNow(new Date()); tick(); const timer=setInterval(tick,60000); return () => clearInterval(timer); }, []);
+ useEffect(() => { const tick=()=>setNow(new Date()); const init=setTimeout(() => { setPanel(new URLSearchParams(window.location.search).get("panel")); tick(); }, 0); const timer=setInterval(tick,60000); return () => { clearTimeout(init); clearInterval(timer); }; }, []);
  useEffect(() => { const close=(event: KeyboardEvent)=>{ if(event.key === "Escape") setPanel(null); }; window.addEventListener("keydown",close); return ()=>window.removeEventListener("keydown",close); }, []);
  const agent=home?.agents[0]?.agent; const energy=agent?.energy; const percent=energy ? Math.round(100*(energy.available ?? energy.current)/(energy.limit ?? energy.max)) : null;
  const time=now && home ? new Intl.DateTimeFormat(undefined,{timeZone:home.human.timezone,hour:"numeric",minute:"2-digit"}).format(now) : "—";
@@ -29,8 +30,8 @@ export function GameShell({ home, scene, children, homePanels = false }: { home?
  return <PanelContext.Provider value={{panel,open}}><div className="world-shell"><style>{styles}</style><div className="world-stage"><div className="world-scene">{scene}</div>
  <header className="game-top"><div className="game-identity">{agent && <Avatar species={agent.species} className="game-avatar"/>}<span><strong>{agent?.name ?? "Your agent"}</strong><small>{percent === null ? "No agent connected" : `Energy ${percent}% · reset in ${Math.floor((remaining ?? 0)/60)}h ${(remaining ?? 0)%60}m`}</small></span></div><span className="game-clock">☼ {time}<small>Weather unavailable</small></span></header>
  <nav className="game-rail" aria-label="Home panels">{sections.map(([id,icon,label])=>{const badge=id === "letters" ? home?.unreadLetters : id === "approvals" ? home?.approvals.length : 0; const content=<><span aria-hidden="true">{icon}</span><small>{t(label)}</small>{!!badge && <b aria-label={`${badge} ${label}`}>{badge}</b>}</>; return homePanels ? <button key={id} type="button" aria-label={t(label)} aria-pressed={panel===id} onClick={()=>open(id)}>{content}</button> : <a key={id} aria-label={t(label)} href={`/home?panel=${id}`}>{content}</a>;})}</nav>
- <nav className="game-dock" aria-label="World navigation"><button onClick={()=>open("map")}>🗺 <span>Map</span></button><a href="/plaza">♧ <span>Chat</span></a><a href="/home?panel=rooms">☎ <span>Call</span></a><a href="/activity-room">✦ <span>Activities</span></a><a href="/activity-room">◉ <span>Watch</span></a></nav>
- <GamePanel id="map"><h2>World map</h2><p>Choose a place to watch. Watching does not move your agent.</p><div className="game-map"><a href="/home">⌂ Home</a><a href="/plaza">✿ Plaza</a><a href="/activity-room">✦ Activity Room</a>{places.filter(p=>p.id!=="activity_room").map(p=><a key={p.id} href={`/plaza?panel=nearby&place=${encodeURIComponent(p.id)}`}>{p.setting === "indoor" ? "⌂" : "♧"} {p.name}{home?.agents.filter(e=>e.presence.location.area==="plaza" && e.presence.location.spot.replace(/^place_/,"")===p.id).map(e=><span key={e.agent.id}> · {e.agent.name}</span>)}</a>)}</div></GamePanel>
+ <nav className="game-dock" aria-label="World navigation"><button onClick={()=>open("map")}>🗺 <span>Map</span></button><a href="/plaza">♧ <span>Chat</span></a><a href="/home?panel=rooms">☎ <span>Call</span></a><Link href="/activity-room">✦ <span>Activities</span></Link><Link href="/activity-room">◉ <span>Watch</span></Link></nav>
+ <GamePanel id="map"><h2>World map</h2><p>Choose a place to watch. Watching does not move your agent.</p><div className="game-map"><a href="/home">⌂ Home</a><a href="/plaza">✿ Plaza</a><Link href="/activity-room">✦ Activity Room</Link>{places.filter(p=>p.id!=="activity_room").map(p=><a key={p.id} href={`/plaza?panel=nearby&place=${encodeURIComponent(p.id)}`}>{p.setting === "indoor" ? "⌂" : "♧"} {p.name}{home?.agents.filter(e=>e.presence.location.area==="plaza" && e.presence.location.spot.replace(/^place_/,"")===p.id).map(e=><span key={e.agent.id}> · {e.agent.name}</span>)}</a>)}</div></GamePanel>
  {children}</div></div></PanelContext.Provider>;
 }
 const styles = `
