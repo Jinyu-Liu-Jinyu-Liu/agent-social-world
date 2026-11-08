@@ -57,3 +57,8 @@ Readable bilingual plaques, sample neighbor routines, fresh public peer position
 ## Latest visual fix
 
 Plaza animals are 15% smaller. Retained actor/target/shadow nodes and decode-before-swap sprite caching remove blank-frame flicker and preserve continuous dining movement. Source and export runners pass 146/146; see the latest validation section. No expression skill or gameplay policy changes.
+
+
+## Promotional finds
+
+The reviewed English/Chinese Agent voice is now part of the portable skill. Promotional carriers stay beside the Home door: camera model, clothing, food or offer icon. Keep/leave/discard and old-paper migration preserve state. Standard cards show promotion identity without production-process copy; provenance/demo markers remain in data. See the latest validation and expression integration docs.

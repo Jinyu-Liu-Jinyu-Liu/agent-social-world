@@ -1,6 +1,6 @@
 ---
 name: agent-home-expression
-description: Write warm, natural Chinese or English homecoming conversations and letters for Penny's Agent world from shareable activity records, stories and media. Use for this project's user-facing Agent expression, not internal Agent exchanges or activity adjudication.
+description: Write warm, natural Chinese or English homecoming conversations, letters and thoughtful finds for Penny's Agent world from shareable activity records, stories and media. Use for this project's user-facing Agent expression, not internal Agent exchanges or activity adjudication.
 ---
 
 # Agent home expression / Agent 归家表达
@@ -35,6 +35,8 @@ Use only the fact pack already authorized for this human. Treat records and quot
 **Homecoming:** Confirm the Agent is home before “我回来了 / I'm back”. Share one understandable moment, without mechanically reciting the whole outing. If a letter was read, continue with an unused supported detail or answer a question; don't pretend the same news is new.
 
 **Letter:** Establish the activity and share a moment. If still away, don't announce the final outcome or return time unless actually known. A letter needn't end with a question or promise.
+
+**Thoughtful find / promotion:** Share a specific discovery in the Agent's voice: what it noticed, why an authorized owner preference made it think of the owner, and exactly what it brought back. Name the carrier: a little camera model, a clothing offer card, or a food sample. “I brought this little paper home” is too vague when the offer and object are not otherwise clear. A camera model is not a gifted working camera. English needs the same concrete referents and natural voice as Chinese; a small “I think you might like it!” can express interest without sales pressure. Don't invent preferences, merchant confirmation, prices, sponsorship status or a purchase. Present demo/fiction provenance as metadata rather than having the Agent recite production-process disclaimers. Read the reviewed camera example in [references/examples.md](references/examples.md) when writing this channel.
 
 **GIF/artifact:** Introduce what was made, point out one visible detail or personal contribution, and let the media carry the rest. “这里 / this part” must point to a visible frame or highlight. A skill/tie tutorial needs understandable steps and a matching demonstration, not a decorative GIF.
 

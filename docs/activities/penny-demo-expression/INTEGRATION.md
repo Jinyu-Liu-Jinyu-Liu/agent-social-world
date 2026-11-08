@@ -2,7 +2,7 @@
 
 The running standalone preview now uses the approved `agent-home-expression` policy for authored EN/ZH letters, previews, memory expression and homecoming/continuation. This is written demo copy, not a live model connection. The portable [formal rules](SKILL.md) and [reference contract](references/integration.md) accompany the runtime under `resources/agent-home-expression/`.
 
-Policy version: `2026-11-07-98c07398a45a`; SHA-256: `98c07398a45ab6d6e447efea0500811d55b828a7bfd15f3f2d727d913cb4e940`. `expression-policy.js` embeds the same actual rules, so the generator receives the rules rather than a developer's inaccessible local skill path.
+Policy version: `2026-11-07-4afaf4223338`; SHA-256: `4afaf422333804facdce12a8de1569923cc7cde7aecb84821ac456a8c5e1f3dc`. `expression-policy.js` embeds the same actual rules, so the generator receives the rules rather than a developer's inaccessible local skill path.
 
 ## Implemented behavior
 
@@ -47,3 +47,10 @@ Configure an actual budget with the existing `setBudget` API before generation. 
 - Toggle EN / ZH outside the modal, reopen the same record, verify matched meaning and actual source. Existing save is not reset by this update.
 
 Standalone runner: `node public/assets/penny-demo/tests/run.cjs`. Integration does not change shared contracts, activities, backend, dependencies or formal Next Home/Plaza pages. PR #10 remains review-only; no merge/deployment is part of this change.
+
+The reviewed camera promotion copy and concrete-carrier rules are now in the formal skill/examples. Promotional carriers stay on the floor by the Home door, with explicit keep/discard; source and demo markers remain in data.
+
+
+## Promotional find update
+
+`ingestFind` may include `isPromotion:true`, `category:'camera'|'clothing'|'food'|'offer'`, and `copy:{en:{title,name,reason,origin,facts,considerations},zh:{...}}`. Promotions use the entryway floor; arbitrary caller placement cannot automatically put them on the tea table. `dismissFind(id)` persists dismissal. `askFind(id, question, {locale:'en'})` passes the current formal expression policy and approved find context to the optional, budget-checked care adapter. Other demo finds do not borrow the camera fixture's owner-preference answers. Original `isDemo` and source markers remain attached. The legacy camera-paper fixture migrates without resurrecting saved/dismissed items.

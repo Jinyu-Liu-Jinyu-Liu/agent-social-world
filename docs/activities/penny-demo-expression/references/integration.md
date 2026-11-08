@@ -15,3 +15,7 @@ Use the same expression contract for homecoming and letters, with distinct chann
 Confirmed test themes: solo fishing/reading/stargazing; group school teaching/paper-plane folding and trial/co-created GIF. Dreams are fictional bonus content. This does not require implementing missing activities in the expression task. Paper-plane trials must reflect JL's actual demo if connected; no fabricated success sequence.
 
 For repository export, follow project packaging/ownership rules and include the portable skill in an owned documentation/resource path. Do not export private recordings, local saves or credentials. A deployment or merge is outside this request.
+
+## Thoughtful-find presentation
+
+Use the reviewed camera promotion wording only for its matching staged offer and approved preference. The carrier is a little camera model at the entryway, not a paper on the tea table or a working-camera gift. Other promotional categories can use small clothing, food or offer icons. Keep `isDemo`, source and advertising classification in data; character speech can remain natural. Preserve saved/dismissed state when migrating the old paper fixture. A real offer requires approved actual facts and the existing budget-checked answer adapter; no live provider is connected merely by updating the skill.

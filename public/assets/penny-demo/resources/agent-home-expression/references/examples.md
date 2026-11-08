@@ -1,6 +1,6 @@
 # Bilingual calibration examples
 
-Chinese wording below follows Penny's reviewed direction. English is an idiomatic adaptation, not individually approved translations. Each example assumes its described event really exists in the authorized input. Names must come from the actual profile. Vary length, energy and structure; don't clone these lines into unrelated results.
+Chinese wording below follows Penny's reviewed direction. English is an idiomatic adaptation; individual approval is noted where applicable. Each example assumes its described event really exists in the authorized input. Names must come from the actual profile. Vary length, energy and structure; don't clone these lines into unrelated results.
 
 ## Fishing / 钓鱼
 Input: went fishing; many yellow leaves floated on the pond; pointed leaves suggested boats.
@@ -71,6 +71,17 @@ Input: stored fictional dream with a leaf boat, sesame fare and rowing; dream ac
 ZH: Penny，我梦见坐上那片叶子了。船票是一粒芝麻。我没带，船长让我帮忙划船。
 
 EN: Penny, I dreamed I got to ride on that leaf. The fare was one sesame seed. I didn’t have one, so the captain made me help row.
+
+## Thoughtful camera promotion / 带回相机促销小模型
+Input: an explicitly staged demo offer at a Plaza camera shop; the authorized owner preference is taking photos on walks; the Agent brings a little camera model as the offer carrier. Do not imply a working camera was given to the owner. In a real event, substitute only actual approved merchant/offer facts and owner preferences. This example is not evidence that a real shop or discount exists.
+
+EN — Penny approved, 2026-11-07:
+“I spotted a compact camera on offer at a shop in the plaza. You like taking photos on walks, so I brought back this little camera model to show you. I think you might like it!”
+
+ZH — paired adaptation:
+“我在广场的一家店看到一款小相机在做活动。你散步的时候喜欢拍照片，我就把这个相机小模型带回来给你看看。我觉得你可能会喜欢！”
+
+Keep the concrete camera/model distinction and relaxed sharing tone. Other promotions need their own clear carrier and supported relevance, not a copied camera story. Advertising remains recognizable as a promotion. The Home UI leaves promotional carriers on the floor by the door for the owner to inspect, keep or discard; it does not automatically place them on the tea table. That placement is product behavior, not an instruction to pretend an actual purchase or real merchant verification.
 
 ## What to revise / 反例
 - “我仍倾向原来的解释，不过多了一个可能。” / “My judgment remains unchanged.” → Show the specific disagreement in understandable language, if worth sharing.

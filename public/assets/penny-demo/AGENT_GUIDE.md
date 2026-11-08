@@ -155,3 +155,8 @@ The decision and revision persist across refresh and skin changes. A stale/same 
 Try: Settings -> Developer tools -> Demo: stay home, then close settings and select the small Home restriction badge. Lift demo restriction in developer tools to continue. The normal user view never gets moderation controls.
 
 The formal home-expression skill and long-report selection policy are unchanged in this update; Penny will tune them separately.
+
+
+## Promotional find update
+
+`ingestFind` may include `isPromotion:true`, `category:'camera'|'clothing'|'food'|'offer'`, and `copy:{en:{title,name,reason,origin,facts,considerations},zh:{...}}`. Promotions use the entryway floor; arbitrary caller placement cannot automatically put them on the tea table. `dismissFind(id)` persists dismissal. `askFind(id, question, {locale:'en'})` passes the current formal expression policy and approved find context to the optional, budget-checked care adapter. Other demo finds do not borrow the camera fixture's owner-preference answers. Original `isDemo` and source markers remain attached. The legacy camera-paper fixture migrates without resurrecting saved/dismissed items.

@@ -130,3 +130,22 @@ Browser QA used separate storage: cat (60 samples), dog (45) and owl (45) includ
 ![Dining movement](penny-demo-preview/motion-dining.jpg)
 
 Full repository `pnpm check` passed for the rendering update: typecheck/lint (24 existing upstream warnings), **889 tests passed / 5 skipped**, and Next production build. Final standalone ESLint passed with zero warnings/errors.
+
+
+## Promotional models and reviewed bilingual voice — 2026-11-07
+
+Promotional finds now wait on the floor beside the living-room door. The camera offer uses an independent pixel camera-model SVG, not a paper on the tea table. Clothing, food and generic offers have corresponding small icons. The normal card is labeled **Promotion**, with an Agent portrait/name and clear first-person explanation of what was noticed, why it relates to the approved preference and exactly which model was brought back. It makes no purchase or working-camera gift claim. Production-process/AI-generated copy is absent from the standard card; advertising classification, `isDemo` and source remain in data. No real discount, verified merchant or live answering service was fabricated.
+
+The approved English camera paragraph and paired Chinese are in the formal expression skill/examples. Canonical project, discoverable local install, runtime resources and owned repository documentation were synchronized. Policy version: `2026-11-07-4afaf4223338`; SHA-256: `4afaf422333804facdce12a8de1569923cc7cde7aecb84821ac456a8c5e1f3dc`. Future trusted care-answer adapters receive the actual current policy, selected locale and sanitized find data. Installing/updating the skill does not connect a model; current answers remain authored demo text.
+
+- Keep saves the little model to the drawer; leave retains its current placement; no-thanks dismisses it. Saved objects use **Leave it in the drawer**. Dismissal and collection persist without reseeding.
+- Existing `thoughtful-camera-v1` paper fixtures migrate to the model while preserving opened/saved state; real provider records are not overwritten. Source-bound camera answers do not spill into unrelated promotional items.
+- `ingestFind` accepts optional `isPromotion`, `category` (`camera`, `clothing`, `food`, `offer`) and paired `copy.en` / `copy.zh` title/name/reason/origin/facts/considerations. Promotional placement is constrained to `entryway`. `dismissFind(id)` is exposed by the browser bridge; `askFind(id,question,{locale})` preserves the existing budget/source behavior and adds policy/context for a trusted adapter. No database, ad exchange or commerce service is implemented.
+
+Validation: source and exact-export runners **154/154 passed** (eight new promotion checks), Python art/server **11/11 passed**, and both canonical/local-installed skills pass `quick_validate.py`. Portable policy rules/hash still match exactly. Browser QA confirmed English approved wording, Chinese description and facts, natural English follow-up, door-floor placement, dismiss/reload absence and migrated drawer collection. The exact export and narrow-screen English follow-up were checked; no application errors observed. Root user save retained, local services kept running.
+
+![English camera model](penny-demo-preview/promotion-camera-en.jpg)
+![Chinese camera explanation](penny-demo-preview/promotion-camera-zh.jpg)
+![English phone follow-up](penny-demo-preview/promotion-camera-mobile-en.jpg)
+
+Full repository `pnpm check` passed: typecheck/lint (24 existing upstream warnings), **889 tests passed / 5 skipped**, and production Next build. Final standalone ESLint passed with zero warnings/errors.

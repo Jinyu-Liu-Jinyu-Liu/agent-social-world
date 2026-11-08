@@ -43,3 +43,6 @@
 
 /* Fixed sprite boxes and retained nodes keep decoding and layout out of walking frames. */
 .pet-body img{height:auto;aspect-ratio:4/3}.actor-hit{aspect-ratio:4/3}.contact-shadow{transition:left .085s linear,top .085s linear,width .085s linear}
+
+/* Promotional models wait on the entryway floor until the owner chooses. */
+.care-entryway{rotate:0deg;translate:-50% -85%}.care-entryway:hover,.care-entryway.hovered{rotate:0deg;translate:-50% -90%}.promo-cover{width:165px;rotate:0deg;background:#e4e9d9;border-radius:18px;box-shadow:inset 0 0 0 1px #c4ceb8}.care-voice{display:flex;align-items:flex-start;gap:12px}.care-voice>img{width:45px;height:45px;object-fit:contain;image-rendering:pixelated;flex-shrink:0}.care-voice small{font-size:11px;color:#8b836c}.care-voice p{margin-top:4px}#careDiscard{background:transparent;color:#938875;border-color:transparent}
