@@ -305,8 +305,10 @@ try {
     const [humanName, humanValue] = b.owner.cookie.split("=");
     await humanPage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]);
     const before = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
-    await humanPage.goto(`${origin}/home`);
-    await humanPage.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Call", exact: true }).click();
+    humanPage.on("pageerror", error => record(`Browser page error: ${error.name}: ${error.message.slice(0, 300)}`));
+    const homeResponse = await humanPage.goto(`${origin}/home`);
+    assert.equal(homeResponse?.status(), 200, "Home must load successfully before starting a call");
+    await humanPage.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Call", exact: true }).click({ timeout: 60000 });
     const panel = humanPage.getByLabel("call panel");
     const [started] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/home-call") && response.request().method() === "POST"), panel.getByRole("button", { name: "Call", exact: true }).click()]);
     assert(started.ok(), `start call HTTP ${started.status()}`); const { roomId } = await started.json();
