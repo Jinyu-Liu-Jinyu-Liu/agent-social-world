@@ -61,6 +61,7 @@ describe("human loading and retry states", () => {
   h.agents[0].wake = { allowed: true, available: true, subscribed: true, failures: 0, gaveUp: false };
   const set = vi.spyOn(api, "setWakeAllowed").mockImplementation(async (_id, allowed) => ({allowed}));
   const view = render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
   fireEvent.click(screen.getByRole("button", { name: "More" }));
   const checkbox = screen.getByRole("checkbox", { name: "Allow wake-ups for Fern" }) as HTMLInputElement;
   expect(checkbox.checked).toBe(true); fireEvent.click(checkbox);
@@ -74,6 +75,7 @@ describe("human loading and retry states", () => {
   vi.spyOn(api, "decorations").mockResolvedValue([]);
   const h = home(); h.activeRooms = [{ roomId: "room_visit", kind: "group4", title: "Introduction", members: [], openedAt: "2026-11-07T15:00:00Z" }];
   vi.spyOn(api, "messages").mockImplementation(failed); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }));
   fireEvent.click(screen.getByRole("button", { name: "Calls" }));
   expect(screen.getByText("Introduction")).toBeTruthy(); expect(await screen.findByRole("alert")).toBeTruthy();
  });
