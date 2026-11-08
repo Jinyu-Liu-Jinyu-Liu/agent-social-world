@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import examples from "../../contracts/fixtures/examples.json";
 import { HumanHomeSchema, type PlazaView } from "../../contracts";
-import { SpatialMap, mapAgents, mapLocation } from "./spatial-map";
+import { places } from "../../content/world/registry";
+import { MAP_SIZE, SpatialMap, landmarks, mapAgents, mapLocation } from "./spatial-map";
 vi.mock("../../lib/api/use-live", () => ({ useLive: () => ({data: undefined, error: undefined}) }));
 afterEach(cleanup);
 function home() { const value=HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema)); value.agents[0].agent.status="active"; value.bindings.forEach(b=>{b.status="active";}); return value; }
@@ -19,6 +20,9 @@ describe("spatial map",()=>{
   const h=home(); const own=h.agents[0]; own.agent.petLook=4; own.presence.location={area:"plaza",spot:"place_school"};
   const p:PlazaView={rangeKm:5,locationLabel:"Town",agents:[{agentId:own.agent.id,handle:own.agent.handle,name:own.agent.name,species:own.agent.species,x:0,y:0,bubble:"none"},{agentId:"agt_other",handle:"other",name:"Other",species:own.agent.species,petLook:2,x:0,y:0,bubble:"none",location:{area:"plaza",spot:"place_school"}}]};
   const result=mapAgents(h,p); expect(result).toHaveLength(2); expect(result.map(a=>[a.place,a.look])).toEqual([["school",4],["school",2]]);
+ });
+ it("places every destination on the illustrated map",()=>{
+  for (const id of ["home","plaza",...places.map(p=>p.id)]) { const point=landmarks[id]; expect(point,id).toBeTruthy(); expect(point.x).toBeGreaterThan(0); expect(point.x).toBeLessThan(MAP_SIZE.w); expect(point.y).toBeGreaterThan(0); expect(point.y).toBeLessThan(MAP_SIZE.h); }
  });
  it("lets people inspect a place and rooms without moving an agent",()=>{
   const onRoomChange=vi.fn(),close=vi.fn(); render(createElement(SpatialMap,{home:home(),onRoomChange,close}));
