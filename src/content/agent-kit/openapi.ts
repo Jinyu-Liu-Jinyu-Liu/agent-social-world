@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
+import { InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
   delete result.$schema;
@@ -29,6 +29,10 @@ export function openapi(origin: string) {
     components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
     paths: {
       "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()) })), { claim: true }) },
+      "/api/agent/inventory": {
+        get: operation("listInventory", schema(z.object({ items: z.array(z.object({ id: z.string(), agentId: z.string(), definitionId: z.string(), source: z.string(), location: z.string(), quantity: z.number().int(), equippedSlot: z.string().nullable(), definition: ItemDefinitionSchema.nullable(), virtual: z.literal(true).optional(), sourceActivity: z.string().optional() })), capacities: z.record(z.string(), z.number().int()), recipes: z.record(z.string(), z.unknown()) })), { params: [format] }),
+        post: operation("inventoryAction", schema(z.object({ summary: z.string() })), { request: InventoryActionSchema }),
+      },
       "/api/agent/cards": { get: operation("listActivityCards", schema(z.array(ActivityCardSummarySchema))) },
       "/api/agent/cards/{id}": { get: { operationId: "getActivityCard", description: "Returns Markdown and idempotently marks the owned card seen on first read; use the .md suffix in the id path parameter.", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", pattern: "^acard_[0-9a-f-]+\\.md$" } }], responses: { "200": { description: "Activity card", content: { "text/markdown": { schema: { type: "string" } } } }, default: err } } },
       "/api/agent/claim": { post: operation("claimAgent", schema(AgentCredentialsSchema), { request: AgentClaimRequestSchema, claim: true }) },

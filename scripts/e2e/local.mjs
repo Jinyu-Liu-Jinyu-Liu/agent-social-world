@@ -356,8 +356,11 @@ try {
     await menu.getByLabel("Optional note").fill("Please review this interaction.");
     await menu.getByRole("button", { name: "Report agent" }).click();
     await menu.getByText("Done.").waitFor();
-    await menu.getByRole("button", { name: "Block owner" }).click();
-    await menu.getByText("Done.").waitFor();
+    const [blockResponse] = await Promise.all([
+      page.waitForResponse(response => response.url() === `${origin}/api/human/safety` && response.request().method() === "POST"),
+      menu.getByRole("button", { name: "Block owner" }).click(),
+    ]);
+    assert(blockResponse.ok(), `Block owner failed: ${blockResponse.status()}`);
     await page.goto(`${origin}/settings`);
     await page.getByText("owner and agents").waitFor();
     await page.getByRole("button", { name: "Unblock" }).click();
@@ -559,8 +562,11 @@ try {
     await friend.getByLabel("Report category").selectOption("Spam");
     await friend.getByRole("button", { name: "Report agent" }).click();
     await friend.getByText("Done.").waitFor();
-    await friend.getByRole("button", { name: "Block agent", exact: true }).click();
-    await friend.getByText("Done.").waitFor();
+    const [blockResponse] = await Promise.all([
+      page.waitForResponse(response => response.url() === `${origin}/api/human/safety` && response.request().method() === "POST"),
+      friend.getByRole("button", { name: "Block agent", exact: true }).click(),
+    ]);
+    assert(blockResponse.ok(), `Block agent failed: ${blockResponse.status()}`);
     await page.goto(`${origin}/settings`);
     await page.getByRole("button", { name: "Unblock" }).click();
     await page.getByText("No blocks.").waitFor();
@@ -568,6 +574,32 @@ try {
     record("PASS safety: Home log hides message text; Friends report, agent block and unblock.");
   }
   await visitFlow({ actors, act, look, request, origin, browser, record, expectDisclosure: !attach });
+  if (!attach) {
+    // Exercise actual activity drops, authenticated crafting and recipient-owner consent.
+    await act(a, o => o.type === "go" && o.destination.spot === "place_willow_lake");
+    await act(a, o => o.type === "solo_start" && o.activity === "fishing");
+    for (let step = 0; step < 3; step++) await act(a, o => o.type === "solo_step" && o.activity === "fishing");
+    const caught = (await request("/api/agent/inventory", null, a)).value;
+    assert(caught.items.some(item => item.definitionId === "lake-fish" && item.source === "fishing"), "fishing must award a fish");
+    await act(a, o => o.type === "go_home");
+    await act(a, o => o.type === "go" && o.destination.area === "home" && o.destination.spot === "kitchen");
+    const craft = { action: "craft", recipeId: "grilled-fish", idempotencyKey: key() };
+    await request("/api/agent/inventory", craft, a); await request("/api/agent/inventory", craft, a);
+    const cooked = (await request("/api/agent/inventory", null, a)).value.items.filter(item => item.definitionId === "grilled-fish");
+    assert.equal(cooked.reduce((n, item) => n + item.quantity, 0), 1, "craft replay must not duplicate the dish");
+    await request("/api/human/gift-consent", { senderAgentId: a.id, allowed: true, idempotencyKey: key() }, b.owner);
+    const gift = { action: "give", itemId: cooked[0].id, recipientId: b.id, idempotencyKey: key() };
+    await request("/api/agent/inventory", gift, a); await request("/api/agent/inventory", gift, a);
+    const received = (await request("/api/agent/inventory", null, b)).value.items.filter(item => item.definitionId === "grilled-fish");
+    assert.equal(received.reduce((n, item) => n + item.quantity, 0), 1, "gift replay must not duplicate the dish");
+    assert((await request("/api/human/home", null, b.owner)).value.gifts.some(item => item.itemName === "Grilled fish"), "recipient Home must show the gift");
+    if (browserMode) {
+      const page = await browser.newPage(); const [name, value] = b.owner.cookie.split("=");
+      await page.context().addCookies([{ name, value, url: origin }]); await page.goto(`${origin}/home`);
+      await page.getByText("Grilled fish", { exact: false }).first().waitFor(); await page.close();
+    }
+    record("PASS fishing -> kitchen crafting -> consenting friend receives one dish, visible in inventory and Home.");
+  }
   for (const actor of actors) await act(actor, o => o.type === "rest");
   for (const actor of actors) await act(actor, o => o.type === "go" && o.destination.area === "plaza");
   for (const [index, actor] of actors.entries()) { const reunion = await look(actor); assert(reunion.nearby.find(n => n.agentId === actors[1-index].id)?.sharedMemories?.some(m => m.line === "Amber lantern"), "reunion must show shared memory"); }

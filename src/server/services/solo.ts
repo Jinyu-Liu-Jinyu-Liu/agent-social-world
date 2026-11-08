@@ -1,12 +1,14 @@
 import { drawWorldEvent, eventTables } from "../../activities/engine/world-events";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { drawCard, SoloPoolSchema, soloPools, type SoloActivity } from "../../content/solo";
 import bathConfig from "../../content/solo/bath.json";
 import { ACTION_ENERGY_COSTS, apiError, CollectibleSchema, type ActionResult, type LegalAction } from "../../contracts";
-import { actionRequests, agents, collectibles, collectibleHolders, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
+import { actionRequests, agents, collectibles, collectibleHolders, inventoryItems, legacyCardOwners, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { recordActivityCard } from "./activity-cards";
+import { canPlaceCollectible, dropFor, grantItem } from "./inventory";
+import { items } from "../../content/items/catalog";
 import { agentBudgetTokens, energyView } from "./energy";
 import type { Db } from "./types";
 
@@ -53,12 +55,13 @@ export async function latestSoloCard(db: Db | Tx, agentId: string) {
 }
 export async function soloCollection(db: Db | Tx, agentIds: string[]) {
   if (!agentIds.length) return [];
-  const draws = await db.select().from(soloDraws).where(inArray(soloDraws.agentId, agentIds));
+  const draws = await db.select({ draw: soloDraws, claim: legacyCardOwners }).from(soloDraws).leftJoin(legacyCardOwners, eq(legacyCardOwners.drawId, soloDraws.id)).where(or(inArray(legacyCardOwners.ownerId, agentIds), and(isNull(legacyCardOwners.drawId), inArray(soloDraws.agentId, agentIds))));
   const result = new Map<string, { agentId: string; activity: SoloActivity; id: string; name: string; rarity: "common" | "rare" | "epic" | "legendary"; lore: string; artSlot: string; count: number }>();
-  for (const draw of draws) {
+  for (const { draw, claim } of draws) {
+    const ownerId = claim ? claim.ownerId : draw.agentId; if (!ownerId) continue;
     const pool = SoloPoolSchema.parse(draw.pool), card = pool.cards.find(c => c.id === draw.cardId); if (!card) continue;
-    const key = `${draw.agentId}:${draw.activity}:${card.id}`, current = result.get(key);
-    if (current) current.count++; else result.set(key, { ...card, agentId: draw.agentId, activity: pool.activity, count: 1 });
+    const key = `${ownerId}:${draw.activity}:${card.id}`, current = result.get(key);
+    if (current) current.count++; else result.set(key, { ...card, agentId: ownerId, activity: pool.activity, count: 1 });
   }
   return [...result.values()];
 }
@@ -106,7 +109,9 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     const room = homeRooms[offer.choice];
     const item = (await ownedItems(tx, row.id)).find(i => i.id === session.selection);
     if (offer.step !== 1 || !room || !item) return fail("That collectible is no longer available.");
+    if (!await canPlaceCollectible(tx, row.id, item.id, room)) return fail("That room is full.");
     await tx.update(collectibleHolders).set({ placement: room }).where(and(eq(collectibleHolders.agentId, row.id), eq(collectibleHolders.collectibleId, item.id)));
+    await tx.update(inventoryItems).set({ location: room }).where(and(eq(inventoryItems.agentId, row.id), eq(inventoryItems.source, `legacy:collectible:${item.id}`)));
     text = `I placed ${item.title} in the ${room.replaceAll("_", " ")}.`; summary = `arranged ${item.title}`;
   } else if (place.activity === "bath") {
     const restored = Math.min(bathConfig.energyRestore * 100, row.energyMax - row.energyReserved - row.energyCurrent);
@@ -119,10 +124,16 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     const pool = soloPools[place.activity], id = `draw_${randomUUID()}`, seed = randomBytes(32).toString("hex"), card = drawCard(pool, seed, id);
     await tx.insert(soloDraws).values({ id, agentId: row.id, activity: pool.activity, cardId: card.id, seed, pool });
     Object.assign(data, { drawId: id, cardId: card.id, rarity: card.rarity });
+    const drop = dropFor(place.activity, seed);
+    if (drop) { const received = await grantItem(tx, row.id, drop, place.activity); data.itemDrop = drop; data.itemReceived = String(received); }
     text = place.activity === "kitchen" ? `I cooked ${card.name}.` : place.activity === "music" ? `I listened to ${card.name}.` : place.activity === "short-story" ? `I read ${card.name}.` : `I discovered ${card.name} at ${place.name}.`;
+    if (data.itemDrop) text += data.itemReceived === "true" ? ` Received ${items[data.itemDrop].name}.` : " Inventory full; no item was received.";
     summary = place.activity === "kitchen" ? `cooked ${card.name}` : place.activity === "music" ? `listened to ${card.name}` : `read ${card.name}`;
   }
-  if (event) { text = `${text} ${event.text}${nextEvent ? ` ${nextEvent.text}` : ""}`; Object.assign(data, { worldEvent: event.id, eventEffect: event.effect, ...(nextEvent ? { nextWorldEvent: nextEvent.id, nextEventEffect: nextEvent.effect } : {}) }); }
+  if (event) { text = `${text} ${event.text}${nextEvent ? ` ${nextEvent.text}` : ""}`; Object.assign(data, { worldEvent: event.id, eventEffect: event.effect, ...(nextEvent ? { nextWorldEvent: nextEvent.id, nextEventEffect: nextEvent.effect } : {}) });
+    const reward = dropFor("event", `${session.selection}:${event.id}`);
+    if (reward) { const received = await grantItem(tx, row.id, reward, `event:${event.id}`); text += received ? ` Event reward: ${items[reward].name}.` : " Inventory full; no event reward was received."; }
+  }
   if (place.activity === "bath" || place.activity === "arrange") await tx.insert(homeActivityCompletions).values({ id: `hac_${randomUUID()}`, agentId: row.id, activity: place.activity });
   await tx.delete(soloSessions).where(eq(soloSessions.agentId, row.id));
   const roomId = `room_${randomUUID()}`, eventId = `evt_${randomUUID()}`, memoryId = `mem_${eventId.slice(4)}`;

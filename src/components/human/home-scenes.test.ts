@@ -36,6 +36,11 @@ describe("interactive cottage", () => {
   expect(mapped.mailbox).toEqual(h.letters); expect(mapped.board).toEqual(h.journal ?? []);
   expect(mapped.stove).toEqual([]); expect(mapped.tub).toEqual([]); expect(mapped.sofa).toEqual([]);
  });
+ it("shows owned inventory placements in the matching room", () => {
+  const h = home(); h.inventoryDecorations = [{ id: "item_1", title: "Bouquet", placement: "kitchen" }];
+  const placed = mapSceneObjects(h, [{ id: "item_1", title: "Bouquet", placement: "kitchen" }, { id: "item_other", title: "Other", placement: "kitchen" }]);
+  expect(placed.table.map(item => item.title)).toEqual(["Bouquet"]); expect(placed.shelf).toEqual([]);
+ });
  it("maps projected home activities to their room objects", () => {
   const h = home(); const agentId = h.agents[0].agent.id;
   h.roomActivities = [ { agentId, room: "kitchen", summary: "cooked soup", completedAt: "2026-11-07T00:00:00Z" }, { agentId, room: "bathroom", summary: "took a bath", completedAt: "2026-11-07T00:00:00Z" }, { agentId, room: "living_room", summary: "played music", completedAt: "2026-11-07T00:00:00Z" } ];

@@ -1,6 +1,9 @@
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
+import { items } from "../../content/items/catalog";
+import { SoloPoolSchema } from "../../content/solo";
+import { giftConsents, gifts, inventoryItems } from "../db/schema/inventory";
 import { soloCollection } from "./solo";
 import { enqueueWake, wakeAvailable } from "./wake";
 import { recordMetric } from "./metrics";
@@ -12,7 +15,7 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, soloDraws, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
@@ -24,7 +27,7 @@ import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./d
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
+import { apiError, CollectibleSchema, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 // Recheck potentially due work before suppressing a sweep: deadlines and outings can
@@ -82,6 +85,21 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     soloCollection(db, ids),
     db.select().from(homeActivityState).where(inArray(homeActivityState.agentId, ids)),
   ]) : [[], [], [], [], [], [], [], []];
+  const consents = await db.select().from(giftConsents).where(eq(giftConsents.ownerId, principal.humanId));
+  const placedItems = ids.length ? await db.select().from(inventoryItems).where(and(inArray(inventoryItems.agentId, ids), inArray(inventoryItems.location, ["living_room", "kitchen", "bathroom"]))) : [];
+  const inventoryDecorations = placedItems.filter(i => i.definitionId !== "legacy-collectible").flatMap(i => { const placement = i.location; return (placement === "living_room" || placement === "kitchen" || placement === "bathroom") && items[i.definitionId] ? [{ id: i.id, title: items[i.definitionId].name, placement }] : []; });
+  const receivedGifts = ids.length ? await db.select().from(gifts).where(inArray(gifts.recipientId, ids)).orderBy(desc(gifts.createdAt)) : [];
+  const giftCollectibleIds = receivedGifts.filter(g => g.definitionId.startsWith("legacy:collectible:")).map(g => g.definitionId.slice("legacy:collectible:".length));
+  const giftDrawIds = receivedGifts.filter(g => g.definitionId.startsWith("legacy:card:")).map(g => g.definitionId.slice("legacy:card:".length));
+  const [giftCollectibles, giftDraws] = await Promise.all([
+    giftCollectibleIds.length ? db.select().from(collectibles).where(inArray(collectibles.id, giftCollectibleIds)) : [],
+    giftDrawIds.length ? db.select().from(soloDraws).where(inArray(soloDraws.id, giftDrawIds)) : [],
+  ]);
+  const giftName = (id: string) => {
+    if (id.startsWith("legacy:collectible:")) { const parsed = CollectibleSchema.safeParse(giftCollectibles.find(c => `legacy:collectible:${c.id}` === id)?.data); return parsed.success ? parsed.data.title : "Collectible"; }
+    if (id.startsWith("legacy:card:")) { const draw = giftDraws.find(d => `legacy:card:${d.id}` === id); const pool = SoloPoolSchema.safeParse(draw?.pool); return pool.success ? pool.data.cards.find(c => c.id === draw?.cardId)?.name ?? "Activity card" : "Activity card"; }
+    return items[id]?.name ?? "Gift";
+  };
   const journalResults = journal.length ? await db.select({ activityId: activityResults.activityId, data: activityResults.data, svg: activityResults.svg }).from(activityResults).where(inArray(activityResults.activityId, journal.map(c => c.activityId))) : [];
   const journalArtifacts = new Map(journalResults.filter(r => r.svg && r.data && typeof r.data === "object" && "cocreate" in r.data).map(r => [r.activityId, r.svg!]));
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
@@ -156,7 +174,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species, petLook: agents.petLook }).from(agents).where(and(inArray(agents.id, visibleIds), eq(agents.status, "active"))) : [];
   const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species, petLook: row.petLook }));
   const friendsWithPeople = friends.filter(friend => friend.agentIds.every(id => people.some(person => person.id === id))).map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
-  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const parsed = HumanHomeSchema.safeParse({ inventoryDecorations, giftConsents: consents.map(c => c.senderAgentId), gifts: receivedGifts.map(g => ({ id: g.id, recipientId: g.recipientId, senderId: g.senderId, itemName: giftName(g.definitionId), letter: g.letter, at: g.createdAt.toISOString() })), journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 

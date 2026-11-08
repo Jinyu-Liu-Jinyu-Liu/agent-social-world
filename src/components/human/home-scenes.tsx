@@ -20,7 +20,7 @@ const objects: Record<Room, {id:ObjectName; label:string; x:number; y:number; w:
 };
 type Decoration = { id: string; title: string; placement: string };
 export function mapSceneObjects(home: HumanHome, decorations: Decoration[]) {
- const placed = (room: Room) => decorations.filter(item => item.placement === room && home.collectibles.some(c => c.id === item.id));
+ const placed = (room: Room) => decorations.filter(item => item.placement === room && (home.collectibles.some(c => c.id === item.id) || home.inventoryDecorations?.some(c => c.id === item.id && c.placement === room)));
  const results = home.roomActivities ?? [];
  return {
   desk: home.journal ?? [], board: home.journal ?? [], mailbox: home.letters,
