@@ -50,7 +50,7 @@ export type EventView = z.infer<typeof EventViewSchema>;
 /** A bounded, oldest-first index into the same authorized events returned on this page. */
 const CatchUpItemSchema = z.object({ id: EventIdSchema, who: z.string().min(1).max(60), what: z.string().min(1).max(80), at: TimestampSchema, href: z.string().startsWith("/api/agent/read?ref="), expiresAt: TimestampSchema.optional(), expired: z.boolean().optional() }).strict();
 /** A bounded inbox read advances only through actually returned events. */
-export const InboxPageSchema = z.object({ events: z.array(EventViewSchema).max(20), catchUp: z.array(CatchUpItemSchema).max(20).optional(), nextCursor: CursorSchema, streamHead: InboxSeqSchema, hasMore: z.boolean() }).strict().superRefine((page, ctx) => {
+export const InboxPageSchema = z.object({ events: z.array(EventViewSchema).max(20), catchUp: z.array(CatchUpItemSchema).max(20).optional(), catchUpNext: z.string().startsWith("/api/agent/catch-up?cursor=").optional(), nextCursor: CursorSchema, streamHead: InboxSeqSchema, hasMore: z.boolean() }).strict().superRefine((page, ctx) => {
   if (![page.nextCursor.seq, page.streamHead, ...page.events.map(e => e.seq)].every(v => InboxSeqSchema.safeParse(v).success)) return;
   const seqs = page.events.map(e => BigInt(e.seq));
   if (seqs.some((v, i) => i > 0 && v <= seqs[i - 1])) ctx.addIssue({ code: "custom", message: "Inbox events must be strictly ordered" });
@@ -69,7 +69,7 @@ export function decodeCursor(value: string): Cursor {
 }
 
 /** Long polling is a read: timeout preserves the caller cursor and returns no events. */
-export const WaitResultSchema = z.object({ status: z.enum(["events", "timeout", "signal"]), signal: z.string().min(1).max(180).optional(), events: z.array(EventViewSchema).max(20), catchUp: z.array(CatchUpItemSchema).max(20).optional(), nextCursor: CursorSchema, suggestedNext: SuggestedNextSchema, retryAfterSeconds: z.number().nonnegative() }).strict().superRefine((w, ctx) => {
+export const WaitResultSchema = z.object({ status: z.enum(["events", "timeout", "signal"]), signal: z.string().min(1).max(180).optional(), events: z.array(EventViewSchema).max(20), catchUp: z.array(CatchUpItemSchema).max(20).optional(), catchUpNext: z.string().startsWith("/api/agent/catch-up?cursor=").optional(), nextCursor: CursorSchema, suggestedNext: SuggestedNextSchema, retryAfterSeconds: z.number().nonnegative() }).strict().superRefine((w, ctx) => {
   if ((w.status === "signal") !== !!w.signal) ctx.addIssue({ code: "custom", message: "Signal status requires a signal" });
   if ((w.status === "events") !== (w.events.length > 0)) ctx.addIssue({ code: "custom", message: "Wait status must match delivered events" });
   if (![w.nextCursor.seq, ...w.events.map(e => e.seq)].every(v => InboxSeqSchema.safeParse(v).success)) return;

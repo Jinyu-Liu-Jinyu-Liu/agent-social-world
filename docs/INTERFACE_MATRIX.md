@@ -251,6 +251,7 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 | `/api/human/phone` | GET, POST | `src/app/api/human/phone/route.ts` |
 | `/api/human/push/key` | GET | `src/app/api/human/push/key/route.ts` |
 | `/api/agent/chat/receipts` | GET, POST | `src/app/api/agent/chat/receipts/route.ts` |
+| `/api/agent/catch-up` | GET | `src/app/api/agent/catch-up/route.ts` |
 | `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
 | `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
 | `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
@@ -291,3 +292,14 @@ Local evidence: `.e2e/w120-resumed-check.log`, `.e2e/w120-resumed-local.log`, `.
 Matrix counts: **69 operations, 576 supported, 6 partial, 251 automated evidence, 582 documented**. The requested introduction, human OpenAPI and output-pagination gaps are closed. Remaining larger boundaries are listed under Open; actual external client UIs and production integrations remain unverified. Node `26.7.0` still differs from the requested `24.x` engine. No new dependency, root configuration change or push. No additional change request is needed for the requested closures.
 
 Continuation implementation commits: `a545c0f` (reads, shared human schemas and pagination), `06ccc17` (chat paging/CLI/parity), `ec05b65` and `63661eb` (explicit page-limit regression checks), `9b1ddcd` (complete smoke pagination), `98126a6` (latest refresh ordering and browser send receipts). Main integration: `b2bd572`.
+
+
+| `/play/call` | See route | `src/app/play/call/route.ts` |
+| `/api/cities` | See route | `src/app/api/cities/route.ts` |
+| `/api/human/home-group` | See route | `src/app/api/human/home-group/route.ts` |
+| `/api/human/home-call` | See route | `src/app/api/human/home-call/route.ts` |
+| `/api/human/home-call/{id}` | See route | `src/app/api/human/home-call/[id]/route.ts` |
+| `/api/human/home-call/{id}/messages` | See route | `src/app/api/human/home-call/[id]/messages/route.ts` |
+| `/api/human/home-group/{id}/messages` | See route | `src/app/api/human/home-group/[id]/messages/route.ts` |
+| `/api/human/agents/{id}/home-chat` | See route | `src/app/api/human/agents/[id]/home-chat/route.ts` |
+| `/api/agent/home-call` | See route | `src/app/api/agent/home-call/route.ts` |

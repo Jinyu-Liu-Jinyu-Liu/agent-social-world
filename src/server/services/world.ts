@@ -943,7 +943,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   const [current, lastOutings] = await Promise.all([currentActivity(principal, db), db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1)]);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(lastOutings[0]);
   const returnHome = row.energyCurrent <= Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100) || expiredOuting || !!current && ["completed", "cancelled", "expired"].includes(current.view.phase);
-  return { ok: true, value: { status: page.events.length ? "events" : signal ? "signal" : "timeout", ...(signal && !page.events.length ? { signal } : {}), events: page.events, ...(page.catchUp ? { catchUp: page.catchUp } : {}), nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length || signal ? "act" : "wait", retryAfterSeconds: page.events.length || signal ? 0 : 1 } };
+  return { ok: true, value: { status: page.events.length ? "events" : signal ? "signal" : "timeout", ...(signal && !page.events.length ? { signal } : {}), events: page.events, ...(page.catchUp ? { catchUp: page.catchUp } : {}), ...(page.catchUpNext ? { catchUpNext: page.catchUpNext } : {}), nextCursor: page.nextCursor, suggestedNext: returnHome ? "go_home" : page.hasMore ? "read_more" : page.events.length || signal ? "act" : "wait", retryAfterSeconds: page.events.length || signal ? 0 : 1 } };
 }
 export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, "format">): Promise<ServiceResult<ReadResult>> {
   if (principal.kind !== "agent" || !await active(principal, db)) return { ok: false, error: apiError("forbidden") };

@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, gte, or, isNull, inArray, lte, sql } from "drizzle-orm";
-import { EventEnvelopeSchema, EventViewSchema, type Cursor, type EventEnvelope, type InboxPage } from "../../contracts";
+import { z } from "zod";
+import { EventEnvelopeSchema, EventIdSchema, EventViewSchema, InboxSeqSchema, TimestampSchema, type Cursor, type EventEnvelope, type InboxPage } from "../../contracts";
 import { agentPhones, agents, agentEvents, agentStreams, returnPackEntries, roomMembers, roomMessages } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import type { Db } from "./types";
@@ -37,6 +38,29 @@ export async function markPhoneDelivered(db: Executor, agentId: string, rows: (t
   return rows.map(row => byId.get(row.eventId) ?? row);
 }
 
+const digestCursorSchema = z.object({ base: InboxSeqSchema, head: InboxSeqSchema, afterAt: TimestampSchema.optional(), afterId: EventIdSchema.optional() }).strict().refine(v => BigInt(v.base) <= BigInt(v.head) && !!v.afterAt === !!v.afterId);
+type DigestCursor = z.infer<typeof digestCursorSchema>;
+const digestTime = sql<string>`case when ${agentEvents.event}->>'type' = 'invite' then coalesce(${agentEvents.event}->'data'->>'createdAt', ${agentEvents.event}->>'at') else ${agentEvents.event}->>'at' end`;
+export function decodeCatchUpCursor(value: string): DigestCursor {
+  if (value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) throw Error("invalid catch-up cursor");
+  return digestCursorSchema.parse(JSON.parse(Buffer.from(value, "base64url").toString("utf8")));
+}
+/** A separate cursor preserves original time order when queued invitations arrive late. */
+export async function readCatchUp(db: Executor, agentId: string, cursor: DigestCursor) {
+  const rows = await db.select({ event: agentEvents }).from(agentEvents).innerJoin(roomMembers, and(eq(roomMembers.roomId, agentEvents.roomId), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId), gte(agentEvents.createdAt, roomMembers.joinedAt), or(isNull(roomMembers.leftAt), lte(agentEvents.createdAt, roomMembers.leftAt)))).where(and(eq(agentEvents.agentId, agentId), gt(agentEvents.seq, BigInt(cursor.base)), lte(agentEvents.seq, BigInt(cursor.head)), cursor.afterAt && cursor.afterId ? or(gt(digestTime, cursor.afterAt), and(eq(digestTime, cursor.afterAt), gt(agentEvents.eventId, cursor.afterId))) : undefined)).orderBy(asc(digestTime), asc(agentEvents.eventId)).limit(21);
+  const selected = rows.slice(0, 20).map(({ event: row }) => visibleEvent(EventEnvelopeSchema.parse(row.event), agentId));
+  const catchUp = selected.map(event => {
+    const data = event.data && typeof event.data === "object" && !Array.isArray(event.data) ? event.data : undefined;
+    const expiresAt = data && typeof data.expiresAt === "string" && Number.isFinite(Date.parse(data.expiresAt)) ? data.expiresAt : undefined;
+    const at = event.type === "invite" && typeof data?.createdAt === "string" && Number.isFinite(Date.parse(data.createdAt)) ? data.createdAt : event.at;
+    const what = data?.expired === true ? "message expired" : event.type === "invite" && typeof data?.kind === "string" ? `${data.kind} invitation` : event.type;
+    return { id: event.id, who: event.actor.kind === "agent" ? `@${event.actor.handle}` : event.actor.name, what: what.slice(0, 80), at, href: `/api/agent/read?ref=${encodeURIComponent(event.roomId)}`, ...(expiresAt ? { expiresAt, expired: data?.expired === true || (event.type === "invite" && Date.parse(expiresAt) <= Date.now()) } : {}) };
+  });
+  const last = catchUp.at(-1);
+  const next = rows.length > 20 && last ? Buffer.from(JSON.stringify({ base: cursor.base, head: cursor.head, afterAt: last.at, afterId: last.id })).toString("base64url") : undefined;
+  return { catchUp, ...(next ? { catchUpNext: `/api/agent/catch-up?cursor=${next}` } : {}) };
+}
+
 /** Caller must already hold its enclosing transaction; recipients are locked in canonical order. */
 export async function appendEvent(tx: Executor, event: EventEnvelope, recipients: readonly string[], deliveryAt?: Date): Promise<void> {
   const envelope = safeEventIdentity(EventEnvelopeSchema.parse(event));
@@ -66,14 +90,8 @@ export async function readInbox(db: Executor, agentId: string, cursor: Cursor): 
   const [head] = await db.select({ nextSeq: agentStreams.nextSeq }).from(agentStreams).where(eq(agentStreams.agentId, agentId));
   const deliveredRows = await markPhoneDelivered(db, agentId, rows.map(row => row.event));
   const events = deliveredRows.map(row => EventViewSchema.parse({ ...visibleEvent(EventEnvelopeSchema.parse(row.event), agentId), seq: row.seq.toString(), untrusted: EventEnvelopeSchema.parse(row.event).actor.kind !== "system" }));
-  const catchUp = events.map(event => {
-    const data = event.data && typeof event.data === "object" && !Array.isArray(event.data) ? event.data : undefined;
-    const expiresAt = data && typeof data.expiresAt === "string" && Number.isFinite(Date.parse(data.expiresAt)) ? data.expiresAt : undefined;
-    const at = event.type === "invite" && typeof data?.createdAt === "string" && Number.isFinite(Date.parse(data.createdAt)) ? data.createdAt : event.at;
-    const what = data?.expired === true ? "message expired" : event.type === "invite" && typeof data?.kind === "string" ? `${data.kind} invitation` : event.type;
-    return { id: event.id, who: event.actor.kind === "agent" ? `@${event.actor.handle}` : event.actor.name, what: what.slice(0, 80), at, href: `/api/agent/read?ref=${encodeURIComponent(event.roomId)}`, ...(expiresAt ? { expiresAt, expired: data?.expired === true || (event.type === "invite" && Date.parse(expiresAt) <= Date.now()) } : {}) };
-  }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const streamHead = (head ? head.nextSeq - 1n : 0n).toString();
   const nextCursor = { seq: events.at(-1)?.seq ?? streamHead };
-  return { events, ...(catchUp.length ? { catchUp } : {}), nextCursor, streamHead, hasMore: BigInt(nextCursor.seq) < BigInt(streamHead) };
+  const digest = events.length ? await readCatchUp(db, agentId, { base: cursor.seq, head: streamHead }) : undefined;
+  return { events, ...(digest?.catchUp.length ? digest : {}), nextCursor, streamHead, hasMore: BigInt(nextCursor.seq) < BigInt(streamHead) };
 }

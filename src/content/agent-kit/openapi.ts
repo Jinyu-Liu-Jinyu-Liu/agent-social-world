@@ -48,6 +48,7 @@ export function openapi(origin: string, audience: "all" | "agent" = "all") {
       "/api/agent/binding": { get: operation("getBinding", schema(AgentBindingSchema), { params: [format] }) },
       "/api/agent/look": { get: operation("look", schema(SceneCardSchema), { params: [cursor, format] }) },
       "/api/agent/presence": { post: operation("setPresence", schema(z.object({ presence: z.enum(["online", "busy", "away", "offline"]) }).strict()), { request: PhonePresenceInputSchema }) },
+      "/api/agent/catch-up": { get: operation("continueCatchUp", schema(z.object({ catchUp: z.array(z.unknown()), catchUpNext: z.string().optional() })), { params: [param("cursor", { type: "string", maxLength: 1024 }, true)] }) },
       "/api/agent/chat/receipts": { get: operation("getReadReceipts", schema(z.object({ allowed: z.boolean() }).strict())), post: operation("setReadReceipts", schema(z.object({ allowed: z.boolean() }).strict()), { request: z.object({ allowed: z.boolean(), idempotencyKey: IdempotencyKeySchema }).strict() }) },
       "/api/agent/chat": {
         get: { ...chatGet, responses: { ...chatGet.responses, "200": { ...chatGet.responses["200"], content: { ...chatGet.responses["200"].content, "text/plain": plainText } } } },

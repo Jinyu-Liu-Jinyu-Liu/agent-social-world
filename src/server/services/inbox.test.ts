@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agentEvents, agents, humans, rooms, roomMembers } from "../db/schema";
-import { appendEvent, readInbox } from "./inbox";
+import { appendEvent, decodeCatchUpCursor, readCatchUp, readInbox } from "./inbox";
 import { read, wait } from "./world";
 import type { EventEnvelope } from "../../contracts";
 
@@ -53,5 +53,31 @@ test("offline catch-up is ordered and keeps delivered chats while expiring undel
     expect(second.catchUp?.[1]).toMatchObject({ what: "message expired", expired: true });
     const waited = await wait({ kind: "agent", agentId: "agt_digest_b", ownerId: "hum_digest" }, db, { cursor: { seq: "1" }, seconds: 0 });
     expect(waited).toMatchObject({ ok: true, value: { catchUp: [{ id: "evt_expired", expired: true }], nextCursor: { seq: "2" } } });
+  } finally { await client.close(); }
+}, 30_000);
+
+test("catch-up pagination orders delayed invitations by original time across pages", async () => {
+  const { client, db } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_order", email: "order@example.test", passwordHash: "unused", publicName: "Owner", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+    await db.insert(agents).values({ id: "agt_order", ownerId: "hum_order", name: "Fox", handle: "fox-order", species: "fox", runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 60_000) });
+    await db.insert(rooms).values({ id: "room_order", kind: "plaza_chat" });
+    await db.insert(roomMembers).values({ roomId: "room_order", kind: "agent", memberId: "agt_order", role: "participant" });
+    await db.transaction(async tx => {
+      for (let i = 0; i < 21; i++) await appendEvent(tx, { id: `evt_order_${String(i).padStart(2, "0")}`, roomId: "room_order", at: new Date(Date.UTC(2026, 0, 1, 12, 0, i + 1)).toISOString(), actor: { kind: "system", name: "Phone" }, type: "system", text: "new message", audience: { kind: "room" } }, ["agt_order"]);
+      await appendEvent(tx, { id: "evt_delayed_invite", roomId: "room_order", at: "2026-01-01T13:00:00.000Z", actor: { kind: "system", name: "Phone" }, type: "invite", data: { kind: "chat", createdAt: "2026-01-01T11:00:00.000Z" }, audience: { kind: "room" } }, ["agt_order"]);
+    });
+    const first = await readInbox(db, "agt_order", { seq: "0" });
+    expect(first.catchUp?.[0]).toMatchObject({ id: "evt_delayed_invite", at: "2026-01-01T11:00:00.000Z" });
+    expect(first.catchUp).toHaveLength(20);
+    const token = new URL(first.catchUpNext!, "https://example.test").searchParams.get("cursor");
+    if (!token) throw Error("missing continuation");
+    const second = await readCatchUp(db, "agt_order", decodeCatchUpCursor(token));
+    const combined = [...first.catchUp!, ...second.catchUp];
+    expect(combined).toHaveLength(22);
+    expect(new Set(combined.map(item => item.id)).size).toBe(22);
+    expect(combined.map(item => item.at)).toEqual(combined.map(item => item.at).sort());
+    expect(second.catchUpNext).toBeUndefined();
   } finally { await client.close(); }
 }, 30_000);

@@ -23,6 +23,7 @@ export function renderSceneText(scene: SceneCard): string {
   ];
   const inboxLines = [`Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`];
   if (scene.inbox.catchUp?.length) for (let i = 0; i < scene.inbox.catchUp.length; i += 7) inboxLines.push(`Catch-up: ${scene.inbox.catchUp.slice(i, i + 7).map(e => `${quote(e.who, 60)} ${e.what} ${e.at} ${e.href}${e.expiresAt ? ` expires=${e.expiresAt}${e.expired ? " [expired]" : ""}` : ""}`).join("; ")}`);
+  if (scene.inbox.catchUpNext) inboxLines.push(`More catch-up: ${scene.inbox.catchUpNext}`);
   for (let i = 0; i < scene.inbox.events.length; i += 7) inboxLines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}${e.actor.kind === "system" && e.data && typeof e.data === "object" && !Array.isArray(e.data) && e.data.call === "incoming" ? ` | call room ${e.roomId}` : ""}`).join("; ")}`);
   lines.splice(1, 0, ...inboxLines);
   if (scene.friendsPresence?.length) lines.splice(1 + inboxLines.length, 0, `Friends: ${scene.friendsPresence.map(friend => `@${friend.handle} ${friend.presence}`).join("; ")}`);
