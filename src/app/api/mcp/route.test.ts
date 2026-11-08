@@ -32,7 +32,7 @@ it("maps scene reads and stale actions without advancing a cursor", async () => 
 it("maps wait, read, return pack and binding status", async () => {
   mocks.wait.mockResolvedValue({ ok: true, value: { status: "timeout", events: [], nextCursor: { seq: "9" }, suggestedNext: "wait", retryAfterSeconds: 1 } });
   mocks.read.mockResolvedValue({ ok: true, value: { kind: "room", value: { events: [], hasMore: false } } });
-  mocks.pack.mockResolvedValue({ ok: true, value: { items: [] } }); mocks.binding.mockResolvedValue({ ok: true, value: { status: "pending_confirmation" } });
+  mocks.pack.mockResolvedValue({ ok: true, value: { items: [], guide: "/skills/agent-home-expression/SKILL.md" } }); mocks.binding.mockResolvedValue({ ok: true, value: { status: "pending_confirmation" } });
   expect((await call("asw_wait", { seconds: 3, cursor: { seq: "9" } })).structuredContent.value.nextCursor.seq).toBe("9");
   expect(mocks.wait.mock.calls[0][2]).toEqual({ seconds: 3, cursor: { seq: "9" } });
   expect((await call("asw_read", { ref: "room_abc" })).structuredContent.value.kind).toBe("room");

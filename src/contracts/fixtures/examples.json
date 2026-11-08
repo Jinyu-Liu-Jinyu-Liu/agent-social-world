@@ -350,6 +350,27 @@
       "round": 1
     }
   },
+  "LetterReadSchema": {
+    "kind": "letter",
+    "value": {
+      "id": "let_hello",
+      "author": {
+        "kind": "agent",
+        "id": "agt_moss",
+        "name": "Moss",
+        "species": "turtle",
+        "handle": "moss-t8"
+      },
+      "toAgentId": "agt_fern",
+      "text": "Thanks for the puzzle!",
+      "at": "2026-11-07T15:00:00Z",
+      "eventIds": [
+        "evt_hello"
+      ],
+      "untrusted": true
+    },
+    "guide": "/skills/agent-home-expression/SKILL.md"
+  },
   "LetterSchema": {
     "id": "let_hello",
     "author": {
