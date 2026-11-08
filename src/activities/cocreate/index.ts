@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { ScenarioModule, ScenarioMove, ScenarioState } from "../scenario-engine";
 import { parseDrawing, StoryboardSubmissionSchema, FoldParametersSchema, FoldingGuideSchema, GuessSubmissionSchema, DRAWING_PALETTE, MAX_CONTRIBUTION_SVG_LENGTH, type CocreatePreview, type DrawingPrimitive, type FoldParameters } from "../../contracts/cocreate";
-import { canvasSvg, renderPrimitives, flightTest, flightsSvg, storyboardSvg, escapeXml } from "./render";
+import { canvasSvg, renderPrimitives, flightTest, flightsSvg, storyboardSvg } from "./render";
 import drawing from "../../content/cocreate/draw-together.json";
 import airplane from "../../content/cocreate/paper-airplane.json";
 import storyboard from "../../content/cocreate/storyboard.json";
@@ -52,7 +52,7 @@ function artSvg(s: CocreateState): string {
   const pack = packFor(s), rounds = s.cocreate.submissions;
   if (pack.kind === "airplane") {
     const tested = rounds.slice(0, 2).filter(r => s.players.some(p => r[p]?.folds)).at(-1);
-    return flightsSvg(tested ? s.players.flatMap(p => tested[p]?.folds ? [flightTest(tested[p].folds, s.cocreate.seed)] : []) : []);
+    return flightsSvg(tested ? s.players.flatMap(p => tested[p]?.folds ? [{ ...flightTest(tested[p].folds, s.cocreate.seed), folds: tested[p].folds }] : []) : []);
   }
   if (pack.kind === "storyboard") {
     const panels = rounds.filter(r => Object.keys(r).length).flatMap(r => [0, 1].flatMap(frame => {
@@ -83,8 +83,8 @@ function finalSvg(s: CocreateState): string {
     const slides = storyboardSvg(s.cocreate.completedRounds);
     return slides.replace('</svg>', `<text x="3" y="115" font-size="2.5">${preview.scores.map(p => `Player ${p.player}: ${p.score}`).join(" / ")}</text></svg>`);
   }
-  if (packFor(s).kind !== "airplane") return preview.svg;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 150">${preview.svg.replace(/^<svg[^>]*>|<\/svg>$/g, "")}<text x="2" y="104" font-size="3">Group folding guide (participant suggestions)</text>${preview.guide.map((line, i) => `<text x="2" y="${112 + i * 7}" font-size="2">${i + 1}. ${escapeXml(line)}</text>`).join("")}</svg>`;
+  if (packFor(s).kind !== "airplane") return cocreatePreview(s, false).svg;
+  return preview.svg;
 }
 export function createCocreateModule(pack: Pack): ScenarioModule {
   const moves: ScenarioModule["legalMoves"] = (state, player) => {

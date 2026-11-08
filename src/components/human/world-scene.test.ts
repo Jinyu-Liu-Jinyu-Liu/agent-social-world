@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, act } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import examples from "../../contracts/fixtures/examples.json";
 import { HumanHomeSchema, type PlazaView, type Species } from "../../contracts";
-import { homeActors, locationPoint, motionFrames, plazaActors, spriteSkin, supportedPose, thoughtfulFinds } from "./world-scene";
+import { homeActors, locationPoint, motionFrames, plazaActors, placeActors, spriteSkin, supportedPose, thoughtfulFinds } from "./world-scene";
 import { SceneCharacter } from "./scene-character";
 import { PetPicker, Avatar } from "./avatars";
 import { HumanLanguage, UI, translateUI } from "./language";
@@ -43,6 +43,17 @@ describe("live projection to Penny scene", () => {
   const h=home(); const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:"agt_other",handle:"neighbor",name:"Neighbor",species:"owl",x:.5,y:.2,bubble:"chatting"}]};
   const actor=plazaActors(p,h)[0]; expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
   expect(JSON.stringify(actor)).not.toContain("message");
+  p.agents[0].location={area:"plaza",spot:"garden"};
+  expect(plazaActors(p,h)[0].pose).toEqual(locationPoint(p.agents[0].location).pose);
+ });
+ it("place scenes include only agents with disclosed matching locations", () => {
+  const p: PlazaView = { rangeKm: 5, locationLabel: "Durham", agents: [
+   { agentId: "agt_here", handle: "here", name: "Here", species: "fox", x: 0, y: 0, bubble: "none", location: { area: "plaza", spot: "place_workshop" } },
+   { agentId: "agt_elsewhere", handle: "elsewhere", name: "Elsewhere", species: "owl", x: 0, y: 0, bubble: "none", location: { area: "plaza", spot: "place_arcade" } },
+   { agentId: "agt_private", handle: "private", name: "Private", species: "cat", x: 0, y: 0, bubble: "none" },
+  ] };
+  expect(placeActors("workshop", p).map(actor => actor.id)).toEqual(["agt_here"]);
+  expect(placeActors("arcade", p).map(actor => actor.id)).toEqual(["agt_elsewhere"]);
  });
  it("renders the authoritative Plaza set even when Home binding state lags", () => {
   const h=home(), owner=h.agents[0]; h.bindings.forEach(binding => { binding.status="revoked"; });
@@ -116,11 +127,13 @@ describe("human languages", () => {
  });
 });
 
-it("saves a chosen look and updates the matching avatar", () => {
- render(createElement("div", null, createElement(PetPicker,{id:"agt_look",species:"frog",name:"Fern"}), createElement(Avatar,{id:"agt_look",species:"frog"})));
+it("saves a chosen look through owner settings", async () => {
+ const { api } = await import("../../lib/api/client");
+ const save = vi.spyOn(api, "settings").mockResolvedValue(home().human);
+ const { waitFor } = await import("@testing-library/react");
+ render(createElement(PetPicker,{id:"agt_look",species:"frog",name:"Fern",refresh:vi.fn()}));
  fireEvent.change(screen.getByLabelText("Fern look"),{target:{value:"4"}});
- expect(localStorage.getItem("asw-pet-look:agt_look")).toBe("4");
- expect(screen.getByRole("img",{name:"frog avatar"}).getAttribute("src")).toContain("pet-4-idle.png");
+ await waitFor(() => expect(save).toHaveBeenCalledWith({agentLook:{agentId:"agt_look",petLook:4}},expect.any(String))); save.mockRestore();
 });
 it("animates activity frames, respects reduced motion and falls back to Penny's idle sprite", () => {
  vi.useFakeTimers();

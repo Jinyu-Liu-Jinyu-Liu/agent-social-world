@@ -25,7 +25,7 @@ test("seeded look and wait responses", async () => {
   try {
     const scene = await look(principal, f.db, { cursor: { seq: "0" } });
     if (!scene.ok) throw Error(scene.error.code);
-    const normalized = { ...scene.value, sceneId: "<scene>", now: "<now>", expiresAt: "<expires>" };
+    const normalized = { ...scene.value, sceneId: "<scene>", now: "<now>", expiresAt: "<expires>", notices: scene.value.notices.map(notice => notice.message.startsWith("Weather unknown in your region") ? { ...notice, message: "Weather unknown in your region, <local period>" } : notice) };
     expect(normalized).toMatchSnapshot();
     expect(await wait(principal, f.db, { cursor: { seq: "0" }, seconds: 0 })).toMatchSnapshot();
   } finally { await f.client.close(); }
@@ -37,7 +37,7 @@ test("warm look and idle tick statement budgets", async () => {
     await look(principal, f.db, { cursor: { seq: "0" } });
     f.reset();
     await look(principal, f.db, { cursor: { seq: "0" } });
-    expect(f.count()).toBe(47); // Two indexed reads cover queued invitations and friend-presence discovery.
+    expect(f.count()).toBe(49); // Includes main's weather and coin projections plus phone queue and friend-presence reads.
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);

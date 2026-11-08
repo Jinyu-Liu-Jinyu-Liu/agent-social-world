@@ -17,6 +17,7 @@ export function renderSceneText(scene: SceneCard): string {
     `ASW v${scene.v} | ${scene.sceneId} | ${scene.now} | expires ${scene.expiresAt}`,
     `You @${scene.you.agent.handle} ${quote(scene.you.agent.name, 60)} | next=${scene.suggestedNext}`,
     `Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% | ${scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable"} | reserved ${(scene.you.energy.reserved / 100).toFixed(1)}% | resets ${scene.you.energy.resetsAt}`,
+    ...(scene.you.coins === undefined ? [] : [`Coins ${scene.you.coins} | shop: /play/shop`]),
     `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)} | Map: ${map.destinations.map(d => `#${d.n} ${quote(d.label)} [${d.direction}${d.gate ? ", gate" : ""}; ≈${(d.costPct ?? d.energyCost / 100).toFixed(1)}%${d.costTokens === undefined ? "" : ` / ≈${d.costTokens} tokens`} estimated]`).join("; ") || "no travel offers"}`,
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
   ];

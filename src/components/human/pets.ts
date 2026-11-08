@@ -1,10 +1,10 @@
-import type { Species, HumanHome } from "../../contracts";
+import type { HumanHome } from "../../contracts";
+export { PET_BY_SPECIES } from "../../contracts/pets";
 
 // Penny's world.js: golden retriever, dachshund, shepherd, Maine coon,
 // Siamese, Persian, snowy owl, barn owl, great grey owl. Approximate mappings
 // for species without a matching drawing retain the nearest silhouette/color.
 export const PET_NAMES = ["Golden retriever", "Dachshund", "German shepherd", "Maine coon", "Siamese cat", "Persian cat", "Snowy owl", "Barn owl", "Great grey owl"] as const;
-export const PET_BY_SPECIES: Record<Species, number> = { frog: 6, fox: 2, cat: 3, dog: 0, dinosaur: 2, rabbit: 5, penguin: 7, turtle: 6, bear: 0, owl: 6 };
 export const PET_ART = "/assets/penny-demo/assets/animation/";
 export const petUrl = (skin: number, frame = "idle") => `${PET_ART}pet-${skin}-${frame}.png`;
 export function isActive(home: HumanHome, id: string) {

@@ -9,6 +9,12 @@ vi.mock("@/server/db/client", () => ({ getConnection: () => ({ db: { select: moc
 vi.mock("@/server/db/schema", () => ({ oauthIdentities: { id: {}, provider: {}, humanId: {} } }));
 vi.mock("@/server/auth/providers", () => ({ configuredProviders: () => [] }));
 vi.mock("@/server/services/chat-human", () => ({ conversations: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/server/services/daily-progress", () => ({ dailyBoard: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/server/services/collection-book", () => ({ placeCollection: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/server/services/leaderboard", () => ({ rankingSettings: vi.fn().mockResolvedValue({ enabled: false, creations: [] }) }));
+vi.mock("@/components/human/daily-board", () => ({ DailyBoard: () => null }));
+vi.mock("@/components/human/place-book", () => ({ PlaceBook: () => null }));
+vi.mock("@/components/human/ranking-controls", () => ({ RankingControls: () => null }));
 vi.mock("@/components/human/home", () => ({ HomePage: () => null }));
 vi.mock("@/components/human/plaza", () => ({ PlazaPage: () => null }));
 vi.mock("@/components/human/settings", () => ({ SettingsPage: () => null }));

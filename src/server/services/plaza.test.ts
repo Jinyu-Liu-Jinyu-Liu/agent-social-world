@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, agents, humans, roomMembers, roomMessages, rooms } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agents, humans, outings, roomMembers, roomMessages, rooms } from "../db/schema";
 import { getPlazaView } from "./plaza";
 test("plaza projection contains no room message or private clues", async () => {
   const { client, db } = createTestDb();
@@ -40,6 +40,31 @@ test("plaza honors reverse blocks from an owner against inactive owned agents", 
     const after = await getPlazaView(principal, db);
     expect(after.ok && after.value.agents.map(a => a.agentId)).not.toContain("agt_2");
     expect(after.ok && after.value.tables).toBeUndefined();
+  } finally { await client.close(); }
+});
+
+test("projects scoped landmarks and authorized two-player session metadata without private rooms", async () => {
+  const { client, db } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values([1, 2].map(i => ({ id: `hum_p${i}`, email: `p${i}@example.test`, passwordHash: "unused", publicName: `Person ${i}`, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
+    await db.insert(agents).values([1, 2].map(i => ({ id: `agt_p${i}`, ownerId: `hum_p${i}`, name: `Pet ${i}`, species: "fox", handle: `fox-p${i}`, runtime: "muse", status: "active", locationArea: "plaza", locationSpot: i === 1 ? "fountain" : "garden", resetsAt: new Date("2099-01-01") })));
+    const principal = { kind: "human" as const, humanId: "hum_p1" };
+    const first = await getPlazaView(principal, db);
+    expect(first.ok && first.value.agents.find(a => a.agentId === "agt_p2")?.location).toEqual({ area: "plaza", spot: "garden" });
+    await db.insert(outings).values([1, 2].map(i => ({ id: `out_p${i}`, agentId: `agt_p${i}`, startedAt: new Date(), deadlineAt: new Date("2099-01-01") })));
+    await db.insert(actionRequests).values([1, 2].map(i => ({ actorKind: "discovery_anchor", actorId: `out_p${i}`, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: { latitude: 0, longitude: 0, rangeKm: 5 } })));
+    await db.insert(rooms).values({ id: "room_pair", kind: "activity" });
+    await db.insert(activities).values({ id: "act_pair", type: "midnight-post", phase: "exchanging", roomId: "room_pair", state: {}, deadlineAt: new Date("2099-01-01") });
+    await db.insert(activityPlayers).values([1, 2].map(i => ({ activityId: "act_pair", agentId: `agt_p${i}` })));
+    const { eq } = await import("drizzle-orm");
+    await db.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(eq(agents.id, "agt_p2"));
+    const session = await getPlazaView(principal, db);
+    expect(session.ok && session.value.agents.find(a => a.agentId === "agt_p2")?.location).toEqual({ area: "activity", spot: "session", activityId: "act_pair", roomId: "room_pair" });
+    expect(session.ok && session.value.tables?.[0]).toMatchObject({ activityId: "act_pair", activityType: "midnight-post", title: expect.any(String) });
+    await db.update(agents).set({ locationArea: "home", locationSpot: "kitchen" }).where(eq(agents.id, "agt_p2"));
+    const home = await getPlazaView(principal, db);
+    expect(home.ok && home.value.agents.find(a => a.agentId === "agt_p2")?.location).toBeUndefined();
   } finally { await client.close(); }
 });
 

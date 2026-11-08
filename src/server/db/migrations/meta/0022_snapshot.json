@@ -1,5 +1,5 @@
 {
-  "id": "83b8ec85-742b-465f-b759-1087ef9bb962",
+  "id": "9d826abc-e34c-4d97-bf50-f9396f675a5a",
   "prevId": "9f3ddb1d-6809-4859-83f8-159110976ab8",
   "version": "7",
   "dialect": "postgresql",
@@ -382,6 +382,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "pet_look": {
+          "name": "pet_look",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resting": {
+          "name": "resting",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "wake_allowed": {
           "name": "wake_allowed",
           "type": "boolean",
@@ -492,6 +505,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "agent_pet_look_bounds": {
+          "name": "agent_pet_look_bounds",
+          "value": "\"agents\".\"pet_look\" is null or \"agents\".\"pet_look\" between 0 and 8"
+        },
         "agent_energy_bounds": {
           "name": "agent_energy_bounds",
           "value": "\"agents\".\"energy_max\" > 0 and \"agents\".\"energy_current\" >= 0 and \"agents\".\"energy_reserved\" >= 0 and \"agents\".\"energy_current\" + \"agents\".\"energy_reserved\" <= \"agents\".\"energy_max\""
@@ -5078,77 +5095,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.agent_phones": {
-      "name": "agent_phones",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "presence": {
-          "name": "presence",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'online'"
-        },
-        "busy_until": {
-          "name": "busy_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quiet_start": {
-          "name": "quiet_start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quiet_end": {
-          "name": "quiet_end",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "agent_phones_agent_id_agents_id_fk": {
-          "name": "agent_phones_agent_id_agents_id_fk",
-          "tableFrom": "agent_phones",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
