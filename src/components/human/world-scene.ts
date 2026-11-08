@@ -60,11 +60,18 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const angle = 2 * Math.PI * seat / (table?.participants.length ?? 1);
   const point = tablePoint(tableIndex);
   // Exact own presence beats disk layout; other agents use only disclosed coordinates/table membership.
-  const placement = owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
+  const placement = owned ? locationPoint(owned.presence.location) : agent.location ? locationPoint(agent.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
   const atTable = table && (!owned || owned.presence.location.area === "activity" && owned.presence.location.spot === "session" && owned.presence.location.activityId === table.activityId);
   return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
+}
+/** Only agents with a disclosed matching place appear in its scene. */
+export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
+ return plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId).map((agent, index) => ({
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, scene: placeId,
+  pose: { x: 18 + index % 5 * 16, y: 80 + Math.floor(index / 5) % 2 * 8, z: 0 }, idle: false, chatting: agent.bubble === "chatting",
+ }));
 }
 // Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.
 export function walkable(scene: string, x: number, y: number) {
