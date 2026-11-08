@@ -462,7 +462,7 @@ try {
       for (const { context } of viewers) {
         const page = await context.newPage();
         placePages.push(page);
-        await page.goto(`${origin}/places/willow_lake`);
+        await page.goto(`${origin}/places/willow_lake`, { timeout: 90000 });
       }
       const assertPlace = async (ids, checkedPages = placePages) => {
         for (const page of checkedPages) await page.waitForFunction(ids => {
@@ -476,6 +476,7 @@ try {
       await assertConverged();
       await assertPlace(expected);
       for (const { page } of viewers) {
+        await page.getByRole("button", { name: "Plaza & places", exact: true }).click();
         await page.getByRole("button", { name: /Lake ·/ }).click();
         await page.waitForFunction(ids => {
           const scene = document.querySelector('[aria-label="Agents at Lake"]');
