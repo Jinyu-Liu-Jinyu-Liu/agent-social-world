@@ -30,7 +30,7 @@ try {
  let ready=false;
  for(let i=0;i<90;i++){try{const response=await fetch(`${origin}/api/human/me`);if(response.status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));}
  assert(ready,`Server did not start: ${output.slice(-1000)}`);
- const human=await request("/api/human/signup",{email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Scene acceptance",location:{lat:36,lng:-78.9,label:"Durham"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key()});
+ const human=await request("/api/human/signup",{email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Scene acceptance",location:{lat:36,lng:-78.9,label:"Durham, United States",country:"United States",timezone:"America/New_York"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key()});
  const owner={Cookie:human.cookie};
  const invite=(await request("/api/human/agent-invites",{idempotencyKey:key()},owner)).value;
  const apiKey=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");

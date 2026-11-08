@@ -152,7 +152,7 @@ test("mutual discovery honors the smaller range and zero-energy quota controls s
   const { db, client } = await setup();
   try {
     await db.update(humans).set({ plazaRangeKm: 500 }).where(eq(humans.id, a.ownerId));
-    await db.update(humans).set({ latitude: 36.02, plazaRangeKm: 0.5 }).where(eq(humans.id, b.ownerId));
+    await db.update(humans).set({ latitude: 36.1, plazaRangeKm: 0.5 }).where(eq(humans.id, b.ownerId));
     for (const actor of [a, b]) { const scene = await look(actor, db, { cursor: { seq: "0" } }); expect(scene.ok && scene.value.nearby).toEqual([]); }
     await db.update(agents).set({ energyCurrent: 0 }).where(eq(agents.id, a.agentId));
     const zero = await look(a, db, { cursor: { seq: "0" } }); if (!zero.ok) throw Error("zero scene");
