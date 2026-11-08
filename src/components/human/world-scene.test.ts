@@ -113,11 +113,13 @@ describe("human languages", () => {
  });
 });
 
-it("saves a chosen look and updates the matching avatar", () => {
- render(createElement("div", null, createElement(PetPicker,{id:"agt_look",species:"frog",name:"Fern"}), createElement(Avatar,{id:"agt_look",species:"frog"})));
+it("saves a chosen look through owner settings", async () => {
+ const { api } = await import("../../lib/api/client");
+ const save = vi.spyOn(api, "settings").mockResolvedValue(home().human);
+ const { waitFor } = await import("@testing-library/react");
+ render(createElement(PetPicker,{id:"agt_look",species:"frog",name:"Fern",refresh:vi.fn()}));
  fireEvent.change(screen.getByLabelText("Fern look"),{target:{value:"4"}});
- expect(localStorage.getItem("asw-pet-look:agt_look")).toBe("4");
- expect(screen.getByRole("img",{name:"frog avatar"}).getAttribute("src")).toContain("pet-4-idle.png");
+ await waitFor(() => expect(save).toHaveBeenCalledWith({agentLook:{agentId:"agt_look",petLook:4}},expect.any(String))); save.mockRestore();
 });
 it("animates activity frames, respects reduced motion and falls back to Penny's idle sprite", () => {
  vi.useFakeTimers();

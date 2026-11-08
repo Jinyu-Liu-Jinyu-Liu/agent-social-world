@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { SpeciesSchema } from "../../contracts/accounts";
+import { PET_BY_SPECIES } from "../../contracts/pets";
 import { z } from "zod";
 import type { ScenarioModule, ScenarioState } from "../scenario-engine";
 
@@ -10,7 +14,7 @@ const Strategy = z.object({ choice, setting }).strict();
 type Strategy = z.infer<typeof Strategy>;
 type Game = "arcade-race" | "arcade-stars";
 type Frame = { tick: number; positions: number[]; scores: number[]; event: number };
-export type ArcadeState = ScenarioState & { arcade: { game: Game; seed: string; round: number; entries: Record<string, Strategy>[]; replays: Frame[][]; scores: number[]; teamCatches: number; species: Record<string, string> } };
+export type ArcadeState = ScenarioState & { arcade: { game: Game; seed: string; round: number; entries: Record<string, Strategy>[]; replays: Frame[][]; scores: number[]; teamCatches: number; species: Record<string, string>; looks?: Record<string, number | null> } };
 export function isArcadeState(value: unknown): value is ArcadeState {
   return !!value && typeof value === "object" && "arcade" in value && !!value.arcade && typeof value.arcade === "object" && "game" in value.arcade && (value.arcade.game === "arcade-race" || value.arcade.game === "arcade-stars");
 }
@@ -39,15 +43,23 @@ export function simulate(game: Game, seed: string, strategies: Strategy[], start
   }
   return frames;
 }
-const avatars: Record<string, string> = { frog: "🐸", fox: "🦊", cat: "🐱", dog: "🐶", dinosaur: "🦖", rabbit: "🐰", penguin: "🐧", turtle: "🐢", bear: "🐻", owl: "🦉" };
+const images = new Map<number, string>();
+function spriteData(index: number) {
+  let image = images.get(index);
+  if (!image) { image = readFileSync(join(process.cwd(), "public/assets/penny-demo/assets/arcade", `pet-${index}.png`)).toString("base64"); images.set(index, image); }
+  return image;
+}
 function replaySvg(s: ArcadeState): string {
   const frames = s.arcade.replays.at(-1) ?? [];
   const duration = `${TICKS * 0.35}s`;
   const characters = s.players.map((p, i) => {
-    const sprite = avatars[s.arcade.species[p]] ?? "●";
+    const species = SpeciesSchema.safeParse(s.arcade.species[p]);
+    const chosen = s.arcade.looks?.[p];
+    const skin = Number.isInteger(chosen) && chosen! >= 0 && chosen! <= 8 ? chosen! : species.success ? PET_BY_SPECIES[species.data] : 0;
+    const sprite = spriteData(skin);
     const xs = frames.length ? frames.map(f => s.arcade.game === "arcade-race" ? 8 + f.positions[i] / 75 * 80 : 15 + (f.positions[i] - 1) * 30) : [8];
     const y = 20 + i * 18;
-    return `<text x="0" y="${y}" font-size="9">${sprite}<animate attributeName="x" values="${xs.map(x => x.toFixed(1)).join(";")}" dur="${duration}" repeatCount="indefinite"/></text><text x="2" y="${y + 5}" font-size="3">P${i + 1}</text>`;
+    return `<image href="data:image/png;base64,${sprite}" x="0" y="${y - 10}" width="12" height="10"><animate attributeName="x" values="${xs.map(x => x.toFixed(1)).join(";")}" dur="${duration}" repeatCount="indefinite"/></image><text x="2" y="${y + 5}" font-size="3">P${i + 1}</text>`;
   }).join("");
   const star = s.arcade.game === "arcade-stars" && frames.length ? `<text y="10" font-size="7">✦<animate attributeName="y" values="8;80" dur="0.35s" repeatCount="indefinite"/><animate attributeName="x" values="${frames.map(f => 15 + (f.event - 1) * 30).join(";")}" dur="${duration}" calcMode="discrete" repeatCount="indefinite"/></text>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="4" fill="#eee5d1"/><rect x="2" y="2" width="96" height="96" rx="4" fill="#fffbed" stroke="#bbae8f" stroke-width="2"/><path d="M5 15H95M5 33H95M5 51H95M5 69H95M5 87H95" stroke="#d8c9a9" stroke-dasharray="2 2"/><g fill="#d6a358"><path d="M9 5h2v2H9zM49 7h2v2h-2zM87 5h2v2h-2zM94 91h2v2h-2z"/></g><g fill="#604331">${star}${characters}</g></svg>`;

@@ -8,6 +8,7 @@ import type { Db, ServiceResult } from "./types";
 import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
+import { sleepingAtHome } from "./energy";
 
 import { friendships } from "./friendship";
 
@@ -81,7 +82,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const travel = movements.get(agent.id);
     // Internal movements between another owner's home rooms remain private.
     const discloseTravel = travel && (agent.ownerId === viewer.id || agent.locationArea !== "home" || travel.destination.area !== "home");
-    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {

@@ -42,7 +42,7 @@ for (const type of ["arcade-race", "arcade-stars"]) test(`${type} plays through 
         const room = await getActivityRoomView({ kind: "human", humanId: "hum_a" }, db);
         if (!room.ok) throw Error(room.error.code);
         expect(CocreatePreviewSchema.safeParse(room.value.sessions[0].canvas).success).toBe(true);
-        expect(room.value.sessions[0].canvas?.svg).toContain("🐸");
+        expect(room.value.sessions[0].canvas?.svg).toContain("data:image/png;base64,");
       }
     }
     const completed = await scene(0); expect(completed.activity?.phase).toBe("completed");

@@ -162,6 +162,13 @@
       "when": 1794101262539,
       "tag": "0022_neat_justin_hammer",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794107580555,
+      "tag": "0023_cynical_lady_mastermind",
+      "breakpoints": true
     }
   ]
 }

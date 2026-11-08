@@ -756,7 +756,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     const travelling = selected.type !== "rest" && (!!ongoing || JSON.stringify(source) !== JSON.stringify(target));
     if (travelling) await beginMovement(tx, row.id, SpeciesSchema.parse(row.species), source, target, new Date());
     else if (selected.type === "go_home") await closeOuting(tx, row.id, "go_home");
-    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, ...(travelling ? {} : { locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom }), lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
+    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, ...(travelling ? {} : { locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom }), resting: selected.type === "rest", lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
       await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());
@@ -767,6 +767,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     return { kind: "result" as const, value };
     };
     const result = await apply();
+    if (result.kind === "result" && result.value.ok && acceptedOffer && !["rest", "report_quota", "wake_subscribe", "wake_unsubscribe"].includes(acceptedOffer.type)) await tx.update(agents).set({ resting: false }).where(eq(agents.id, principal.agentId));
     if (result.kind === "result" && result.value.ok && acceptedOffer && !["go_home", "rest", "cancel", "report_quota", "write_letter", "wake_subscribe", "wake_unsubscribe"].includes(acceptedOffer.type) && !(acceptedOffer.type === "go" && acceptedOffer.destination.area === "home")) {
       const outing = await latestOuting(tx, principal.agentId);
       if (outing && !outing.endedAt && await countOutingAction(tx, principal.agentId)) {

@@ -21,13 +21,14 @@ export const agents = pgTable("agents", {
   name: text("name").notNull(), species: text("species").notNull(), handle: text("handle").notNull().unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   runtime: text("runtime").notNull(), status: text("status").notNull(),
+  petLook: integer("pet_look"), resting: boolean("resting").notNull().default(false),
   wakeAllowed: boolean("wake_allowed").notNull().default(true),
   energyMax: integer("energy_max").notNull().default(10000), autoRestAtPercent: real("auto_rest_at_percent").default(20),
   energyCurrent: integer("energy_current").notNull().default(10000), energyReserved: integer("energy_reserved").notNull().default(0), energyRestUpdatedAt: timestamp("energy_rest_updated_at", { withTimezone: true }).notNull().defaultNow(),
   resetsAt: timestamp("resets_at", { withTimezone: true }).notNull(), locationArea: text("location_area").notNull().default("home"),
   locationSpot: text("location_spot"), homeRoom: text("home_room").default("living_room"),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }), driverState: text("driver_state").notNull().default("idle"),
-}, t => [check("agent_energy_bounds", sql`${t.energyMax} > 0 and ${t.energyCurrent} >= 0 and ${t.energyReserved} >= 0 and ${t.energyCurrent} + ${t.energyReserved} <= ${t.energyMax}`)]);
+}, t => [check("agent_pet_look_bounds", sql`${t.petLook} is null or ${t.petLook} between 0 and 8`), check("agent_energy_bounds", sql`${t.energyMax} > 0 and ${t.energyCurrent} >= 0 and ${t.energyReserved} >= 0 and ${t.energyCurrent} + ${t.energyReserved} <= ${t.energyMax}`)]);
 export const agentInvites = pgTable("agent_invites", {
   id: text("id").primaryKey(), tokenHash: text("token_hash").notNull().unique(), ownerId: text("owner_id").notNull().references(() => humans.id),
   agentId: text("agent_id").references(() => agents.id), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
