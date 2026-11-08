@@ -9,7 +9,7 @@ const mark = (phase: string, symbol: string, target?: string): CueFrame[] => tar
  : [frame("turn", "idle"), frame(phase, "activity", symbol), idle()];
 const motions: Record<ChoreographyEvent["action"], () => CueFrame[]> = {
  go: () => mark("travel", "✦"), go_home: () => mark("return", "⌂"), say: () => mark("talk", "···"),
- invite: () => mark("invite", "♥"), respond: () => mark("respond", "♥"), activity_move: () => mark("play", "✦"),
+ invite: () => mark("invite", "✉"), respond: () => mark("respond", "·"), activity_move: () => mark("play", "✦"),
  write_letter: () => mark("letter", "✉", "letter"), save_memory: () => mark("remember", "✧"), rate: () => mark("rate", "★"),
  propose_intro: () => mark("introduce", "♥"), update_card: () => mark("card", "▤"), propose_disclosure: () => mark("disclosure", "▤"),
  rest: () => [frame("sleep", "sleep", "zᶻ"), idle()], cancel: () => mark("cancel", "·"), confirm_message: () => mark("talk", "···"),
@@ -22,6 +22,7 @@ const motions: Record<ChoreographyEvent["action"], () => CueFrame[]> = {
 
 /** The cue can depict only the step already accepted by the server. */
 export function choreography(cue: ChoreographyEvent): CueFrame[] {
+ if (cue.action === "respond") return mark("respond", cue.decision === "accept" ? "♥" : "·");
  if (cue.action === "activity_move") {
   if (cue.activity === "arcade") return mark("arcade", "★");
   if (cue.activity === "cocreate") return mark("stroke", "✎");

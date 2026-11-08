@@ -63,7 +63,7 @@ export async function recordChoreography(tx: Tx, actorId: string, ownerId: strin
   const eventRoom: Room = isPublic && action.type === "say" ? "plaza" : room;
   const cursor = await next(tx, `choreography:cursor:${viewerId}`);
   const seq = await next(tx, `choreography:room:${viewerId}:${eventRoom}`);
-  const cue = ChoreographyEventSchema.parse({ cursor, room: eventRoom, seq, at: time, actorId, action: action.type, ...(!isPublic && activity ? { activity } : {}), ...(!isPublic && action.type === "solo_step" ? { step: action.step, choice: action.choice } : {}), public: isPublic });
+  const cue = ChoreographyEventSchema.parse({ cursor, room: eventRoom, seq, at: time, actorId, action: action.type, ...(!isPublic && activity ? { activity } : {}), ...(!isPublic && action.type === "solo_step" ? { step: action.step, choice: action.choice } : {}), ...(!isPublic && action.type === "respond" ? { decision: action.decision } : {}), public: isPublic });
   await tx.insert(choreographyEvents).values({ viewerId, cursor: BigInt(cursor), room: eventRoom, seq: BigInt(seq), actorId, at: new Date(time), cue });
   await tx.execute(sql`select pg_notify('asw_live', ${`choreography:${viewerId}`})`);
  }

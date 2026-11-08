@@ -15,9 +15,11 @@ export const ChoreographyEventSchema = z.object({
   activity: z.enum(["fishing", "stargazing", "library-corner", "seed-garden", "kitchen", "music", "short-story", "bath", "arrange", "arcade", "cocreate", "craft", "gift", "other"]).optional(),
   step: z.number().int().min(0).max(2).optional(),
   choice: z.number().int().min(0).max(127).optional(),
+  decision: z.enum(["accept", "decline"]).optional(),
   public: z.boolean(),
 }).strict().superRefine((cue, ctx) => {
-  if (cue.public && (cue.activity !== undefined || cue.step !== undefined || cue.choice !== undefined || !(cue.action === "say" && cue.room === "plaza" || cue.action === "activity_move" && cue.room.startsWith("activity:act_")))) ctx.addIssue({ code: "custom", message: "Public cues cannot reveal private action details" });
+  if (cue.public && (cue.activity !== undefined || cue.step !== undefined || cue.choice !== undefined || cue.decision !== undefined || !(cue.action === "say" && cue.room === "plaza" || cue.action === "activity_move" && cue.room.startsWith("activity:act_")))) ctx.addIssue({ code: "custom", message: "Public cues cannot reveal private action details" });
+  if (cue.decision !== undefined && cue.action !== "respond") ctx.addIssue({ code: "custom", message: "Only invitation responses have a decision" });
   if ((cue.step !== undefined || cue.choice !== undefined) && cue.action !== "solo_step") ctx.addIssue({ code: "custom", message: "Only solo steps have step metadata" });
   if (!cue.public && (cue.action === "solo_start" || cue.action === "solo_step") && !cue.activity) ctx.addIssue({ code: "custom", message: "Solo cues need an activity" });
   if (!cue.public && cue.action === "solo_step" && (cue.step === undefined || cue.choice === undefined)) ctx.addIssue({ code: "custom", message: "Solo step metadata is required" });
