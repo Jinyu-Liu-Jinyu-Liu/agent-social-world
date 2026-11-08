@@ -68,6 +68,7 @@ describe("human actions", () => {
  });
  it("keeps the selected room visible across a temporary Home refresh failure and retry", async () => {
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const approved = home(); approved.agents[0].agent.status = "active"; if (approved.agents[0].card) approved.agents[0].card.status = "approved"; vi.mocked(api.home).mockResolvedValue(approved);
   render(createElement(HomePage));
   await screen.findByRole("region", { name: "Living room" });
   fireEvent.click(screen.getByRole("button", { name: "Go to Kitchen" }));
@@ -196,7 +197,7 @@ it("shows a confirmation after a participant ends a meeting", async () => {
  vi.spyOn(api, "messages").mockResolvedValue(RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null }));
  vi.spyOn(api, "closeRoom").mockResolvedValue({ ok: true });
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
- fireEvent.click(screen.getByRole("button", { name: /^Calls$/ }));
+ openHomePanel("Calls");
  fireEvent.click(screen.getByRole("button", { name: "End and leave room" }));
  expect(await screen.findByText("The room has ended.")).toBeTruthy();
 });

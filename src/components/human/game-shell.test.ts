@@ -10,7 +10,7 @@ test("menu opens by button and Escape, provides account actions, and restores fo
   const menu = screen.getByRole("button", { name: /menu/i });
   menu.focus();
   fireEvent.click(menu);
-  const panel = screen.getByRole("complementary", { name: "menu panel" });
+  const panel = screen.getByRole("dialog", { name: "menu panel" });
   expect(within(panel).getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
   expect(within(panel).getByRole("link", { name: "Export my data" }).getAttribute("href")).toBe("/api/human/account/export");
   expect(within(panel).getByRole("link", { name: "Delete my account" }).getAttribute("href")).toBe("/settings#account-data");
@@ -18,8 +18,8 @@ test("menu opens by button and Escape, provides account actions, and restores fo
   expect(within(panel).getByRole("button", { name: "Cards" })).toBeTruthy();
   await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("button", { name: "Close panel" })));
   fireEvent.keyDown(window, { key: "Escape" });
-  expect(screen.queryByRole("complementary", { name: "menu panel" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "menu panel" })).toBeNull();
   expect(document.activeElement).toBe(menu);
   fireEvent.keyDown(window, { key: "Escape" });
-  expect(screen.getByRole("complementary", { name: "menu panel" })).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "menu panel" })).toBeTruthy();
 });
