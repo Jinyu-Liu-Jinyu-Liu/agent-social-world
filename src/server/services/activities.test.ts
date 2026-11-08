@@ -208,7 +208,8 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     expect((await act(a, db, { sceneId: reunion.value.sceneId, n: say.n, text: "Hello again!", idempotencyKey: "reunion_say_001" })).ok).toBe(true);
     const { returnPack } = await import("./home");
     for (const principal of [a, b]) {
-      const pack = await returnPack(principal, db); if (!pack.ok) throw Error("pack failed");
+      // This long scenario has more than the default 25 queued entries.
+      const pack = await returnPack(principal, db, { limit: 50 }); if (!pack.ok) throw Error("pack failed");
       expect(pack.value.items.some(i => i.kind === "collectible")).toBe(true);
       expect(pack.value.unseenCards).toHaveLength(1);
       expect(pack.value.items.some(i => i.kind === "memory" && i.item.factKind === "event_fact")).toBe(true);

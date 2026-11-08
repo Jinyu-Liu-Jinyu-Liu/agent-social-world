@@ -1,7 +1,8 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+vi.stubEnv("ASW_WEATHER_OFFLINE", "1");
 import * as schema from "../db/schema";
 import { look, wait } from "./world";
 import { inboxHead } from "./world-performance";

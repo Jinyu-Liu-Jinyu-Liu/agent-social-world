@@ -31,14 +31,14 @@ async function request(path, body, actor) {
   if (actor?.cookie) headers.Cookie = actor.cookie;
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
   let value;
   try { value = await response.json(); } catch { throw Error(`${path}: HTTP ${response.status} returned non-JSON`); }
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
   return { value, cookie: response.headers.get("set-cookie")?.split(";")[0] };
 }
 async function cli(actor, ...args) {
-  try { return await run(resolve("cli/asw"), args, { cwd: root, env: { ...env, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
+  try { return await run(resolve("cli/asw"), args, { cwd: root, env: { ...env, ASW_CONFIG_DIR: `${actor.home}/.asw`, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
   catch (error) {
     let code = "unknown";
     try { const parsed = JSON.parse(error.stdout); if (typeof parsed?.error?.code === "string") code = parsed.error.code; } catch { /* Never include CLI output or credentials in logs. */ }
@@ -65,6 +65,20 @@ async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];
   for (let i = 0; i < 20; i++) { const page = (await request(`/api/agent/look?cursor=${encodeURIComponent(JSON.stringify(cursor))}`, null, actor)).value.inbox; events.push(...page.events); cursor = page.nextCursor; if (!page.hasMore) return events; }
   throw Error("inbox pagination exceeded limit");
+}
+// Read every queue page before asserting artifacts or acknowledging deliveries.
+async function completeReturnPack(actor, useCli = false) {
+  let after, result; const items = [], cursors = new Set();
+  for (let pageNumber = 0; pageNumber < 100; pageNumber++) {
+    const page = useCli
+      ? JSON.parse((await cli(actor, "--json", "home", ...(after ? ["--after", after] : []))).stdout)
+      : (await request(`/api/agent/return-pack${after ? `?afterSeq=${encodeURIComponent(after)}` : ""}`, null, actor)).value;
+    result = { ...page, items }; items.push(...page.items);
+    if (!page.hasMore) return result;
+    assert(page.nextCursor && !cursors.has(page.nextCursor), "return-pack continuation must advance");
+    cursors.add(page.nextCursor); after = page.nextCursor;
+  }
+  throw Error("return-pack pagination exceeded limit");
 }
 async function act(actor, predicate, text) {
   const scene = await look(actor), offer = scene.actions.find(predicate);
@@ -129,8 +143,6 @@ try {
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record });
-  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode) {
     process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");
     const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
@@ -139,6 +151,8 @@ try {
     browser = await playwright[engine].launch({ headless: true });
     record(`Browser engine: ${engine}.`);
   }
+  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
     configurePage(page, record);
@@ -607,7 +621,7 @@ try {
   const foreign = await fetch(`${origin}/api/agent/cards/${activityCards[1].id}.md`, { headers: a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` } });
   assert.equal(foreign.status, 403, "another participant's card is forbidden");
   for (const [index, actor] of actors.entries()) {
-    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    const pack = await completeReturnPack(actor);
     assert(pack.unseenCards.some(c => c.id === activityCards[index].id));
     const humanHome = (await request("/api/human/home", null, actor.owner)).value;
     const journalCard = humanHome.journal.find(c => c.id === activityCards[index].id); assert(journalCard);
@@ -635,7 +649,7 @@ try {
   record("PASS shared memory proposal accepted via numbered agent action.");
   for (const actor of actors) {
     await act(actor, o => o.type === "go_home");
-    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    const pack = await completeReturnPack(actor);
     assert(pack.items.some(i => i.kind === "collectible" && i.item.id === collectibleId));
     const result = pack.items.find(i => i.kind === "memory" && i.item.factKind === "event_fact"); assert(result);
     assert(!JSON.stringify(pack).includes("The postcard light was not"));
@@ -687,7 +701,7 @@ try {
     assert(daily[0].goals.some(goal => goal.goal === "story" && goal.earned && goal.reward === "sticker"), "real letter must award the story sticker");
     const humanDaily = (await request("/api/human/daily", null, actor.owner)).value;
     assert(humanDaily.find(entry => entry.id === actor.id)?.goals.some(goal => goal.goal === "story" && goal.earned));
-    const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
+    const updatedPack = await completeReturnPack(actor);
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
     const letter = home.letters.find(l => l.toAgentId === actor.id); assert(letter);
@@ -695,7 +709,7 @@ try {
     assert.equal(home.collectibles.find(c => c.kind === "postcard").id, collectibleId);
     const energy = home.agents.find(x => x.agent.id === actor.id).agent.energy;
     assert.equal(energy.spent, actor.charged, `energy mismatch: spent=${energy.spent}, receipts=${actor.charged}`);
-    if (!actor.page) { await cli(actor, "home"); await cli(actor, "home", "--ack");
+    if (!actor.page) { await completeReturnPack(actor, true); await cli(actor, "home", "--ack");
     const consumed = (await request("/api/agent/return-pack", null, actor)).value; assert.equal(consumed.items.length, 0); }
     record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard${actor.page ? "." : " -> CLI ACK."}`);
   }
@@ -821,7 +835,7 @@ try {
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
   if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
-  if (!attach && !browserMode) await interfaceParity({ origin, dir, request, cli, record });
+  if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);

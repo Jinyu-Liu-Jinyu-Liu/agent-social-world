@@ -63,7 +63,9 @@ test("return-pack GET is read-only and ACK is scoped, monotonic, validated and r
     await db.insert(rooms).values({ id: "room_fact", kind: "home_visit" });
     await db.insert(roomMembers).values([{ roomId: "room_fact", kind: "agent", memberId: a.agentId, role: "host" }, { roomId: "room_fact", kind: "human", memberId: a.ownerId, role: "host" }]);
     for (let i = 0; i < 52; i++) await db.transaction(tx => appendEvent(tx, { id: `evt_fact${i}`, roomId: "room_fact", at: new Date().toISOString(), actor: { kind: "human", id: a.ownerId, name: "Owner" }, type: "message", text: `Fact ${i}`, audience: { kind: "room" } }, [a.agentId]));
-    const pack = await returnPack(a, db); if (!pack.ok) throw Error("pack");
+    const defaultPack = await returnPack(a, db);
+    expect(defaultPack.ok && defaultPack.value.items).toHaveLength(25);
+    const pack = await returnPack(a, db, { limit: 50 }); if (!pack.ok) throw Error("pack");
     expect(pack.value.items).toHaveLength(50); expect(pack.value.hasMore).toBe(true);
     expect((await returnPack(a, db)).ok).toBe(true); expect(await db.select().from(returnPackProgress)).toHaveLength(0);
     const input = { upToSeq: pack.value.upToSeq!, idempotencyKey: "ack_00111" };

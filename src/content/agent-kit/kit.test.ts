@@ -13,7 +13,8 @@ function agentRoutes(dir: string, prefix = "/api/agent"): string[] {
 describe("agent kit", () => {
   it("covers all agent route paths and uses live Zod write schemas", () => {
     const spec = openapi("https://example.test");
-    expect(Object.keys(spec.paths).sort()).toEqual(agentRoutes("src/app/api/agent").sort());
+    expect(Object.keys(spec.paths).filter(path => path.startsWith("/api/agent/")).sort()).toEqual(agentRoutes("src/app/api/agent").sort());
+    expect(Object.keys(spec.paths).filter(path => path.startsWith("/api/human/")).sort()).toEqual(agentRoutes("src/app/api/human", "/api/human").sort());
     for (const [operation, contract] of [[spec.paths["/api/agent/home-call"].post, HomeCallActionRequestSchema], [spec.paths["/api/agent/shop"].post, ShopPurchaseSchema], [spec.paths["/api/agent/inventory"].post, InventoryActionSchema], [spec.paths["/api/agent/chat"].post, ChatSendRequestSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
       const expected = z.toJSONSchema(contract, { io: "input", unrepresentable: "any" });
       delete expected.$schema;
@@ -61,4 +62,27 @@ it("requires installer review and lists the real agent command surface", () => {
   expect(content).not.toContain("install.sh | sh");
   expect(content).toContain("Review first, then run");
   for (const command of ["--json", "--idempotency-key", "asw_shared_memory_get", "home --ack", "wake status", "human session"]) expect(content).toContain(command);
+});
+
+it("keeps human session capabilities out of agent-only Actions and documents real write keys", async () => {
+  const all = openapi("https://example.test"), agent = openapi("https://example.test", "agent");
+  expect(Object.keys(agent.paths).every(path => path.startsWith("/api/agent/"))).toBe(true);
+  expect(all.paths["/api/human/account/delete"]!.post.security).toEqual([{ humanSession: [] }, { developmentHumanSession: [] }]);
+  expect(all.paths["/api/human/account/delete"]!.post.parameters).toContainEqual(expect.objectContaining({ name: "Idempotency-Key", required: true }));
+  expect(all.paths["/api/human/agent-invites"]!.post.parameters.some(p => !!p && typeof p === "object" && "name" in p && p.name === "Idempotency-Key")).toBe(false);
+  expect(all.paths["/api/human/stream"]!.get.responses["200"].content).toHaveProperty("text/event-stream");
+  const route = await specRoute(new Request("https://example.test/openapi.json?audience=agent"));
+  expect(Object.keys((await route.json()).paths).some(path => path.startsWith("/api/human/"))).toBe(false);
+});
+
+it("documents every exported human route method with human-only security", () => {
+  const spec = openapi("https://example.test");
+  for (const path of agentRoutes("src/app/api/human", "/api/human")) {
+    const source = readFileSync(`src/app${path.replace(/\{([^}]+)\}/g, "[$1]")}/route.ts`, "utf8");
+    const methods = [...source.matchAll(/export\s+(?:async\s+)?function\s+(GET|POST|PATCH|DELETE|PUT|OPTIONS|HEAD)/g)].map(match => match[1].toLowerCase());
+    for (const group of source.matchAll(/export\s*\{([^}]+)\}/g)) for (const method of group[1].matchAll(/as\s+(GET|POST|PATCH|DELETE|PUT|OPTIONS|HEAD)/g)) methods.push(method[1].toLowerCase());
+    const item = spec.paths[path as keyof typeof spec.paths] as Record<string, { security: object[]; "x-human-only"?: boolean }>;
+    expect(Object.keys(item).sort(), path).toEqual(methods.sort());
+    for (const operation of Object.values(item)) { expect(operation["x-human-only"]).toBe(true); expect(operation.security).not.toContainEqual({ bearerAuth: [] }); }
+  }
 });

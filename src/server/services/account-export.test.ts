@@ -1,3 +1,4 @@
+import { HumanAccountExportSchema } from "../../contracts";
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
@@ -15,6 +16,7 @@ test("export is owner-scoped and omits credentials and approval hashes", async (
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(Object.keys(result.value).sort()).toEqual(["account", "agents", "approvals", "collectibles", "dreams", "giftConsents", "gifts", "inventory", "journal", "letters", "memories", "safety", "sharedMemories", "soloCards"]);
+    expect(HumanAccountExportSchema.safeParse(JSON.parse(JSON.stringify(result.value))).success).toBe(true);
     expect(result.value.account.adultAttestedAt).toBe("2026-11-07T12:00:00.000Z");
     expect(result.value.agents.map(row => row.agent.id)).toEqual(["agt_1"]);
     expect(JSON.stringify(result.value)).not.toMatch(/secret-hash|2@example|Person 2|agt_2/);

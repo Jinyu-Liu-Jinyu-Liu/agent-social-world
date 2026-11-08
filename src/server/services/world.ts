@@ -4,6 +4,7 @@ import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
 import { balance as coinBalance } from "./coins";
 import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
 import { beginMovement, movementFailure, movementsFor, scheduleMovementSettlement, settleDueMovements } from "./movement";
+import { activityStatePage } from "./output-pages";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
 import { rankSuggestions } from "./drive";
@@ -26,8 +27,8 @@ import { parsePassphrase, passphraseError } from "../../activities/scenario-engi
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, lt, or, sql } from "drizzle-orm";
-import { buildWorldMap, ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
-import { returnPackEntries, actionRequests, activities, activityPlayers, activityRatings, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, collectibles, collectibleHolders, publicCards, ownerDisclosures, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions, wakeSubscriptions, wakeEvents, soloSessions, soloDraws, auditLog } from "../db/schema";
+import { AgentIntroductionSchema, IntroProposalSchema, snapshotHash, buildWorldMap, ACTION_ENERGY_COSTS, EventEnvelopeSchema, LetterSchema, MemorySchema, DreamSchema, CollectibleSchema, PublicCardSchema, SpeciesSchema, InvitationSchema, RelayVerdictSchema, QuotaReportInputSchema, READY_CHECK_QUESTION, PLACE_CATALOG, SceneCardSchema, LegalActionSchema, apiError, parseActionText, type Invitation, type NearbyAgent, type ReadyCheckPayload, type LegalAction, type WorldLocation, type Principal, type SceneCard, type ActionRequest, type ActionResult, type WaitQuery, type WaitResult, type LookQuery, type ReadQuery } from "../../contracts";
+import { returnPackEntries, actionRequests, activities, activityPlayers, activityRatings, agents, agentEvents, agentStreams, invitations, pendingActivityMoves, pendingMessages, roomEpochs, energyLedger, quotaReports, sceneOffers, outings, letters, memories, dreams, introductionProposals, collectibles, collectibleHolders, publicCards, ownerDisclosures, roomMembers, roomMessages, rooms, pairCooldowns, humans, sharedMemories, sharedMemoryDecisions, wakeSubscriptions, wakeEvents, soloSessions, soloDraws, auditLog } from "../db/schema";
 import { projectSharedMemories } from "./shared-memory-projection";
 import { takeBudget } from "./abuse";
 import { discoveryAnchors, ensureOuting, mutuallyVisible, shuffleKey } from "./discovery";
@@ -878,6 +879,25 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
   await sweepDeadlines(db);
   await expireHomeVisits(db);
   const agentId = principal.agentId;
+  if (input.ref.startsWith("act_")) {
+    const current = await currentActivity(principal, db);
+    if (!current || current.view.id !== input.ref) return { ok: false, error: apiError("not_found") };
+    const page = activityStatePage(current.view.id, current.view.state, input.pageCursor);
+    return page.ok ? { ok: true, value: { kind: "activity_state", value: page.value } } : page;
+  }
+  if (input.pageCursor) return { ok: false, error: apiError("invalid_action") };
+  if (input.ref.startsWith("int_")) {
+    const [row] = await db.select().from(introductionProposals).where(eq(introductionProposals.id, input.ref));
+    const parsed = IntroProposalSchema.safeParse(row?.data);
+    if (!parsed.success || !parsed.data.agentIds.includes(agentId)) return { ok: false, error: apiError("not_found") };
+    const proposal = parsed.data, other = proposal.agentIds.find(id => id !== agentId)!;
+    if (await isBlocked(db, agentId, other)) return { ok: false, error: apiError("not_found") };
+    if (await snapshotHash(proposal.snapshot) !== proposal.snapshotHash) return { ok: false, error: apiError("temporarily_unavailable") };
+    const accepted = proposal.decisions.every(d => d.decision === "accepted") && !!proposal.roomId;
+    const status = proposal.decisions.some(d => d.decision === "declined") ? "declined" : accepted ? "accepted" : Date.parse(proposal.expiresAt) <= Date.now() ? "expired" : "pending";
+    const value = AgentIntroductionSchema.parse({ id: proposal.id, agentIds: proposal.agentIds, status, createdAt: proposal.createdAt, expiresAt: proposal.expiresAt, ...(accepted ? { roomId: proposal.roomId } : {}) });
+    return { ok: true, value: { kind: "intro", value } };
+  }
   if (input.ref.startsWith("room_")) {
     const [membership] = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, input.ref), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId)));
     if (!membership) return { ok: false, error: apiError("forbidden") };

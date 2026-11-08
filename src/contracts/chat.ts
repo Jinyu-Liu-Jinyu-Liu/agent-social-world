@@ -1,3 +1,4 @@
+import { OutputPageLimitSchema, OUTPUT_PAGE_MAX } from "./output-pages";
 import { z } from "zod";
 import { AgentIdSchema, EventIdSchema, RoomIdSchema } from "./ids";
 import { IdempotencyKeySchema } from "./common";
@@ -15,6 +16,9 @@ export const ChatMessageSchema = z.object({ id: EventIdSchema, seq: InboxSeqSche
 export const ChatReadRequestSchema = z.object({ thread: RoomIdSchema, since: InboxSeqSchema.default("0") }).strict();
 export const ChatReadResultSchema = z.object({ messages: z.array(ChatMessageSchema).max(20), next: InboxSeqSchema, hasMore: z.boolean(), older: z.number().int().nonnegative() }).strict();
 export const ChatSendRequestSchema = z.object({ thread: RoomIdSchema.optional(), agent: AgentIdSchema.optional(), text: z.string().min(1).max(280).refine(value => value.trim().length > 0, "Message cannot be blank"), idempotencyKey: IdempotencyKeySchema }).strict().refine(v => (v.thread === undefined) !== (v.agent === undefined), "Choose a thread or an agent");
+export const ChatListQuerySchema = z.object({ limit: OutputPageLimitSchema, cursor: RoomIdSchema.optional() }).strict();
+export const ChatThreadsPageSchema = z.object({ items: z.array(ChatThreadSchema).max(OUTPUT_PAGE_MAX), hasMore: z.boolean(), nextCursor: RoomIdSchema.optional() }).strict();
+export type ChatListQuery = z.infer<typeof ChatListQuerySchema>;
 export type ChatThread = z.infer<typeof ChatThreadSchema>;
 export type ChatReadResult = z.infer<typeof ChatReadResultSchema>;
 export type ChatSendRequest = z.infer<typeof ChatSendRequestSchema>;
