@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, gt, inArray, isNull, isNotNull } from "drizzle-orm";
 import catalog from "../../content/profile/questionnaire.json";
-import { apiError, DisclosureConfirmSchema, DisclosureFieldsSchema, DisclosureProposalSchema, PublicCardSchema, type DisclosureFields, type DisclosureProjection, type DisclosureView, type Principal, type PublicCard } from "../../contracts";
+import { apiError, CityLocationSchema, DisclosureConfirmSchema, DisclosureFieldsSchema, DisclosureProposalSchema, PublicCardSchema, type DisclosureFields, type DisclosureProjection, type DisclosureView, type Principal, type PublicCard } from "../../contracts";
 import { actionRequests, agents, humans, ownerDisclosures, pendingMessages, publicCards, roomMembers, rooms } from "../db/schema";
 import { canVisit } from "./visits";
 import { detectOutgoing } from "../safety/detector";
@@ -13,7 +13,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 export function disclosureView(row?: typeof ownerDisclosures.$inferSelect): DisclosureView {
-  return { version: row?.version ?? 0, confirmedAt: row?.confirmedAt?.toISOString() ?? null, fields: DisclosureFieldsSchema.parse(row?.fields ?? {}), proposal: row?.proposal ? DisclosureProposalSchema.parse(row.proposal) : null };
+  return { version: row?.version ?? 0, confirmedAt: row?.confirmedAt?.toISOString() ?? null, fields: DisclosureFieldsSchema.parse(row?.fields ?? {}), proposal: row?.proposal ? DisclosureProposalSchema.parse(row.proposal) : null, ...(row?.cityProposal ? { cityProposal: CityLocationSchema.parse(row.cityProposal) } : {}) };
 }
 export function canPropose(row: typeof ownerDisclosures.$inferSelect | null | undefined, now = new Date()) {
   return !row?.proposal && (!row?.lastProposedAt || now.getTime() - row.lastProposedAt.getTime() >= WEEK);
@@ -92,7 +92,7 @@ async function confirmDisclosureAttempt(principal: Principal, db: Db, agentId: s
     const card = PublicCardSchema.safeParse(cardRow?.fields);
     const [human] = await tx.select().from(humans).where(eq(humans.id, principal.humanId));
     // Dynamic choices are inherited from existing owner-provided data, never free text supplied by an agent.
-    const source: Record<string, string[]> = { nickname: card.success ? [card.data.ownerPublicName] : [], city: human ? [human.placeLabel] : [], languages: card.success ? card.data.languages : [] };
+    const source: Record<string, string[]> = { nickname: card.success ? [card.data.ownerPublicName] : [], city: human?.locationSet ? [human.placeLabel] : [], languages: card.success ? card.data.languages : [] };
     for (const id of Object.keys(source)) if (parsed.data.fields[id]?.value.some(value => !source[id].includes(value) && !(row && DisclosureFieldsSchema.parse(row.fields)[id]?.value.includes(value)))) return { ok: false, error: apiError("invalid_action") };
     for (const id of Object.keys(source)) if (parsed.data.fields[id]?.value.some(value => detectOutgoing(value).tier !== "allow")) return { ok: false, error: apiError("relay_blocked") };
     let nextCard: PublicCard | undefined;

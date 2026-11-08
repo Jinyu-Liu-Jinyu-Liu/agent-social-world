@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { apiError, OnboardingDraftSchema, type OnboardingDraft, type Principal } from "../../contracts";
 import { actionRequests, agents, approvals, ownerDisclosures, publicCards } from "../db/schema";
 import { cardTextAllowed, publicCardText } from "./cards";
+import { detectOutgoing } from "../safety/detector";
 import { screenAtBarrier, withMessageScreening } from "./message-screening";
 import type { Db, ServiceResult } from "./types";
 
@@ -22,14 +23,15 @@ export async function submitOnboardingDraft(principal: Principal, db: Db, input:
     const [card] = await tx.select().from(publicCards).where(eq(publicCards.agentId, agent.id));
     const [disclosure] = await tx.select().from(ownerDisclosures).where(eq(ownerDisclosures.agentId, agent.id));
     if (card || disclosure?.proposal || disclosure?.confirmedAt) return { ok: false as const, error: apiError("conflict") };
+    if (input.cityProposal && [input.cityProposal.label, input.cityProposal.country].some(value => detectOutgoing(value).tier !== "allow")) return { ok: false as const, error: apiError("relay_blocked") };
     if (!cardTextAllowed(input.card)) return { ok: false as const, error: apiError("relay_blocked") };
-    const verdict = await screenAtBarrier(tx, principal, { action: "onboarding_draft", key: input.idempotencyKey, roomId: "onboarding", recipients: [`human:${principal.ownerId}`], text: `${publicCardText(input.card)}\n${Object.values(input.disclosure ?? {}).map(item => item.reason).join("\n")}`, context: parsed.data });
+    const verdict = await screenAtBarrier(tx, principal, { action: "onboarding_draft", key: input.idempotencyKey, roomId: "onboarding", recipients: [`human:${principal.ownerId}`], text: `${publicCardText(input.card)}\n${Object.values(input.disclosure ?? {}).map(item => item.reason).join("\n")}\n${input.cityProposal?.label ?? ""}`, context: parsed.data });
     if (verdict.tier !== "allow") return { ok: false as const, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider") };
     const [reserved] = await tx.insert(actionRequests).values({ actorKind: "agent", actorId: agent.id, idempotencyKey: input.idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
     if (!reserved) return { ok: false as const, error: apiError("conflict") };
     await tx.insert(publicCards).values({ agentId: agent.id, version: 1, status: "draft", fields: input.card });
     await tx.insert(approvals).values({ id: `apr_${randomUUID()}`, humanId: principal.ownerId, kind: "approve_card", ref: agent.id, status: "pending", cardDraft: input.card });
-    await tx.insert(ownerDisclosures).values({ agentId: agent.id, proposal: input.disclosure, lastProposedAt: new Date() }).onConflictDoUpdate({ target: ownerDisclosures.agentId, set: { proposal: input.disclosure, lastProposedAt: new Date() } });
+    await tx.insert(ownerDisclosures).values({ agentId: agent.id, proposal: input.disclosure, cityProposal: input.cityProposal ?? null, lastProposedAt: new Date() }).onConflictDoUpdate({ target: ownerDisclosures.agentId, set: { proposal: input.disclosure, cityProposal: input.cityProposal ?? null, lastProposedAt: new Date() } });
     const result = { ok: true as const, value: { ok: true as const } };
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agent.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
     return result;

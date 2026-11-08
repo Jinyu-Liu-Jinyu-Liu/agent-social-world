@@ -7,7 +7,7 @@ export const humans = pgTable("humans", {
   publicName: text("public_name").notNull(), latitude: real("latitude").notNull(), longitude: real("longitude").notNull(),
   adultAttestedAt: timestamp("adult_attested_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  placeLabel: text("place_label").notNull(), timezone: text("timezone").notNull().default("America/New_York"),
+  placeLabel: text("place_label").notNull(), locationSet: boolean("location_set").notNull().default(true), timezone: text("timezone").notNull().default("America/New_York"),
   plazaRangeKm: real("plaza_range_km").notNull(), energyMax: integer("energy_max").notNull().default(10000),
   autoRestAtPercent: real("auto_rest_at_percent").default(20),
   spectatorLinesAllowed: boolean("spectator_lines_allowed").notNull().default(true),

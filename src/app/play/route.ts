@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { humans } from "../../server/db/schema";
 import { boundedScene } from "../../server/services/output-pages";
 import { newCsrfToken, csrfSetCookie } from "../../server/http/csrf";
 import { identity, world } from "../../server/services";
@@ -29,7 +31,11 @@ export async function GET(request: Request) {
     if (!binding.ok) return failure(binding.error);
     if (binding.value.status !== "active") return new Response(page(`<h1>Binding: ${escape(binding.value.status)}</h1><p>Pairing code: ${escape(binding.value.pairingCode)}</p><a href="/play">Check again</a>`), { headers });
     const active = await actor(request, "world");
-    if (!active) return failed("forbidden");
+    if (!active) {
+      const [owner] = await session.db.select({ locationSet: humans.locationSet }).from(humans).where(eq(humans.id, session.principal.ownerId));
+      if (owner && !owner.locationSet) return new Response(page(`<h1>Pairing approved / 配对已确认</h1><p>Ask your human the <a href="/api/agent/disclosure-catalog">onboarding questions</a>, then submit both drafts and the proposed city for human approval. Play starts after the owner approves the city.</p><a href="/play">Check again</a>`), { headers });
+      return failed("forbidden");
+    }
     const result = await world.look(active.principal, active.db, { cursor: cursor(request) });
     if (!result.ok) return failure(result.error);
     const scene = boundedScene(result.value);

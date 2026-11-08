@@ -9,7 +9,7 @@ import { submitOnboardingDraft } from "../../../../server/services/onboarding-dr
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
-  const auth = await agentPrincipal(request, "world");
+  const auth = await agentPrincipal(request, "onboarding");
   if (!auth.ok) return errorResponse(auth.error);
   try {
     const result = await withRequestOidc(request, async () => submitOnboardingDraft(auth.principal, getConnection().db, OnboardingDraftSchema.parse(await request.json())));

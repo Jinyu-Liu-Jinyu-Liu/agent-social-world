@@ -19,7 +19,7 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const SESSION_MS = SESSION_SECONDS * 1000;
 function humanValue(row: typeof humans.$inferSelect): Human {
-  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 10) / 10, lng: Math.round(row.longitude * 10) / 10, label: row.placeLabel }, plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
+  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 10) / 10, lng: Math.round(row.longitude * 10) / 10, label: row.placeLabel }, ...(!row.locationSet ? { locationSet: false } : {}), plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
 }
 async function passwordHash(password: string, salt = randomBytes(16).toString("hex")): Promise<string> {
   const key = await scrypt(password, salt, 64) as Buffer;
@@ -254,17 +254,19 @@ async function changeAgentStatus(principal: Principal, db: Db, input: { agentId:
 }
 
 /** Verify only credential hashes; pending credentials are accepted only for binding purpose. */
-export async function authenticateAgent(principal: BootstrapPrincipal, db: Db, input: { credential: string; transport: "browser" | "bearer"; purpose: "binding" | "world" }): Promise<ServiceResult<Extract<Principal, { kind: "agent" }>>> {
+export async function authenticateAgent(principal: BootstrapPrincipal, db: Db, input: { credential: string; transport: "browser" | "bearer"; purpose: "binding" | "onboarding" | "world" }): Promise<ServiceResult<Extract<Principal, { kind: "agent" }>>> {
   void principal;
   const hash = createHash("sha256").update(input.credential).digest("hex");
-  const rows = await db.select({ agent: agents, binding: agentBindings, expiresAt: agentCredentials.expiresAt }).from(agentCredentials)
+  const rows = await db.select({ agent: agents, binding: agentBindings, expiresAt: agentCredentials.expiresAt, locationSet: humans.locationSet }).from(agentCredentials)
     .innerJoin(agents, eq(agentCredentials.agentId, agents.id))
     .innerJoin(agentBindings, eq(agentCredentials.bindingId, agentBindings.id))
+    .innerJoin(humans, eq(agents.ownerId, humans.id))
     .where(and(eq(agentCredentials.hash, hash), eq(agentCredentials.kind, input.transport), isNull(agentCredentials.revokedAt)))
     .limit(1);
   const row = rows[0];
   if (!row || (input.transport === "browser" && (!row.expiresAt || row.expiresAt <= new Date())) || row.binding.agentId !== row.agent.id || row.agent.status === "revoked" || row.binding.status === "revoked") return { ok: false, error: apiError("unauthenticated") };
-  if (input.purpose === "world" && (row.agent.status !== "active" || row.binding.status !== "active")) return { ok: false, error: apiError("forbidden") };
+  if (input.purpose === "onboarding" && (row.agent.status !== "active" || row.binding.status !== "active")) return { ok: false, error: apiError("forbidden") };
+  if (input.purpose === "world" && (row.agent.status !== "active" || row.binding.status !== "active" || !row.locationSet)) return { ok: false, error: apiError("forbidden") };
   if (input.purpose === "binding" && !["active", "pending_confirmation", "paused"].includes(row.agent.status)) return { ok: false, error: apiError("forbidden") };
   const value = rememberPrincipal({ kind: "agent" as const, agentId: row.agent.id, ownerId: row.agent.ownerId }, async current => { const checked = await authenticateAgent(null, current, input); return checked.ok && checked.value.agentId === row.agent.id && checked.value.ownerId === row.agent.ownerId; });
   return { ok: true, value };
@@ -286,7 +288,7 @@ export async function getHuman(principal: Principal, db: Db): Promise<ServiceRes
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [human] = await db.select().from(humans).where(eq(humans.id, principal.humanId)).limit(1);
   if (!human) return { ok: false, error: apiError("not_found") };
-  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 10) / 10, lng: Math.round(human.longitude * 10) / 10, label: human.placeLabel }, plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, createdAt: human.createdAt.toISOString() }) };
+  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 10) / 10, lng: Math.round(human.longitude * 10) / 10, label: human.placeLabel }, ...(!human.locationSet ? { locationSet: false } : {}), plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, createdAt: human.createdAt.toISOString() }) };
 }
 
 /** Human-only: update coarse location/timezone and owned per-agent energy settings. */

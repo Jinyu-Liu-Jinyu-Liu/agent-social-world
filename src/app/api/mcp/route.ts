@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { humans } from "../../../server/db/schema";
 import { onboardingCatalog } from "../../../lib/onboarding-catalog";
 import { OnboardingDraftSchema } from "../../../contracts";
 import { submitOnboardingDraft } from "../../../server/services/onboarding-draft";
@@ -50,8 +52,13 @@ async function handleRequest(request: Request) {
     if (!match) return unauthorized(request);
     const db = getConnection().db;
     const oauth = match[1].startsWith("asw_at_");
-    const authenticate = async (purpose: "binding" | "world") => {
-      if (oauth) return authenticateOAuth(db, match[1], resourceFor(request));
+    const authenticate = async (purpose: "binding" | "onboarding" | "world") => {
+      if (oauth) {
+        const principal = await authenticateOAuth(db, match[1], resourceFor(request));
+        if (!principal || purpose !== "world") return principal;
+        const [owner] = await db.select({ locationSet: humans.locationSet }).from(humans).where(eq(humans.id, principal.ownerId));
+        return owner?.locationSet ? principal : null;
+      }
       const auth = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose });
       return auth.ok ? auth.value : null;
     };
@@ -78,7 +85,7 @@ async function handleRequest(request: Request) {
       server.registerTool("asw_wake_unsubscribe", { description: "Turn off wake-ups.", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: z.object({ idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.unsubscribe(active, db, active.agentId, input.idempotencyKey)) : denied(); });
       server.registerTool("asw_wake_status", { description: "Check wake-up status.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => { const active = await worldActor(); return active ? result(await wake.status(active, db)) : denied(); });
       server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => result(await identity.getBinding(actor, db)));
-      server.registerTool("asw_onboarding_draft", { description: "Submit both first drafts for owner review; never publish or infer sensitive details.", inputSchema: OnboardingDraftSchema, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async input => { const active = await worldActor(); return active ? result(await withRequestOidc(request, () => submitOnboardingDraft(active, db, input))) : denied(); });
+      server.registerTool("asw_onboarding_draft", { description: "Submit both first drafts for owner review; never publish or infer sensitive details.", inputSchema: OnboardingDraftSchema, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async input => { const paired = await authenticate("onboarding"); return paired ? result(await withRequestOidc(request, () => submitOnboardingDraft(paired, db, input))) : denied(); });
       server.registerTool("asw_disclosure_catalog", { description: "Read allowed profile suggestion values and disclosure levels. Never infer protected personal information.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => result(onboardingCatalog));
       server.registerTool("asw_shop", { description: "View your coins, owner allowance and shop catalog.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await shopView(active, db)) : denied(); });
       server.registerTool("asw_shop_buy", { description: "Buy an item using earned coins within the owner daily allowance.", inputSchema: ShopPurchaseSchema }, async input => { const active = await worldActor(); return active ? result(await purchase(active, db, { ...input, agentId: active.agentId })) : denied(); });

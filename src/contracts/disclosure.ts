@@ -1,5 +1,6 @@
 import { z } from "zod";
 import catalog from "../content/profile/questionnaire.json";
+import { CityLocationSchema } from "./accounts";
 
 export const DisclosureLevelSchema = z.enum(["card", "visit", "matching", "off"]);
 export type DisclosureLevel = z.infer<typeof DisclosureLevelSchema>;
@@ -24,7 +25,7 @@ export const DisclosureProposalSchema = z.record(z.string(), SuggestionSchema).s
   }
 });
 export type DisclosureProposal = z.infer<typeof DisclosureProposalSchema>;
-export const DisclosureViewSchema = z.object({ version: z.number().int().nonnegative(), confirmedAt: z.string().nullable(), fields: DisclosureFieldsSchema, proposal: DisclosureProposalSchema.nullable() }).strict();
+export const DisclosureViewSchema = z.object({ version: z.number().int().nonnegative(), confirmedAt: z.string().nullable(), fields: DisclosureFieldsSchema, proposal: DisclosureProposalSchema.nullable(), cityProposal: CityLocationSchema.optional() }).strict();
 export type DisclosureView = z.infer<typeof DisclosureViewSchema>;
 export const DisclosureConfirmSchema = z.object({ expectedVersion: z.number().int().nonnegative(), fields: DisclosureFieldsSchema, cardText: z.object({ expectedVersion: z.number().int().positive(), bio: z.string().max(280), lookingFor: z.string().max(140) }).strict().optional() }).strict();
 export const DisclosureProjectionSchema = z.record(z.string(), z.array(z.string().max(80)).max(10));
