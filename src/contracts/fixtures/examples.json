@@ -76,6 +76,13 @@
     "example": true
   },
   "IdempotencyKeySchema": "fixture-write-0001",
+  "CityLocationSchema": {
+    "lat": 36,
+    "lng": -78.9,
+    "label": "Durham, United States",
+    "country": "United States",
+    "timezone": "America/New_York"
+  },
   "HumanLocationSchema": {
     "lat": 36.0,
     "lng": -78.9,
@@ -1589,7 +1596,9 @@
     "location": {
       "lat": 36.0,
       "lng": -78.9,
-      "label": "Durham, NC"
+      "label": "Durham, United States",
+      "country": "United States",
+      "timezone": "America/New_York"
     },
     "plazaRangeKm": 5,
     "idempotencyKey": "fixture-action-0001",

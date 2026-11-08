@@ -2,7 +2,7 @@ import { screenPublicBootstrap, isScreeningEnabled } from "../services/message-s
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { z } from "zod";
-import { HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, apiError } from "../../contracts";
+import { CityLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, apiError } from "../../contracts";
 import { publicOrigin } from "../config/public-origin";
 import { getConnection } from "../db/client";
 import { humanSessions, humans, oauthIdentities, oauthPending, oauthStates } from "../db/schema";
@@ -118,7 +118,7 @@ export async function pendingIdentity(requestCookie: string | null) {
   return row ?? null;
 }
 export function pendingCookieName() { return cookieName("pending"); }
-const formSchema = z.object({ publicName: z.string().trim().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema, adultAttested: z.literal("on") });
+const formSchema = z.object({ publicName: z.string().trim().min(1).max(60), location: CityLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema, adultAttested: z.literal("on") });
 export async function onboard(request: Request) {
   if (!sameOrigin(request)) return errorResponse(apiError("forbidden"));
   const pending = getCookie(request, cookieName("pending")); if (!pending) return error(request, "state");
@@ -133,7 +133,7 @@ export async function onboard(request: Request) {
     const result = await db.transaction(async tx => {
       const [row] = await tx.delete(oauthPending).where(and(eq(oauthPending.hash, digest(pending)), gt(oauthPending.expiresAt, new Date()))).returning();
       if (!row) return null;
-      const [created] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email: row.email, emailVerified: true, adultAttestedAt: new Date(), passwordHash: "oauth-only", publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.timezone }).onConflictDoNothing().returning();
+      const [created] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email: row.email, emailVerified: true, adultAttestedAt: new Date(), passwordHash: "oauth-only", publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.location.timezone ?? input.timezone }).onConflictDoNothing().returning();
       if (!created) throw Error("account conflict");
       await tx.insert(oauthIdentities).values({ id: randomUUID(), humanId: created.id, provider: row.provider, subject: row.subject, email: row.email });
       await tx.insert(humanSessions).values({ tokenHash: digest(session), humanId: created.id, expiresAt: new Date(Date.now() + 7 * 86400 * 1000) });
