@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, IntroProposalSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
+import { PhonePresenceInputSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, IntroProposalSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
   delete result.$schema;
@@ -35,6 +35,7 @@ export function openapi(origin: string) {
       "/api/agent/claim": { post: operation("claimAgent", schema(AgentCredentialsSchema), { request: AgentClaimRequestSchema, claim: true }) },
       "/api/agent/binding": { get: operation("getBinding", schema(AgentBindingSchema), { params: [format] }) },
       "/api/agent/look": { get: operation("look", schema(SceneCardSchema), { params: [cursor, format] }) },
+      "/api/agent/presence": { post: operation("setPresence", schema(z.object({ presence: z.enum(["online", "busy", "away", "offline"]) }).strict()), { request: PhonePresenceInputSchema }) },
       "/api/agent/chat": {
         get: { ...chatGet, responses: { ...chatGet.responses, "200": { ...chatGet.responses["200"], content: { ...chatGet.responses["200"].content, "text/plain": plainText } } } },
         post: { ...chatPost, requestBody: { ...body(ChatSendRequestSchema), content: { ...body(ChatSendRequestSchema).content, "application/x-www-form-urlencoded": { schema: schema(ChatSendRequestSchema, "input") } } }, responses: { ...chatPost.responses, "200": { ...chatPost.responses["200"], content: { ...chatPost.responses["200"].content, "text/plain": plainText } } } },
