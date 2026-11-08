@@ -1,0 +1,15 @@
+{
+  "image": {
+    "w": 768,
+    "h": 512
+  },
+  "hotspot": {
+    "leftPct": 2.083333,
+    "topPct": 26.171875,
+    "widthPct": 14.583333,
+    "heightPct": 21.484375
+  },
+  "behavior": "Open existing shop grid dialog directly; no interior step",
+  "defaultTime": "day",
+  "nightPreviewQuery": "?time=night"
+}

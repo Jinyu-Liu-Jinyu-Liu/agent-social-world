@@ -1,0 +1,219 @@
+{
+  "browser": "Chrome via scoped localhost preview",
+  "desktop": {
+    "viewport": [
+      1280,
+      900
+    ],
+    "dialog": [
+      720,
+      634
+    ],
+    "card": [
+      212,
+      176
+    ],
+    "columns": 3,
+    "catalogViewportHeight": 380,
+    "catalogScrollHeight": 556,
+    "lastItemScrollTop": 176,
+    "allNineImagesLoaded": true
+  },
+  "narrow": {
+    "viewport": [
+      390,
+      844
+    ],
+    "dialogWidth": 358,
+    "cardColumns": [
+      154,
+      154
+    ],
+    "columns": 2,
+    "catalogClientWidth": 324,
+    "catalogScrollWidth": 324,
+    "footerVisible": true,
+    "allNineImagesLoaded": true
+  },
+  "interactionChecks": {
+    "open": true,
+    "closeX": true,
+    "closeEscape": true,
+    "focusReturnedToOpener": true,
+    "categoryCounts": {
+      "Hats": 4,
+      "Clothes": 1,
+      "Accessories": 3,
+      "Decor": 1
+    },
+    "selectionFooterUpdated": true,
+    "confirmationPrice": 35,
+    "selectedPrice": 35,
+    "pricesUnchangedThroughFiltersScrollingAndReopen": true,
+    "realPaymentAttempted": false
+  },
+  "staticChecks": {
+    "javascriptSyntax": true,
+    "embeddedCatalogMatchesJson": true,
+    "nineExpectedIntegerPrices": true,
+    "retailSourceUrlsPreserved": true,
+    "iconBytesUnchanged": true
+  },
+  "capturedBrowserWarningsOrErrors": [],
+  "screenshots": {
+    "shop-confirmation.jpg": {
+      "size": [
+        1280,
+        900
+      ],
+      "bytes": 57669,
+      "sha256": "65aaca323a710a6bfa1dc0e99c8e1f322753cbefa1925ee0aacd4fb1b51f9013",
+      "refreshedFor": "Plaza opens grid directly"
+    },
+    "shop-desktop.jpg": {
+      "size": [
+        1280,
+        900
+      ],
+      "bytes": 79587,
+      "sha256": "298da4d5458f4e33312b6e0632a7705de1f04574674d6d893c9df8ee82e4ba2f",
+      "refreshedFor": "Plaza opens grid directly"
+    },
+    "shop-mobile.jpg": {
+      "size": [
+        390,
+        844
+      ],
+      "bytes": 29830,
+      "sha256": "7b870aadbe64d92b47cb5aa2bf0557999edb0f26576ae2dc8eafb01044414735",
+      "refreshedFor": "Plaza opens grid directly"
+    },
+    "plaza-day.jpg": {
+      "size": [
+        1280,
+        900
+      ],
+      "bytes": 144843,
+      "sha256": "960cc7a78b6624f39f76f2108d74559550193e13f64b98177b7c72fde849c6e4",
+      "refreshedFor": "Plaza opens grid directly"
+    },
+    "plaza-mobile.jpg": {
+      "size": [
+        390,
+        844
+      ],
+      "bytes": 25875,
+      "sha256": "8d1c2c7bfa441d4d239c157d9fe12b51923a9d5874b8bf856c5298dd9527db87",
+      "refreshedFor": "Plaza opens grid directly"
+    },
+    "plaza-night.jpg": {
+      "size": [
+        1280,
+        900
+      ],
+      "bytes": 123390,
+      "sha256": "6369f782e616b3cb469683e0f6292e7c3914c2e75c2dc23e7278c8595bc35567",
+      "refreshedFor": "Plaza opens grid directly"
+    },
+    "shop-night.jpg": {
+      "size": [
+        1280,
+        900
+      ],
+      "bytes": 73884,
+      "sha256": "ddc6b5124445a921ea83d1dd1837981ace22167272e5e7b61a2115897effc624",
+      "refreshedFor": "Plaza opens grid directly"
+    }
+  },
+  "optionalRestockHelper": {
+    "items": 9,
+    "integerRanges": true,
+    "seedStable": true,
+    "persistedRestockStable": true,
+    "defaultPreviewChanged": false,
+    "currency": "GAME_CREDIT",
+    "symbol": "₳"
+  },
+  "currencyUpdate": {
+    "checkedAtUtc": "2026-11-08T04:30:00.343660+00:00",
+    "scope": "Fresh targeted currency-display and confirmation check; previous layout/interaction checks were not repeated in full.",
+    "currency": "GAME_CREDIT",
+    "symbol": "₳",
+    "sourceCurrency": "USD",
+    "numericPricesUnchanged": [
+      25,
+      35,
+      20,
+      30,
+      30,
+      25,
+      15,
+      20,
+      5
+    ],
+    "catalogAndEmbeddedJsonMatch": true,
+    "helperReturnsCatalogCurrencyAndSymbol": true,
+    "topMark": "₳",
+    "allNineRenderedLabelsUseGameSymbol": true,
+    "allNineAriaNamesUseGameSymbol": true,
+    "selectedFooter": "Buy for ₳35",
+    "confirmationLabel": "₳35",
+    "confirmationMatchesSelection": true,
+    "dollarUsdOrDollarWordInVisibleGridOrConfirmation": false,
+    "mobileRenderedLabelsUseGameSymbol": true,
+    "noPaymentAttempted": true
+  },
+  "plazaEntryUpdate": {
+    "checkedAtUtc": "2026-11-08T04:53:28.065977+00:00",
+    "scope": "Fresh targeted day/night Plaza hotspot, direct grid entry, scroll, return focus and narrow-screen check. No full payment/filter suite repeated.",
+    "dayDefault": true,
+    "nightQuery": "?time=night",
+    "hotspotPercent": {
+      "left": 2.083333,
+      "top": 26.171875,
+      "width": 14.583333,
+      "height": 21.484375
+    },
+    "dayHotspotOpensGridDirectly": true,
+    "nightHotspotOpensGridDirectly": true,
+    "gridItemCount": 9,
+    "interiorImageLoaded": false,
+    "desktopScrollTopAtLastItem": 176,
+    "dayCloseFocus": "open-shop",
+    "nightEscapeFocus": "open-shop",
+    "closePreservesSamePlazaTime": true,
+    "narrow": {
+      "viewport": [
+        390,
+        844
+      ],
+      "hotspotSize": [
+        49.875,
+        48.984375
+      ],
+      "additionalShopButtonSize": [
+        112,
+        48
+      ],
+      "shopButtonOpensGrid": true,
+      "hotspotEnterOpensGrid": true,
+      "shopButtonCloseFocus": "open-shop-mobile",
+      "hotspotCloseFocus": "open-shop",
+      "gridColumns": 2
+    },
+    "gridStyleChanged": false,
+    "numericPricesChanged": false,
+    "artFiles": {
+      "plaza-with-shop-day.png": {
+        "bytes": 305456,
+        "sha256": "6b64c6d7cfd7576b0e9d95f9a7fc46e6ac0b8f2c95cfa613cedbce14ec45bef1",
+        "matchesApprovedOriginal": true
+      },
+      "plaza-with-shop-night.png": {
+        "bytes": 297873,
+        "sha256": "848a8fefdfa4c0d2ac3feeac6a571139f3d03c22fd6827dabf277ae579c46fcd",
+        "matchesApprovedOriginal": true
+      }
+    }
+  }
+}

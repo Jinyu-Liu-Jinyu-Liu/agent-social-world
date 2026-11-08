@@ -1,0 +1,2658 @@
+{
+  "sourceCommit": "9b165ebf6213a3d783f28f822de584afa426f13a",
+  "pngs": 530,
+  "files": [
+    {
+      "path": "public/assets/wardrobe/bag--pet-1.png",
+      "gitBlob": "6b1c5ea678fdab49ecfaa9baa7ae0ab10a61ce23",
+      "sha256": "f4e8f5ec29885120774a829131219ddcf4620229d88a235e35a78e37fd646c29"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-2.png",
+      "gitBlob": "76cca04f116608f69474d75e61b2e43a5d0c7ae3",
+      "sha256": "3903ba824008198dd9a14a1459382c1abce718812c058e73a659604fb2349fec"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-3.png",
+      "gitBlob": "f7359dd9d7841ce4b72e2c2b5938ce3f954d60e2",
+      "sha256": "298742200362fcbd4c54e8a0ee4707a04e9ea2712b5be67ee8d1e3de122d1db2"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-4.png",
+      "gitBlob": "23bef04c84d4a17288f3db1362e63e57be7a12cf",
+      "sha256": "a9c85d62f98665ea5cd771129c7d5430116c812a9b9744e2b5007049758fa876"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-5.png",
+      "gitBlob": "fd0134d9df4f3fa89f1d6cda3247592feed1fe7c",
+      "sha256": "4bf98bd4810d93c556fe6e1dd02c8fb8fca239cedf00eba6489c66a173d5fbc8"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-6.png",
+      "gitBlob": "50b44d4dced9e205075bdad0796a1ec5598fa914",
+      "sha256": "9f527c84f7a58873a6d8cb915bd9c593f8fc37fff2c1acf704124da9c14c441f"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-7.png",
+      "gitBlob": "5efd997af12080ccda84938e73936a8279e3083a",
+      "sha256": "d9b02a26d60ca4d64d125da67b3305b96a0e98b870473acadb8117bb51f31098"
+    },
+    {
+      "path": "public/assets/wardrobe/bag--pet-8.png",
+      "gitBlob": "0f6ce076e111dfe26f3c0cc82ef7294a39dfb9da",
+      "sha256": "b664ae8bf1a9e0164c4763f3e0cc01c2cac732b8b6705cad7ef01490ab483b3a"
+    },
+    {
+      "path": "public/assets/wardrobe/bag.png",
+      "gitBlob": "f9c6396a1bcbb57a5ede9a6780540258cc32c7c4",
+      "sha256": "7608e74214d0856e63aed3b687d817e45b9625430f5b59ca20a2da679f01cfcb"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-1.png",
+      "gitBlob": "dc602893c74995bbea9ab2d107483d1d51f05978",
+      "sha256": "4ff0f829e24f4affe1e4c66c3e4c779a29853b7fb558c5b203e47730b7744ab4"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-2.png",
+      "gitBlob": "8ef06ca791fed1e486e3652d696a43f0463c16f1",
+      "sha256": "04866b4ed2a19b75f3a6974cea0e7a32c5f88f6b58621e729f77eb39f376298f"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-3.png",
+      "gitBlob": "955c08d0eb451b4fcbcb965ac02fd3bda67e85fe",
+      "sha256": "37a89d37a36470e860cf5ef09464e2bb6001ff48b8041814b2830242325ad3b6"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-4.png",
+      "gitBlob": "ad4da6b042a9b569048b23758c189871b9cf47d3",
+      "sha256": "bfd907567af556567b1d2f9a328052a7c9e4fdf8e8d681d5bfca7188f7c2d90b"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-5.png",
+      "gitBlob": "53b21a6dab801b14242631c1d2ffbc880605d6a4",
+      "sha256": "2108921b1e30af5fea21f3cf66920ee6bb4833acc437317200e911bc29125dcd"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-6.png",
+      "gitBlob": "ce4fcc4a05d15741d8fb0ff6dbbc34807ffbc265",
+      "sha256": "487bc7ae1d7643349e864fefbbb84a0f97ccf391361f380151f900a889921a50"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-7.png",
+      "gitBlob": "214da4e45a105a2d6cc37c5234ae0f21c20a5f92",
+      "sha256": "ff13c31b09ba3757f06ba7e9dab06c88403d85ea100bd9c6f133540ae09ec60b"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie--pet-8.png",
+      "gitBlob": "cb7f30bf0edc7440a62f2e18de9d48911437ee54",
+      "sha256": "c1aa58ab2c1eb3e9211239c78ce31bda20a033a1d6675ecfdbda6a43185388f8"
+    },
+    {
+      "path": "public/assets/wardrobe/beanie.png",
+      "gitBlob": "2d01f48e7089450b496528be8a1553018f6e7f49",
+      "sha256": "3805a6cc497313b3d4d1e20ca19f4c103385469ab72b792f8b3edd0b315639e8"
+    },
+    {
+      "path": "public/assets/wardrobe/beret--pet-1.png",
+      "gitBlob": "808d192d8449eb4d9f73f7f7444fe95e7f20b183",
+      "sha256": "814e8f6d3ae9a868dba7dd6831242cfe5d44e803d5ac9f9867dde2fe3b5252cc"
+    },
+    {
+      "path": "public/assets/wardrobe/beret--pet-6.png",
+      "gitBlob": "42beaeadf87cb53d29ed9cea1df9893c1f52766e",
+      "sha256": "dc78e0f875eb59865f4a14fdbd721a3e9cb1376c4fed5132cdca6216ad050b73"
+    },
+    {
+      "path": "public/assets/wardrobe/beret--pet-7.png",
+      "gitBlob": "c79087575bb00b1b2b7c2156584193586a335abd",
+      "sha256": "65720c2118575be87bb2a02e072ce3de7f3b61004c21bb4d3829692794fed7a7"
+    },
+    {
+      "path": "public/assets/wardrobe/beret--pet-8.png",
+      "gitBlob": "1c9eabd94d7d0560135b7f4dc22798f66b68c5e7",
+      "sha256": "1122d5cdf42ea7a67afc2e226cc613413594f1fa0a17650710662f81984caa32"
+    },
+    {
+      "path": "public/assets/wardrobe/beret.png",
+      "gitBlob": "79b4da9df32c2b1a5616228cc78bb920a86c306b",
+      "sha256": "ab7181a2392aaf2d5890ab419481e3d5a25167c9b682b5fd46054d1c34e52702"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-1.png",
+      "gitBlob": "67b549d526d7b2087ff177a1c70b7ec1056f9e49",
+      "sha256": "8668722644401bcd4bf31f5fb3142053fe273f7d2a411d1ea13e45f35372486e"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-2.png",
+      "gitBlob": "2791f89213ca0bce380dff867e047d072420f4b4",
+      "sha256": "be9ad59b73a898611a6c314971dc9cd648d9c5e3c35315a7bc8047f1d4398184"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-3.png",
+      "gitBlob": "4f866dd8afa782d80d058b9fe867f311e0016c25",
+      "sha256": "8d8ed6cd451f36d33bbaa9c3d6b4122db4266d6449d2ff26a222130f1bc1afc4"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-4.png",
+      "gitBlob": "dca10eb6cd683716ed6239d34f400ae468b8d3fd",
+      "sha256": "fffd5af664e0fdcc774fd8cccbba83510d7522f7b1c70b3c1bdb30e08b347202"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-5.png",
+      "gitBlob": "4bfcb871f273e3a507fe012b49337aad22ec2591",
+      "sha256": "9d5d762a6bddb79a56f910c96b41f781823d6e182a66fb9c8f38a02e84404db6"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-6.png",
+      "gitBlob": "b82b0d7062b6dfd26b572477982c1a6941b44ffb",
+      "sha256": "c4298b9da6d8e476b35fc4344bf1d123b58ec450cbe848f297d324a881efede5"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-7.png",
+      "gitBlob": "6e3bf1b09f2acd3ce0f3094c5da96ab590f617c2",
+      "sha256": "18053c195f800064f34d0977000c232056c8717f9c2fed361aa600bd0d7cf819"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown--pet-8.png",
+      "gitBlob": "8f8b673e5bf10f9abd1d6b8f070a10cf2e04fa20",
+      "sha256": "6fb3ba0f2ac4dd488af67aee37a0ef107508342ccaceca525b5f4ef74b8d9c66"
+    },
+    {
+      "path": "public/assets/wardrobe/flower-crown.png",
+      "gitBlob": "3e23443a8e4b6d0669ce1b6445a1b61c6182ac20",
+      "sha256": "f803a8ab7d03035cc09c749722294488f5a05171640c8ec2eba39eb1163bae6e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-board-0.png",
+      "gitBlob": "8e60f805ec74b3988fb127bfa2e8549de272b59a",
+      "sha256": "5aec6a69663cb995335da9531152cae5bcf52beb5abd5f752ad286cb6899abee"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-board-1.png",
+      "gitBlob": "c203c6425e322ea4bc3774b8445f11c95e5461e1",
+      "sha256": "6dfbc0a2fdf06c4faf8a59ec35193f151b01f2c7266aa1c1c9507307ad6c0450"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-board-2.png",
+      "gitBlob": "018973e7fb63421a24c9407a6453fadba893052c",
+      "sha256": "b362bb59b17783d27481853863a8a86211a1c6b3a02b5591295093bc3bbe4265"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-board-3.png",
+      "gitBlob": "f0ef3a0e6ab0801bf4122bc9ccfe4a9b799d1dfb",
+      "sha256": "a189e222c398a620531fa6111334ec7fe926910cc372f962f7b5def7875a6a35"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-idle.png",
+      "gitBlob": "f9c6396a1bcbb57a5ede9a6780540258cc32c7c4",
+      "sha256": "7608e74214d0856e63aed3b687d817e45b9625430f5b59ca20a2da679f01cfcb"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-sleep.png",
+      "gitBlob": "1c1046d33ffa318b9b722e825c33eb20b8952aef",
+      "sha256": "825df26d43b5a2cb571db7031b600d3b73c1b14fb41fef00185f5ce2bff3a7d3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-walk-0.png",
+      "gitBlob": "8dca0bf260370104c145fa6f032751604eb61819",
+      "sha256": "29663e1e6d1faf88b0220bcab6c0ddd4c1993f9dae67eeee2fadc735760466ec"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-walk-1.png",
+      "gitBlob": "c0b2b61edf00b360c9af934ef17cc030eafda214",
+      "sha256": "5b6ace86d52a2e00657f0584bc8056713e17c441b94fb01202cd84d1ec660e44"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-walk-2.png",
+      "gitBlob": "60355c0cff198164b0593b574fa5f25902594c93",
+      "sha256": "d242102222e7ce43faed5742d28a90583977c3e1f5c2d2ef484e4c7ec2ca9376"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-0-walk-3.png",
+      "gitBlob": "ce9e3e99138571255253cd70f3d9645b6858b9a6",
+      "sha256": "75321aeec49b7f20275142f9b65779eb364aee04aceba0ffafab1a31c0cb3304"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-board-0.png",
+      "gitBlob": "8d0c43af0fea3c1567d43d23a03a17e062379f07",
+      "sha256": "35d0bf99236c56aadbaab9ba4a924727c2cfd26c20fb42ad1ee09d3b2c5c5653"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-board-1.png",
+      "gitBlob": "162827d11225eb18b1f085f635787b858cbe190e",
+      "sha256": "700422e15cb6d8ed7ac83eea2331cc544557a0dc98cee66411d4f2c477259338"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-board-2.png",
+      "gitBlob": "c13ba753c862ca96ab5d0957c0657757331ada3f",
+      "sha256": "c70613f6fd9d6ab3f1eaa9b6792f2cbf180c6798ae688d7f0e64a217740c5542"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-board-3.png",
+      "gitBlob": "dc052f8d013755f3ae216aadb44075883e7995d4",
+      "sha256": "3054829e08145dcd35979eed9871b08ef2a476a9eb40bf1ed247d9756caa4b0b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-idle.png",
+      "gitBlob": "6b1c5ea678fdab49ecfaa9baa7ae0ab10a61ce23",
+      "sha256": "f4e8f5ec29885120774a829131219ddcf4620229d88a235e35a78e37fd646c29"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-sleep.png",
+      "gitBlob": "449608ae4f306f0ef16914e0577ee93980b79d18",
+      "sha256": "48d64c072f5d2b28e63190577667283477af3544568ec8d955146cb4c91680df"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-walk-0.png",
+      "gitBlob": "e8402286ff39f72019c5fc6c37b6c435c9d21c35",
+      "sha256": "6372584a7288b626cfc2ec2a3c18cd575d3b9561db5d2d3c1d6f1eb6c1efe887"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-walk-1.png",
+      "gitBlob": "d7c70550a0dc3ea62be7bad339586203804ccc57",
+      "sha256": "4c42b0028df7d37dadc56c6e60e4a218aaab39ebc590a55b9d5f515296b7677e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-walk-2.png",
+      "gitBlob": "52037f42e03d76cd29917f1f6b3ea6b7d07d5f01",
+      "sha256": "b7610a9dfca6aee20d3295fb664498c9bb411134563e582c5268a55d13a96ba3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-1-walk-3.png",
+      "gitBlob": "5abbe731ec3ec9417566bf17b68856e456e1dbea",
+      "sha256": "719ae3fdb2601a1aa8a1527f273ff78dbff18b831297c310ed58265e5d9c66fd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-board-0.png",
+      "gitBlob": "6df95f4ee4cec3a2017bed54f1cf70ca2ca31ab7",
+      "sha256": "9d9d2835aa4f646700201c18f8af20fcaa9c18719b4ff0f3084a4b3e99968279"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-board-1.png",
+      "gitBlob": "fceb3e162886d6e9f923114afa6ab60c8f39c4e2",
+      "sha256": "27820d14de0571c38544e9a864b3ca24299130cd7501cb47d60744d1f0b8b2d0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-board-2.png",
+      "gitBlob": "b7934f3d23a3b4b49a21414bad3e474baba7eecf",
+      "sha256": "bd93b3b885a3dee549d05c31a7c72f9549da13ec20ec4c1d0fb3aecc4fb53232"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-board-3.png",
+      "gitBlob": "714b463ec7f9533b79c8a7deedc12e006f1cb841",
+      "sha256": "a15948a86fb4671221501728a73d75387fa846e07d4feb2ae8d87197c406fcac"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-idle.png",
+      "gitBlob": "76cca04f116608f69474d75e61b2e43a5d0c7ae3",
+      "sha256": "3903ba824008198dd9a14a1459382c1abce718812c058e73a659604fb2349fec"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-sleep.png",
+      "gitBlob": "b712459dae8e2367c3cb0bec68b6baf56611e3ab",
+      "sha256": "90d872180c191758b5b7caedce3aaae305198ee4a7a1f5e7784332f1cc7e341f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-walk-0.png",
+      "gitBlob": "da8f2443211b045e5ac591fa27ce1de243aff43a",
+      "sha256": "e45c20a65e74711303bdf5fc49639e707b647818c66e78724180488262cf0008"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-walk-1.png",
+      "gitBlob": "500381a7026df435e10812b780952e66d44b42d0",
+      "sha256": "6a948346a9cddd5acef49464a140dd024ad099532d7af715788a5c1758413b3a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-walk-2.png",
+      "gitBlob": "4108e59e9a3269daa9ab92f2ebe2da0185fbd870",
+      "sha256": "4cc7517312148e760c0b26516f937deb750463fed620598318b0b55c2162b371"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-2-walk-3.png",
+      "gitBlob": "df6628ba25ff3993928d44c2b1c880803c73cc10",
+      "sha256": "78daf8b28d838d0bb3709d03dee4e8c1486957a499a18287155e138e81c7f6a8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-board-0.png",
+      "gitBlob": "a39e191275b0c1b79c95fdc1c14cde19821796e5",
+      "sha256": "fa4596d26a17436fd335a6bf09c32712ba75e10ec9ecdb9a6ff5ad20da596347"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-board-1.png",
+      "gitBlob": "06a8fc8913f62381188249488a6b6c8bcf512464",
+      "sha256": "c39645f0c42edfc6b1bf5fd31fb114b66a66a0ccfdba2e96728457ef4bddd0c4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-board-2.png",
+      "gitBlob": "362b1ab6abc4ba624e479bbe2e9ffaf1844dc81d",
+      "sha256": "9649ace3de9a1ede381abe7ec7c3a19f7c1489a16a77d4824c9d5da60fbd86f9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-board-3.png",
+      "gitBlob": "392b2680dd58b03a953674ff42115f2e70a2749a",
+      "sha256": "41580e379104d7ae84cbdf0cae8a5e70a44b87142e335bd095985d179cefa8db"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-idle.png",
+      "gitBlob": "f7359dd9d7841ce4b72e2c2b5938ce3f954d60e2",
+      "sha256": "298742200362fcbd4c54e8a0ee4707a04e9ea2712b5be67ee8d1e3de122d1db2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-sleep.png",
+      "gitBlob": "4a16832d4ac84e84cf2ea587bb09c3d91a548246",
+      "sha256": "665e383896d9fabe7396efbf76d9bbf1d346d406e8d341e68d64cb043282e441"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-walk-0.png",
+      "gitBlob": "1034becedd07d5faa8f0828ea1b2528e89b9c7b4",
+      "sha256": "e58ec0f67bedbeb8224c215c1c3628de55c60cc1676f27da2b60690dd5e29470"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-walk-1.png",
+      "gitBlob": "04f72bb284131fb33722fb7db5a4896ce828f916",
+      "sha256": "f26de73d2d30b45c448986064ed6e39bfa865174aeeba44530b641733767834e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-walk-2.png",
+      "gitBlob": "821660b226d5db7b7bd36b49c32fba4bdce2b04b",
+      "sha256": "f77ff8aab31d2af7eb0b1e8ec82e8235c6bc22f797de9c520447d81cca9decd5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-3-walk-3.png",
+      "gitBlob": "ed2739d44349e2e0f882c0c74881647cbbc4314c",
+      "sha256": "7fdcedb84ee03c2081fc92a48c6a2282418897f2af6a0636f72fa4b2b87fbaa6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-board-0.png",
+      "gitBlob": "83c6ef7ff2c44f9c5391a71abe298cafb4b3eea8",
+      "sha256": "a4e7eceb8c7b3d4ca27f493998b84056a4b24d5d1fb28de94a662a78e91251b0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-board-1.png",
+      "gitBlob": "8f389cbb514b21cdb545b80c3a8d1c240cc52bbf",
+      "sha256": "d0c82626e37427d3c82c041fd690954ce68d3daf8d84f97c557360b674db6cf3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-board-2.png",
+      "gitBlob": "163c934670588a7836327d5d398e1f86ea89b9f9",
+      "sha256": "076bfdb43689f9e5954a5629c0d29699751f51e82f08aa35d5e2c7ead313e7da"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-board-3.png",
+      "gitBlob": "eedd4d8a3f95508f13ff984d10b1e4177805ad1b",
+      "sha256": "a10949be766b96f1a5140130c6ba46d6f3bf6df4682dfb318c6909c6dd971b6f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-idle.png",
+      "gitBlob": "23bef04c84d4a17288f3db1362e63e57be7a12cf",
+      "sha256": "a9c85d62f98665ea5cd771129c7d5430116c812a9b9744e2b5007049758fa876"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-sleep.png",
+      "gitBlob": "fc6ebcb1d0ee9f4026d3d74d9a345c336775d2e8",
+      "sha256": "29d4b4668ec2912ceb6ee26590c41cb6e10b78d6cb0034a877903f4e358e6a24"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-walk-0.png",
+      "gitBlob": "8dfdd93a1c0473c36b7e35bab30312bd842abb94",
+      "sha256": "57da44a629e0930ec94c3ebbe7d980190a3ec53d70e18bc9f6ad7cdcc521f5a9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-walk-1.png",
+      "gitBlob": "ab1b7a6defba6a015aa988beedf62444bdbef2e0",
+      "sha256": "b2ecf33c262a3d02146c6d8bc34413469f5a6470a3a485509125417118dd8e57"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-walk-2.png",
+      "gitBlob": "acc6e4a1dd4e75d4fcda278a51bcd8e68db9dc8d",
+      "sha256": "d86037134f59b4fdfe65b795df8856dbbe24974782da5f88b35635a99b55bef2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-4-walk-3.png",
+      "gitBlob": "b2eb2ac1dfdd7045f78a54b9996f233df117564f",
+      "sha256": "d66d7688ee5365c8ea3e1c85d9749771e44e097b70566149a4ec9e5688effda3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-board-0.png",
+      "gitBlob": "e665c0810ad10c219449c9fa17e3637a038be6b4",
+      "sha256": "f8474af3fad22ca5853061a5ec52547272fa398d4d7724c49701bb87cd784db4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-board-1.png",
+      "gitBlob": "e2d436f590b1463f82540cb3ef7fbf58907baa7a",
+      "sha256": "d0884b206eeb131f635b2d80836f714d5d2b7e21accb40fb254aa34d55e93b7f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-board-2.png",
+      "gitBlob": "8844ba460bd3571f34cd307880feeba37498bcda",
+      "sha256": "bd77f85e3bbba3919f2d18ba5964524c1b63c0c888585451a73a2085ee5790da"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-board-3.png",
+      "gitBlob": "35d44200882fb8cd875abf60a0e47f3e389d74a0",
+      "sha256": "93ba5433e099cf216ea0cf5c2bb334bdf65eb01e3f514056ec535ae9809c57ba"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-idle.png",
+      "gitBlob": "fd0134d9df4f3fa89f1d6cda3247592feed1fe7c",
+      "sha256": "4bf98bd4810d93c556fe6e1dd02c8fb8fca239cedf00eba6489c66a173d5fbc8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-sleep.png",
+      "gitBlob": "a6b9cd85dc3a121002c9bae8239f132ffedcb0ec",
+      "sha256": "3f213bd5c91068e07a48120e82dc4524b3e2fd5f447f1fce7ab7627c6ce37ba3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-walk-0.png",
+      "gitBlob": "cd383d6de25c41682a6260366b1c0a5c670bac08",
+      "sha256": "c66da474ebe05144a9861af1862787668f92e9b0fdd631b65140b5ed55355d88"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-walk-1.png",
+      "gitBlob": "f57e959844d32fae7ab748be1e4a7255f0c33b88",
+      "sha256": "76cbd18179c05461bffd068261d63d4af59ce877009ecf924965f8a4b1504109"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-walk-2.png",
+      "gitBlob": "d23583042d4c75cd7de685818e8eeda88f37dbb2",
+      "sha256": "a12fbe3b1fffaef2334baa80ba600415f8c31494a7f9cb73227adc24ab37cc44"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-5-walk-3.png",
+      "gitBlob": "f0f9cb3d07bf49e919d0f4194e6514641e974e1f",
+      "sha256": "7bc5c41166acc17a5bc7a16e4aa21b1a3da7d669c8f44e258da2fdec6eae4811"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-fly-0.png",
+      "gitBlob": "beff55e04cb086f6fcb8abdf5ceb3b49536fd86e",
+      "sha256": "ad5bbeae99c31ef713213b90001c3607912a840a3c3c6a869d9f2c6255d85f1d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-fly-1.png",
+      "gitBlob": "95b948370e6fd2afc82981ada7533ad96a4e37f3",
+      "sha256": "1a22ee23d20ddb6f852fded3340e095e44117d14b2dddf09d86e5a9938c1bec1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-fly-2.png",
+      "gitBlob": "3633981a1b790b149185e5a42f968fcc6187add2",
+      "sha256": "e01ba92b889831f2088638d6da8f354b359b1b849ca897fb0b88fd8639b7fe38"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-idle.png",
+      "gitBlob": "50b44d4dced9e205075bdad0796a1ec5598fa914",
+      "sha256": "9f527c84f7a58873a6d8cb915bd9c593f8fc37fff2c1acf704124da9c14c441f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-sleep.png",
+      "gitBlob": "7c7e5cb17f9cd5bcf2d04c8cbabb453c8e2a43cf",
+      "sha256": "e67278094d4867caf19da366f19a3264ddf4d0483bb535d7acef967c85e10291"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-walk-0.png",
+      "gitBlob": "71ba052529b31ddbb99adf911db86e7e0975d78c",
+      "sha256": "992b1d4fb51fd251590ab2a64cb6d1daf63be57e6bc5722a11ff5eca226b1268"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-walk-1.png",
+      "gitBlob": "bdfa98baad0089519585ed501fedb75315a8f832",
+      "sha256": "821424203a68ab8a54203a9e6251bc4937b132af7c95f6ee12adfc4bb76ea890"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-walk-2.png",
+      "gitBlob": "9036dd2783c2f85dae392ba44028d248985c96ed",
+      "sha256": "02e1a81204981fac5a49c9223a6a07dd33095f6324df2e509e1af1933c0b38ec"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-6-walk-3.png",
+      "gitBlob": "5845383ff4b34503306bb5f7bf3862ba329c3c73",
+      "sha256": "1c87e203b1e62e59beeaed6633b7310333cc1fc82e60c281558e49a8086d6ec3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-fly-0.png",
+      "gitBlob": "29cc932de22f9a7d49a451f623277eb09379c9a6",
+      "sha256": "9ecbb645b721dce8b4296af1c2b214b7a456988a334f3d3d0d18f71586bbcf30"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-fly-1.png",
+      "gitBlob": "1c1e75a64f6fdfe31022ff67cebed26c1becf8de",
+      "sha256": "b2f1052ee5ed147c86c2454eeb29a19b3499dd645d98e70a01632933b2b410cd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-fly-2.png",
+      "gitBlob": "b066e9bea200ae41b9ade407dfeb80dac208af2f",
+      "sha256": "104a2f9520cddda96d082787e034961697f10f340d6bfbcbd42a3e1e763ee089"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-idle.png",
+      "gitBlob": "5efd997af12080ccda84938e73936a8279e3083a",
+      "sha256": "d9b02a26d60ca4d64d125da67b3305b96a0e98b870473acadb8117bb51f31098"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-sleep.png",
+      "gitBlob": "ab7a5fbb1e0cb4edc736b8c3d0075943cb9458b0",
+      "sha256": "0e83cbc9955dc978121819350ffce36b1d9c83dc2e114719c4dad4a40a0556f1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-walk-0.png",
+      "gitBlob": "2a0f9661fdb0a799f80150f2c5cdd28ff45d0fb6",
+      "sha256": "59aef69d931e51adb9b3043abc232a7620f6ac4c40cb989eed9afebe1c3e9f9c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-walk-1.png",
+      "gitBlob": "cfce39c641591c6a90472a98f50fcf3ed6968d07",
+      "sha256": "cb893a7bc0528df482dbb8f743a3f654f6e45b8011fbc142c204de1c9b2de5a6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-walk-2.png",
+      "gitBlob": "df1a673fc87acfd69419643de01432ef24873904",
+      "sha256": "b2f992b204867c154f19f0154c9ef1fe7c04e7af3462f31d3636375c0bcc30a3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-7-walk-3.png",
+      "gitBlob": "fe8870ec44bab80a72788cc51cc29751081905f4",
+      "sha256": "f3a9f4de91a58dc3406c0d6afdc11ced45950b869b07c8621e5646408fbb6f47"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-fly-0.png",
+      "gitBlob": "45130309f6d1774ab2fc4216ccd685c83a3afebf",
+      "sha256": "3163108ef41da6184acc1cb544217cf4a48445cb54b13ee3de5c93354c5206b8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-fly-1.png",
+      "gitBlob": "cc79fbd1cc68570ec42283d434264f842cad6e2f",
+      "sha256": "76de8230073a5c85bc799d254086bd176954c36423bae4ef904018aff3d9e9d1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-fly-2.png",
+      "gitBlob": "561002184556b8ee7f6cccfb3678a604f521d4b5",
+      "sha256": "dc486c4c9dd8bea8da80fcca8191dd967366fed16e52d3e11919977e15041d17"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-idle.png",
+      "gitBlob": "0f6ce076e111dfe26f3c0cc82ef7294a39dfb9da",
+      "sha256": "b664ae8bf1a9e0164c4763f3e0cc01c2cac732b8b6705cad7ef01490ab483b3a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-sleep.png",
+      "gitBlob": "7431a6085ba440f015423d3e5d5702d6072eab4b",
+      "sha256": "cf20f2154770e8c3860651498fbb728d6bd8156fb88039daf85ae66d1a04ea79"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-walk-0.png",
+      "gitBlob": "81f1a79096b0d2ed287e5d954ada605e7d7f4e59",
+      "sha256": "b15d0e59e9a8e51bd356d66eddce48e2b1d81c3387474415dc1401ae0157e4d9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-walk-1.png",
+      "gitBlob": "9f168c096b83c59bd3810e16e1bdf4156f69489d",
+      "sha256": "0821ea157951ca34e45d76563c8bd4107cc491922bdd30f4d057d9df5e178004"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-walk-2.png",
+      "gitBlob": "c911cbd68dc7ebb7e2b6664bb633b6c902ccf6b4",
+      "sha256": "34f62637174f76eca21b9c4facf0534bc8ad3f4337d2ddd0aa85e8da5e5d17d1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/bag/pet-8-walk-3.png",
+      "gitBlob": "b0417ab5f802fdc8844e61fa7ea1db0b3f9bc7ca",
+      "sha256": "92e24df2147a435fab5d48759543178315bbcd2c26e83b4051d86b8119b7ff34"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-board-0.png",
+      "gitBlob": "f8ad6721ae3b4914770bc85777ccef342aa2a901",
+      "sha256": "5c896e9ed4464fae867ef92492488fff8b909b6a2481aa5e3f84fa750480de18"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-board-1.png",
+      "gitBlob": "cb823a0877993ac00d164278a0c3b127df6319e9",
+      "sha256": "67e8221a390d6d3439634f7c52b6db12eed22e59efdbbfe812a7844dc25e306c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-board-2.png",
+      "gitBlob": "f9791990f4fa21eff05ccd373f090ad9cb0aa8ee",
+      "sha256": "ee116f3f692ab5931aa1dec5d7f71746700f3d9ac8de2883f3fa1d30e9bc49b1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-board-3.png",
+      "gitBlob": "2196db18bd5b62b965db89e802e31fad18b771a9",
+      "sha256": "132218fd0c091807122a4470ad69cbdb3cdb03b937c7d952fdd612d433737b41"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-idle.png",
+      "gitBlob": "11e251a8333baf361cbc6f298afa99304b4a9a21",
+      "sha256": "e0932412ce7220a094d2c9cda1f0609a475ea832cfb9b251465d31ea28ecc206"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-sleep.png",
+      "gitBlob": "93489d08e81f591b386255a17c2a7b627655ce31",
+      "sha256": "6125b7d5d20e3c614872b1c8e378d08183c2d4671b05a0a88b8e1179808a3ba6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-walk-0.png",
+      "gitBlob": "3fbfe78c2fb44c103178dc85c5dffb6cc3f930e8",
+      "sha256": "4499c4ae93bea044e558ad8f6104d60bc4fa5ab5e11ccc61a901725378fda075"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-walk-1.png",
+      "gitBlob": "bed3266e43311cbf24403e4fe56b48a73737030d",
+      "sha256": "ade562394dcd29c65b56dba391b2434abb2c309feb88ab85efb52d4bc64cdaaf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-walk-2.png",
+      "gitBlob": "db6b37fa01def392fc9f1d44b5fc5729e9c7e5a7",
+      "sha256": "e6d0ca12f08a6b376a92f2854547b38d56d246dfd76deac6714aa5e3bca5aa0c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-0-walk-3.png",
+      "gitBlob": "3fbfe78c2fb44c103178dc85c5dffb6cc3f930e8",
+      "sha256": "4499c4ae93bea044e558ad8f6104d60bc4fa5ab5e11ccc61a901725378fda075"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-board-0.png",
+      "gitBlob": "b1f46bf0f1bdd2afd934278f31608c81118a03d7",
+      "sha256": "8ff48416b2ca57996e7b7adf640cea2f3da21155edbb055d6d61a9eec9db379d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-board-1.png",
+      "gitBlob": "0bfbdbdba2028c077f16b2ae0f85fb9a593dd6c3",
+      "sha256": "739494fb1a95a7aae72b854c494cdb3ecff0aa4f584f9a488ecc5647c379170d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-board-2.png",
+      "gitBlob": "30255418971db33505652037044ab89cfbdde644",
+      "sha256": "e7841cb3de204946292c6ceb8f97abfb529ecbeceb4a74b417b299983cb35f7d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-board-3.png",
+      "gitBlob": "494798ab3cac92891f9dfc5bbfce44eb293d37e0",
+      "sha256": "d648a2eec6df99f75b6d69726b873473f87b180f9af6a91959802aa4722dc56a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-idle.png",
+      "gitBlob": "741b128340c3a8354d7762639ee013a597ba646e",
+      "sha256": "4b016df6aa7905b761455ae808bfae51e278ee226c83f5a0e2fe630410e0f7cd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-sleep.png",
+      "gitBlob": "1864719ad712e295dea9ba5584e6be8a1160df85",
+      "sha256": "e57da475c51371d750e5c837bb61a2f91332560acdfb780d45bdff065b695860"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-walk-0.png",
+      "gitBlob": "0de192338b763e9d30e3b51401987aae42b21169",
+      "sha256": "faeb7c6e18f9e56c124eef1b607270d84eed3b41b079674316b36673d8e86f16"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-walk-1.png",
+      "gitBlob": "feb311236ff786780e52c96e6c7c53c20637530b",
+      "sha256": "bbe83a16025789e44d02141e2acbc0c0b028d6350655c1f75e4389a9b4153810"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-walk-2.png",
+      "gitBlob": "88b40633dd2d26c033dd38487284e4ba0376a78c",
+      "sha256": "68de5005d73847903103c3bdc88f0cf4f70faf9a57b4e6f3e9a2613c773d22d6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-1-walk-3.png",
+      "gitBlob": "ee2073b5932cf25974bec4fab84d2a81aa122510",
+      "sha256": "e739482c375f8568a225be9eb39b5ef676884b35e966be60ff23591a9b22dfbc"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-board-0.png",
+      "gitBlob": "be424f18c84b60bb94b843f12a25ca5fbfd44e90",
+      "sha256": "1ec9d45c6c18a7434a97cf2fdf37c67e10f56bf990fd5a69e457071cc143cdad"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-board-1.png",
+      "gitBlob": "78fbcef970e08f090dca1e948be36331f0be2aa7",
+      "sha256": "ab38b567461c75f15b4e48c8767271d3b386eb3f5be1d2cf9ee76b87393d6739"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-board-2.png",
+      "gitBlob": "124e88153c60691998f1e8f70ef746ec37173c89",
+      "sha256": "4b6212b03c3e2e28a5ed5dfc7c7e2a8be579f192b6e78bd50f194a9a65c92470"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-board-3.png",
+      "gitBlob": "571791382a066b52d21e93b714e526e1848505cf",
+      "sha256": "23d26cb997ba99c8a7703d06d1a5bda27cb01465dc93a7b84e1273d6f434708c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-idle.png",
+      "gitBlob": "1c47c088d3a24a5ab065311721fb203e01020c76",
+      "sha256": "94cdfacba312fa6ac50d311981561d590e65a23393c37b548489f487076f868a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-sleep.png",
+      "gitBlob": "a24863229a4f85777e22cfe3b5ca4ad4bef17feb",
+      "sha256": "4b1645a86ca1c6533737f6206850503d93286c64fcee4860da0d20efd40d0598"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-walk-0.png",
+      "gitBlob": "d995c55f7d9bb0daf121d80d24eac56c50445e4c",
+      "sha256": "7ed87646650bc6fe6ff68423e8730e7c1b43af18773d08e6721b9060cc68699b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-walk-1.png",
+      "gitBlob": "c30a4bb116f838ee674f952980a1e2f2c6822075",
+      "sha256": "c496822bf870b5272bd3bde04b62d2b974072a388e8ab556029d8a5198d8d1ae"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-walk-2.png",
+      "gitBlob": "6971761c85aaaeec63a7010e5a298ca422f1eea8",
+      "sha256": "c753e04fdeb3b1dfc328bbf76eef8b3ae34f37106298476ec0eeecc5dda165b0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-2-walk-3.png",
+      "gitBlob": "fdc370ade9f289eb33ee9dbd7d0d4475dc409707",
+      "sha256": "24fccc4c9e931f11d2d7846dbd05034222b4316ad22513a370e3de6cbba13fd2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-board-0.png",
+      "gitBlob": "e914f291041e7e0254e97da96df2181b40cf68e8",
+      "sha256": "cf5ff71cf42f78e9541c07eee2868b7c9fa95b11b5d64e6291ac865ba4d542f3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-board-1.png",
+      "gitBlob": "ff0962b2b6ec9a6636fa755bcfb0ddb3ec5f7ef8",
+      "sha256": "cc519892407da5e71da4755d7dfd7b268df275e6bc81eda62262f0ea6b6b6670"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-board-2.png",
+      "gitBlob": "4bee812f5f8710c737b1dcecae33d391b9a78143",
+      "sha256": "b5844ec0ec3bcfd5f2885e0b373aeae846f2a54cfb92ccf7755b61e0b85f059e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-board-3.png",
+      "gitBlob": "5fb250708f21967c769301a689d25ca7b80c8355",
+      "sha256": "65f60ce329025644e49ef16358d7b66d18fc9f898c890ce79cfe506f9bbcbcfe"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-idle.png",
+      "gitBlob": "4587f67d3e586f630d199d2fa1875ca461b86b90",
+      "sha256": "c5cdaf8dff94e61129609ad4da437a0fb158f119a1217f71ba1e334cc500b68e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-sleep.png",
+      "gitBlob": "91d198559e718ec7098e38eb829ba82d46c42240",
+      "sha256": "62530070c9e212edd9334ee1331b9e4fb5c5361311c84b56219f78d63db04905"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-walk-0.png",
+      "gitBlob": "dd6a42c2f13409eee77f52bd4068da31442428ff",
+      "sha256": "517e458dd83828418a71ef91798f9bc0462d6b63e008fce6b92b6170adc99dde"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-walk-1.png",
+      "gitBlob": "3cbd2a646c0549d892de718f5f497f6798356a6d",
+      "sha256": "7388f070c5d7bb531210209c97493fee13fbd4f5c1ffc93b92061c172f06fd9a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-walk-2.png",
+      "gitBlob": "6119e1f918f7ca29639ee696968ceeccd6e9bbae",
+      "sha256": "6fcac6ae06ab6d681b61e63c69cf2cc970d052c47a9c48e603830d02bd242acf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-3-walk-3.png",
+      "gitBlob": "6119e1f918f7ca29639ee696968ceeccd6e9bbae",
+      "sha256": "6fcac6ae06ab6d681b61e63c69cf2cc970d052c47a9c48e603830d02bd242acf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-board-0.png",
+      "gitBlob": "5445a6744fb7d88ea828b7011606a1311955fb40",
+      "sha256": "7a1bfaa57119535658f755531d15f689fe5a8889a53a0db4197b63fc98e49fa0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-board-1.png",
+      "gitBlob": "8d56af10c1a141d3db6bfadf1e64cb114df67d5b",
+      "sha256": "233d6d4bb1f636f9b6f010b055c4961fff5d7d9b65078a074e0137736e30027c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-board-2.png",
+      "gitBlob": "883e3d90b6f20db1995592861089155780743b83",
+      "sha256": "115258923a39734a920d3ca8bf96ec957db673788af2b3260210ae7c312404d3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-board-3.png",
+      "gitBlob": "e11ae808ef9be9bd0ec010f6507c681f757110e0",
+      "sha256": "4761b619e04dd9e0a99fad09de14c8422f1ae9b19d6c930a4976f9ca5a1bd9fb"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-idle.png",
+      "gitBlob": "e5ac6f64ace547032e4fff789fc08806403f46af",
+      "sha256": "c11b8b18f2ebc33c4c7366328a118ccbcb0517d8493c07bdedfcce7bece08555"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-sleep.png",
+      "gitBlob": "b6e5def16cce32e294c77af63e40e695aa7cd154",
+      "sha256": "2a0e81faaa3468cd050794d4a0ff0902f3bd2955215ce29acae12655c8377b8d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-walk-0.png",
+      "gitBlob": "212c2a392fa481a909d0c6ef525961f1f5f21304",
+      "sha256": "ec327606a3c8b4ffc45371de01965814b6969c3dfcb10c158c128343779f6d33"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-walk-1.png",
+      "gitBlob": "1b963bd54a47189aa0760265ad02814da022c405",
+      "sha256": "cc7ab38d668526a426e3761e1dbe3fae9fb8c15a163768df4810aa39a1aad901"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-walk-2.png",
+      "gitBlob": "638943b4176c2f76c14c10abfe1842bf077995af",
+      "sha256": "4747bfe284dfc524745b14bbaa7f325756141433ee6b05c0a9ff66114cbfd6de"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-4-walk-3.png",
+      "gitBlob": "a406727be2d391b69c02e57c803ce48fb5a14928",
+      "sha256": "213a8bf81146e972113150d53b43fe2ca94f9b3371074cd707fa7873b9256416"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-board-0.png",
+      "gitBlob": "207bcba493e3c02f88584ebc1c4f630508ea86c4",
+      "sha256": "eb9c4089056d03ff325f02129559c703a8a3f08bdb6de5f3d9e1ddc89b7947ec"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-board-1.png",
+      "gitBlob": "5a87635d4a1b8a8273b6eb73cefaca091ab93812",
+      "sha256": "27b10d17960868f4f3ab698b276a7595d5acd906fff808a91e3a4577c6793d5b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-board-2.png",
+      "gitBlob": "eca7606186524ca789886685e47e674aff14c79c",
+      "sha256": "2ab59c6ad3ffd0e23cbd553d8c7ce526bc99237340a8b65c3636baa597d15c94"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-board-3.png",
+      "gitBlob": "b514c03732125864c65270f0bbd9249bfa7f877c",
+      "sha256": "79fc1ae28324e7c984707769546db93d89b6f40ed64a9180f4168a7e7a989d0e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-idle.png",
+      "gitBlob": "06780733b50db2e1c1212f43954605e33bbd4c50",
+      "sha256": "ad7849990fc48b813b5eb8722a480e0d518dd01cfa153c7aad13dd2616ef3932"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-sleep.png",
+      "gitBlob": "93649e719fd34cc650f5f13dff90d4c4c65667ab",
+      "sha256": "507e206bf8fb01b579ec601851238775054b562d91aaea49c4d2e19e4b61ebc4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-walk-0.png",
+      "gitBlob": "690e7a065f791c933faa59bdb65d3d020a1f32e7",
+      "sha256": "e922647dd8aa014a890c2a46f0a7c28c87796dd9448ad82ab2e336f16b678e8e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-walk-1.png",
+      "gitBlob": "cf45d66abde52baa755a5d0f672c818f0af66435",
+      "sha256": "e54370da53c0c98d77ebe003f5c335aeeeaeebfeb2d14e13a4b3c8d4db15581e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-walk-2.png",
+      "gitBlob": "b0915df5d2eab9521145927efec6a36a3339fe58",
+      "sha256": "3d15b5d43575ef0b9b62eb577b4b72a6f30498f95fee74683be16e6f365c89e4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-5-walk-3.png",
+      "gitBlob": "f911c10391614401fe987015eac84e3ffc8b5f15",
+      "sha256": "bc71f072fe8736569d34185408fd5a7767b9df16d487f258195af18ae70cd5fb"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-fly-0.png",
+      "gitBlob": "228e90e5d572244eebcf26349b216d466122d464",
+      "sha256": "56e5e788ff82470f3696adca7d105f4055391be791a2264f831c482fb3620fa2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-fly-1.png",
+      "gitBlob": "83ff859f63f83f0565dfe7a1a2d03470bc6eca32",
+      "sha256": "7fa23603798750e90b699fb7ca59b53968407df79ee6704d8a3e5e608527ee45"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-fly-2.png",
+      "gitBlob": "2a31a9fa8e7ac0593da90642df1692fdc012955e",
+      "sha256": "0c72c61c43cf5e6eba7d5ae537557147a3b4595e5dd38e2a54d890faa77f7c3c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-idle.png",
+      "gitBlob": "9b38efd745712db8c64da88e6b45833ac15ff3fd",
+      "sha256": "3af7bd4091fbc75e095fd226c6dd3b7359fe0a0615654284b734bc4cbae40a75"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-sleep.png",
+      "gitBlob": "e45ae88a6126d15695af8521df1568a5c99d1544",
+      "sha256": "5ad17fa064f24153770b2c9034719025536898c2b32a774b5b751da079c879e3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-walk-0.png",
+      "gitBlob": "cc1daa3a872b611860e165f4effed6bbe13d24c5",
+      "sha256": "10b2e6b31a9544f05bcdca9fd379ea3f82492a3890809b26f883f0d8441af117"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-walk-1.png",
+      "gitBlob": "017f4d29d245bf10799c4d3c58eb7dea21c66d36",
+      "sha256": "350336f9e4283e00e38b5c71a93cca7ffddd8fac8fd011628c2f18527a1b9f79"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-walk-2.png",
+      "gitBlob": "20b5375ea9687c8653c7e1724670ea550dd3e8cc",
+      "sha256": "eb5b9ddde77d8f7059783cd9eff52c581fcb76c5a9b78e4fab3994a4d8cf3b30"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-6-walk-3.png",
+      "gitBlob": "928a89e00a703497c42a20cb751ca9a4fa633100",
+      "sha256": "398c487ef874d2bef09cbcffb99b63ee4c7aa893d7e6ca967b7e15f459d395d9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-fly-0.png",
+      "gitBlob": "4453d9ef7a905f74a3367c16a76d6c850383f1e6",
+      "sha256": "164661d01bf388ad58460c2759fce4031b8d8081558dd654a6ef70ab68f4e39b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-fly-1.png",
+      "gitBlob": "f343db9e483df21c06417fc781012fb528fbbeb8",
+      "sha256": "8e4969908322b4ed689bab0c48c17506bb71b9fbf1fe819bea870ee4836dbed2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-fly-2.png",
+      "gitBlob": "76a482bf748d7e62ea3534a9a00f305b8fbf4fe9",
+      "sha256": "fa96f67f1a080da4c7ddee31e5ee2e2443b8352d6e4473d4a1c80879f244c14b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-idle.png",
+      "gitBlob": "5e58549cf10f801c0538f058126bf789327f8417",
+      "sha256": "64e02dbf94ec0868cdba3206c760cdcb638f741ee041144712818c6d2641d62b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-sleep.png",
+      "gitBlob": "8c5809c374bd85e270dc4a226665f151db7ea1c1",
+      "sha256": "01f74a24d963be932c168d0938aabbfef11b84f46a1e97189cc4c1ac97573ce9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-walk-0.png",
+      "gitBlob": "48e57234e4855803949755e3df0728eed1fa9398",
+      "sha256": "2262b162b01b4170d6b36a426f73e153d34e070d2d933bd58ae5ddac7dcf81fc"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-walk-1.png",
+      "gitBlob": "4f325ce2d8258f1a100d4605cf10d4eb10085ac6",
+      "sha256": "f4fd508d0f7cc29aee271e5fc5ab7fcc0d4e4704f7778c5868390e1e727c7580"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-walk-2.png",
+      "gitBlob": "5aa277e26f6f2c5e2a1940277882b6b292bc5b06",
+      "sha256": "be20bfbb6ae13d116d822cb1477682415b99c2b5ec2388dc56e8db6ae0840472"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-7-walk-3.png",
+      "gitBlob": "2595bf2f69df67e68c850a82e2a9c61f54c719df",
+      "sha256": "747db69d932de6ebe8ba6ddceeb0e11daf71032111104471a211e2dcc13f29f3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-fly-0.png",
+      "gitBlob": "256a7619d36f46ee6af36490f6de254890180186",
+      "sha256": "84d4f1e4a4f7547933c487356e4277ba303cfeff8d2420261b18a17082a77b1e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-fly-1.png",
+      "gitBlob": "a0c5389ff163fb81b471d7d1048b9c39d0c0c4a7",
+      "sha256": "751537564a6d2707591078a412db611c65cb0ada7234f6c94cb72c8e857856e1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-fly-2.png",
+      "gitBlob": "9ab58cb6703999cbc1e8b9e1531b5f2607df9ff3",
+      "sha256": "65dd76046373b606a638eaa234e18243cce4d8be487f3701372f820b6a57b5c6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-idle.png",
+      "gitBlob": "d7a692e3a6f0dfe4832a706fa18b8f8e510ef20f",
+      "sha256": "c50f0d22a16451ffcc1b90d2fe43caa808bd4dbb1439c3cc393762214df6c538"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-sleep.png",
+      "gitBlob": "8304f6119894acf6d75673c212f040a6b8ed64ea",
+      "sha256": "99347d7e27123b1f2d17318941d47c950900d6a1499cbc63c451e78a6d6fc3a5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-walk-0.png",
+      "gitBlob": "cf925a3f449e4de00cc0a5d5674826482af82e8b",
+      "sha256": "53c6c9477379b6a0d2790a92644d708cdfab72d6f07cb83ee0dc7473b8c08fb7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-walk-1.png",
+      "gitBlob": "7301f43cc0dbea2bc5548f6ecc34da9193c55625",
+      "sha256": "f87c3e3351935a46cd90f3d8d996928cca5366359a1be4a11cf740096088fdd3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-walk-2.png",
+      "gitBlob": "cf925a3f449e4de00cc0a5d5674826482af82e8b",
+      "sha256": "53c6c9477379b6a0d2790a92644d708cdfab72d6f07cb83ee0dc7473b8c08fb7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/glasses/pet-8-walk-3.png",
+      "gitBlob": "21c05624f1c612e62d7223de85a5789b8c773587",
+      "sha256": "d8e27ff8dd888a9aede951dd47dfc9fb21f51ba8d3e1592ac665203b56565fe3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-board-0.png",
+      "gitBlob": "5e9039fd0235d190a9486a1ee6610d26182e7ff3",
+      "sha256": "cf45b92fbea2b0ad2be42fe374797b9a1e9d872cfb0a543c4f87dd1f8b46f680"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-board-1.png",
+      "gitBlob": "c88e48280303479d9cb70c424c29cfae559a1a89",
+      "sha256": "8cd407f00e1a475bd3369a1dea66f02ba944266b010219bb2fd67ab6b761222a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-board-2.png",
+      "gitBlob": "d2a239aeb8772ac8e244bc325f096d6239ac8bb3",
+      "sha256": "64483c6d232ee684db65af0c225f6346ce611cd6aaad945982130c00952a14b5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-board-3.png",
+      "gitBlob": "362951ed8f7170d209168f259f4c660d887ef310",
+      "sha256": "0975f57bb075a7caac0571de7057376b7f9f18fe75358dadcf71b42eced04d83"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-idle.png",
+      "gitBlob": "5cc7b53c62eb2882934fdca43a87a571adc18e8c",
+      "sha256": "d6ed0bd2c1437c73a9bbaaae83ca929cd41e65830ef421bd8ece5a301a62a2a6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-sleep.png",
+      "gitBlob": "a811b1e87376858ad092e1ed439b184eb84f80af",
+      "sha256": "eb2015a1a7763e2f56637dc5b5de3f64e4544f3dc9cb841d287ddf1bfc2976da"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-walk-0.png",
+      "gitBlob": "0bc6b73a4aecff8a43b09ec71d529c9ea59d9573",
+      "sha256": "be71d0a56bae75c05109d477f4c5d1f45a000d8c0e6cbaf25850ce831f304af7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-walk-1.png",
+      "gitBlob": "bf13914c7d00259467fd944c29807a39f86953f0",
+      "sha256": "c8356bc470a07dd21814690bd250e57a43e9a9dc87ae8f255bed7780f5ea4046"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-walk-2.png",
+      "gitBlob": "db39ffcdc2b9717e6c176c758bede2fb0a504808",
+      "sha256": "e71c4c14d9a1279a97e97a0ed304620e878c3edf10a5d7c8b13f79389757f525"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-0-walk-3.png",
+      "gitBlob": "65f00f319b02b0101eac7b196ff5c6e7c0c66374",
+      "sha256": "4671a7afb8e4acfe62ff8092691b5fb3d106896e2c124d5eb88dba3b1ca3ec55"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-board-0.png",
+      "gitBlob": "b451d4bd11310762630bc041d1b6823c034a03a6",
+      "sha256": "712a6bd00f6c34596dbadb565ec64b5bdb79acdd6d2c5e3efbe2c359adc7b18b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-board-1.png",
+      "gitBlob": "9463a30223562d67d2216f0b9482a53a800ece80",
+      "sha256": "048d976ac2794e478aa476058054735a521d783d53e09ae434a5242354f436f3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-board-2.png",
+      "gitBlob": "b09c219121bd2c9cb33982e2d99a6c4c5cbafe31",
+      "sha256": "65d591c4121e5a6f9ba551b47163d8b185b5e7f16f140b931e7dd13929ab492b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-board-3.png",
+      "gitBlob": "1ca0b4fcf4e4f3fe9e1c3c369c1a66413cbe53c0",
+      "sha256": "64f2c2e7da0e98c7418142f7d7815bf48ef9f24337d601a8fff05c35461fa39b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-idle.png",
+      "gitBlob": "0a37f2cb53c3593a9d8f3b4897d6ff33756f01e5",
+      "sha256": "a3ae85bce93222ea69cabd92be832baf130ef347df8bdf3de2253a104f6c917f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-sleep.png",
+      "gitBlob": "5a2781d52aaebafe908ab2c51d746e230c95f29d",
+      "sha256": "e86bb2d3d86211a4d9e83037fed9002585d820578901c981932ee7f037b7a872"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-walk-0.png",
+      "gitBlob": "dc07ff7fd093e695488c402016625312af7eaad7",
+      "sha256": "af55894c85d36cf2fcace1df2fab228fde03f04c0568c309019b97199ed150da"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-walk-1.png",
+      "gitBlob": "77e0075bbf019da4cabd2353d5ec7253b665f411",
+      "sha256": "3e8ae94c5a113bcf0e6fa851d86b2adb2a360c18e305948f1b7df78ce813a5ab"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-walk-2.png",
+      "gitBlob": "dff99839a367deffd76f6f4671c67a799746a73e",
+      "sha256": "65ba8b4697a888dccdbfb90c9dc6f461ffea568cbe9cb9c62c2772ec6b17751c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-1-walk-3.png",
+      "gitBlob": "9d6f4add23ffa5b215ba704bd260b97e72e98a12",
+      "sha256": "66116872b5e661b4c50f4bfbbde6ce733aef9499c8262c3da644dcf34a066574"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-board-0.png",
+      "gitBlob": "e9ff888965d9c4abf66bbdffa2280d04cb8af6ac",
+      "sha256": "c375427b1748380f8310038c9d2ced66c0d2db437ad571651c2170f0ada1c739"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-board-1.png",
+      "gitBlob": "3e1529b949cbf41c9f20a09db5cb4847ffc56d69",
+      "sha256": "fd3f7614c427297b5daeb1424b048d663a12d312346d48a751e7d229571cb12e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-board-2.png",
+      "gitBlob": "57d2340f8710e29e9518e89a74f3d14232a0faf2",
+      "sha256": "70762ab0f6976225236d8ce6a4a33f6c9b06d1de89fcc15f0cfb06249a500fe5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-board-3.png",
+      "gitBlob": "a1b2cb0966a95928d5948108ef595c33aa0beb06",
+      "sha256": "f0a02bbabfa788bde1748a0ff36494240c71e26e62528edac65cfb0324d79e40"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-idle.png",
+      "gitBlob": "0a0e20bfd2de71355e841d7528a3f2852d9e82f4",
+      "sha256": "bc1f68134a53f58857a7462bfe2b9d94a1939f41d440125123f81a5483179ac1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-sleep.png",
+      "gitBlob": "a93531e3fc78e905d45ba87fdd4bd5eb37b4ec4f",
+      "sha256": "7c763d6749415c1ff87a7fd47aa303c5ea8e7b87f8ec439042ed5e0fe4f17ab3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-walk-0.png",
+      "gitBlob": "0c32565905ab54bbb65e2137a32a2283b4ca6716",
+      "sha256": "91300653d366bca2d30753a6e02e6bcfdf5c0bcb00ee4dded470ae9fb4addd20"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-walk-1.png",
+      "gitBlob": "be094f1504aea18bd8d536011e381f63574035bb",
+      "sha256": "3c263eebd1be902667d89e724f50849480bfc8d953991afbffe1810b7ef82f22"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-walk-2.png",
+      "gitBlob": "9dd780ffe4709a2f712d08c16ed554373b27982b",
+      "sha256": "b9d458c8e72fa92a33445d7be9f6c1e080d4e802c29d62f6a57d4bb6d25f149a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-2-walk-3.png",
+      "gitBlob": "4f3b703a9f9936468d83922457e5bd59303a3c34",
+      "sha256": "97281aa3a119610c96a3f2423ade1632483f45c83f5093014dc1dbc9db4ac96e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-board-0.png",
+      "gitBlob": "9b6e05fd9d7539f3e885874e8199f01f21e02d70",
+      "sha256": "9ac6d0bc6fc3326ab29803a2ef38424d1a20d67793dcd609055d4e28b6763306"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-board-1.png",
+      "gitBlob": "13e8f6b0f0c0f4ce3042514a2a9fb2b500b4495a",
+      "sha256": "7edcb4bc3a629de935d37e6818021084b89259cd2090dd40d55f175ecdd28958"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-board-2.png",
+      "gitBlob": "331203a7dd30536691e270060462f4b7ed8b15f2",
+      "sha256": "abbb2d4b1585b9133ca70e9353d9a14614eb50248c1b011f6a28537827696e12"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-board-3.png",
+      "gitBlob": "394f208dc6c1bf8e3bbb50b6ac99ab0acbb355bf",
+      "sha256": "e9773e08a71ec9f78d7a093740277073eeca03b27e3a88d03ae780d0b6f35e0f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-idle.png",
+      "gitBlob": "d53b2f4409ff162ca3d4947ff36cbb06f76d0b4a",
+      "sha256": "a931fdd5c4b615be2fb4b4a9f9da3ea8659568b293306ba51e53dd23c0f7448c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-sleep.png",
+      "gitBlob": "3c1bb4af87e69865cece3b088d4520b85953b3f9",
+      "sha256": "11b6fe4b77b1cb89fbc3ce6c5d8dcdf89b4b95e34cc2dfa3b71edcdf7e3f937f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-walk-0.png",
+      "gitBlob": "509153c4be48d13e6eba42cdf8d049356fc84024",
+      "sha256": "253314983b00818465d93658e7a199654a3cc971b33248b179b5059e8e55a6b1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-walk-1.png",
+      "gitBlob": "55ad1dc0e9daa3a3bd823955532ad480aeaea014",
+      "sha256": "37c1fa2dabf6fdb9d82f44bfdfbf3ca24d4427879cab310dca13b549b42582d9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-walk-2.png",
+      "gitBlob": "e0f02d8ea2b5ae7ecf4c11fb53268f48c73b4af7",
+      "sha256": "743dcb17557f181ec1836bc8af04e9d79b04fb809ef353c5cf40198ddf4e6e6f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-3-walk-3.png",
+      "gitBlob": "7cb6dae14b53a7c24935ea2188acf0fd27ef204d",
+      "sha256": "d8482cce99f6919cbadae6191b6217cce38923319c8de5990d53d9bb79d5c0c0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-board-0.png",
+      "gitBlob": "40c167412c7d918c910a3f61c39f022a98ffb1d1",
+      "sha256": "6778db035e47e43bf53204eb36d89eab03e2d823167c74516343390da3e8af60"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-board-1.png",
+      "gitBlob": "81a6d03cb4b753c93896df70853f3e4ac85ca307",
+      "sha256": "612cc1ba0a91803332e1f4872ec32f97afe20e28725612483963b535e769368d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-board-2.png",
+      "gitBlob": "1865c133e67e016984adb46faf5952abeeffcede",
+      "sha256": "c51ca80bd58e2f2678ace81fe04ec8d8da2a34b89ffe43530474a643d56b5f9c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-board-3.png",
+      "gitBlob": "b13ad9524a2e7753a6b34b795c88c033642b0c1b",
+      "sha256": "dee67cbbbe742a97442a1d6c4c0eaf2436cc3c1cb8e9a525b9bf2e4e79bf5689"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-idle.png",
+      "gitBlob": "e984e506849babf69afb1bdf79f987a3f3157a3a",
+      "sha256": "28fe2d9b7957c2267b779cca9b1ba5ca56e526d3da69bf2a757744adfe52f8c2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-sleep.png",
+      "gitBlob": "04dd929d81137743411cb3f988e8bca8be73a5f1",
+      "sha256": "91b0377d1479a710a70d5688037a2cb883ee23db8cb4463a6c96038c11b87d4c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-walk-0.png",
+      "gitBlob": "52b4cdb6a3ed25b417d77cc4681a144781ce6bcb",
+      "sha256": "8f2b64d70291b2d6d7953b81f6613e91f156125aca623877c3b30ec9e69b7732"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-walk-1.png",
+      "gitBlob": "00bb2e454376d4cdbccbceb262f4aa9c86849d7c",
+      "sha256": "5a27ed5a91e898887cd773ca814d00153954684436dbf7c4338c3ed5fee509dc"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-walk-2.png",
+      "gitBlob": "7c0700c87e801d025160213558822ad942b1529b",
+      "sha256": "6ea83ca7ba4cf24bf59bc9b738aeda55bab8396fcaf71205ce678e32ed277612"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-4-walk-3.png",
+      "gitBlob": "3b86f63c315b936511b06f0f8b2c2dc9e9ca7ff9",
+      "sha256": "ceae7b1e4735897e7b5919d54760e8c664b6d888937a9bfd32e28a264333914a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-board-0.png",
+      "gitBlob": "558727efa4abaed73cf4890a57ed764a4d9968f6",
+      "sha256": "99d634f6b7eff94532a3f8231950f2eeffb94a7d4dd9496d65e90a16d8001c54"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-board-1.png",
+      "gitBlob": "7d4ac6cbcc57646501e1704cd8058bcc0c1b2550",
+      "sha256": "498c2b00869b43dccc191a31131d5cd3b29fa5f9c62af83e8c7d1f49af42c8da"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-board-2.png",
+      "gitBlob": "fe87081beab73d662ce413789b96c3ec2a3213fe",
+      "sha256": "a479af94ca8c1448726a5457515f7855e76586edc2481d46af8235539cc4b075"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-board-3.png",
+      "gitBlob": "5d65fe5d4b03b985b54830acfbdca8f86282d6cf",
+      "sha256": "836ae7b73f1b013dc20f991027f1bb82aa0d58a4005d230a5e8823240b9afcb3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-idle.png",
+      "gitBlob": "70af06ab69fd74e0ac1836154267063ba6a2fe49",
+      "sha256": "f0d5d4f699d41f21f107e35ff667c2c6c575463f0c6eebd37b951cfa745439ca"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-sleep.png",
+      "gitBlob": "d5dda61006746124d96cf199fdcaac9d06af840a",
+      "sha256": "d1654272316db359590e6d7a2215a890ce4b4db396222207d22a5cb87a384ba8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-walk-0.png",
+      "gitBlob": "53caca6b41d969686afc82c6cba1e3b5a3113387",
+      "sha256": "992bffd42bb18d22600bde4d065d86cde88ddc6fbbbc190fa87fd0f463d7d5b9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-walk-1.png",
+      "gitBlob": "43bff4a9fcf55a0fb03aeff8f123c8032bb61aca",
+      "sha256": "6db88022c7cdd232dbece4c45daf5a13cd9069880f84529def48b4061d43b728"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-walk-2.png",
+      "gitBlob": "220924a57b16d561cd5f9ad2e79414c7eb1e96b2",
+      "sha256": "9e7f5b85469ece04b96584a22e6ffd68c17f53691de7c5e96d06e988df7fef35"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-5-walk-3.png",
+      "gitBlob": "8cee03a7de8969c946439c7f52c68fcf2ddd2136",
+      "sha256": "ad7eeb35795a9b7afb1c0452a8623885dbb01171c880e16652800f30a561b469"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-fly-0.png",
+      "gitBlob": "3c67738ea812979635c3418953982d49db3580a3",
+      "sha256": "85169a3ff77748fdd39c46ff1a616d9257a04c18db54fc619b6bc673b33d9d05"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-fly-1.png",
+      "gitBlob": "f095be2c0f609a9849cb9c7512ff8b6f32fb6c39",
+      "sha256": "9a8e72a5052fc531d258186da59d2cc4e162812e706f31138dff767383f5f409"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-fly-2.png",
+      "gitBlob": "224c007e6741a843f26fba5f8d572b8404843767",
+      "sha256": "e24944ffb13cf9bbf0a041d9fa0c0b3b1b3dee1a46ad15d50eb4b163be3b1b51"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-idle.png",
+      "gitBlob": "f5159a56adbe2d574dad4fb36b3dddafc672efc3",
+      "sha256": "bbb4f6fa3abb334826e3b9626d27b187360845ba90b1da8703c22cb151ee6495"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-sleep.png",
+      "gitBlob": "b5bbbc9371ee953ec2a9df7890d15ed1f7afaf33",
+      "sha256": "eadc7d9576f22e4a76aa5b265739a1a05207e0361a28ace94f1aa0b38f169b79"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-walk-0.png",
+      "gitBlob": "517d49ad7bd56eeb109d5055848a8936c64354c3",
+      "sha256": "a69b3db2d97a73109574adaa7d401659a47c1f084976c6f71b3db908972ce102"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-walk-1.png",
+      "gitBlob": "fe99f328119024f1cbd8af8a5a01acff7f951fad",
+      "sha256": "e915cdbd61b78c848875da960c4a9e5dc6e95fdb3683091a031715d814d4515c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-walk-2.png",
+      "gitBlob": "ec62aa38eb99c9553419ee72dce49f48020a5234",
+      "sha256": "0ef962ff4b2b0de653dd08af51bedbce2de3390b1cba231687e56c2efb0e3a57"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-6-walk-3.png",
+      "gitBlob": "53630ed703b49eafeba136cd615a935bd95f73aa",
+      "sha256": "bf4cf2b2c6b5bcb3011a3813142c4ee4387a167f9fbe306066b1975f5aab82fb"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-fly-0.png",
+      "gitBlob": "f4819be718b15a50669f46c33ffe492080521263",
+      "sha256": "bea9c8eb149f1b7a8c7f378525f20001966520132f0ddeeb5611750352f3b5f3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-fly-1.png",
+      "gitBlob": "3e5094ce50c045f124ea409f12c7de7042359a77",
+      "sha256": "a131cc4d0ae20048c2394ce3c6133fe9861f891980310a9d555e7bd82b9fd098"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-fly-2.png",
+      "gitBlob": "a9916a5399d3c863c6f6de9891680a805acdc815",
+      "sha256": "207fd5e59abc086231ebfece0c9bc0882eb353be5368546f298f0cd2495fe4d7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-idle.png",
+      "gitBlob": "fc197c17ec653b8244387ea32333e6b5504857b4",
+      "sha256": "587734aad62294e0b8e16bf3d9c0f49531886d2589e0cf17b4739a1f4d43df55"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-sleep.png",
+      "gitBlob": "94cb373056a3b0b3f8c07e781c8cd76b48c25010",
+      "sha256": "2414a0332f74caaf788fa2ce74e0dce999a8a04bf1a1db6865ea68993d98bf5a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-walk-0.png",
+      "gitBlob": "14cd6f16eb92d6c017f7c6bf075f7d4315b4404c",
+      "sha256": "fd9d5aef6e823e819a2e93abbaf98dded0d9774b2cddc74bb5812761f19bc1dc"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-walk-1.png",
+      "gitBlob": "da7a355e5bcbb1bb846fde1ee90561fd8ff6559f",
+      "sha256": "b7f0cb1b08aaad8e21c5c1fa16bcbeede04c745bb3ed47a6a897a546bbdf71dc"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-walk-2.png",
+      "gitBlob": "2e9ef45bf6a6ac9bb2a0149963d4f1ffbc8b8b74",
+      "sha256": "aab51e825c64f2d09a60ef914a2be3cd87adcb9779c254f23c0e3dff59b503ea"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-7-walk-3.png",
+      "gitBlob": "45786abec7a57369b446fe6f13b2001494684b78",
+      "sha256": "6e8f42ccdfc746de34301361fb090c16990bcdc2c471ae89608173f6bf50437a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-fly-0.png",
+      "gitBlob": "74079c137b45712590e932139f18fe781b4d7948",
+      "sha256": "fb472186905834745fe60704f010d6faad24f36d3348d5a28fbb8732ccfabc62"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-fly-1.png",
+      "gitBlob": "b9fecedb04e0e4434e1bfd9a8170c8c2fce9d9ae",
+      "sha256": "282d680521ac5f9203ca02aa7aa7bcf7f971a7695cbb826a2cd1995f95b7ff03"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-fly-2.png",
+      "gitBlob": "9e89419295f2a7a4b4d07ebe39c066ac13f2025a",
+      "sha256": "4ffa028a28bcd0a830956ecb41b4257e02b21d2d376b9bdf60e5150839640691"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-idle.png",
+      "gitBlob": "997f1404e2c0a47d7e8a811d4b879b6ec1497d00",
+      "sha256": "4f3629c7c498d2bf78ee46ccc5789157b52800cb9f644ebcada9d5607d4de633"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-sleep.png",
+      "gitBlob": "6316316d2b2ba0613be6063f85a30e30abf84c13",
+      "sha256": "b8680515fd15a314854623a7ec9f8bd34cfab4dfa82690cd5965fcf2cfbe20be"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-walk-0.png",
+      "gitBlob": "78c8d0f20094d17ae6acbccfb4d6c551953d13dd",
+      "sha256": "80bee8d546575dd9aac1cfd8b87d93c28674a66c2e8a4c7b3d4dfbf75777cb15"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-walk-1.png",
+      "gitBlob": "307754d4e9a08a2361af0dfca2da91db8d10a8b7",
+      "sha256": "0579b4fb311020876b144370b1587d941bfd2767fe7f158ef443c7b31dbd1878"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-walk-2.png",
+      "gitBlob": "78c8d0f20094d17ae6acbccfb4d6c551953d13dd",
+      "sha256": "80bee8d546575dd9aac1cfd8b87d93c28674a66c2e8a4c7b3d4dfbf75777cb15"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/lantern/pet-8-walk-3.png",
+      "gitBlob": "4b75cc683b572ecc50bde928f0b74653f819f957",
+      "sha256": "21f510b9d63c04dedbb560536e0a63a36078a5bcf72f82f5b35876dbcb55ea97"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-board-0.png",
+      "gitBlob": "e80505989edaa076e27dfbb43e4a1523b69e63ba",
+      "sha256": "5eaa66b7c26559db1f75846000afa9d9a8efdcf805183cd206942912e99b1d02"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-board-1.png",
+      "gitBlob": "e7182edbe38b1d533e9c0e4fba602b200874de01",
+      "sha256": "3a7dde83ad9a5972f049dd77b57a84fcaab0bb0eb7211a81467b1829776f1392"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-board-2.png",
+      "gitBlob": "40da3f79478834e3a6c8d3c32a3d662794a0522a",
+      "sha256": "b0c3929eae3d2c621bb52f26221b2e1b31a8a5afb473a9170dfceec9dde15149"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-board-3.png",
+      "gitBlob": "033267b1e9c61b61dcd7eb92dfc52cd7b53dc682",
+      "sha256": "5d8a0ec366118ee3c8a0a866011248302bff97200dbdb4230724d11b6b59b59b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-idle.png",
+      "gitBlob": "72f21f6a9ba169c405a3b44f9c84a9d8a347c2f6",
+      "sha256": "f7cf9c8160e3fedd1827078a32e96dd98e1d772854e21e34ee0b887258c84eb7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-sleep.png",
+      "gitBlob": "2f35a1b6934f7786baf6d2aafc3435d9adb11daf",
+      "sha256": "08f116e7bd177b2a928042fb017e4c1c2ddc2d41317c888ef0637e67bf522673"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-walk-0.png",
+      "gitBlob": "483752f501bdecbff7a34cf967e6f0389dfb063e",
+      "sha256": "5483f66dea2883b8779394bfbb3103b6a8484dd1e5511071de61c6fc4fa760e0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-walk-1.png",
+      "gitBlob": "8e37fda354393d6a6fac2f8db737f9f84a5291d2",
+      "sha256": "284f2f9c39ae773ff98fefeda5858cd0a55ca17b697f5cb2d2e422d1e1a8cd4f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-walk-2.png",
+      "gitBlob": "f9a7f330b914fd855ba59927ef94bdca9fd241e6",
+      "sha256": "dbf2dcaf87ae4b458aeca689eba2382dfab324883b78360c0cf0c0571a3bbccd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-0-walk-3.png",
+      "gitBlob": "22b439acee162e035498b9aa3c77c6e801235116",
+      "sha256": "e0ac4baabd33faec28c2b295d79507ff55dcf12c26cd995d53f1325c98c9e9d1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-board-0.png",
+      "gitBlob": "21211be4758cba1be0a7261e85343c056b37cc9c",
+      "sha256": "9cbbe41d76bb7feef20ed4c178ac5a7808575187614855163d4b38d06c4621e5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-board-1.png",
+      "gitBlob": "540d675b1d4d55708dfb682a5735b7af50d5ac78",
+      "sha256": "02f99fcddf59dddda1a1e9609741f6b499081e7f4f9f586ac5985cab54c8f6f1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-board-2.png",
+      "gitBlob": "abcd1fff7a0129c5b15fc769d27a1e5e01136100",
+      "sha256": "33a8cea34a004077c4217b899b522adb22d93940cbf524844ab256fff03834d2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-board-3.png",
+      "gitBlob": "d44d99897964246f7e0360e5334205313cb19b0f",
+      "sha256": "6632b1efa0443ec7f980ed14112aedf49251851a2860d7ae205489a0e7c7fc82"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-idle.png",
+      "gitBlob": "571ab942ca190fc80ffb9eef06155d22f09fe7d6",
+      "sha256": "ca38b9cfc5b34afdd11806940a7de7d2e4ce233c75588f3c06a9e042f41baa74"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-sleep.png",
+      "gitBlob": "f5489a5026b7c5bc326daec76d62da943756f043",
+      "sha256": "5cfb24ae0f79473a1bba171413d3fe5d28633663b240b6c6f8b200b5c07515af"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-walk-0.png",
+      "gitBlob": "5ef0479c1103d792b50b48e0435d1aa5823c33ca",
+      "sha256": "b1a2acaef06bc3545f6f40f5c33c002a31cd2c8d75bde944104b993df924a648"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-walk-1.png",
+      "gitBlob": "a375b2ba8a72dcf6b5b2c54b20a509fcc7c5b75b",
+      "sha256": "0674d3d7fea1413e0ac0d1f4ebbf6fdd18b470c59ff1814ad06790c33d22028e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-walk-2.png",
+      "gitBlob": "5a455ecb3fe1146e129b48fa3efb1b79e9e55530",
+      "sha256": "4c531424af54d77adb5382f194a3e489b9d15ed230e653f2a73198d4c02f3c88"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-1-walk-3.png",
+      "gitBlob": "9789f7aed062f31318fb81b1169e104fe40ab049",
+      "sha256": "a508bc9b63d8a8eb58a9ed736e54544b99ebf6c7950c2fb9fc513b401daf79a4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-board-0.png",
+      "gitBlob": "ff1d8d56d9e8a70758819e563f9d5ebb338c6c07",
+      "sha256": "ddd8b419df0b03262d82d5d42f52f945f1d35973a46c1ef58d45cb0855d138c0"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-board-1.png",
+      "gitBlob": "55eb007c1722da06c41e90bebc20e6211289696a",
+      "sha256": "c30877167e04e1ab3aea2943834a5b6670d9bd4e037851d21e3ccce6e6d22106"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-board-2.png",
+      "gitBlob": "925b20cd60bac763a5edbfa2cf6cf2ab61d36ef3",
+      "sha256": "32f7ee133521cadcfe9fa1657216af23752bcb021714104d189c5d4b99e3fd5a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-board-3.png",
+      "gitBlob": "b59a30684f7d3fef91e33c0bad22156206a187b0",
+      "sha256": "b55795c1d7d7a44e580300a8736554705fef182ec4362398f1674bedc8b49e5d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-idle.png",
+      "gitBlob": "a91d809efa8681503ccb48a8efdb97357d3c624b",
+      "sha256": "047fc0cb21f4e3d4a4472478b1455ab995ec2eca2c23339d2e1eb8f670875643"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-sleep.png",
+      "gitBlob": "8ad6fa63851be6b78dd6adf12418118d54f786ec",
+      "sha256": "c070ec973c15bb62e37366696f5ab9a345c748b2cd58b9a9493aaab911f5a6ab"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-walk-0.png",
+      "gitBlob": "0ca012aa9088734f078171c98ed3c2994537f64a",
+      "sha256": "fd6884f9b37d0091997480956c31d888d02c452533c449a065c6fa9b8af90086"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-walk-1.png",
+      "gitBlob": "2738c3c69eaf5122c7d4fe5c382ba236c8f475a6",
+      "sha256": "a2382619ff26df0a1a3ed2aa590bbbec713c9a2ccb6f9d14a68eaa781799c8af"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-walk-2.png",
+      "gitBlob": "62ae5cfd7d51c620a14da6caf014ab703be93dc9",
+      "sha256": "ad247d04204dc74266448bbbbab6ab4d8c8f1f99f4d66ceda3329171fc03c5c2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-2-walk-3.png",
+      "gitBlob": "c786f9160da951fac1f3f00aba0e2dce8b209685",
+      "sha256": "da873b53ffbb635d3133dc4100315d7f914bada648e9e16563ebe731e1aa265e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-board-0.png",
+      "gitBlob": "f8f125e6051d3f0e22b3479c04d93c4417e5968d",
+      "sha256": "100f1653ac4d20219e2a6d3032fbc090ca4ae659df776441b20f697859bb8cd3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-board-1.png",
+      "gitBlob": "fcede0faabf6aa693d5b19205385ee8d215a72ff",
+      "sha256": "01adba34bf766eb029fdbece0099bc6c84eaa8f24619444ad7ca84a298850b1a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-board-2.png",
+      "gitBlob": "627782b795391ff83409def7775354176d1c0bdd",
+      "sha256": "d6371fd2ace4fa51b6d6880ff9902d70cd5a7346b185d788248ce130d1a3e879"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-board-3.png",
+      "gitBlob": "a83fdc88cc373760627269ed2ae49e1bba056292",
+      "sha256": "bc364540e743716d9e755193a6a8910f6e438847c568d2acc7461c65f339612c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-idle.png",
+      "gitBlob": "137935ea03fa92fb79a9ed82754c69990b573679",
+      "sha256": "54ba220dac40c3142fb6bb25b5a6efc3b617eb555c66295b99f162812c1b0331"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-sleep.png",
+      "gitBlob": "285d25cc3e1d36946499b8f7715bc04b95206bbc",
+      "sha256": "e0c6e7c4651d35be0de39e80e45430e11450cddab5a3e3028d1a01b329124e1f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-walk-0.png",
+      "gitBlob": "99d951ca9b19dd6f16f07d63b72b8d32b232f41c",
+      "sha256": "ebcd73f45f59f43cc54b2061b6faa052aa571bd9b3220ed32d761869876028e1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-walk-1.png",
+      "gitBlob": "99e927d4904e6a45fc37ed8eab9d44449690f52f",
+      "sha256": "df2983294b8cda039953c334fa403a32349bf3c304cac2f3fcf3b3f59bbda68c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-walk-2.png",
+      "gitBlob": "62a0744670c2991d5bc34c1f9c4d595ae53595ff",
+      "sha256": "60a9e3fa95f7a5440e4f62e0687e14df4bfc644548b1d09fbfbcc10ff0523fd4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-3-walk-3.png",
+      "gitBlob": "bcd807706a5c30e44d843b5bc1f24300b142f2e8",
+      "sha256": "ecf229e5d214361b406b256d69e99055a374b7e9e72bf9a3c29227024d3c5ddd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-board-0.png",
+      "gitBlob": "48e9a0d4a2d54dce8098dc7910857e52620d79b1",
+      "sha256": "2a98d7e517c35993c7c8e0d1e57dc521fc090ffb066b5305d6507e1795be81bf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-board-1.png",
+      "gitBlob": "a315c48320824ee967e1e18e4ab844562d1ddeb1",
+      "sha256": "c851e8c8d9c869b4ee93b6d385c1ac27e0fb1001e307376cccd259494be0e4f8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-board-2.png",
+      "gitBlob": "1b46aa8aecac80d3d67af66121e66d938281f5ba",
+      "sha256": "d20818eaaf39afe0bcdbceef434f9ab1e211eec30ac221297578ef7e95897a57"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-board-3.png",
+      "gitBlob": "792786de194d167cf6f5b63889dd77de1c4f21be",
+      "sha256": "862c246f3c944bb6e0b3ca453e4c669846268b0fef1c8d35523bbe8653a7e6ec"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-idle.png",
+      "gitBlob": "cac5f610950e23437bde26cbb9526eb4784b1fdf",
+      "sha256": "df5d7a62c3f59ef58ae1fd5b7363167d40956c2a89c62915c2b53983950515b9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-sleep.png",
+      "gitBlob": "cb25a24a2f59269d496c6310cd2777ed13a430e6",
+      "sha256": "6df4ce277e5127e621ff0146077cb614a219c6462a24ec30d4283755b5900eab"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-walk-0.png",
+      "gitBlob": "12be670062564969cb1229fd1c7563b621f767b7",
+      "sha256": "95f78b3a396380fd312fc0a610473403afaac1681785ff2558758b82f5520c82"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-walk-1.png",
+      "gitBlob": "1025829fa5f4774cd76693a7180ba423491737d7",
+      "sha256": "8473a00bf323aae3d781ae79e20879ec5609f8dc4b2cecaa823cd7d4ed838edb"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-walk-2.png",
+      "gitBlob": "b3a78ffa50c0547c46c92b20de43b33d160e566f",
+      "sha256": "32a46cd16d8d2aab71b5404792d0bb23aecb9220bb475ab0e1aae4b9f7b2b4cf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-4-walk-3.png",
+      "gitBlob": "4e9ae0d04c5c3d5a5aec14fae19038f374e549b1",
+      "sha256": "edc9072c91507a0eaebfba32ca58660c784fbc2e00165eae6c7a94f33dba1527"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-board-0.png",
+      "gitBlob": "6282b29f014ea8dfd1c9a349cd930843dccb0839",
+      "sha256": "a37a8cffb53f8dc17b6157a9a8dc10bf1afdb11e8d598352c48627cc187afbdf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-board-1.png",
+      "gitBlob": "56f36cdb6454ba592bc3794ae0924f04a7e7361a",
+      "sha256": "4f5648a1708105901983051ebb055a6edc984f69bbc78b153f4b40a9bc9e1028"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-board-2.png",
+      "gitBlob": "663bc9382d7bcdd06d560e0a180174f9bd7f6b14",
+      "sha256": "1dfb1dc447540ace05e6add10d3f3b43b5584c9d2d7a425e4e2323fbaeebfffe"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-board-3.png",
+      "gitBlob": "05bb1ba0bbf41ba8e49eaa3ca47374b9226707db",
+      "sha256": "7b17914cb60ba356500633b91d2f9414fb59a662234eff3672b21b54e5117cde"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-idle.png",
+      "gitBlob": "2fc826af63c16d6cfff3464d297f2d1cdc5325c6",
+      "sha256": "537d40d8c9cbe85e65d47dd849e43e0ca7ecc16f3c3f45b3f29ce03ce7db4683"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-sleep.png",
+      "gitBlob": "cfa9601d4a6eb4df8793746cefe845ec381bad76",
+      "sha256": "596c60e324f4a9c7c330568ee4ef194ceedbc1d4098c1c5c21c747c8c44339bc"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-walk-0.png",
+      "gitBlob": "c4ae87ae5ce1f58a5e2ed0554b6da72c299230e4",
+      "sha256": "98ae44c57377eb1edf47da1665cf20b8ef08ffabb98fd5a27872799915e35318"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-walk-1.png",
+      "gitBlob": "48f7e7f3e9f389a406eb29fc9a5694babeced2b2",
+      "sha256": "2d2dd0e932fdccbc9928043c9888e48d8b27ecccfd55fcf194e227bca82ef0e1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-walk-2.png",
+      "gitBlob": "24c03454e46be587dda761b17945feb37bf9761d",
+      "sha256": "a99ce99a7d355e9edb55e03abc44a2f510a6afc8c436a493f3a2bd863f84c329"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-5-walk-3.png",
+      "gitBlob": "efdc8b6dabc4cb36b6407f34c091a80840dbd974",
+      "sha256": "62f9a92f4d9a5e32678687db25b38805c7f8a80193339e71fbb61b0fd7d37f0c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-fly-0.png",
+      "gitBlob": "b53e4deebfc4b8a9b8a4d11e60527511494594e4",
+      "sha256": "52ec1e325e05e7f71ce3f9dfbf665bd0cacfb3ca9dc268a353175d081a050181"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-fly-1.png",
+      "gitBlob": "fd9cd5182d13d2d569941de52f1d8c78098d0cb0",
+      "sha256": "30e37c887835c7ceb289069bdb0034ca34018d67d5083a566869859f00028f24"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-fly-2.png",
+      "gitBlob": "9132ce2f4b60c0edc96405d88ebb487a5e4fc91a",
+      "sha256": "04fdfccd1f46eb855e09cf7159b7b6861d2fc192eceb918ab320a655f9658b7e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-idle.png",
+      "gitBlob": "7043926cf27a43a1a1763e2eaabf2c0958605899",
+      "sha256": "9f10c9c2aece9fc08118182f2874b7d0f2dbb346a367907cc8e85bbc01c54830"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-sleep.png",
+      "gitBlob": "f463da3bcdca814721ee20da0d9b4e3a77827864",
+      "sha256": "cab2ea27a50182a5da40c3964fd4a6a1b284a6f5d687a041c757c16a53fe78d5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-walk-0.png",
+      "gitBlob": "8e9801a60be667ee7d15f48ed564e1c139da41db",
+      "sha256": "502f9409393b578004fa456201a6e53cf8717eb63c7452f8e4fa885c7b912282"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-walk-1.png",
+      "gitBlob": "cc41085a7804c4903d8d4521060a698d7c6fdba7",
+      "sha256": "f258d1cc5caa6b8b41f7611a2f9bcd71d157d9843b4d0d861741157197cd6e19"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-walk-2.png",
+      "gitBlob": "61d29d614bea5fb2fc71083174062e2cbefcee86",
+      "sha256": "26592b2e6a01eab0cea69b46d09f63dcdca43703a60a1e7b9e05e7a9b124c452"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-6-walk-3.png",
+      "gitBlob": "2f58afee3484aa04cf2e34bc2bfbdc6fa8d64e63",
+      "sha256": "8962d30133418a606fc58867bff5345134f88886e06f3841b86efff08486584b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-fly-0.png",
+      "gitBlob": "aedc404626ec339431beb7f42e30086e56b0ffaf",
+      "sha256": "8b83647f8e37eb5502c270fdfd4a867e3bba4f04cd4d73e228d3a9ea42ab912a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-fly-1.png",
+      "gitBlob": "f112ef74e3107707dba02a0723626799a09899ed",
+      "sha256": "28ca2ec19f170206d5038761c693318118637976410a7f3b8fce5815492fa78a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-fly-2.png",
+      "gitBlob": "6acbabe9ca0a5ebd26e1e7d47b238f59b3f23d9b",
+      "sha256": "051471870ee2f0fc1c7015631bb444287381b9c6831519c49a187dde372a01af"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-idle.png",
+      "gitBlob": "8e7aba71ae463ae31b8bdbee57da9c2281a9adb6",
+      "sha256": "191baab5488e29dcb39b4360b2a01697ebc79d73042c3ff39781bc4fea317276"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-sleep.png",
+      "gitBlob": "188d01b6e2f53dd2a4c00c88bb07fe81a79600fa",
+      "sha256": "9bec7774650963f7f213ea04e825acf0d5516bbf7c6c7e17d0d79cbab023d909"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-walk-0.png",
+      "gitBlob": "99faaaf12da1a4d18a790e6f9daa2db61e040ab4",
+      "sha256": "8154d024953745ce809479e838711adc88f98df2aec3bd3e3ac5f3851015cd86"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-walk-1.png",
+      "gitBlob": "451812c32c40b40415246d3adae263b453d6958b",
+      "sha256": "6e49ad5f7865ab487b06204a54b71e78dadb8082419878ef9b02d14d62b3f989"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-walk-2.png",
+      "gitBlob": "f54becaa556d435ba54af5d2fee66b5db10ccb93",
+      "sha256": "717bb1006dfdc33bb27633b17c9a4d6b1679489ce1816734328de350dfa3af62"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-7-walk-3.png",
+      "gitBlob": "abb5d939cf8d8918ee00deb49494e425ed2111ec",
+      "sha256": "0726bb6bc8dddb5c1aeb635f1adb416432bdde447a3d04c0e1e0c3314d70b42d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-fly-0.png",
+      "gitBlob": "5c2633fa04670b1c11277ee4ee511b1fb7a35cdf",
+      "sha256": "66622c1b09c0d5ac1bcb15f4af79fe30dd5692569949b7f9b1e45d6fef8160c2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-fly-1.png",
+      "gitBlob": "1fecfced656bee05d65afb51291494350eb5d31d",
+      "sha256": "431ba7bdb622b2d66ead6896e617f0e3e385a85eb25cb9d0f0d73d55e688dc85"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-fly-2.png",
+      "gitBlob": "c0c1f9df1656c6190f48492048f3d3a29750e6c4",
+      "sha256": "7d02a7266612e78f5b21e478692270056248de0ab3cc3adb90453dd442142ce3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-idle.png",
+      "gitBlob": "550e417647658906a73898ccc9fadb584c901f73",
+      "sha256": "2953eb881918119945f51af453732a8751d7334811907ab7856556560d7a0494"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-sleep.png",
+      "gitBlob": "700e80a3429ba921e2a45ef8c936fc560f287355",
+      "sha256": "2061f21fc5391a8518419b634522c325350ff2694e382bee9d252f337fd5049e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-walk-0.png",
+      "gitBlob": "d8fce983bd60b0cbfa5a566d47f238bbfef06bd8",
+      "sha256": "8ff73a5990b7e18d84d7bac2a608faf02fc0b1f6f20bb2e7a489be31467c8856"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-walk-1.png",
+      "gitBlob": "427497984c27849f44b6ea0ab619f404eb3088dd",
+      "sha256": "5c7b1019a1b13ceedc2df140ccb43233753e7a72f80f5ae35c5486ed8027deb7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-walk-2.png",
+      "gitBlob": "650f0258de91ca9d7e07e5bba1a979bac45355ae",
+      "sha256": "32f2c5b4972fefb69cdaa940793f3c7b60c160c0379c8fe96ebab7fdf8a7a649"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/outfit/pet-8-walk-3.png",
+      "gitBlob": "b693cdac86f0aac79ac2cc3a6885103040734375",
+      "sha256": "a3c5466a074805bb753772377a34700194779fce5403335c8b6f28d119047cae"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-board-0.png",
+      "gitBlob": "4a1c969a2f39acbf310e0e585c9c124d05e859f9",
+      "sha256": "07aab840003ba2271879b538703c351b78370591e5b02bafa2d27969444814a5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-board-1.png",
+      "gitBlob": "0cec8158373a3c72c08556d9bafa3cbdefe26b5f",
+      "sha256": "424d309af460a45619d956904c6bc16acc85e55140c98b65a8db02ccd82541c6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-board-2.png",
+      "gitBlob": "6ce4d2a064d757e8a4be104054f6a4ac1fe453a8",
+      "sha256": "a110b80ade67ab33f581151ac518c86a413e4ae6981ce470dad1486eb017c45a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-board-3.png",
+      "gitBlob": "3cdf4720ec0a3bbd972d8e4eda76aedb1c1b2e7c",
+      "sha256": "cce70bdf09407472cce5d10006ddc039c640ad9717d516929c44b0fce4c30755"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-idle.png",
+      "gitBlob": "345ffd2d8b036420dc7c93329f3215bfeafbc782",
+      "sha256": "7959233eed6531aa06f125be873217bc0368b3b7105e8788fca4318f5f3f1e40"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-sleep.png",
+      "gitBlob": "dfcf39913cebb9fcf5cc25f235cc558b8c2e4cbb",
+      "sha256": "3e7e8e56f5edd64472d93447c1a0406976d22fc5be4d48514ddd62bb8050cd26"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-walk-0.png",
+      "gitBlob": "df5014808747923bda5efba1912119f1670296fa",
+      "sha256": "d6acd970eaa6ca9a9c2affe153fe9559103632efdeb0c10825f22259ba7c66db"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-walk-1.png",
+      "gitBlob": "3450afa0707bab37a909168215e5c1a637ed07b4",
+      "sha256": "f71361b1a4357391bd18a86e286a47ee32667ac98305a3f77017e058a1f0ec86"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-walk-2.png",
+      "gitBlob": "d51bba5739534bd286c05f19a16abb7d54f2d37f",
+      "sha256": "145a8295738cd11b9aa30eb0818ba73e160f4982b19bc4aeb57f6dfb3a825724"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-0-walk-3.png",
+      "gitBlob": "a0d7833090a5155ef9f75b42f6860799fe42ff04",
+      "sha256": "d8e7caf398f51dc5c977da1fd409fb7cda556b7ed4694c839238f2f20aedef9d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-board-0.png",
+      "gitBlob": "823dca02d429182449e884a5ff87be52293e5476",
+      "sha256": "52280972cf53674ab799b09d6874bb9ad7c2c9cd1192e7e924fd9f8b485a0b8c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-board-1.png",
+      "gitBlob": "3f35c5db9789628069c3b92211ea29ae42476c7c",
+      "sha256": "681666e538d45dd45b779ba50340bf211cdb12e4de000b21c8e65142411095c7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-board-2.png",
+      "gitBlob": "442b08f2e5a4f39ad795f4e4009602ecb93bc2b0",
+      "sha256": "10ba90b24d815301f338a3db4818a6e7a5a9e77a12132430e5c22ff3643a7fed"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-board-3.png",
+      "gitBlob": "08c2660e401b8916d7c4bf89b23306efe2bf4569",
+      "sha256": "27cdf2289d19cd546f40a5e63016af92e83da1f0bafc1d60fa5beb4e91e3aa70"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-idle.png",
+      "gitBlob": "ce902f36ca462b40cbb2456cf287ef17884db66b",
+      "sha256": "12eb9a810bda54cbd68b4a10fdab7b8ccc73f1de6400858683e11344e98e6532"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-sleep.png",
+      "gitBlob": "b598c03d5fd4d974565dd604284cd5446c55c5eb",
+      "sha256": "28ef0e8401a1ab1f2cd24eefa386f5a7ae0b8aa40765041af1b540aeb9d773d8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-walk-0.png",
+      "gitBlob": "9764e364279a02a78aed3aa330498a267f603253",
+      "sha256": "cc021e309d937dce1c79be48a7dce562d6270f8ffc54e2b07d4721a480acce7e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-walk-1.png",
+      "gitBlob": "6cad472d9adff81190ba8184de254fd412875d5c",
+      "sha256": "92cc9863924b6c0253105964ab6b811a2fc59395d7c8a8e73cfc05595c45733b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-walk-2.png",
+      "gitBlob": "466b134e4222147556183418f1b58d22f3a9aeb0",
+      "sha256": "5e65d2ed383cb182bca14f9ac8d9f1f45fa677042205c9cd4b2f06efdc9286ac"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-1-walk-3.png",
+      "gitBlob": "20842691a7f085fc5df56c0e5a479fc550de270c",
+      "sha256": "6fc24a6122a369ab4851fa685d5301bf5ad7b93da686e8fec4cf4478691bac80"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-board-0.png",
+      "gitBlob": "b1fafff28a26c8d570d07dc3e78dabbbe5bf1671",
+      "sha256": "c7050252291c2354d5c53aa9ef36dc6251e4cbf24f140f021bd4d305cc93c37d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-board-1.png",
+      "gitBlob": "132d55ef2540f5a47f8cf7669b35387bcd4dd05c",
+      "sha256": "942f5b273357d99d17a6c7376bd95af9c33dc2235e4167f1f3859ef9cb2d7efa"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-board-2.png",
+      "gitBlob": "7df5ef5f02219d39b3a5fc6dd97152c248e6f302",
+      "sha256": "2dc1b508c51d83838da4f3de37fb749e46f61aaa1e09ca55a9008f087813f440"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-board-3.png",
+      "gitBlob": "4d29e43aa5f380340192f1e7301246409c66fe2c",
+      "sha256": "75d783e33728d8937be74b0a3ab5a03e13912dae5afe20f7a8772fecdd57fd78"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-idle.png",
+      "gitBlob": "a9bc0586a800121e8c5261c75c05c99ec448661b",
+      "sha256": "5159931296aa736899bb1be0fdeaca26622041663baeb92165404b08440152f5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-sleep.png",
+      "gitBlob": "92bc355626d66fc5a5dc40e0f8505ea403538520",
+      "sha256": "cf0aac07ebf3d7637b6e71e217a42fff54d253eaef0279cd45300ba82dac248e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-walk-0.png",
+      "gitBlob": "2ea33b60ebe7cc122830f01ee258485d5ebc1a86",
+      "sha256": "c0635f27fed1e56c4f3ce8c707edd14d133039633fa8927e74b27be2fda5441a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-walk-1.png",
+      "gitBlob": "d6fe54ef2f5b9a1920d12ee324770e14e837eb94",
+      "sha256": "98d5842bf0e586ea7873d19b149449dc5483651b7acc06765467ae8a4294c985"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-walk-2.png",
+      "gitBlob": "2892f066b796fbb15f211e8110e7afbe3525ac3f",
+      "sha256": "a19b1dac16e91dcbbb313d465f1d253776e0d4e603bc4ce81da24e4af869692b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-2-walk-3.png",
+      "gitBlob": "e8ec8abf10600eeed71e3f29323551c746064b4c",
+      "sha256": "525fbadb2bc006ccb3100bc3619a339323d5cef416346df85ad288e2fff8796e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-board-0.png",
+      "gitBlob": "8aee6884e172d92a071a596e4c1f80acae086a93",
+      "sha256": "993adde9be86fcd00156680b68559b5348acf2acb424708857a81a5539706f8c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-board-1.png",
+      "gitBlob": "af7413c1f35b7be005564c74f24c98e9decc0ed4",
+      "sha256": "d35c25405f2c15e47dc9f383d84d0b91bffd84923b335b095c80f691093d2b5d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-board-2.png",
+      "gitBlob": "fa685c898bd01d713eb857b54f761c0bb8686e20",
+      "sha256": "616f530e5243510af8f8985642f55fc84ccf124b9f4e4720d346a2ee145b4550"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-board-3.png",
+      "gitBlob": "280efd0b9e1e7755dba8d4c6528df74c540d8848",
+      "sha256": "d9f238f765fc637cbdb72a245ab64d60b237267b3a982c03f86f4c622bb78b89"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-idle.png",
+      "gitBlob": "0729f0f8b97cc068f3553df0a8ec049edc5b7e6c",
+      "sha256": "c5cd269aa72fe2024a7263e9fc8d5f79ca338ea4a0d9ac5eb1d382cce58efc91"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-sleep.png",
+      "gitBlob": "b5c3b091f2235f95f52153440655935baa2da6cb",
+      "sha256": "73a61120ce7c02091060b68649fdd5054eab2b5794b2e8596088489ebdf387b7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-walk-0.png",
+      "gitBlob": "dda7ad7f2d02bff500337713986c9db89a3c8e4b",
+      "sha256": "ae48d7754afcf0e6397fcf1c6058d959133a690704fc107286891cefaf5169a8"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-walk-1.png",
+      "gitBlob": "582435b8a9acdc90186bf512900a09ff2c5ec5c6",
+      "sha256": "d561ca7a717847de8ee70a2aff75259eae91f9d701f1beef4a902d383f7a400a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-walk-2.png",
+      "gitBlob": "fef5016e1239a5b72dad196b027e9b974bb06bb0",
+      "sha256": "44deebcc3ad5311f2819cb8ae367adfc40bdae9c556cc7c33591d8dbce8d02b7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-3-walk-3.png",
+      "gitBlob": "8dba17be1b3bac93aed87d0cd274228eb22cab04",
+      "sha256": "26309ab3175707337bff567eca23071ce986a00b455bd4a3d48eabf2a62d3553"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-board-0.png",
+      "gitBlob": "8d90dda9bd6a4ccf46c664fe31ff2ba09e7f9724",
+      "sha256": "70d2f2220d1204f3bf3fa072c39b7fb784f73efe8be9d4185607a9004651d674"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-board-1.png",
+      "gitBlob": "2078ff1467e348d8c57e5fea41b11f891d7a3b29",
+      "sha256": "b0fc50cca3ba69f73971d20aecbb8f968b7b5877057257b03f58fab3155fc3f1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-board-2.png",
+      "gitBlob": "9ea8ab41fcd504d0e3023897fc908d8cbea1893b",
+      "sha256": "dbdf08ff701b1a34e4e40e22aecf729e1b73eb580722f3a5ee446f6421d4b9ee"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-board-3.png",
+      "gitBlob": "1ab1a46a68c809abd74653d75532d0644894c3a8",
+      "sha256": "fbb17b5f2676f319fb15afc8b6a17d6f37ef21757600e0f8f27bf092dfcd9ad2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-idle.png",
+      "gitBlob": "f3240e8c15d6622ce19ad4b34691016af3ed48bb",
+      "sha256": "01d9f5645ba7aa9e5fa1f9d43a0192551c6506a67c2e42100668ca4cc541eb71"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-sleep.png",
+      "gitBlob": "be2ad6d3e1e5ce4cc91408c877cfacfc291eae2a",
+      "sha256": "d1eb8ef3b88267da669a99229e6a01ba08ba41444ca05fe2174a5ebb9ad9d3d6"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-walk-0.png",
+      "gitBlob": "8bebc54b5c3461ed4d0f3da8ae1db6e8e75ae6a0",
+      "sha256": "29d4b4d69b354d9885c47fd2811d5a02c8687395a2691cb18467396b49662e28"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-walk-1.png",
+      "gitBlob": "4f99ccb18649a92e5cf1dd909dfe0612e04bbbc4",
+      "sha256": "4c6ec4a26561c6e8e6a0841342348ca9b2baf1565e4e517bb90fd3c5fc42e84e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-walk-2.png",
+      "gitBlob": "e9558a728dbaa051379f4aa677370444f9be2e7a",
+      "sha256": "7591db2be075306dae7f591f7411ce3d3ae8000c96ac292e8c9f87498926968d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-4-walk-3.png",
+      "gitBlob": "938214a6d3a874b625981def4a182539e4f46b9a",
+      "sha256": "1b7371f5d34aff620c09ca3f5909301da303e330aed9330f633aacc273a93440"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-board-0.png",
+      "gitBlob": "7a5e90f8919ebd91c27a2006ee3f5e3be1ffd02a",
+      "sha256": "664af2700b5d827c65f2f49588d5c64966a64d9c5c977651130eb61bf166ac84"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-board-1.png",
+      "gitBlob": "0a0b03c4d292fd2017ccc92e8032bf543a8208d8",
+      "sha256": "2bd3e77d70eeae5d2810e86fadd494f5489ad1decd27f95a039a211d60001fcd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-board-2.png",
+      "gitBlob": "6ed957dde48e51b75dc87a06ee53edd0c8931ed9",
+      "sha256": "9b35c56eba9e56b51ee12b3a07102a419d0a8800830f2d27b0cb74150ac70edd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-board-3.png",
+      "gitBlob": "4b27c3e4126252c24d3a98fc84528f48570b7107",
+      "sha256": "6509b0d0b08e1a52dc14bc17af093e58f0f6f8235b35d41dc053b4787e0f7fc9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-idle.png",
+      "gitBlob": "41531713d32c08bc8d259f37c8734f8d347d9423",
+      "sha256": "61453e097300e2c4e400e34cbc791ad8a43c601c30870d5adbe41ce43b2c60ce"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-sleep.png",
+      "gitBlob": "3978fe343443ca36126498818fdd904f99d096bb",
+      "sha256": "21ef9dceab8e836995e48e338ad7dcfa1640ca1705423fdc45ca1c5b3442e6d3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-walk-0.png",
+      "gitBlob": "4f1fb08d7c6d7d3f972acdd581b0fa8e7f3a424d",
+      "sha256": "5341bfdf3a5c1796d738e51c183f78c5a993edb743c4508514d3e54cede0e00f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-walk-1.png",
+      "gitBlob": "cad20c09627bc91028d4f89899914efc1001bdac",
+      "sha256": "0e616817323df4fd91bec9ef24f7403dc87760472753de720f99744e26b9fa33"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-walk-2.png",
+      "gitBlob": "6f725ceaecdaa23b5163160d9458720fa37c723e",
+      "sha256": "9dc9de0501827af7b2de8b2ef78cb65b45ea10d4a66265b2c3259aef5bb81cf4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-5-walk-3.png",
+      "gitBlob": "faa0fc7021c5a18dca713a9758934a78f65e3aa2",
+      "sha256": "ca5c9a08628022089779e992e1b6633d89d431dcd47594b94ff9ec8cba8d3d53"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-fly-0.png",
+      "gitBlob": "9052bc9d56ab4dc0b1b182898e3e31d8d6bc7937",
+      "sha256": "845b7c72c748f6020951e73425e604c21e875e3d2775020386898b80128128af"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-fly-1.png",
+      "gitBlob": "ecdaabd48f9c8a4d65021dc01ce5e6158321f3ee",
+      "sha256": "633911cc83c0044512c59aafc8f2e9a2597dd6bcf032b814e094c8baf5bacdf5"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-fly-2.png",
+      "gitBlob": "3c26a6695a571bd6f4cb5103b0922e9b041d5735",
+      "sha256": "97c725cfb9d1b5fdd377a4d67f984de98d2df27b796e32a5d33ec7aeb02346ae"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-idle.png",
+      "gitBlob": "1854e75525540a7dc2e134f0b390d69d4a3292d5",
+      "sha256": "d71eff1843114a51bbd7b032c36a549f6f505b40069d784656a49cbba73a8ef7"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-sleep.png",
+      "gitBlob": "cdcc57c4fca0e537bcaf4f7911c56e2a60da3f49",
+      "sha256": "da06bea7e99508792b931fdb949d873fabeb31441ca2fb72b457ecb46cb9321f"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-walk-0.png",
+      "gitBlob": "6a60c24f338417320d0d992b32d3b844c27e5cd4",
+      "sha256": "b35863934c2fdf708ea57ef638d88e033f8136d2103898a47e3333efa650899c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-walk-1.png",
+      "gitBlob": "ca9acf10b5e9c9483ad1427a52002ae53e6d3c8a",
+      "sha256": "35449ab32de33b59bfa225ca92afde7f9518a10dc5e2cce5cb184be2a231e47d"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-walk-2.png",
+      "gitBlob": "4a87d49b56f0d3b12baeb76f60bc47c80439d4a4",
+      "sha256": "62de59a3a4e5a728afe49c6d84bf5769d67c70cc9dc102716c85d4fcaf695f14"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-6-walk-3.png",
+      "gitBlob": "2f99ab4d83d1ec26e9703c71199022593c13057d",
+      "sha256": "e358da59b69f3b0a6675f630cd3cccd9bac6277270b169fed1b98fd9c8b6825a"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-fly-0.png",
+      "gitBlob": "5e61f0c6ac15a50e2e08eac06fea5606f96874af",
+      "sha256": "ee88cf5ee969765ddad644dcbe23cb532125567eb686d76bec67d4d6517fd52e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-fly-1.png",
+      "gitBlob": "faeae1a347d7beaa5f5d03a1a9d92ffd42e69112",
+      "sha256": "3f18c7362215fe8ea7ee30cc26153f777c775ed50a6f4aba5a7f80f45f38f1f2"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-fly-2.png",
+      "gitBlob": "1a84d92543b9fb8dbee88c4043747daea42efdf9",
+      "sha256": "918d09685e85110fb6783c2124d0405c0b5d625fe66518a3e0d336c90cdf9923"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-idle.png",
+      "gitBlob": "ae79cd796773f8bbf09478e496f5b258fb815f7b",
+      "sha256": "b747c992cb24b94cb6f697d2b0795190a1eeb85a1316ce8a2050783402cd53a1"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-sleep.png",
+      "gitBlob": "3ef7de251803e37f14c706936cbd856e3b1d676c",
+      "sha256": "1989442a2dc6889c508eae36d9a50863615988d26bde832169036c6eee4cdc5b"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-walk-0.png",
+      "gitBlob": "4e347eed8abffd6954a5a68a26ca321440352f60",
+      "sha256": "e5b953a2bd0d27bbbaa18141e40c21ce8f7f333d5b9674f3f874173f457729f3"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-walk-1.png",
+      "gitBlob": "142c3449f775bbe5ab9a3fa7ed69961d8e28d55b",
+      "sha256": "8975e3a8134776830b579b90711f32fbf771ba40f5853684972c0d6e2e8dd3b4"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-walk-2.png",
+      "gitBlob": "fa3eeb668bd7197e8b0795e2e41e86672ee04207",
+      "sha256": "c13878b9e8a2900b7f1585db55c764799cbf96f9100bcd02791f395baf9c4faf"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-7-walk-3.png",
+      "gitBlob": "0610a0bc3879863e2eb0afd62ae59d55770171be",
+      "sha256": "aaf62a4a02e6fc033b2ab37f0f6d7230505bbeb5101fcfb744f74d6c63c92f0e"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-fly-0.png",
+      "gitBlob": "5feee905c1138337a8fe4287ab9b117ce922ba2c",
+      "sha256": "6eb1ee7027d4ae8e798cd586b77fea332db1925ea2c69a4f4219f5adb34539f9"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-fly-1.png",
+      "gitBlob": "10fd43f828a5ea63b335a7faeccdbb0ee0cf0dd5",
+      "sha256": "ae201c9cc95fb2f7d543edbd40524204a6cdfc5aa9d8b1a0e62b99a9f4895685"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-fly-2.png",
+      "gitBlob": "f9b88c0d37797139daaef646501f4ccda178ff6c",
+      "sha256": "389ca94550e168c15240c8ede85181b44f70bf3af84576af481afa66a7363725"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-idle.png",
+      "gitBlob": "ac45cc912a600b9cb6700e9f57e13c899b665ece",
+      "sha256": "36ed9c2fe1d2f6f5c536b7c9854556a3481667aac3ca68ac2236eb095efa7997"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-sleep.png",
+      "gitBlob": "83b58b88df43bdb675285ae34406bd2fd8c2e33b",
+      "sha256": "c100a73e3cf77ea9f5907b197d8fe561e2dec9cb68bbc8570f4326c21a32d620"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-walk-0.png",
+      "gitBlob": "80925b402e971a2eaabfaf41733ef9dbd0c0cca6",
+      "sha256": "157001893c0f902e2fbe32076c3775d5cf48d266a0c4ebca27a75582ceaf7ffd"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-walk-1.png",
+      "gitBlob": "22e7ba69cc860841f6bfb10c73ed029ee39309e7",
+      "sha256": "085abf70d444b985bf35e3701fd9c4b293e2f26bd204e89075676b7b830f6dbe"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-walk-2.png",
+      "gitBlob": "9be97d450e8bac61c1dcc137ba74fa933e8fecfa",
+      "sha256": "ab4b41d717a048751e36f9340179ea34f2eb38f0c2cb96df8059582449faba2c"
+    },
+    {
+      "path": "public/assets/wardrobe/frames/scarf/pet-8-walk-3.png",
+      "gitBlob": "1e5436d7cb6d1d9ae98fe20034b0686b98489bc9",
+      "sha256": "912d5fc9eeb79af24025722fd0ea312875abfd2a79292776d89a58574aa092b5"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-1.png",
+      "gitBlob": "741b128340c3a8354d7762639ee013a597ba646e",
+      "sha256": "4b016df6aa7905b761455ae808bfae51e278ee226c83f5a0e2fe630410e0f7cd"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-2.png",
+      "gitBlob": "1c47c088d3a24a5ab065311721fb203e01020c76",
+      "sha256": "94cdfacba312fa6ac50d311981561d590e65a23393c37b548489f487076f868a"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-3.png",
+      "gitBlob": "4587f67d3e586f630d199d2fa1875ca461b86b90",
+      "sha256": "c5cdaf8dff94e61129609ad4da437a0fb158f119a1217f71ba1e334cc500b68e"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-4.png",
+      "gitBlob": "e5ac6f64ace547032e4fff789fc08806403f46af",
+      "sha256": "c11b8b18f2ebc33c4c7366328a118ccbcb0517d8493c07bdedfcce7bece08555"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-5.png",
+      "gitBlob": "06780733b50db2e1c1212f43954605e33bbd4c50",
+      "sha256": "ad7849990fc48b813b5eb8722a480e0d518dd01cfa153c7aad13dd2616ef3932"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-6.png",
+      "gitBlob": "9b38efd745712db8c64da88e6b45833ac15ff3fd",
+      "sha256": "3af7bd4091fbc75e095fd226c6dd3b7359fe0a0615654284b734bc4cbae40a75"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-7.png",
+      "gitBlob": "5e58549cf10f801c0538f058126bf789327f8417",
+      "sha256": "64e02dbf94ec0868cdba3206c760cdcb638f741ee041144712818c6d2641d62b"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses--pet-8.png",
+      "gitBlob": "d7a692e3a6f0dfe4832a706fa18b8f8e510ef20f",
+      "sha256": "c50f0d22a16451ffcc1b90d2fe43caa808bd4dbb1439c3cc393762214df6c538"
+    },
+    {
+      "path": "public/assets/wardrobe/glasses.png",
+      "gitBlob": "11e251a8333baf361cbc6f298afa99304b4a9a21",
+      "sha256": "e0932412ce7220a094d2c9cda1f0609a475ea832cfb9b251465d31ea28ecc206"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-1.png",
+      "gitBlob": "61b5265ceabaffb8d7c69d63989233561973ce6d",
+      "sha256": "2430099197ebc77f87dc52fe334efcfe88f108c61642422f414e8f9049f940c3"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-2.png",
+      "gitBlob": "944983c5a54e2ae905cb9a33b1ec6ffd98a4253b",
+      "sha256": "3ae5a1a317224a10af61b222b81c5fd69648ccfce100d9699bc288bacdd2c29d"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-3.png",
+      "gitBlob": "0d44840b894e88d8a4171929a811075b8d3372c7",
+      "sha256": "3941cb5cacf0d71da9a1d935647d1c682b58c8c77774cd8bad297f2f2652be03"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-4.png",
+      "gitBlob": "e972869508ff5e87abb15fce28b3abe852fae67b",
+      "sha256": "ccc03a0110cc3061f39717452fc24f3afa015f9c1eeeb57c58cb0e16025dd56b"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-5.png",
+      "gitBlob": "4806a2ac7142ba1e9f1b5ae9ccfa1f469d94c7a6",
+      "sha256": "e224e5a27eb3c17f49c08ed75e2098ba2f04f9c947c1ae7b9d0384594d76a4c3"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-6.png",
+      "gitBlob": "7f0551daf43466abe1be462623e71057b8f41b6f",
+      "sha256": "c81a32e2df32a16407ee2bed127d0410e7e3c6cd7ecbc1340cd31ddc9d6e551a"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-7.png",
+      "gitBlob": "3e28ae6448415e09c10891d9462ebc18c0438910",
+      "sha256": "b13de89e7f0d5ddbf3ce19a8780556913956189a95b01d5d329650b677e2c796"
+    },
+    {
+      "path": "public/assets/wardrobe/hat--pet-8.png",
+      "gitBlob": "a8d45c0b04e35e5a07a9224065c7c8bba2d2e946",
+      "sha256": "1165540132140dc9c2beac2a1c70eeb0787743dc4b456573f6e07891fe725778"
+    },
+    {
+      "path": "public/assets/wardrobe/hat.png",
+      "gitBlob": "aadb1a4fe974ed2f9ef5188c457ae91933ebdd5f",
+      "sha256": "6805aea954971894c0d6c847b8fb7b0c3e14f69975d4bc2ddb534ddd861ceb0c"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/bag.png",
+      "gitBlob": "de39b152e27562c48f0fb6f7c672cac116b04b94",
+      "sha256": "a1e83f5abbae6c35758a3f75981432bbeeab661666d7a1e06d2fd3026ea9f8c5"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/bag@2x.png",
+      "gitBlob": "72dd7e3738454a0ebc3c11033962c5bf9f49f789",
+      "sha256": "09c9ef7944b7642cf48c8c3f79a3341dd7e18a79ad6179cc07c94b82b96a96f5"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/beanie.png",
+      "gitBlob": "9fa1d454fd78ba4a63103830e887281785e1aef9",
+      "sha256": "92b65e38c8a8616e49daf0798d3518bebc959a0807c9441eac347fd5978806f7"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/beanie@2x.png",
+      "gitBlob": "be36912fa1c33fa230797e3b777bc22c2ca8af72",
+      "sha256": "2fdee499877eab3a97fcdda6245b1f194454385484385b88ae27003ddaf63bc4"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/beret.png",
+      "gitBlob": "fcdb421ab8dc52a0bfb524639f80aa02d38201be",
+      "sha256": "86e330686bd6fc238e884dc8dbd1be0592d997fe2d611539aa4145f25a285157"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/beret@2x.png",
+      "gitBlob": "c8096bfcbec0b831957820daf82250b15fb16761",
+      "sha256": "e1781f03659d57d0a347a9ee78e23f8b89ac6bc812d06a3429510beac2f8db00"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/flower-crown.png",
+      "gitBlob": "270de8b8c504e976b7b1cfd58f938a1ab697a289",
+      "sha256": "e9823b76ca744597a20d738f25b8895667b1416638a2071b7449f14688038ae6"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/flower-crown@2x.png",
+      "gitBlob": "699c6c3a63186bb2ed16f86a8a3b765c806be19b",
+      "sha256": "9cc429493051e6ac001193056f964011d309c98c455f61043e57545a77312e8a"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/glasses.png",
+      "gitBlob": "b52fec0bc9cf174e14fde4767c6f0e1fcdcc5403",
+      "sha256": "1efb7441bbeedb277736017ea32237be7582534d432413ae57480257f6925ab5"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/glasses@2x.png",
+      "gitBlob": "3211847848b763fcbd88cd760e7cf45d6926251f",
+      "sha256": "ff67f6ce1e39d5a72cd0a6e62ea546b708fc133cf632b37c166212a375edffa3"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/hat.png",
+      "gitBlob": "6eeb06f70f8a987287ef149ae476f7722b4cf4ee",
+      "sha256": "82d1253f9ab846aa1d0e2349f7d82fc1d62a5eddb507715a34db1ef264ce46e9"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/hat@2x.png",
+      "gitBlob": "c1d610287cbc746bf82536eadbc934d548dab8dc",
+      "sha256": "c3f214975deb1c09a993a4a086058851fa7501d83bd9ccb80d3037fc49533135"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/lantern.png",
+      "gitBlob": "753a5976f9c32ccb0e5ebf3e760355493e9882dc",
+      "sha256": "02521f4aff39e2cce0990b0d9041b55e5fef550101879a997a9454738641bc21"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/lantern@2x.png",
+      "gitBlob": "cffcd9e550b8639fb91a6570cc9a75bb426fb990",
+      "sha256": "79187886fbc30207dc8eb51846d6f01b0ff38ad07c3f909c7f7024c987b7b153"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/outfit.png",
+      "gitBlob": "8404b808ba6c8dc735beac0bf3440dc150f70c30",
+      "sha256": "89fa591447e8e4b539c0fe4601958b7a0bcb5f5dab9eba23572379b72497c4d7"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/outfit@2x.png",
+      "gitBlob": "7d9162d0ce7a6ac111b8e73bbb126a9fc7c59e54",
+      "sha256": "39fa47fc83a366dbb228195fd7b56e9db1b506ec0b4d3a74bf2a02aaef61a6dc"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/scarf.png",
+      "gitBlob": "b1189500ed4ee101cbb5c29ec814b6df4aa87ab1",
+      "sha256": "3b71942939826da3995aef11ba7f9910c03f4ae73fa1f83db6e52cbf1a2cecd0"
+    },
+    {
+      "path": "public/assets/wardrobe/icons/scarf@2x.png",
+      "gitBlob": "54122c9be79bb1a282f4a6bc6ae7e3b7887baa8b",
+      "sha256": "9434d8df4fa5867d90efb3737362949846b840ccb687b12e5ddea27ae7e08693"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-1.png",
+      "gitBlob": "0a37f2cb53c3593a9d8f3b4897d6ff33756f01e5",
+      "sha256": "a3ae85bce93222ea69cabd92be832baf130ef347df8bdf3de2253a104f6c917f"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-2.png",
+      "gitBlob": "0a0e20bfd2de71355e841d7528a3f2852d9e82f4",
+      "sha256": "bc1f68134a53f58857a7462bfe2b9d94a1939f41d440125123f81a5483179ac1"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-3.png",
+      "gitBlob": "d53b2f4409ff162ca3d4947ff36cbb06f76d0b4a",
+      "sha256": "a931fdd5c4b615be2fb4b4a9f9da3ea8659568b293306ba51e53dd23c0f7448c"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-4.png",
+      "gitBlob": "e984e506849babf69afb1bdf79f987a3f3157a3a",
+      "sha256": "28fe2d9b7957c2267b779cca9b1ba5ca56e526d3da69bf2a757744adfe52f8c2"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-5.png",
+      "gitBlob": "70af06ab69fd74e0ac1836154267063ba6a2fe49",
+      "sha256": "f0d5d4f699d41f21f107e35ff667c2c6c575463f0c6eebd37b951cfa745439ca"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-6.png",
+      "gitBlob": "f5159a56adbe2d574dad4fb36b3dddafc672efc3",
+      "sha256": "bbb4f6fa3abb334826e3b9626d27b187360845ba90b1da8703c22cb151ee6495"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-7.png",
+      "gitBlob": "fc197c17ec653b8244387ea32333e6b5504857b4",
+      "sha256": "587734aad62294e0b8e16bf3d9c0f49531886d2589e0cf17b4739a1f4d43df55"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern--pet-8.png",
+      "gitBlob": "997f1404e2c0a47d7e8a811d4b879b6ec1497d00",
+      "sha256": "4f3629c7c498d2bf78ee46ccc5789157b52800cb9f644ebcada9d5607d4de633"
+    },
+    {
+      "path": "public/assets/wardrobe/lantern.png",
+      "gitBlob": "5cc7b53c62eb2882934fdca43a87a571adc18e8c",
+      "sha256": "d6ed0bd2c1437c73a9bbaaae83ca929cd41e65830ef421bd8ece5a301a62a2a6"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-1.png",
+      "gitBlob": "571ab942ca190fc80ffb9eef06155d22f09fe7d6",
+      "sha256": "ca38b9cfc5b34afdd11806940a7de7d2e4ce233c75588f3c06a9e042f41baa74"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-2.png",
+      "gitBlob": "a91d809efa8681503ccb48a8efdb97357d3c624b",
+      "sha256": "047fc0cb21f4e3d4a4472478b1455ab995ec2eca2c23339d2e1eb8f670875643"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-3.png",
+      "gitBlob": "137935ea03fa92fb79a9ed82754c69990b573679",
+      "sha256": "54ba220dac40c3142fb6bb25b5a6efc3b617eb555c66295b99f162812c1b0331"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-4.png",
+      "gitBlob": "cac5f610950e23437bde26cbb9526eb4784b1fdf",
+      "sha256": "df5d7a62c3f59ef58ae1fd5b7363167d40956c2a89c62915c2b53983950515b9"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-5.png",
+      "gitBlob": "2fc826af63c16d6cfff3464d297f2d1cdc5325c6",
+      "sha256": "537d40d8c9cbe85e65d47dd849e43e0ca7ecc16f3c3f45b3f29ce03ce7db4683"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-6.png",
+      "gitBlob": "7043926cf27a43a1a1763e2eaabf2c0958605899",
+      "sha256": "9f10c9c2aece9fc08118182f2874b7d0f2dbb346a367907cc8e85bbc01c54830"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-7.png",
+      "gitBlob": "8e7aba71ae463ae31b8bdbee57da9c2281a9adb6",
+      "sha256": "191baab5488e29dcb39b4360b2a01697ebc79d73042c3ff39781bc4fea317276"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit--pet-8.png",
+      "gitBlob": "550e417647658906a73898ccc9fadb584c901f73",
+      "sha256": "2953eb881918119945f51af453732a8751d7334811907ab7856556560d7a0494"
+    },
+    {
+      "path": "public/assets/wardrobe/outfit.png",
+      "gitBlob": "72f21f6a9ba169c405a3b44f9c84a9d8a347c2f6",
+      "sha256": "f7cf9c8160e3fedd1827078a32e96dd98e1d772854e21e34ee0b887258c84eb7"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-1.png",
+      "gitBlob": "ce902f36ca462b40cbb2456cf287ef17884db66b",
+      "sha256": "12eb9a810bda54cbd68b4a10fdab7b8ccc73f1de6400858683e11344e98e6532"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-2.png",
+      "gitBlob": "a9bc0586a800121e8c5261c75c05c99ec448661b",
+      "sha256": "5159931296aa736899bb1be0fdeaca26622041663baeb92165404b08440152f5"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-3.png",
+      "gitBlob": "0729f0f8b97cc068f3553df0a8ec049edc5b7e6c",
+      "sha256": "c5cd269aa72fe2024a7263e9fc8d5f79ca338ea4a0d9ac5eb1d382cce58efc91"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-4.png",
+      "gitBlob": "f3240e8c15d6622ce19ad4b34691016af3ed48bb",
+      "sha256": "01d9f5645ba7aa9e5fa1f9d43a0192551c6506a67c2e42100668ca4cc541eb71"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-5.png",
+      "gitBlob": "41531713d32c08bc8d259f37c8734f8d347d9423",
+      "sha256": "61453e097300e2c4e400e34cbc791ad8a43c601c30870d5adbe41ce43b2c60ce"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-6.png",
+      "gitBlob": "1854e75525540a7dc2e134f0b390d69d4a3292d5",
+      "sha256": "d71eff1843114a51bbd7b032c36a549f6f505b40069d784656a49cbba73a8ef7"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-7.png",
+      "gitBlob": "ae79cd796773f8bbf09478e496f5b258fb815f7b",
+      "sha256": "b747c992cb24b94cb6f697d2b0795190a1eeb85a1316ce8a2050783402cd53a1"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf--pet-8.png",
+      "gitBlob": "ac45cc912a600b9cb6700e9f57e13c899b665ece",
+      "sha256": "36ed9c2fe1d2f6f5c536b7c9854556a3481667aac3ca68ac2236eb095efa7997"
+    },
+    {
+      "path": "public/assets/wardrobe/scarf.png",
+      "gitBlob": "345ffd2d8b036420dc7c93329f3215bfeafbc782",
+      "sha256": "7959233eed6531aa06f125be873217bc0368b3b7105e8788fca4318f5f3f1e40"
+    }
+  ],
+  "supportingAnchors": "public/assets/wardrobe/anchors.json",
+  "readme": "English README updated for the current loader and accepted scope"
+}

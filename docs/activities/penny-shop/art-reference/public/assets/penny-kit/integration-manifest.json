@@ -1,0 +1,84 @@
+{
+  "version": "polished-no-store-room",
+  "roomSize": {
+    "w": 1086,
+    "h": 724
+  },
+  "plazaSize": {
+    "w": 768,
+    "h": 512
+  },
+  "shop": {
+    "entry": "shop-grid",
+    "layout": "Scrollable equipment-style product grid popup",
+    "delivery": "Separate shop-grid handoff",
+    "icons": "/assets/wardrobe/icons/<item>@2x.png",
+    "roomSceneRequired": false
+  },
+  "closet": {
+    "day": "/assets/penny-kit/home/closet-inside-day.png",
+    "night": "/assets/penny-kit/home/closet-inside-night.png",
+    "slots": "/assets/penny-kit/home/closet-slots.json",
+    "placement": "/assets/penny-kit/home/closet-placement.json"
+  },
+  "iconContract": {
+    "sourceSize": 128,
+    "anchor": "bottom-center",
+    "cropTransparentPadding": false,
+    "scaleUnit": "128px-source-canvas multiplier at 1086px room width",
+    "ambientLighting": {
+      "colorSpace": "sRGB",
+      "preserveAlpha": true,
+      "rounding": "round then clamp to 0..255",
+      "day": {
+        "multiply": [
+          1,
+          1,
+          1
+        ],
+        "add": [
+          0,
+          0,
+          0
+        ]
+      },
+      "closetNight": {
+        "multiply": [
+          0.74,
+          0.64,
+          0.57
+        ],
+        "add": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "plazaLayering": {
+    "shopOverlayZIndex": 47,
+    "existingBenchForegroundZIndex": 51,
+    "doorActorZIndex": 53,
+    "benchMask": "/assets/penny-kit/shop/bench-foreground-mask.png",
+    "maskMode": "alpha",
+    "note": "Replace the original bench foreground clip with this mask. Door point corrected to 96,272; keep actor depth sorting."
+  },
+  "bakedText": false,
+  "runtimeLabelsAndPrices": true,
+  "livingRoom": {
+    "background": {
+      "day": "/assets/penny-kit/home/living-room-day.png",
+      "night": "/assets/penny-kit/home/living-room-night.png",
+      "required": true
+    },
+    "hotspotOverridesFrom": "/assets/penny-kit/home/closet-placement.json",
+    "note": "Both revised living-room base images are required; do not place the larger wardrobe over the original sofa-v3 background."
+  },
+  "shopExterior": {
+    "day": "/assets/penny-kit/shop/exterior-day.png",
+    "night": "/assets/penny-kit/shop/exterior-night.png",
+    "placement": "/assets/penny-kit/shop/placement.json",
+    "benchMask": "/assets/penny-kit/shop/bench-foreground-mask.png"
+  }
+}

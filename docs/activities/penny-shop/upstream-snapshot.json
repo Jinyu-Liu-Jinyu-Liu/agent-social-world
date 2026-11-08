@@ -1,0 +1,98 @@
+{
+  "readDate": "2026-11-08",
+  "repository": "Jinyu-Liu-Jinyu-Liu/agent-social-world",
+  "note": "Verified against the pinned main tree; application source is unchanged in this art/reference handoff. Re-read files when integrating into a newer branch.",
+  "files": [
+    {
+      "path": "src/components/human/shop.tsx",
+      "ref": "main",
+      "blobSha": "1215a1483a39ac9785773aa08acc08adc37f0da1",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/components/human/shop.tsx"
+    },
+    {
+      "path": "src/components/human/home.tsx",
+      "ref": "main",
+      "blobSha": "f7b2fd8925002d1fc3a1dfe369e9f84632f71129",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/components/human/home.tsx"
+    },
+    {
+      "path": "src/components/human/game-shell.tsx",
+      "ref": "main",
+      "blobSha": "a4d5557560c558be4816a7bd4d4031254a36db39",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/components/human/game-shell.tsx"
+    },
+    {
+      "path": "src/components/human/wardrobe.tsx",
+      "ref": "main",
+      "blobSha": "555f2d966dc068af282752e0a8a56d5f95add296",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/components/human/wardrobe.tsx"
+    },
+    {
+      "path": "src/components/human/home-scenes.tsx",
+      "ref": "main",
+      "blobSha": "218576728f57ed9721e8cab63246c1a82a269057",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/components/human/home-scenes.tsx"
+    },
+    {
+      "path": "src/app/api/human/shop/route.ts",
+      "ref": "main",
+      "blobSha": "4e6a68cc8e0be1f73b9e19a24ca88ff43557f141",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/app/api/human/shop/route.ts"
+    },
+    {
+      "path": "src/server/services/coins.ts",
+      "ref": "main",
+      "blobSha": "a1df37ca78c9d3bf4af1e3cc678c66c5ea4b31d5",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/server/services/coins.ts"
+    },
+    {
+      "path": "src/content/shop/catalog.ts",
+      "ref": "main",
+      "blobSha": "7141feafaf0ddd8b68ab04abf4f5cd7a14b1ac76",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/content/shop/catalog.ts"
+    },
+    {
+      "path": "src/content/items/catalog.ts",
+      "ref": "main",
+      "blobSha": "02143b2876efea929e36efb48779ff7dc308d592",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/content/items/catalog.ts"
+    },
+    {
+      "path": "src/contracts/shop.ts",
+      "ref": "main",
+      "blobSha": "9b361fa4a3ab32e7de98321f36861ab8c5271f71",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/contracts/shop.ts"
+    },
+    {
+      "path": "src/contracts/inventory.ts",
+      "ref": "main",
+      "blobSha": "25f27251e63986e3243242d712e02de2a5ea9482",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/contracts/inventory.ts"
+    },
+    {
+      "path": "src/components/human/plaza.tsx",
+      "ref": "main",
+      "blobSha": "fef07f69d5439408fba485d71d3cae6a1fa64886",
+      "url": "https://github.com/Jinyu-Liu-Jinyu-Liu/agent-social-world/blob/main/src/components/human/plaza.tsx"
+    }
+  ],
+  "baseCommit": "f0aff49492ff6f200d1ff68a6d5fc59b9fd19ebb",
+  "additionalVerifiedFiles": [
+    {
+      "path": "src/components/human/inventory-panel.tsx",
+      "blobSha": "19bcbd002f67cd5d1a29840d2545577bc874a6d2"
+    },
+    {
+      "path": "src/app/api/agent/inventory/route.ts",
+      "blobSha": "b3e1d0f6a1dfc26a22b5c1fcf82ce7e40ac3dd7c"
+    },
+    {
+      "path": "src/app/play/inventory/route.ts",
+      "blobSha": "f30d46518597d719de76bbf6731b9d1e4f7537e4"
+    },
+    {
+      "path": "src/server/services/inventory.ts",
+      "blobSha": "39584bd42299e5fff7411fbf0aad48f19c09a303"
+    }
+  ]
+}

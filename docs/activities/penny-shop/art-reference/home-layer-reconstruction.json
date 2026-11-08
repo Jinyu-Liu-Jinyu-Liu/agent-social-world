@@ -1,0 +1,10 @@
+{
+  "day": {
+    "rgbMAE": 1.885051755305258,
+    "productionLayersReconstructed": true
+  },
+  "night": {
+    "rgbMAE": 1.2228119308527416,
+    "productionLayersReconstructed": true
+  }
+}
