@@ -272,3 +272,4 @@ Keys client-generated, sent once, sha256 stored. Energy: activity moves 1 (Midni
 - 02:49 Claude resumed coordinating (quota OK). W170 stopped: Codex refuses to spawn agents (global rule). stop_worker.sh fixed after it killed wrappers/waiters in asw-ops; orphan status watchers armed; s55->s57 chain re-armed.
 - 03:03 pushed 5c82ff1 (tested 242dd91, STEP 53 (auto)) via push_tested.sh
 - 03:17 TEMP: ~/.local/bin/pnpm throttle shim (max 6 heavy commands, only inside asw-wt). REMOVE after the hackathon: rm ~/.local/bin/pnpm
+- 03:51 pushed 7c4914d (tested 654666a, batch 1: 977e42a ad7e5a3 f841367 b771b8c 53dc08c 2977391 5cdf0c6 26a4cad) via push_tested.sh
