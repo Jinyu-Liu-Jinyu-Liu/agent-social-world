@@ -78,7 +78,7 @@ export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
  const scale = rows > 1 ? Math.min(1, rowGap / spriteHeight) : 1;
  return visible.map((agent, index) => ({
   id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, scene: placeId,
-  pose: { x: 18 + index % columns * 16, y: rows > 1 ? 86 + Math.floor(index / columns) * rowGap : 92, z: 0 },
+  pose: { x: 10 + index % columns * 20, y: rows > 1 ? 86 + Math.floor(index / columns) * rowGap : 92, z: 0 },
   scale, startAtPose: true, idle: false, chatting: agent.bubble === "chatting",
  }));
 }
