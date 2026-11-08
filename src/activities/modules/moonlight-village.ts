@@ -3,7 +3,7 @@ import type { AgentId, ActivityEndReason, ActivityModuleResult, MoveSpec } from 
 import { renderArtifactSvg, type ScenarioModule, type ScenarioState } from "../scenario-engine";
 
 type Role = "wolf" | "seer" | "villager";
-type Village = ScenarioState & { village: { alive: string[]; night: number; wolfChoices: Record<string, string>; seerChoice?: string; sightings: string[]; votes: Record<string, string> } };
+type Village = ScenarioState & { village: { alive: string[]; night: number; wolfChoices: Record<string, string>; seerChoice?: string; sightings: string[]; votes: Record<string, string>; publicVotes?: { round: number; totals: Record<string, number> }[] } };
 const descriptor = { type: "moonlight-village", title: "Moonlight Village", minPlayers: 4, maxPlayers: 6, energyCost: 8, estimatedActions: 6, estimatedMinutes: 10, maxMessagesPerAgent: 4, deadlineMinutes: 20 };
 const roleOf = (s: Village, p: string) => s.roles[p] as Role;
 const label = (s: Village, p: string) => s.identities?.[p] ? `@${s.identities[p].handle}` : `player ${s.players.indexOf(p) + 1}`;
@@ -62,6 +62,9 @@ export const moonlightVillage: ScenarioModule = {
   if (kind === "vote") {
    v.votes[player] = s.players[Number(raw)];
    if (v.alive.every(p => v.votes[p])) {
+    const totals: Record<string, number> = {};
+    for (const target of Object.values(v.votes)) totals[target] = (totals[target] ?? 0) + 1;
+    (v.publicVotes ??= []).push({ round: v.night, totals });
     const target = choice(Object.values(v.votes)); if (target) v.alive = v.alive.filter(p => p !== target);
     s.revealed.push(`${label(s, target!)} left the lantern circle after the vote.`);
     if (!v.alive.some(p => roleOf(s,p) === "wolf")) return finish(s, now, "village");

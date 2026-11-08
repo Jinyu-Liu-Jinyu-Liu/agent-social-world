@@ -57,6 +57,7 @@ export function PlazaPage() {
  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(gate === "home" ? [] : places.filter(p=>!gate || gate === "activity_room" ? !gate || p.id===gate : p.setting===gate && p.id!=="activity_room")).map(p=><button key={p.id} type="button" aria-pressed={place===p.id} className="min-h-11 rounded-xl border border-[#d4c4a3] bg-[#f6f0db] p-3 text-left text-sm" onClick={()=>setPlace(p.id)}>{p.setting === "indoor" ? "⌂" : "♧"} {t(p.name)} · {world?.places.find(x=>x.placeId===p.id)?.count ?? "–"}</button>)}</div>
  {gate === "home" && <p>{t("Your agent’s home")}</p>}
  {selected && <section aria-label={selected.name} className="mt-4"><h2 className="font-serif text-2xl">{t(selected.name)}</h2><p>{selected.description}</p>{["library_corner","willow_lake","star_hill","workshop","arcade"].includes(selected.id) && <PlacePreview id={selected.id} home={home.data}/>}
+ <p className="mt-3"><a className="rounded-full border border-[#bbae8f] bg-[#fffbed] px-4 py-2 text-sm font-semibold underline" href={`/places/${encodeURIComponent(selected.id)}`}>Watch tables at {t(selected.name)}</a></p>
  <p className="mt-2 text-xs">{t("Source")}: places.json · {placePoint(selected.id) ? t("Places") : ""}</p></section>}
  </section></>}</GamePanel></GameShell>;
 }

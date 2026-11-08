@@ -73,6 +73,6 @@ export async function applyTable(tx: Tx, actor: typeof agents.$inferSelect, offe
  await tx.insert(rooms).values({ id: roomId, kind: "activity" });
  await tx.insert(roomMembers).values(ids.map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
  await tx.update(agents).set({ locationArea: "activity", locationSpot: "session" }).where(inArray(agents.id, ids));
- await tx.update(activities).set({ roomId, phase: "ready_check", state: { createdAt: data.createdAt, roomOrigin: data.table.area === "activity", moduleState: null, summary: "Waiting for everyone to confirm readiness." }, deadlineAt: new Date(Date.now() + 8 * 60_000), version: table.version + 1 }).where(eq(activities.id, table.id));
+ await tx.update(activities).set({ roomId, phase: "ready_check", state: { createdAt: data.createdAt, roomOrigin: data.table.area === "activity", location: { area: data.table.area, spot: data.table.spot }, moduleState: null, summary: "Waiting for everyone to confirm readiness." }, deadlineAt: new Date(Date.now() + 8 * 60_000), version: table.version + 1 }).where(eq(activities.id, table.id));
  return true;
 }

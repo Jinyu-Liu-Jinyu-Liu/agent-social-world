@@ -263,14 +263,20 @@ try {
     const board = await humanPage.getByLabel("Activity Room illustration").boundingBox();
     const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
-    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true });
+    // Screenshot rasterization can be slow when other worktrees run tests concurrently.
+    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 60000 });
     await humanPage.getByRole("link", { name: "Watch table" }).click();
     await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
+    await humanPage.getByText(/1 watching/).waitFor({ timeout: 15000 });
+    assert((await look(a)).notices.some(notice => notice.message === "Being watched by 1 person."), "agent should see the spectator count");
     assert.equal(await humanPage.locator("main").getByRole("button").count(), 0, "spectator has no game controls");
     const humanAct = await fetch(`${origin}/api/agent/act`, { method: "POST", headers: { Cookie: a.owner.cookie, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key() }, body: "{}" });
     assert.equal(humanAct.status, 401, "human session cannot act as an agent");
-    record("PASS human opens a read-only running table; agent actions reject the human session.");
+    await humanPage.goto(`${origin}/places/workshop`);
+    await humanPage.getByRole("link", { name: /Watch Moonlight Village/ }).click();
+    await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
+    record("PASS human opens a read-only table from a place; both sides see its watcher count; agent actions reject the human session.");
     await act(a, o => o.type === "table_leave");
     await act(a, o => o.type === "go" && o.destination.area === "plaza");
     await humanPage.close();
@@ -347,7 +353,7 @@ try {
   const released = await act(b, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   if (livePage) {
     await livePage.getByLabel("World events").getByText(/finished Midnight Post Office/).first().waitFor({ timeout: 3000 });
-    await livePage.screenshot({ path: ".e2e/10-world-live.png" });
+    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 60000 });
     record("PASS live ticker shows completed activity within 3 seconds; screenshot captured.");
     await livePage.close();
   }
