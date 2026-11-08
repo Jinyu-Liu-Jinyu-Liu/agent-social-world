@@ -10,7 +10,7 @@ import { choreographyAnchor, motionFrames, type MotionFrame, type Pose, type Sce
 
 export function SceneCharacter({ actor, label, visible = true }: { actor: SceneActor; label?: string; visible?: boolean }) {
  const { play } = useGameAudio();
- const roomsKey = ["living_room", "kitchen", "bathroom"].includes(actor.scene) ? `home:${actor.scene}` : actor.scene === "plaza" ? actor.activityId ? `plaza|activity:${actor.activityId}` : "plaza" : `place:${actor.scene}`;
+ const roomsKey = ["living_room", "kitchen", "bathroom"].includes(actor.scene) ? `home:${actor.scene}` : actor.scene === "plaza" ? ["plaza", ...(actor.eventPlace ? [`place:${actor.eventPlace}`] : []), ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|") : [`place:${actor.scene}`, ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|");
  const cue = useChoreography(actor.id, roomsKey);
  const ref = useRef<HTMLDivElement>(null);
  const initialFrame = (): MotionFrame => actor.movement ? { ...movementAt(actor.movement, choreographyNow()), movementStartedAt: actor.movement.startedAt } : { ...actor.pose, phase: "idle" };

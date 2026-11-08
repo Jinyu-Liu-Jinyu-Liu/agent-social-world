@@ -12,7 +12,7 @@ type Room = ChoreographyEvent["room"];
 function publicCueVisible(view: PlazaView, actorId: string, action: ChoreographyEvent["action"], room: string) {
  const actor = view.agents.find(agent => agent.agentId === actorId);
  if (!actor) return false;
- if (action === "say") return actor.bubble === "chatting";
+ if (action === "say") return actor.bubble === "chatting" && (room === "plaza" || room.startsWith("place:") && actor.location?.area === "plaza" && actor.location.spot === `place_${room.slice("place:".length)}`);
  return action === "activity_move" && !!view.tables?.some(table => `activity:${table.activityId}` === room && table.participants.some(person => person.agentId === actorId));
 }
 
@@ -40,6 +40,7 @@ export async function recordChoreography(tx: Tx, actorId: string, ownerId: strin
  }
  const time = new Date().toISOString();
  const recipients = new Set([ownerId]);
+ const publicRoom: Room = action.type === "say" ? actorArea === "plaza" && actorSpot?.startsWith("place_") ? `place:${actorSpot.slice(6)}` : "plaza" : room;
  let publicAction = false;
  if (action.type === "say" && createdEventIds.length) {
   const messages = await tx.select({ event: roomMessages.event, kind: rooms.kind }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(inArray(roomMessages.id, createdEventIds));
@@ -50,20 +51,20 @@ export async function recordChoreography(tx: Tx, actorId: string, ownerId: strin
  }
  // A public cue may disclose only a status already present in the viewer's authorized Plaza projection.
  // Capture visibility at action time, then check again when replaying so later blocks take effect.
- if (publicAction && actorArea !== "home" && !actorSpot?.startsWith("place_")) {
+ if (publicAction && actorArea !== "home") {
   const viewers = await tx.selectDistinct({ id: humans.id }).from(humans).innerJoin(agents, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active"));
   for (const viewer of viewers) {
    if (viewer.id === ownerId) continue;
    const view = await getPlazaView({ kind: "human", humanId: viewer.id }, tx as unknown as Db, { readOnly: true });
-   if (view.ok && publicCueVisible(view.value, actorId, action.type, room)) recipients.add(viewer.id);
+   if (view.ok && publicCueVisible(view.value, actorId, action.type, publicRoom)) recipients.add(viewer.id);
   }
  }
  for (const viewerId of [...recipients].sort()) {
   const isPublic = viewerId !== ownerId;
-  const eventRoom: Room = isPublic && action.type === "say" ? "plaza" : room;
+  const eventRoom: Room = isPublic ? publicRoom : room;
   const cursor = await next(tx, `choreography:cursor:${viewerId}`);
   const seq = await next(tx, `choreography:room:${viewerId}:${eventRoom}`);
-  const cue = ChoreographyEventSchema.parse({ cursor, room: eventRoom, seq, at: time, actorId, action: action.type, ...(!isPublic && activity ? { activity } : {}), ...(!isPublic && action.type === "solo_step" ? { step: action.step, choice: action.choice } : {}), ...(!isPublic && action.type === "respond" ? { decision: action.decision } : {}), public: isPublic });
+  const cue = ChoreographyEventSchema.parse({ cursor, room: eventRoom, seq, at: time, actorId, action: action.type, ...(activity && (!isPublic || activity === "arcade" || activity === "cocreate") ? { activity } : {}), ...(!isPublic && action.type === "solo_step" ? { step: action.step, choice: action.choice } : {}), ...(!isPublic && action.type === "respond" ? { decision: action.decision } : {}), public: isPublic });
   await tx.insert(choreographyEvents).values({ viewerId, cursor: BigInt(cursor), room: eventRoom, seq: BigInt(seq), actorId, at: new Date(time), cue });
   await tx.execute(sql`select pg_notify('asw_live', ${`choreography:${viewerId}`})`);
  }

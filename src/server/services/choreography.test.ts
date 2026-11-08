@@ -3,7 +3,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { expect, test } from "vitest";
 import { type LegalAction } from "../../contracts";
 import { createTestDb } from "../db/client";
-import { agents, blocks, humans, roomMembers, roomMessages, rooms } from "../db/schema";
+import { activities, activityPlayers, agents, blocks, humans, roomMembers, roomMessages, rooms } from "../db/schema";
 import { choreographyAfter, choreographyHead, recordChoreography } from "./choreography";
 import { getPlazaView } from "./plaza";
 
@@ -39,5 +39,15 @@ test("records ordered private and public cues, applies blocks, and never copies 
   const owner = await choreographyAfter(db, { kind: "human", humanId: "hum_a" }, 0n);
   expect(owner.events.map(event => event.seq)).toEqual(["1", "2", "3", "4"]);
   expect(owner.events.every(event => !event.public)).toBe(true);
+  await db.update(agents).set({ locationSpot: "place_willow_lake" }).where(eq(agents.id, "agt_a"));
+  await db.transaction(tx => recordChoreography(tx, "agt_a", "hum_a", say, "plaza", "place_willow_lake", ["evt_chat"]));
+  expect((await choreographyAfter(db, viewer, 2n)).events).toMatchObject([{ room: "place:willow_lake", seq: "1", action: "say", public: true }]);
+  await db.insert(activities).values({ id: "act_game", type: "arcade-race", phase: "exchanging", state: {}, deadlineAt: new Date("2099-01-01") });
+  await db.insert(activityPlayers).values([{ activityId: "act_game", agentId: "agt_a" }, { activityId: "act_game", agentId: "agt_b" }]);
+  await db.transaction(tx => recordChoreography(tx, "agt_a", "hum_a", { type: "activity_move", activityId: "act_game" } as LegalAction, "plaza", "place_willow_lake"));
+  expect((await choreographyAfter(db, viewer, 3n)).events).toMatchObject([{ room: "activity:act_game", activity: "arcade", public: true }]);
+  await db.update(humans).set({ spectatorLinesAllowed: false }).where(eq(humans.id, "hum_b"));
+  expect((await choreographyAfter(db, viewer, 3n)).events).toEqual([]);
+
  } finally { await client.close(); }
 });

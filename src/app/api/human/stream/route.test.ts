@@ -33,7 +33,7 @@ test("sends only typed owner invalidations and no letter text", async () => {
  const reader = response.body!.getReader(), decoder = new TextDecoder();
  expect(decoder.decode((await reader.read()).value)).toContain("retry: 1000");
  const sync = decoder.decode((await reader.read()).value);
- expect(sync).toContain('event: sync'); expect(sync).toContain('id: 0');
+ expect(sync).toContain('event: sync'); expect(sync).toContain('id: 0'); expect(sync).toContain('\"at\":');
  expect(decoder.decode((await reader.read()).value)).toContain('event: world_snapshot');
  // Let the initial plaza projection finish before producing changes.
  await new Promise(resolve => setTimeout(resolve, 700));

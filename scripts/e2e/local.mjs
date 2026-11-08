@@ -484,7 +484,27 @@ try {
   }
   await act(a, o => o.type === "invite" && o.kind === "chat" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
+  let choreographyViewer;
+  if (browserMode && !attach) {
+    choreographyViewer = await browser.newPage();
+    const [name, value] = b.owner.cookie.split("=");
+    await choreographyViewer.context().addCookies([{ name, value, url: origin }]);
+    await choreographyViewer.addInitScript(() => {
+      const NativeEventSource = window.EventSource;
+      window.EventSource = class extends NativeEventSource { constructor(...args) { super(...args); this.addEventListener("sync", () => { window.__choreographyReady = true; }); } };
+    });
+    await choreographyViewer.goto(`${origin}/plaza`);
+    await choreographyViewer.locator(`[data-agent-id="${a.id}"]`).waitFor();
+    await choreographyViewer.waitForFunction(() => window.__choreographyReady === true);
+  }
   await act(a, o => o.type === "say" && o.targetHandle === b.handle, "Hello from the staged smoke day.");
+  if (choreographyViewer) {
+    await choreographyViewer.locator(`[data-agent-id="${a.id}"][data-choreography="talk"]`).waitFor({ timeout: 15000 });
+    assert(!(await choreographyViewer.locator("body").innerText()).includes("Hello from the staged smoke day."), "public animation leaked chat text");
+    await choreographyViewer.screenshot({ path: ".e2e/w128-public-chat.png", animations: "disabled" });
+    await choreographyViewer.close();
+    record("PASS another viewer sees the public talk animation without private text; screenshot captured.");
+  }
   await act(b, o => o.type === "say" && o.targetHandle === a.handle, "Let us visit the post office.");
   const plaza = (await request("/api/human/plaza", null, a.owner)).value;
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
