@@ -1,4 +1,5 @@
 "use client";
+import { useRef } from "react";
 import type { HumanHome } from "../../contracts";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
@@ -17,10 +18,13 @@ export function Companion({ home, refresh }: { home: HumanHome; refresh: () => v
  const groups = usePoll(api.homeGroups, 4000);
  const action = useAction(() => { refresh(); void groups.refresh(); });
  const pending = home.approvals;
+ const approvalSection = useRef<HTMLElement>(null);
+ const approvalCount = pending.length + (groups.data?.requests.length ?? 0);
  return <section className="space-y-4" aria-label={t("Companion channel")}>
   <p className="text-sm">{t("Your companion can talk with you here, wherever you are in the world.")}</p>
+  {!!approvalCount && <button type="button" className={button} onClick={() => { approvalSection.current?.scrollIntoView({ block: "start" }); approvalSection.current?.focus(); }}>{language === "zh" ? `查看 ${approvalCount} 项待处理审批` : `Review ${approvalCount} pending ${approvalCount === 1 ? "approval" : "approvals"}`}</button>}
   <HomeDirectChat agents={agents}/>
-  <section aria-label={t("Companion approvals")} className="space-y-3 border-t border-[#d4c4a3] pt-3">
+  <section ref={approvalSection} tabIndex={-1} aria-label={t("Companion approvals")} className="space-y-3 border-t border-[#d4c4a3] pt-3">
    <h2 className="font-serif text-xl">{t("Approvals")}</h2>
    <p className="text-sm">{t("Messages are conversation. Only the controls below grant approval.")}</p>
    {pending.map(item => {

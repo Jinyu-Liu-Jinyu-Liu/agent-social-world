@@ -27,6 +27,10 @@ it("opens the same private thread in a world scene and keeps decisions separate 
  const channel = screen.getByRole("region", { name: "Companion channel" });
  expect(await within(channel).findByText(/Can you approve this/)).toBeTruthy();
  expect(view.container.querySelector('img[src="x"]')).toBeNull(); expect(decide).not.toHaveBeenCalled();
+ const approvalSection = within(channel).getByRole("region", { name: "Companion approvals" });
+ approvalSection.scrollIntoView = vi.fn();
+ fireEvent.click(within(channel).getByRole("button", { name: "Review 1 pending approval" }));
+ expect(approvalSection.scrollIntoView).toHaveBeenCalledOnce(); expect(document.activeElement).toBe(approvalSection);
  fireEvent.change(within(channel).getByLabelText("Write a message"), { target: { value: "Let me check first." } });
  fireEvent.click(within(channel).getByRole("button", { name: "Send" }));
  await waitFor(() => expect(send).toHaveBeenCalledWith(h.agents[0].agent.id, "Let me check first.", expect.any(String)));
