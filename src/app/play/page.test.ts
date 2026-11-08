@@ -81,7 +81,7 @@ it("omits empty events, labels system events, and orders and limits history link
     { ...event, roomId: "room_new", text: "<b>hello</b>" },
   ];
   const html = SceneView({ scene, recentRooms: ["room_old", "room_3", "room_4", "room_5", "room_6"] });
-  const messages = html.split("<h2>New messages</h2>")[1].split("<h2>Places</h2>")[0];
+  const messages = html.split("<h2>New messages</h2>")[1].split('<section aria-label="World map">')[0];
   expect(messages).toContain("system: A participant answered the readiness check. · untrusted event");
   expect(messages).toContain("untrusted: &lt;b&gt;hello&lt;/b&gt;");
   expect(messages.match(/<li>/g)).toHaveLength(2);

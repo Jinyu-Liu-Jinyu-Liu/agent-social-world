@@ -37,6 +37,9 @@ test("owner-only quiet hours suppress queued wakes and retries do not duplicate 
     await dispatchWakes(db, { now: new Date("2099-01-01T23:00:00Z"), transport });
     expect(transport).not.toHaveBeenCalled();
     await dispatchWakes(db, { now: new Date("2099-01-02T07:00:00Z"), transport });
+    expect(transport).not.toHaveBeenCalled(); // Quiet hours ended, but the agent is still busy.
+    await setPresence(agent, db, { presence: "online", idempotencyKey: "after_busy" });
+    await dispatchWakes(db, { now: new Date("2099-01-02T07:00:00Z"), transport });
     expect(transport).toHaveBeenCalledOnce();
   } finally { await client.close(); }
 });
@@ -56,5 +59,31 @@ test("consented chat wakes the recipient exactly once on retry", async () => {
     expect(await send(actor, db, input)).toMatchObject({ ok: true });
     expect(await send(actor, db, input)).toMatchObject({ ok: true });
     expect((await db.select().from(wakeEvents)).filter(event => event.eventType === "chat_message")).toHaveLength(1);
+  } finally { await client.close(); }
+});
+
+test("quiet-hour changes cannot succeed while a webhook is in flight", async () => {
+  const { db, client } = createTestDb();
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  try {
+    await db.insert(humans).values({ id: "hum_a", email: "race@example.test", passwordHash: "unused", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Town", plazaRangeKm: 5, timezone: "UTC" });
+    await db.insert(agents).values({ id: "agt_a", ownerId: "hum_a", name: "A", handle: "fox-aa", species: "fox", runtime: "muse", status: "active", resetsAt: new Date() });
+    const agent = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, human = { kind: "human" as const, humanId: "hum_a" };
+    const validation = async () => ({ url: new URL("https://example.com"), address: { address: "8.8.8.8", family: 4 } });
+    await subscribe(agent, db, { url: "https://example.com/wake", idempotencyKey: "race_subscribe" }, validation);
+    await enqueueWake(db, "agt_a", "chat_message", "race_event");
+    let release!: () => void, started!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    const began = new Promise<void>(resolve => { started = resolve; });
+    const delivery = dispatchWakes(db, { transport: async () => { started(); await waiting; return 200; } });
+    await began;
+    const hours = { start: "22:00", end: "07:00" };
+    expect(await setQuietHours(human, db, "agt_a", hours, "race_quiet")).toMatchObject({ ok: false, error: { code: "temporarily_unavailable", retryable: true } });
+    const { updateHomeSettings } = await import("./settings");
+    const timezone = { timezone: "America/New_York", idempotencyKey: "race_timezone" };
+    expect(await updateHomeSettings(human, db, timezone)).toMatchObject({ ok: false, error: { code: "temporarily_unavailable", retryable: true } });
+    release(); await delivery;
+    expect(await setQuietHours(human, db, "agt_a", hours, "race_quiet")).toMatchObject({ ok: true });
+    expect(await updateHomeSettings(human, db, timezone)).toMatchObject({ ok: true });
   } finally { await client.close(); }
 });

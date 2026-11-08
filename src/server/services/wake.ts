@@ -128,11 +128,15 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
   const due = await db.select({ agentId: wakeEvents.agentId }).from(wakeEvents).where(and(isNull(wakeEvents.deliveredAt), lte(wakeEvents.dueAt, now), or(isNull(wakeEvents.claimUntil), lte(wakeEvents.claimUntil, now)))).orderBy(asc(wakeEvents.createdAt)).limit(100);
   for (const agentId of [...new Set(due.map(row => row.agentId))]) {
     const claim = await db.transaction(async tx => {
+      // Serialize claim admission with owner quiet-hour changes. No database lock
+      // is held during network I/O, so account deletion remains nonblocking.
+      const [agent] = await tx.select({ status: agents.status, wakeAllowed: agents.wakeAllowed }).from(agents).where(eq(agents.id, agentId)).for("update");
       const [subscription] = await tx.select().from(wakeSubscriptions).where(and(eq(wakeSubscriptions.agentId, agentId), isNull(wakeSubscriptions.disabledAt))).for("update");
-      const [agent] = await tx.select({ status: agents.status, wakeAllowed: agents.wakeAllowed }).from(agents).where(eq(agents.id, agentId));
       if (!subscription || agent?.status !== "active" || !agent.wakeAllowed || subscription.failures >= 5 || (subscription.lastAttemptAt && now.getTime() - subscription.lastAttemptAt.getTime() < 10000)) return null;
       const [quiet] = await tx.select({ start: agentPhones.quietStart, end: agentPhones.quietEnd, timezone: humans.timezone }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(eq(agents.id, agentId));
       if (quiet && inQuietHours(quiet.start, quiet.end, quiet.timezone, now)) return null;
+      const [phone] = await tx.select().from(agentPhones).where(eq(agentPhones.agentId, agentId));
+      if (phone?.presence === "away" || (phone?.presence === "busy" && (!phone.busyUntil || phone.busyUntil > now))) return null;
       const [inFlight] = await tx.select({ id: wakeEvents.id }).from(wakeEvents).where(and(eq(wakeEvents.agentId, agentId), gt(wakeEvents.claimUntil, now))).limit(1);
       if (inFlight) return null;
       const events = await tx.select().from(wakeEvents).where(and(eq(wakeEvents.agentId, agentId), isNull(wakeEvents.deliveredAt), lte(wakeEvents.dueAt, now), or(isNull(wakeEvents.claimUntil), lte(wakeEvents.claimUntil, now)))).orderBy(asc(wakeEvents.createdAt)).for("update");
@@ -149,7 +153,8 @@ export async function dispatchWakes(db: Db, options: { now?: Date; transport?: t
     // Recheck immediately before sending; account deletion must not wait on a webhook.
     const [latest] = await db.select({ start: agentPhones.quietStart, end: agentPhones.quietEnd, timezone: humans.timezone, status: agents.status, allowed: agents.wakeAllowed }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).leftJoin(agentPhones, eq(agentPhones.agentId, agents.id)).where(eq(agents.id, agentId));
     const at = options.now ?? new Date();
-    if (!latest || latest.status !== "active" || !latest.allowed || inQuietHours(latest.start, latest.end, latest.timezone, at) || inQuietHours(latest.start, latest.end, latest.timezone, new Date(at.getTime() + WAKE_TIMEOUT_MS))) {
+    const [phone] = await db.select().from(agentPhones).where(eq(agentPhones.agentId, agentId));
+    if (!latest || latest.status !== "active" || !latest.allowed || phone?.presence === "away" || (phone?.presence === "busy" && (!phone.busyUntil || phone.busyUntil > at)) || inQuietHours(latest.start, latest.end, latest.timezone, at) || inQuietHours(latest.start, latest.end, latest.timezone, new Date(at.getTime() + WAKE_TIMEOUT_MS))) {
       await db.update(wakeEvents).set({ claimId: null, claimUntil: null }).where(and(eq(wakeEvents.agentId, agentId), eq(wakeEvents.claimId, claim.claimId)));
       continue;
     }
