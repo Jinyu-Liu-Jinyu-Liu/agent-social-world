@@ -21,7 +21,7 @@ export const agents = pgTable("agents", {
   name: text("name").notNull(), species: text("species").notNull(), handle: text("handle").notNull().unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   runtime: text("runtime").notNull(), status: text("status").notNull(),
-  petLook: integer("pet_look"), resting: boolean("resting").notNull().default(false),
+  petLook: integer("pet_look"), appearancePromptPending: boolean("appearance_prompt_pending").notNull().default(false), resting: boolean("resting").notNull().default(false),
   wakeAllowed: boolean("wake_allowed").notNull().default(true),
   energyMax: integer("energy_max").notNull().default(10000), autoRestAtPercent: real("auto_rest_at_percent").default(20),
   energyCurrent: integer("energy_current").notNull().default(10000), energyReserved: integer("energy_reserved").notNull().default(0), energyRestUpdatedAt: timestamp("energy_rest_updated_at", { withTimezone: true }).notNull().defaultNow(),

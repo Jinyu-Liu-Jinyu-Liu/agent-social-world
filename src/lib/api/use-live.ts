@@ -37,6 +37,7 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
         stream.onopen = () => { if (source === stream) connected = true; };
         stream.onerror = () => { if (source !== stream) return; connected = false; view = undefined; snapshotActive.current = false; run(); };
         stream.addEventListener("sync", run);
+        for (const type of ["sync", "agent", "plaza"]) stream.addEventListener(type, () => window.dispatchEvent(new Event("asw-appearance-update")));
         if (section === "plaza") {
           stream.addEventListener("world_snapshot", event => {
             if (source !== stream) return;

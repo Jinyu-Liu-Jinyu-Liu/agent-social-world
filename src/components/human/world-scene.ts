@@ -1,6 +1,6 @@
 import type { HumanHome, Movement, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
-import { isActive, PET_BY_SPECIES } from "./pets";
+import { isActive, defaultPetLook } from "./pets";
 
 export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
@@ -18,7 +18,7 @@ export function supportedPose(id: keyof typeof supports): Pose {
  const support = supports[id]; return { ...support.floor, z: support.floor.y - support.contact.y, support: id };
 }
 export const roomArt: Record<HomeRoom, string> = { living_room: "sofa-v3", kitchen: "kitchen-v3", bathroom: "storage-v3" };
-export function spriteSkin(species: Species, _id: string) { return PET_BY_SPECIES[species]; }
+export function spriteSkin(species: Species, id: string) { return defaultPetLook(species, id); }
 export function homeActors(home: HumanHome): SceneActor[] {
  const occupied = new Set<string>();
  const standing = new Map<HomeRoom, number>();
@@ -77,7 +77,7 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
 /** Only agents with a disclosed matching place appear in its scene. */
 export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
  return plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId).map((agent, index) => ({
-  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, scene: placeId,
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, scene: placeId,
   pose: { x: 18 + index % 5 * 16, y: 80 + Math.floor(index / 5) % 2 * 8, z: 0 }, idle: false, chatting: agent.bubble === "chatting",
  }));
 }

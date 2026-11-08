@@ -1,5 +1,5 @@
 import type { HumanHome } from "../../contracts";
-export { PET_BY_SPECIES } from "../../contracts/pets";
+export { defaultPetLook } from "../../lib/pet-look";
 
 // Penny's world.js: golden retriever, dachshund, shepherd, Maine coon,
 // Siamese, Persian, snowy owl, barn owl, great grey owl. Approximate mappings

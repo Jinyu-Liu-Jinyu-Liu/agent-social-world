@@ -19,7 +19,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const [pairs, ownedRows, relevantBlocks, relations, groups, recent] = await Promise.all([
-    db.select({ agent: agents, human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active")),
+    db.select({ agent: agents, human: humans, appearance: sql<{ id: string; area: string; spot: string; at: string }[]>`coalesce((select json_agg(json_build_object('id', e.id, 'area', e.area, 'spot', e.spot, 'at', e.created_at) order by e.created_at desc) from appearance_events e where e.agent_id = ${agents.id} and e.created_at > now() - interval '30 seconds'), '[]'::json)` }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.status, "active")),
     db.select({ id: agents.id }).from(agents).where(eq(agents.ownerId, viewer.id)),
     // Any reverse block must target an agent owned by the viewer, including inactive agents.
     db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(or(eq(blocks.ownerId, viewer.id), eq(agents.ownerId, viewer.id))),
@@ -85,7 +85,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const travel = movements.get(agent.id);
     // Internal movements between another owner's home rooms remain private.
     const discloseTravel = travel && (agent.ownerId === viewer.id || agent.locationArea !== "home" || travel.destination.area !== "home");
-    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), ...(agent.locationArea === "plaza" && agent.locationSpot === "place_dressing_room" ? { locationSpot: "place_dressing_room" as const } : {}), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {
@@ -98,6 +98,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     if (descriptor) tables.push({ activityId: group.id, activityType: descriptor.type, title: descriptor.title, ...(location ? { location } : {}), participants: members });
     if (tables.length === 12) break;
   }
-  const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections, ...(tables.length ? { tables } : {}) });
+  const appearance = visible.flatMap(({ agent, appearance: events }) => { const actor = projections.find(p => p.agentId === agent.id); return actor ? events.map(event => ({ id: event.id, agentId: actor.agentId, name: actor.name, area: event.area, spot: event.spot, at: new Date(event.at).toISOString() })) : []; }).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
+  const parsed = PlazaViewSchema.safeParse({ ...(appearance.length ? { appearanceEvents: appearance } : {}), rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections, ...(tables.length ? { tables } : {}) });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
