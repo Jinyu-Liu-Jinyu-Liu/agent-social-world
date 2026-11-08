@@ -306,9 +306,16 @@ try {
     await humanPage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]);
     const before = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
     humanPage.on("pageerror", error => record(`Browser page error: ${error.name}${error.message.includes("Unexpected end of JSON input") ? " (incomplete JSON)" : ""}`));
+    humanPage.on("requestfailed", request => { if (new URL(request.url()).pathname.startsWith("/_next/")) record(`Home asset request failed: ${request.failure()?.errorText ?? "unknown"}`); });
     const homeResponse = await humanPage.goto(`${origin}/home`);
     assert.equal(homeResponse?.status(), 200, "Home must load successfully before starting a call");
-    await humanPage.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Call", exact: true }).click({ timeout: 60000 });
+    try {
+      await humanPage.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Call", exact: true }).click({ timeout: 60000 });
+    } catch (error) {
+      const state = await humanPage.evaluate(() => ({ ready: document.readyState, humanReady: document.documentElement.dataset.humanReady ?? null, panels: document.querySelectorAll('nav[aria-label="Home panels"]').length, alerts: document.querySelectorAll('[role="alert"]').length }));
+      record(`Home loading state: ${JSON.stringify(state)}`);
+      throw error;
+    }
     const panel = humanPage.getByLabel("call panel");
     const [started] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/home-call") && response.request().method() === "POST"), panel.getByRole("button", { name: "Call", exact: true }).click()]);
     assert(started.ok(), `start call HTTP ${started.status()}`); const { roomId } = await started.json();
