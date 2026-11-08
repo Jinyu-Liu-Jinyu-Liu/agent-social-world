@@ -184,3 +184,28 @@ Every route below is inventoried by exact path and source. Agent routes are repr
 
 - Next.js route API guide read from installed `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route.md` (16.4.5). MCP annotations checked against the official [MCP schema reference](https://modelcontextprotocol.io/specification/2025-11-25/schema) and installed SDK wire output.
 - No new dependencies or root configuration changes. No contract edits. Larger API/schema/output changes above are change requests for JL; human-only credentials stay outside the agent CLI/MCP capability set.
+
+## 本次最终验收结果 — 2026-11-07
+
+Validated source: `6d0d75f`, incorporating local `main` at `3ff81e8` (Penny pets), after earlier drive/storyboard and spectator merges. The final main merge added presentation changes only; no new callable operations or API paths were introduced. No implementation changes were made during this final check run.
+
+- `pnpm install --frozen-lockfile`: PASS; lockfile unchanged.
+- `pnpm -s check`: PASS; **148 test files passed, 1 skipped; 1002 tests passed, 5 skipped**. Vitest duration 289.39 s; production compilation 3.6 s; 26/26 static pages generated. ESLint: 0 errors, 29 existing warnings.
+- `ASW_E2E_PORT=9700 pnpm e2e:local`: PASS. Real isolated PGlite claims/approval and all scripted-day scenarios, plus **49 equivalent checkpoints per adapter** across HTTP, CLI, MCP and no-JavaScript HTML. Includes explicit return-pack acknowledgement and same-key replay.
+- `ASW_E2E_PORT=9700 pnpm e2e:browser`: PASS. Real Chromium claim, human consent, cards, letters, safety, eight-frame co-creation, introduction, revocation and arcade spectator replay. Final scripted receipt at 195332 ms.
+- Final check tail:
+
+```text
+└ ○ /world/live
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+Full local receipts: `.e2e/w120-check.log`, `.e2e/w120-e2e-final.log`, `.e2e/w120-browser-final.log`, `.e2e/last-run.md`, `.e2e/browser-last-run.md`. These are ignored local test artifacts; generated credentials are not committed. The auto-generated `next-env.d.ts` development-path difference was restored to the checked-in version after testing.
+
+Environment limitation: this machine ran Node `26.7.0` while package engines request `24.x`; the engine warning remains. Actual Claude/ChatGPT account UI classification, production integrations and the larger gaps remain unverified as described under Open. No new dependency, direct contract edit or root configuration change was introduced by W120.
+
+Implementation commits: `c5c2d4e` (adapter safety/CLI/onboarding), `0346268` (inventory and real parity), `f50bdcc` (HTML/resource error safety), `25593bb` (CLI transport failure handling), `a7e8ab2` (spectator inventory). Main merges preserve both sides' behavior, including the expanded spectator documentation.
+
+Official references additionally checked: [Zod API](https://zod.dev/api), including strict objects, bounded values and safe parsing; [MCP annotations](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations).
