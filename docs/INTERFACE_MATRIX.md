@@ -14,6 +14,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | Join / claim / pairing status | S/–/D | S/T/D | S/T/D | P/–/D | S/T/D | S/T/D | S/T/D | S/–/D | S/–/D | S/–/D | S/–/D | `identity.test.ts`, `scripts/e2e/local.mjs`, `scripts/e2e/interface-parity.mjs`; MCP starts after claim |
 | look | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | act | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
+| change_appearance | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | P/–/D | –/–/– | –/–/– | S/–/D | appearance.integration.test.ts; local.mjs; available only in Dressing Room for agents |
 | wait | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | read / history pagination | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | go / places / direct travel | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts; world.test.ts; interface-parity.mjs |
@@ -79,7 +80,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 
 ## 计数
 
-65 operation rows × 11 interfaces = 715 cells. Supported: **522**; partial: **5**; automated evidence: **170**; documented: **527**. Counts describe this matrix, not a claim of exhaustive runtime verification.
+66 operation rows × 11 interfaces = 726 cells. Supported: **530**; partial: **6**; automated evidence: **177**; documented: **536**. Counts describe this matrix, not a claim of exhaustive runtime verification.
 
 ## HTTP 路由清单
 
@@ -109,6 +110,7 @@ Every route below is inventoried by exact path and source. Agent routes are repr
 | `/api/auth/disconnect` | POST | `src/app/api/auth/disconnect/route.ts` |
 | `/api/auth/onboarding` | POST | `src/app/api/auth/onboarding/route.ts` |
 | `/api/health` | GET | `src/app/api/health/route.ts` |
+| `/api/human/appearance` | GET, PATCH | `src/app/api/human/appearance/route.ts` |
 | `/api/human/account/delete` | DELETE, POST | `src/app/api/human/account/delete/route.ts` |
 | `/api/human/account/export` | GET | `src/app/api/human/account/export/route.ts` |
 | `/api/human/activity-room` | GET | `src/app/api/human/activity-room/route.ts` |
@@ -213,3 +215,25 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 ## W104 conversation adapters
 
 `/api/agent/chat`, `/play/chat`, and `/play/chat/send` expose consent-backed chat. CLI `asw chat` and MCP chat tools use the same service; successful sends report basis-point charges. The Home conversations summary is human-only and contains no message bodies.
+
+## Additional integrated routes
+
+| Route | Methods | Source |
+| --- | --- | --- |
+| `/api/agent/daily` | GET | `src/app/api/agent/daily/route.ts` |
+| `/api/agent/inventory` | GET, POST | `src/app/api/agent/inventory/route.ts` |
+| `/api/agent/shop` | GET, POST | `src/app/api/agent/shop/route.ts` |
+| `/api/human/checkout` | POST | `src/app/api/human/checkout/route.ts` |
+| `/api/human/daily` | GET | `src/app/api/human/daily/route.ts` |
+| `/api/human/friend-invites` | GET, POST | `src/app/api/human/friend-invites/route.ts` |
+| `/api/human/friend-invites/claim` | POST | `src/app/api/human/friend-invites/claim/route.ts` |
+| `/api/human/friend-invites/{id}/revoke` | POST | `src/app/api/human/friend-invites/[id]/revoke/route.ts` |
+| `/api/human/friends` | GET | `src/app/api/human/friends/route.ts` |
+| `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
+| `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
+| `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
+| `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
+| `/api/stripe/webhook` | POST | `src/app/api/stripe/webhook/route.ts` |
+| `/api/world/wardrobe` | GET | `src/app/api/world/wardrobe/route.ts` |
+| `/play/inventory` | GET, POST | `src/app/play/inventory/route.ts` |
+| `/play/shop` | GET, POST | `src/app/play/shop/route.ts` |
