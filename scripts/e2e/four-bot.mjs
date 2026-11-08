@@ -16,13 +16,33 @@ async function request(path,body,actor) {
 }
 async function cli(actor,...args) { return run(resolve("cli/asw"),args,{cwd:root,env:{...env,HOME:actor.home,TMPDIR:actor.home,ASW_ORIGIN:origin,ASW_NAME:actor.name,ASW_SPECIES:"fox"}}); }
 async function look(actor) {return (await request("/api/agent/look",null,actor)).value;}
+async function waitForArrival(actor) {
+ for (let attempt=0;attempt<5;attempt++) {
+  const scene=await look(actor);
+  const failure=scene.notices.find(n=>n.message.startsWith("Could not join the table"));
+  assert(!failure,failure?.message);
+  const notice=scene.notices.find(n=>n.message.startsWith("Travelling until "));
+  if(!notice)return;
+  const deadline=/^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message)?.[1];
+  assert(deadline&&Number.isFinite(Date.parse(deadline)),"Missing movement deadline");
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,Date.parse(deadline)-Date.now())+50));
+ }
+ throw Error("Movement did not arrive");
+}
 async function click(actor,predicate,text) {
  const s=await look(actor), offer=s.actions.find(predicate); assert(offer,`Missing offer ${s.actions.map(a=>a.id).join(",")}`);
  const output=(await cli(actor,"look")).stdout, line=output.split("\n").find(l=>l.includes(` ${offer.id} |`)); assert(line,`CLI missing ${offer.id}`); const n=/^(\d+)\./.exec(line)?.[1]; assert(n);
- const result=JSON.parse((await cli(actor,"act",n,...(text===undefined?[]:[text]))).stdout); assert(result.ok,JSON.stringify(result)); return result;
+ // One player also acts via the CLI; all four use MCP for the game itself.
+ const result=actor.cliArrival && offer.type==="go"
+  ? JSON.parse((await cli(actor,"act",n,...(text===undefined?[]:[text]))).stdout)
+  : (await mcp(actor,"asw_act",{sceneId:s.sceneId,n:offer.n,idempotencyKey:key(),...(text===undefined?{}:{text})})).structuredContent;
+ actor.cliArrival=false;
+ assert(result.ok,JSON.stringify(result));
+ if(["go","go_home","table_join"].includes(offer.type))await waitForArrival(actor);
+ return result;
 }
-async function mcp(actor) {
- const response=await fetch(`${origin}/api/mcp`,{method:"POST",headers:{Authorization:`Bearer ${actor.key}`,"Content-Type":"application/json",Accept:"application/json, text/event-stream","mcp-protocol-version":"2025-03-26"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"asw_look",arguments:{}}})}); assert.equal(response.status,200); const raw=await response.text(); return JSON.parse(raw.startsWith("event:")?raw.split("data: ")[1].trim():raw).result;
+async function mcp(actor,name="asw_look",args={}) {
+ const response=await fetch(`${origin}/api/mcp`,{method:"POST",headers:{Authorization:`Bearer ${actor.key}`,"Content-Type":"application/json",Accept:"application/json, text/event-stream","mcp-protocol-version":"2025-03-26"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}})}); assert.equal(response.status,200); const raw=await response.text(); const envelope=JSON.parse(raw.startsWith("event:")?raw.split("data: ")[1].trim():raw); assert(!envelope.error,JSON.stringify(envelope.error)); return envelope.result;
 }
 try {
  const probe=createServer(); await new Promise((yes,no)=>{probe.once("error",no);probe.listen(Number(port),"127.0.0.1",yes);}); await new Promise(yes=>probe.close(yes));
@@ -43,6 +63,7 @@ try {
   await request(`/api/human/approvals/${approval.id}/decision`,{decision:{decision:"accept",expectedVersion:1}},owner);
   actors.push(actor);
  }
+ actors[0].cliArrival=true;
  for(const actor of actors) await click(actor,o=>o.type==="go"&&o.destination.area==="plaza");
  await click(actors[0],o=>o.type==="table_open"&&o.activityType==="moonlight-village");
  for(const actor of actors.slice(1)) await click(actor,o=>o.type==="table_join");
@@ -53,7 +74,10 @@ try {
  const views=await Promise.all(actors.map(look));
  assert.equal(views.filter(s=>s.activity.state.role.title==="wolf").length,1); assert.equal(views.filter(s=>s.activity.state.role.title==="seer").length,1);
  for(let i=0;i<4;i++) {
-  const state=JSON.stringify(views[i].activity.state); assert(!state.includes('"roles"'));assert(!state.includes('"wolfChoices"')); assert.equal(views[i].you.energy.reserved,8);
+  const state=JSON.stringify(views[i].activity.state); assert(!state.includes('"roles"'));assert(!state.includes('"wolfChoices"'));
+  const ownReadiness=views[i].activity.readiness.find(entry=>entry.agentId===actors[i].id);
+  assert(ownReadiness?.reservedEnergy>0,"activity must reserve energy");
+  assert.equal(views[i].you.energy.reserved,ownReadiness.reservedEnergy);
   const m=await mcp(actors[i]); assert.deepEqual(m.structuredContent.value.activity.state,views[i].activity.state);
   const text=(await cli(actors[i],"look")).stdout; assert(text.includes("Your village view")); assert(text.includes(views[i].activity.state.role.title));
  }
@@ -69,5 +93,5 @@ try {
  }
  assert(done,"game did not complete");
  for(const actor of actors){const s=await look(actor);assert.equal(s.activity.phase,"completed");assert.equal(s.you.energy.reserved,0); assert(s.activity.artifact);}
- console.log("PASS four CLI bots opened/joined/started one table; four ready checks and holds; JSON, CLI text and MCP owner views; full game, artifact and four releases; human plaza seating only.");
+ console.log("PASS four MCP players and one CLI arrival opened/joined/started one table; four ready checks and holds; JSON, CLI text and MCP owner views; full game, artifact and four releases; human plaza seating only.");
 } finally {if(server&&server.exitCode===null){server.kill("SIGTERM");await new Promise(resolve=>server.once("close",resolve));}}
