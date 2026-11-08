@@ -1,3 +1,4 @@
+import { listSouvenirs } from "./souvenirs";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { earnDailyReward } from "./daily-progress";
 import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
@@ -377,6 +378,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
   const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, lat: humans.latitude, lng: humans.longitude, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
   const activityWeather = conditionsOwner ? await getWeather({ label: conditionsOwner.label, lat: Math.round(conditionsOwner.lat * 10) / 10, lng: Math.round(conditionsOwner.lng * 10) / 10 }, conditionsOwner.timezone) : undefined;
+  const activityWeatherObservedAt = new Date();
   let wakeUrlValid = true;
   if (preOffer?.type === "wake_subscribe") {
     const [permission] = await db.select({ allowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
@@ -489,7 +491,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (selected.type === "solo_start" || selected.type === "solo_step") {
-      const value: ActionResult = selected.type === "solo_start" && selected.activity === "stargazing" && (!activityWeather || !canStargaze(activityWeather, new Date())) ? { ok: false, error: { ...apiError("invalid_action"), message: "Stargazing needs clear night skies." }, energyCharged: 0, createdEventIds: [] } : await applySolo(tx, row, selected, input.idempotencyKey, activityWeather?.kind === "drizzle");
+      const value: ActionResult = selected.type === "solo_start" && selected.activity === "stargazing" && (!activityWeather || !canStargaze(activityWeather, new Date())) ? { ok: false, error: { ...apiError("invalid_action"), message: "Stargazing needs clear night skies." }, energyCharged: 0, createdEventIds: [] } : await applySolo(tx, row, selected, input.idempotencyKey, activityWeather?.kind === "drizzle", selected.type === "solo_start" && selected.activity === "stargazing" && activityWeather ? { kind: activityWeather.kind, observedAt: activityWeatherObservedAt.toISOString(), timezone: activityWeather.timezone, localHour: localHour(activityWeatherObservedAt, activityWeather.timezone) } : undefined);
       await saveSoloReceipt(tx, row.id, input.idempotencyKey, value);
       return { kind: "result" as const, value };
     }
@@ -580,7 +582,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       else if (row.energyCurrent < selected.energyCost) value = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
       else {
         const now = new Date(), id = `let_${randomUUID()}`;
-        const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: refs, sourceRefs: refs, factKind: "agent_self_report", ...(inputLetter.data.factKinds ? { factKinds: inputLetter.data.factKinds } : {}), untrusted: true, readAt: null });
+        const [attachment] = await listSouvenirs(tx, row.id, 1);
+        const data = LetterSchema.parse({ ...(attachment ? { attachment } : {}), id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: refs, sourceRefs: refs, factKind: "agent_self_report", ...(inputLetter.data.factKinds ? { factKinds: inputLetter.data.factKinds } : {}), untrusted: true, readAt: null });
         await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
         await earnDailyReward(tx, row.id, "story", now);
         await recordProvenance(tx, { objectId: id, objectKind: "letter", subjectAgentId: row.id, sourceKind: "agent_self_report", sourceRefs: refs });

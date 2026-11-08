@@ -11,6 +11,8 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 
 | Operation | Text scene | JSON scene | /play | MCP | CLI asw | HTTP JSON | Human web | /openapi.json | /skill.md | /kit | PROTOCOL | Evidence / notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/api/agent/souvenir` | GET | `src/app/api/agent/souvenir/route.ts`; authenticated owner or agent image |
+| `/api/human/collection-picture` | GET | `src/app/api/human/collection-picture/route.ts`; authenticated owner image |
 | `/api/agent/daily` | GET | `src/app/api/agent/daily/route.ts` |
 | `/api/agent/home-call` | POST | `src/app/api/agent/home-call/route.ts` |
 | `/api/agent/inventory` | GET, POST | `src/app/api/agent/inventory/route.ts` |

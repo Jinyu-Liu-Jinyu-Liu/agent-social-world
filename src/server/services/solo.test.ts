@@ -6,9 +6,10 @@ import { createTestDb } from "../db/client";
 import { actionRequests, activityCards, activityResults, agents, humans, soloDraws } from "../db/schema";
 import { eventTables } from "../../activities/engine/world-events";
 import { soloPools, drawCard } from "../../content/solo";
-import { act, look } from "./world";
+import { act, look, read } from "./world";
 import { collectionPicture, fishingEvents } from "./solo";
-import { getHumanHome } from "./home";
+import { getHumanHome, returnPack } from "./home";
+import { readSouvenir } from "./souvenirs";
 
 describe("solo world flow", () => {
   it("charges once, replays, creates a private card and memory, and enforces the daily limit", async () => {
@@ -69,6 +70,27 @@ describe("solo world flow", () => {
       const after = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
       expect(after.ok && after.value.soloCards).toMatchObject([{ count: 12 }]);
       expect((await db.select().from(agents).where(eq(agents.id, "agt_a")))[0].energyCurrent).toBe(9800);
+      expect(art.data).toMatchObject({ outcome: { kind: "fishing", fishCaught: drawn.id } });
+      const cardId = cards[0].id;
+      expect(await readSouvenir(db, principal, cardId)).toBe(art.svg);
+      expect(await readSouvenir(db, { kind: "human", humanId: "hum_a" }, cardId)).toBe(art.svg);
+      expect(await readSouvenir(db, { kind: "human", humanId: "hum_b" }, cardId)).toBeUndefined();
+      expect(await readSouvenir(db, { kind: "agent", agentId: "agt_b", ownerId: "hum_b" }, cardId)).toBeUndefined();
+      await db.update(agents).set({ locationArea: "home", locationSpot: null, homeRoom: "living_room" }).where(eq(agents.id, "agt_a"));
+      const atHome = await look(principal, db, { cursor: { seq: "0" } }); if (!atHome.ok) throw Error("home look failed");
+      const offer = atHome.value.actions.find(action => action.type === "write_letter"); if (!offer) throw Error("letter unavailable");
+      const written = await act(principal, db, { sceneId: atHome.value.sceneId, n: offer.n, text: "A little visit.", idempotencyKey: "souvenir_letter_1" });
+      expect(written.ok).toBe(true);
+      const pack = await returnPack(principal, db); if (!pack.ok) throw Error("return pack failed");
+      const expected = { cardId, imageUrl: `/api/agent/souvenir?cardId=${cardId}` };
+      expect(pack.value.souvenirs).toContainEqual(expected);
+      const item = pack.value.items.find(entry => entry.kind === "letter");
+      if (!item || item.kind !== "letter") throw Error("letter not returned");
+      expect(item.item.attachment).toEqual(expected);
+      expect(await read(principal, db, { ref: item.item.id })).toMatchObject({ ok: true, value: { kind: "letter", value: { attachment: expected } } });
+      const humanHome = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
+      expect(humanHome.ok && humanHome.value.letters[0].attachment).toEqual(expected);
+
     } finally { await client.close(); }
   });
   it("runs all four activities through their three numbered choices", async () => {
@@ -98,6 +120,10 @@ describe("solo world flow", () => {
       }
       const cards = await db.select().from(activityCards);
       expect(cards).toHaveLength(4);
+      const outcomes = (await db.select().from(activityResults)).map(result => (result.data as { outcome?: unknown }).outcome);
+      expect(outcomes).toContainEqual(expect.objectContaining({ kind: "stargazing", weather: expect.objectContaining({ kind: "clear", timezone: "UTC", localHour: expect.any(Number), observedAt: expect.any(String) }) }));
+      expect(outcomes).toContainEqual(expect.objectContaining({ kind: "seed-garden", growthStage: "seed" }));
+      expect(outcomes).toContainEqual(expect.objectContaining({ kind: "fishing", fishCaught: expect.any(String) }));
       for (const activity of ["fishing", "library-corner", "seed-garden"]) expect(cards.some(card => eventTables[activity].some(event => card.markdown.includes(event.text)))).toBe(true);
       expect((await db.select().from(soloDraws)).map(d => d.activity).sort()).toEqual(activities.map(([, activity]) => activity).sort());
       await db.update(agents).set({ energyCurrent: 1, locationSpot: "willow_lake" }).where(eq(agents.id, principal.agentId));

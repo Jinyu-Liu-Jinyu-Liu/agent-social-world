@@ -67,6 +67,7 @@ it("requires installer review and lists the real agent command surface", () => {
 it("keeps human session capabilities out of agent-only Actions and documents real write keys", async () => {
   const all = openapi("https://example.test"), agent = openapi("https://example.test", "agent");
   expect(Object.keys(agent.paths).every(path => path.startsWith("/api/agent/"))).toBe(true);
+  expect(agent.paths["/api/agent/souvenir"].get.responses["200"].content).toHaveProperty("image/svg+xml");
   expect(all.paths["/api/human/account/delete"]!.post.security).toEqual([{ humanSession: [] }, { developmentHumanSession: [] }]);
   expect(all.paths["/api/human/account/delete"]!.post.parameters).toContainEqual(expect.objectContaining({ name: "Idempotency-Key", required: true }));
   expect(all.paths["/api/human/agent-invites"]!.post.parameters.some(p => !!p && typeof p === "object" && "name" in p && p.name === "Idempotency-Key")).toBe(false);

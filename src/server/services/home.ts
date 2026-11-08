@@ -1,3 +1,4 @@
+import { listSouvenirs } from "./souvenirs";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { movementsFor, settleDueMovements } from "./movement";
 import { activityCardPage } from "./activity-cards";
@@ -377,7 +378,8 @@ export async function returnPack(principal: Principal, db: Db, query: Partial<Re
   let unseen;
   try { unseen = await activityCardPage(tx, agent.id, { limit: pageQuery.limit, cursor: pageQuery.cardsCursor }, true); }
   catch (error) { if (error instanceof Error && error.message === "Invalid page cursor") return { ok: false, error: apiError("invalid_action") }; throw error; }
-  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  const souvenirs = await listSouvenirs(tx, agent.id, pageQuery.limit);
+  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, ...(souvenirs.length ? { souvenirs } : {}), unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 

@@ -714,6 +714,22 @@ try {
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
     const letter = home.letters.find(l => l.toAgentId === actor.id); assert(letter);
+    if (!attach && !browserMode && actor === a) {
+      assert(letter.attachment?.imageUrl, "letter must carry the private souvenir URL");
+      const packed = updatedPack.items.find(i => i.kind === "letter" && i.item.id === letter.id);
+      assert.deepEqual(packed?.item.attachment, letter.attachment);
+      assert(updatedPack.souvenirs?.some(item => item.imageUrl === letter.attachment.imageUrl));
+      const readLetter = (await request(`/api/agent/read?ref=${encodeURIComponent(letter.id)}`, null, actor)).value;
+      assert.deepEqual(readLetter.value.attachment, letter.attachment);
+      for (const headers of [{ Authorization: `Bearer ${actor.key}` }, { Cookie: actor.owner.cookie }]) {
+        const image = await fetch(`${origin}${letter.attachment.imageUrl}`, { headers });
+        assert.equal(image.status, 200); assert.match(image.headers.get("content-type"), /^image\/svg\+xml/);
+        assert.match(await image.text(), /<svg/);
+      }
+      const deniedImage = await fetch(`${origin}${letter.attachment.imageUrl}`, { headers: { Authorization: `Bearer ${b.key}` } });
+      assert.equal(deniedImage.status, 404);
+      record("PASS souvenir attachment in letter/read/return pack; owner and agent can fetch image, another agent cannot.");
+    }
     assert.equal(home.collectibles.filter(c => c.kind === "postcard").length, 1);
     assert.equal(home.collectibles.find(c => c.kind === "postcard").id, collectibleId);
     const energy = home.agents.find(x => x.agent.id === actor.id).agent.energy;
