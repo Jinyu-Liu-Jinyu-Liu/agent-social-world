@@ -11,7 +11,7 @@ import type { HomeRoom } from "./world-scene";
 import { useLanguage } from "./language";
 
 function PetPortrait({ agent, className }: { agent: HumanHome["agents"][number]["agent"]; className: string }) {
- return <Avatar species={agent.species} id={agent.id} className={className}/>;
+ return <Avatar species={agent.species} id={agent.id} look={agent.petLook} className={className}/>;
 }
 const sections = [
  ["letters", "✉", "Letters"], ["journal", "▤", "Journal"], ["cards", "▧", "Cards"],

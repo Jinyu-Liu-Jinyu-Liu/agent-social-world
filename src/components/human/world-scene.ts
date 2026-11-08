@@ -1,6 +1,6 @@
 import type { HumanHome, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
-import { isActive, PET_BY_SPECIES } from "./pets";
+import { isActive, defaultPetLook } from "./pets";
 
 export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
@@ -18,7 +18,7 @@ export function supportedPose(id: keyof typeof supports): Pose {
  const support = supports[id]; return { ...support.floor, z: support.floor.y - support.contact.y, support: id };
 }
 export const roomArt: Record<HomeRoom, string> = { living_room: "sofa-v3", kitchen: "kitchen-v3", bathroom: "storage-v3" };
-export function spriteSkin(species: Species, _id: string) { return PET_BY_SPECIES[species]; }
+export function spriteSkin(species: Species, id: string) { return defaultPetLook(species, id); }
 export function homeActors(home: HumanHome): SceneActor[] {
  const occupied = new Set<string>();
  const standing = new Map<HomeRoom, number>();
