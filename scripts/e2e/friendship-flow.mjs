@@ -84,8 +84,12 @@ async function close(ctx, owner, page, id) {
     assert.equal((await response.json()).ok, true, "room close must acknowledge success");
   }
   else await ctx.request(`/api/human/rooms/${id}/close`, {}, owner);
-  const home = (await ctx.request("/api/human/home", null, owner)).value;
-  assert(!home.activeRooms?.some(item => item.roomId === id));
+  let home;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try { home = (await ctx.request("/api/human/home", null, owner)).value; break; }
+    catch (error) { if (attempt === 4) throw error; await new Promise(resolve => setTimeout(resolve, 500)); }
+  }
+  assert(home && !home.activeRooms?.some(item => item.roomId === id));
 }
 export async function visitFlow(ctx, screenshot = false) {
   const { actors: [a, b], act, request, origin, browser, record } = ctx;
