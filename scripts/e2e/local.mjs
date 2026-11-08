@@ -29,7 +29,7 @@ async function request(path, body, actor) {
   if (actor?.cookie) headers.Cookie = actor.cookie;
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
   const value = await response.json();
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
   return { value, cookie: response.headers.get("set-cookie")?.split(";")[0] };
@@ -40,6 +40,20 @@ async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];
   for (let i = 0; i < 20; i++) { const page = (await request(`/api/agent/look?cursor=${encodeURIComponent(JSON.stringify(cursor))}`, null, actor)).value.inbox; events.push(...page.events); cursor = page.nextCursor; if (!page.hasMore) return events; }
   throw Error("inbox pagination exceeded limit");
+}
+// Read every queue page before asserting artifacts or acknowledging deliveries.
+async function completeReturnPack(actor, useCli = false) {
+  let after, result; const items = [], cursors = new Set();
+  for (let pageNumber = 0; pageNumber < 100; pageNumber++) {
+    const page = useCli
+      ? JSON.parse((await cli(actor, "--json", "home", ...(after ? ["--after", after] : []))).stdout)
+      : (await request(`/api/agent/return-pack${after ? `?afterSeq=${encodeURIComponent(after)}` : ""}`, null, actor)).value;
+    result = { ...page, items }; items.push(...page.items);
+    if (!page.hasMore) return result;
+    assert(page.nextCursor && !cursors.has(page.nextCursor), "return-pack continuation must advance");
+    cursors.add(page.nextCursor); after = page.nextCursor;
+  }
+  throw Error("return-pack pagination exceeded limit");
 }
 async function act(actor, predicate, text) {
   const scene = await look(actor), offer = scene.actions.find(predicate);
@@ -404,7 +418,7 @@ try {
   const foreign = await fetch(`${origin}/api/agent/cards/${activityCards[1].id}.md`, { headers: a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` } });
   assert.equal(foreign.status, 403, "another participant's card is forbidden");
   for (const [index, actor] of actors.entries()) {
-    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    const pack = await completeReturnPack(actor);
     assert(pack.unseenCards.some(c => c.id === activityCards[index].id));
     const humanHome = (await request("/api/human/home", null, actor.owner)).value;
     const journalCard = humanHome.journal.find(c => c.id === activityCards[index].id); assert(journalCard);
@@ -432,7 +446,7 @@ try {
   record("PASS shared memory proposal accepted via numbered agent action.");
   for (const actor of actors) {
     await act(actor, o => o.type === "go_home");
-    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    const pack = await completeReturnPack(actor);
     assert(pack.items.some(i => i.kind === "collectible" && i.item.id === collectibleId));
     const result = pack.items.find(i => i.kind === "memory" && i.item.factKind === "event_fact"); assert(result);
     assert(!JSON.stringify(pack).includes("The postcard light was not"));
@@ -469,7 +483,7 @@ try {
       record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
       await humanPage.close();
     } else await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
-    const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
+    const updatedPack = await completeReturnPack(actor);
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
     const letter = home.letters.find(l => l.toAgentId === actor.id); assert(letter);
@@ -477,7 +491,7 @@ try {
     assert.equal(home.collectibles.find(c => c.kind === "postcard").id, collectibleId);
     const energy = home.agents.find(x => x.agent.id === actor.id).agent.energy;
     assert.equal(energy.spent, actor.charged, `energy mismatch: spent=${energy.spent}, receipts=${actor.charged}`);
-    if (!actor.page) { await cli(actor, "home"); await cli(actor, "home", "--ack");
+    if (!actor.page) { await completeReturnPack(actor, true); await cli(actor, "home", "--ack");
     const consumed = (await request("/api/agent/return-pack", null, actor)).value; assert.equal(consumed.items.length, 0); }
     record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard${actor.page ? "." : " -> CLI ACK."}`);
   }
