@@ -69,7 +69,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | Human account export | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | S/T/D | S/–/D | –/–/– | S/–/D | S/–/D | S/–/D | account-export.test.ts |
 | Human account delete | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | S/T/D | S/–/D | –/–/– | S/–/D | S/–/D | S/–/D | account-delete.test.ts; account/delete/route.test.ts |
 | Human agent trace export (JSON / Markdown) | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | S/T/D | S/–/D | –/–/– | S/–/D | S/–/D | S/–/D | agent-trace.test.ts |
-| Human spectator / activity room | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | activity-room.test.ts; arcade.mjs |
+| Human spectator / activity room / place pages / watcher leases | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | activity-room.test.ts; spectator-projection.test.ts; spectators.test.ts; arcade.mjs |
 | Human SSE invalidations | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | S/T/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | api/human/stream/route.test.ts; local.mjs |
 | MCP OAuth discovery / register / authorize / token / refresh | –/–/– | –/–/– | –/–/– | S/T/D | –/–/– | P/–/D | S/T/D | –/–/– | S/–/D | S/–/D | S/–/D | src/server/oauth/*.test.ts; scripts/e2e/oauth.mjs; OAuth errors use the OAuth envelope |
 | Provider OAuth start / callback / connect / disconnect / onboarding | –/–/– | –/–/– | –/–/– | –/–/– | –/–/– | P/–/D | S/–/D | –/–/– | S/–/D | S/–/D | S/–/D | src/server/auth/*.test.ts; scripts/e2e/oidc.mjs; real provider secrets not exercised |
