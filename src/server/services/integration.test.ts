@@ -222,13 +222,15 @@ test("direct memory acceptance delivers exactly once on retries and later keys",
   } finally { await client.close(); }
 });
 
-test("place presence is shown only to nearby friends and respects blocks", async () => {
+test("place presence includes nearby strangers and friends, and respects location and blocks", async () => {
   const { db, client } = await setup();
   try {
     const { encounters, ratings } = await import("../db/schema");
     await db.update(agents).set({ locationSpot: "place_willow_lake" });
     let scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
-    expect(scene.value.nearby).toEqual([]);
+    expect(scene.value.nearby.map(person => person.agentId)).toEqual(["agt_b"]);
+    const reverse = await look(b, db, { cursor: { seq: "0" } });
+    expect(reverse.ok && reverse.value.nearby.map(person => person.agentId)).toEqual(["agt_a"]);
     await db.insert(encounters).values({ firstAgent: "agt_a", secondAgent: "agt_b", count: 1 });
     await db.insert(ratings).values([{ rater: "agt_a", ratee: "agt_b", vibe: "up" }, { rater: "agt_b", ratee: "agt_a", vibe: "up" }]);
     scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");

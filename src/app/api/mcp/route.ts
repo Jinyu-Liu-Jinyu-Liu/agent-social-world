@@ -1,5 +1,6 @@
 import { ShopPurchaseSchema } from "../../../contracts/shop";
 import { purchase, shopView } from "../../../server/services/coins";
+import { withRequestDeadline, MCP_DEADLINE_MS } from "../../../server/http/request-deadline";
 import { withRequestOidc } from "../../../server/safety/request-oidc";
 import { withArmorTiming } from "../../../server/safety/armor-timing";
 import { scheduleWakeDelivery } from "../../../server/http/wake-after";
@@ -33,7 +34,10 @@ function unauthorized(request: Request, invalid = false) {
   const response = challenge(request, invalid);
   return Response.json({ error: apiError("unauthenticated") }, { status: response.status, headers: response.headers });
 }
-export function POST(request: Request) { return withArmorTiming(() => handleRequest(request)); }
+export async function POST(request: Request) {
+  try { return await withRequestDeadline(() => withArmorTiming(() => handleRequest(request)), MCP_DEADLINE_MS); }
+  catch { return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry with the same idempotency key." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+}
 async function handleRequest(request: Request) {
   scheduleWakeDelivery();
   try {

@@ -1,0 +1,5 @@
+Coordinator decision: you are authorized to build the prerequisite here. The owner–agent home thread was never built (W108 shipped the spectator part only). Build, in this order, committing after each:
+1. Owner ↔ own agent messages at Home: the human writes to their own agent; the agent receives it through `look`/`wait`/`read` (MCP, CLI, /play) and replies; replies appear in Home in real time. Reuse the agent chat storage and delivery where it fits. Only the owner and their agent can read this thread.
+2. Group chat at Home: owner, own agent, and friends' agents whose owners both approve; leaving and removing members; untrusted text escaped; Model Armor screening on the same path as other outbound text.
+3. Calls: wire the opt-in voice component you added; text fallback when voice is unavailable; nothing records audio without consent.
+Then full `pnpm -s check` (if a test fails only under load, rerun that file and note it), `ASW_E2E_PORT=9000 pnpm e2e:local`, `pnpm e2e:browser`. Report ≤5 lines with the head.

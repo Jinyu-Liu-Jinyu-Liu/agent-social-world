@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { bootstrap, loadRegistry, register, readChecklist, writeChecklist, readNotes, writeNotes, readRequests, writeRequests } from './registry.mjs';
 import { SECTIONS } from './checklist-core.mjs';
+import { coordinate, viewCoordination, coordinationNotes } from './coordination.mjs';
 import { fileURLToPath } from 'node:url';
 import { facts, derive, syncMarkdown } from './checklist-core.mjs';
 
@@ -67,13 +68,14 @@ function snapshot(project) {
   const queued = orderList.filter(name => !existing.has(normalize(name))).map(name => ({id:name, name, model:'—', effort:'', tier:'', elapsed:null, summary:'等待运行 · No matching run', stage:'queued'}));
   const steps = read(p('integration')).split('\n').map(line => line.match(/^STEP\s+(\d+)\s+(OK|FAIL)\b(?:\s+([a-f\d]{7,64}))?\s*(.*)/i)).filter(Boolean).map(m => ({number:Number(m[1]), result:m[2].toUpperCase(), hash:m[3] || null, summary:clean(m[4]), live: health.status !== 'unavailable' && health.commit && m[3] && (health.commit.startsWith(m[3]) || m[3].startsWith(health.commit)) ? 'exact' : 'unknown'})).reverse();
   const data = readChecklist(project);
-  const items = derive(data, facts(root,cfg,health));
+  const coordination = viewCoordination(project);
+  const items = derive(data, facts(root,cfg,health)).map(item=>({...item,claim:coordination.claims[item.id]||null,history:coordination.history[item.id]||[]}));
   if (!project.readOnly && project.sources.checklist) syncMarkdown(p('checklist'),data,items);
   const sections = data.sections.map(name => ({name, items:items.filter(i=>i.status===name)}));
   let totalWeight=0, liveWeight=0; for (const section of data.sections) { const group=items.filter(i=>i.section===section); const configured=cfg.checklistWeights?.[section]; const weight=typeof configured==='number' && configured>=0 ? configured : group.length; if(group.length) { totalWeight+=weight; liveWeight+=weight*group.filter(i=>i.status===data.sections[0]).length/group.length; } }
   const checklistView = {sections, percent:totalWeight ? Math.round(100*liveWeight/totalWeight) : null};
   const latest = read(p('state')).split(/^##\s+/m).pop() || '';
-  return {updatedAt:now.toISOString(), health, machine, counts:{running:runs.filter(r=>r.rc===null).length, finishedToday:runs.filter(r=>r.ended && r.ended.startsWith(dateKey(now))).length, failed:runs.filter(r=>r.rc!==null && r.rc!==0).length, queued:queued.length}, runs, queued, steps, checklist:checklistView, events:read(p('events')).split('\n').filter(Boolean).slice(-30).reverse().map(clean), latestState:clean(latest.split('\n').find(x=>x.trim()) || ''), notes:readNotes(project).slice(-30).reverse().map(n=>({text:clean(n.text),at:n.at}))};
+  return {updatedAt:now.toISOString(), health, machine, counts:{running:runs.filter(r=>r.rc===null).length, finishedToday:runs.filter(r=>r.ended && r.ended.startsWith(dateKey(now))).length, failed:runs.filter(r=>r.rc!==null && r.rc!==0).length, queued:queued.length}, runs, queued, steps, checklist:checklistView, events:read(p('events')).split('\n').filter(Boolean).slice(-30).reverse().map(clean), latestState:clean(latest.split('\n').find(x=>x.trim()) || ''), notes:[...readNotes(project),...coordinationNotes(project)].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,30).map(n=>({text:clean(n.text),at:n.at,agent:n.agent||null})), participants:coordination.participants};
 }
 const clients = new Set(); let timer;
 function broadcast() { clearTimeout(timer); timer = setTimeout(() => { const state = allSnapshots(); if (!clients.size) return; const data = `data: ${JSON.stringify(state)}\n\n`; for (const res of clients) res.write(data); }, 150); }
@@ -97,13 +99,13 @@ const server = http.createServer(async (req,res) => { res.setHeader('Cache-Contr
  if(req.method==='GET' && url.pathname==='/') {res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(page);}
  if(req.method==='GET' && url.pathname==='/events') {res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});res.write(`data: ${JSON.stringify(allSnapshots())}\n\n`);clients.add(res);req.on('close',()=>clients.delete(res));return;}
  if(req.method==='GET' && url.pathname==='/api/projects') return send(res,200,{projects:loadRegistry().projects});
- const match=url.pathname.match(/^\/api\/projects\/([a-z0-9_-]+)(?:\/(add|set|link|note))?$/);
+ const match=url.pathname.match(/^\/api\/projects\/([a-z0-9_-]+)(?:\/(add|set|link|note|join|claim|release|beat|handoff))?$/);
  if(req.method==='GET' && match && !match[2]) {const project=loadRegistry().projects.find(p=>p.id===match[1]);if(!project)throw fail('项目不存在',404);return send(res,200,{project,state:snapshot(project)});}
  if(req.method==='POST' && (url.pathname==='/api/projects' || match?.[2])) {
   if(req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) throw fail('来源不允许',403);
   const key=req.headers['idempotency-key'];if(typeof key!=='string'||!key.trim()||key.length>200)throw fail('需要幂等键'); let raw=''; for await(const chunk of req){raw+=chunk;if(raw.length>65536)throw fail('请求过大',413);} let body;try{body=JSON.parse(raw);}catch{throw fail('JSON 无效');} if(!body || typeof body!=='object' || Array.isArray(body))throw fail('请求无效');
   const requestId=createHash('sha256').update(key).digest('hex'); const fingerprint=createHash('sha256').update(url.pathname+'\n'+raw).digest('hex');const requests=readRequests();if(requests[requestId]) {if(requests[requestId].fingerprint!==fingerprint)throw fail('幂等键已用于其他请求',409);return send(res,200,requests[requestId].result);}
-  let result;if(url.pathname==='/api/projects'){try{result={project:register(body)};}catch(error){throw fail(error.message,error.status || 400);}}else{const project=loadRegistry().projects.find(p=>p.id===match[1]);if(!project)throw fail('项目不存在',404);result={result:mutate(project,match[2],body,requestId)};}
+  let result;if(url.pathname==='/api/projects'){try{result={project:register(body)};}catch(error){throw fail(error.message,error.status || 400);}}else{const project=loadRegistry().projects.find(p=>p.id===match[1]);if(!project)throw fail('项目不存在',404);if(['join','claim','release','beat','handoff'].includes(match[2])){const resultData=coordinate(project,match[2],body,requestId,fingerprint,readChecklist(project).items);if(match[2]==='join'){const state=snapshot(project);const sections=state.checklist.sections;const open=sections.filter(s=>s.name!==SECTIONS[0]).flatMap(s=>s.items);const docs=project.handoffs || project.sources.handoffs || [];result={...resultData,briefing:{goal:project.goal || project.sources.goal || readChecklist(project).title,sections:sections.map(s=>({name:s.name,count:s.items.length})),openItems:open.map(i=>({id:i.id,title:i.title,status:i.status,owner:i.claim?.agent || null,history:i.history})),freeItems:open.filter(i=>!i.claim).map(i=>({id:i.id,title:i.title,status:i.status})),notes:state.notes,events:state.events,handoffPaths:(Array.isArray(docs)?docs:[]).filter(x=>typeof x==='string').map(x=>path.resolve(project.opsDir,x)),participants:state.participants}};}else result={result:resultData};}else result={result:mutate(project,match[2],body,requestId)};}
   requests[requestId]={fingerprint,result};writeRequests(requests);broadcast();return send(res,200,result);
  }
  throw fail('接口不存在',404);

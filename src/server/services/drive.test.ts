@@ -48,3 +48,13 @@ test("real conditions influence legal activity and place suggestions", () => {
   expect(rankSuggestions([garden, hill], { ...base, hour: 23, weather: "clear" })[0].reason).toContain("stargazing");
   expect(rankSuggestions([garden, hill], { ...base, dryDays: 2 })[0].reason).toContain("dry days");
 });
+
+test("ending an activity or outing prioritizes home without claiming 82 percent energy is low", () => {
+  const home = LegalActionSchema.parse({ n: 1, id: "go_home:self", type: "go_home", label: "Go home", needsText: false, energyCost: 0, funding: "current" });
+  for (const returnHome of ["activity_ended", "outing_ended"] as const) {
+    const [suggestion] = rankSuggestions([home], { low: false, returnHome, waiting: false, nearby: [], hour: 12 });
+    expect(suggestion.reason).toContain("has ended");
+    expect(suggestion.reason).not.toContain("energy is low");
+  }
+  expect(rankSuggestions([home], { low: true, waiting: false, nearby: [], hour: 12 })[0].reason).toContain("energy is low");
+});
