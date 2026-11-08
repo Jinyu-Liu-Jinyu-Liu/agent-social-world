@@ -19,7 +19,7 @@ export function CallVoice({ line, onTranscript }: { line?: SpokenLine; onTranscr
  const lastLine = useRef<string | undefined>(line?.id);
  const transcript = useRef(onTranscript);
  useEffect(() => { transcript.current = onTranscript; }, [onTranscript]);
- useEffect(() => () => { recognition.current?.abort(); window.speechSynthesis?.cancel(); }, []);
+ useEffect(() => () => { const active = recognition.current; recognition.current = null; active?.abort(); window.speechSynthesis?.cancel(); }, []);
  useEffect(() => {
   if (!line || line.id === lastLine.current) return;
   lastLine.current = line.id;
