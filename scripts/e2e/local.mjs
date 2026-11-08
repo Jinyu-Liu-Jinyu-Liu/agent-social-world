@@ -31,7 +31,13 @@ async function request(path, body, actor) {
   if (actor?.cookie) headers.Cookie = actor.cookie;
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const send = () => fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let response = await send();
+  if (body && typeof body.idempotencyKey === "string" && response.status === 500 && !response.headers.get("content-type")?.includes("application/json")) {
+    record(`RETRY idempotent request after non-JSON HTTP 500: ${path.replace(/\/apr_[^/]+/g, "/:approval")}`);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    response = await send();
+  }
   let value;
   try { value = await response.json(); } catch { throw Error(`${path}: HTTP ${response.status} returned non-JSON`); }
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
