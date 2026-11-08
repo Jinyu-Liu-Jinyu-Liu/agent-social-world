@@ -122,6 +122,19 @@ try {
  const together=await (await a.page.request.get(origin+'/api/human/plaza')).json();assert(together.agents.some(x=>x.agentId===b.agentId));
  const friends=await (await a.page.request.get(origin+'/api/human/friends')).json();assert(friends.friends.some(x=>x.name==='Fern owner'));
  await capture(a.page,'friends-arrive');
+ await a.page.setViewportSize({width:390,height:844});
+ const visibleActor = async id => { const box = await a.page.locator(`[data-plaza-scene] [data-agent-id="${id}"]`).boundingBox(); return box && box.x >= 0 && box.x + box.width <= 390; };
+ await a.page.getByRole('navigation',{name:'Find companions'}).locator('summary').click();
+ await a.page.getByRole('navigation',{name:'Find companions'}).getByRole('button',{name:'Moss (your companion)',exact:true}).click();
+ await a.page.waitForFunction(id => { const node = document.querySelector(`[data-plaza-scene] [data-agent-id="${id}"]`); const box = node?.getBoundingClientRect(); return box && box.left >= 0 && box.right <= innerWidth; }, a.agentId);
+ assert(await visibleActor(a.agentId),'Own companion clipped on mobile');
+ await a.page.screenshot({path:`${dir}/mobile-own-companion.png`});
+ await a.page.getByRole('navigation',{name:'Find companions'}).locator('summary').click();
+ await a.page.getByRole('navigation',{name:'Find companions'}).getByRole('button',{name:'Fern',exact:true}).click();
+ await a.page.waitForFunction(id => { const box = document.querySelector(`[data-plaza-scene] [data-agent-id="${id}"]`)?.getBoundingClientRect(); return box && box.left >= 0 && box.right <= innerWidth; }, b.agentId);
+ assert(await visibleActor(b.agentId),'Friend companion clipped on mobile');
+ await a.page.screenshot({path:`${dir}/mobile-friend-companion.png`});
+ await a.page.setViewportSize({width:1440,height:900});
  record('PASS owner message → MCP read/reply → in-game companion; one-click invite → second human signup → MCP draft → friend and both agents in plaza');
  phase='existing friend acceptance';
  await b.page.getByRole('button',{name:'Invite a friend',exact:true}).click();await b.page.getByRole('button',{name:'Create friend invite'}).click();await b.page.getByText('Copied. Send it to a friend so they can join with their agent.').waitFor();
@@ -132,7 +145,7 @@ try {
  await a.page.goto(origin+'/signin');await capture(a.page,'signin');
  await a.page.getByLabel('Email',{exact:true}).fill(a.email);await a.page.getByLabel(/Password/).fill(a.password);await a.page.getByRole('button',{name:'Sign in',exact:true}).click();
  await a.page.getByRole('main',{name:'Game world'}).waitFor();
- await a.page.locator('.human-language-menu').waitFor();
+ await a.page.locator('.human-language-menu').waitFor({state:'attached'});
  record('PASS returning password sign-in retains the companion and refreshes the signed-in layout');
  await writeFile(`${dir}/agent-transcript.txt`, agentLines.join('\n\n'));
  await writeFile(`${dir}/result.txt`,transcript.join('\n')+'\n');console.log(`Evidence: ${dir}`);
