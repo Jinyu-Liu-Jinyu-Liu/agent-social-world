@@ -14,9 +14,9 @@ import { sleepingAtHome } from "./energy";
 
 import { friendships } from "./friendship";
 
-export async function getPlazaView(principal: Principal, db: Db, options: { visualSlots?: boolean } = {}): Promise<ServiceResult<PlazaView>> {
+export async function getPlazaView(principal: Principal, db: Db, options: { readOnly?: boolean; visualSlots?: boolean } = {}): Promise<ServiceResult<PlazaView>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
-  await settleDueMovements(db);
+  if (!options?.readOnly) await settleDueMovements(db);
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const [pairs, ownedRows, relevantBlocks, relations, groups, recent] = await Promise.all([
@@ -36,19 +36,20 @@ export async function getPlazaView(principal: Principal, db: Db, options: { visu
   const now = new Date();
   const activeTrips = new Map<string, string>();
   for (const trip of trips) if (!activeTrips.has(trip.agentId) && !trip.endedAt && trip.deadlineAt > now) activeTrips.set(trip.agentId, trip.id);
-  const legacy = pairs.filter(p => !trips.some(t => t.agentId === p.agent.id) && p.agent.locationArea === "plaza");
+  const legacy = pairs.filter(p => p.human.locationSet && !trips.some(t => t.agentId === p.agent.id) && p.agent.locationArea === "plaza");
   const anchorIds = [...activeTrips.values(), ...legacy.map(p => `legacy:${p.agent.id}`)];
   const snapshots = anchorIds.length ? await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, anchorIds))) : [];
   const coarseAnchor = (value: DiscoveryAnchor): DiscoveryAnchor => ({ ...value, latitude: Math.round(value.latitude * 10) / 10, longitude: Math.round(value.longitude * 10) / 10 });
   const snapshotMap = new Map(snapshots.map(row => [row.actorId, row.receipt ? coarseAnchor(row.receipt as DiscoveryAnchor) : undefined]));
   const missingLegacy = legacy.filter(p => !snapshotMap.has(`legacy:${p.agent.id}`));
-  if (missingLegacy.length) {
+  if (missingLegacy.length && !options?.readOnly) {
     await db.insert(actionRequests).values(missingLegacy.map(p => ({ actorKind: "discovery_anchor", actorId: `legacy:${p.agent.id}`, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(p.human) }))).onConflictDoNothing();
     const created = await db.select({ actorId: actionRequests.actorId, receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "discovery_anchor"), eq(actionRequests.idempotencyKey, "snapshot"), inArray(actionRequests.actorId, missingLegacy.map(p => `legacy:${p.agent.id}`))));
     for (const row of created) snapshotMap.set(row.actorId, row.receipt ? coarseAnchor(row.receipt as DiscoveryAnchor) : undefined);
   }
   const anchors = new Map<string, DiscoveryAnchor>();
   for (const pair of pairs) {
+    if (!pair.human.locationSet) continue;
     const trip = activeTrips.get(pair.agent.id);
     const legacyId = legacy.some(p => p.agent.id === pair.agent.id) ? `legacy:${pair.agent.id}` : undefined;
     const value = snapshotMap.get(trip ?? legacyId ?? "");

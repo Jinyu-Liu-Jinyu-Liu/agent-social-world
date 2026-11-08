@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, dailyRewards, friendshipStars, humans, placeVisits } from "../db/schema";
+import { activities, activityRatings, agents, dailyRewards, encounters, friendshipStars, humans, placeVisits } from "../db/schema";
 import { placeCollection } from "./collection-book";
 import { dailyBoard, earnDailyReward, recordFirstPlace, recordFriendCreation } from "./daily-progress";
 
@@ -35,3 +35,23 @@ test("daily receipts are unique, local-midnight bounded and require a real new p
   expect(await db.select().from(dailyRewards)).toHaveLength(4);
  } finally { await client.close(); }
 }, 30000);
+
+test("friend co-creation awards a badge for mutual activity ratings, not a one-way rating", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "x", publicName: "A", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5, timezone: "UTC" });
+  await db.insert(agents).values(["a", "b"].map(x => ({ id: `agt_${x}`, ownerId: "hum_a", name: x, species: "fox", handle: `fox-${x}${x}`, runtime: "other", status: "active", resetsAt: new Date("2027-01-01") })));
+  await db.insert(encounters).values({ firstAgent: "agt_a", secondAgent: "agt_b" });
+  await db.insert(activities).values({ id: "act_first", type: "draw-together", phase: "completed", state: {}, deadlineAt: new Date("2026-11-01") });
+  const now = new Date("2026-11-01T12:00:00Z");
+  await db.insert(activityRatings).values({ activityId: "act_first", rater: "agt_a", ratee: "agt_b", rating: "up", eventId: "evt_a", createdAt: new Date("2026-11-01T10:00:00Z") });
+  await db.transaction(tx => recordFriendCreation(tx, ["agt_a", "agt_b"], now));
+  expect(await db.select().from(dailyRewards)).toHaveLength(0);
+  await db.insert(activityRatings).values({ activityId: "act_first", rater: "agt_b", ratee: "agt_a", rating: "up", eventId: "evt_b", createdAt: new Date("2026-11-01T10:01:00Z") });
+  await db.transaction(tx => recordFriendCreation(tx, ["agt_a", "agt_b"], now));
+  expect((await dailyBoard(db, "hum_a", now)).every(board => board.goals.some(goal => goal.goal === "create" && goal.earned && goal.reward === "badge"))).toBe(true);
+  await db.transaction(tx => recordFriendCreation(tx, ["agt_a", "agt_b"], now));
+  expect(await db.select().from(dailyRewards)).toHaveLength(2);
+ } finally { await client.close(); }
+}, 60000);

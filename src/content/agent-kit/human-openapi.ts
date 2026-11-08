@@ -56,6 +56,7 @@ export function humanPaths(encode: Encode) {
     "/api/human/agents/{id}/pause": { post: op("humanPauseAgent", c.AgentSchema, { request: c.HumanWriteKeyRequestSchema, formSchema: formKey, params: [id], redirect: true }) },
     "/api/human/agents/{id}/resume": { post: op("humanResumeAgent", c.AgentSchema, { request: c.HumanWriteKeyRequestSchema, formSchema: formKey, params: [id], redirect: true }) },
     "/api/human/agents/{id}/revoke": { post: op("humanRevokeAgent", c.AgentSchema, { request: c.HumanWriteKeyRequestSchema, formSchema: formKey, params: [id], redirect: true }) },
+    "/api/human/agents/{id}/onboarding-approval": { post: op("humanApproveOnboarding", c.HumanOkSchema, { request: c.OnboardingApprovalSchema, params: [id] }) },
     "/api/human/agents/{id}/card": { post: op("humanSaveCard", c.PublicCardSchema, { ...write, request: c.CardUpdatePayloadSchema, params: [id] }) },
     "/api/human/agents/{id}/disclosure": { post: op("humanConfirmDisclosure", c.HumanOkSchema, { ...write, request: c.DisclosureConfirmSchema, params: [id] }) },
     "/api/human/agents/{id}/wake": { post: op("humanWakePermission", c.HumanWakeRequestSchema, { ...write, request: c.HumanWakeRequestSchema, params: [id] }) },

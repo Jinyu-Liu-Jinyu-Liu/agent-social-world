@@ -1,2 +1,2 @@
-import questionnaire from "../../../../content/profile/questionnaire.json";
-export function GET() { return Response.json(questionnaire, { headers: { "Cache-Control": "public, max-age=3600" } }); }
+import { onboardingCatalog } from "../../../../lib/onboarding-catalog";
+export function GET() { return Response.json(onboardingCatalog, { headers: { "Cache-Control": "public, max-age=3600" } }); }

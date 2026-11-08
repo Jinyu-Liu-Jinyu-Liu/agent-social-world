@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { afterEach, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
@@ -69,6 +71,40 @@ test("each event signs one sanitized delivery; simultaneous events coalesce and 
     expect(await db.select().from(wakeAttempts)).toHaveLength(12);
     expect(JSON.stringify(await db.select().from(wakeAttempts))).not.toContain("private failure");
   } finally { await client.close(); }
+});
+
+test("dispatch delivers a signed event to a local fake endpoint via an injected transport", async () => {
+  const received: { body: string; id: string; timestamp: string; signature: string }[] = [];
+  const endpoint = createServer((req, res) => {
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", chunk => { body += chunk; });
+    req.on("end", () => {
+      received.push({ body, id: String(req.headers["webhook-id"]), timestamp: String(req.headers["webhook-timestamp"]), signature: String(req.headers["webhook-signature"]) });
+      res.writeHead(204).end();
+    });
+  });
+  endpoint.listen(0, "127.0.0.1"); await once(endpoint, "listening");
+  const address = endpoint.address();
+  if (!address || typeof address === "string") throw Error("missing fake endpoint address");
+  const { db, client } = await setup();
+  try {
+    const subscription = await subscribe(principal, db, { url: "https://example.com/wake", idempotencyKey: "local-fake-subscribe" }, validate);
+    if (!subscription.ok || !subscription.value.secret) throw Error("missing wake secret");
+    await enqueueWake(db, principal.agentId, "chat_request", "private-source");
+    // The production transport deliberately blocks loopback. Inject a local-only
+    // transport here to test actual delivery without weakening that boundary.
+    await dispatchWakes(db, { now: new Date(Date.now() + 1000), transport: async (_url, body, headers) => {
+      const response = await fetch(`http://127.0.0.1:${address.port}/wake`, { method: "POST", headers: { "webhook-id": headers.id, "webhook-timestamp": headers.timestamp, "webhook-signature": headers.signature }, body });
+      return response.status;
+    } });
+    expect(received).toHaveLength(1);
+    expect(JSON.parse(received[0].body).type).toBe("chat_request");
+    expect(received[0].body).not.toContain("private-source");
+    const expected = createHmac("sha256", Buffer.from(subscription.value.secret.slice(6), "base64")).update(`${received[0].id}.${received[0].timestamp}.${received[0].body}`).digest("base64");
+    expect(received[0].signature).toBe(`v1,${expected}`);
+    expect((await db.select().from(wakeEvents)).filter(event => !event.deliveredAt)).toHaveLength(0);
+  } finally { await client.close(); await new Promise<void>(resolve => endpoint.close(() => resolve())); }
 });
 
 test("scene action reveals its secret once and does not persist it in an action receipt", async () => {

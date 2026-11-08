@@ -3,6 +3,7 @@ import { useGameAudio } from "../ui/audio/provider";
 import { useEffect, useState } from "react";
 import type { HumanHome } from "../../contracts";
 import { SceneCharacter } from "./scene-character";
+import { sceneObjects as objects, type ObjectName } from "./scene-objects";
 import { ThoughtDetail, type Thought } from "./home-thoughts";
 import { isActive } from "./pets";
 import { HomeRoom, homeActors, PENNY_ART, roomArt, supports, thoughtfulFinds } from "./world-scene";
@@ -13,15 +14,10 @@ import { sceneImage } from "./place-scene";
 import { useGamePanels } from "./game-shell";
 
 type Room = HomeRoom;
-type ObjectName = "closet" | "desk" | "mailbox" | "board" | "bookshelf" | "music" | "sofa" | "window" | "fridge" | "stove" | "table" | "tub" | "mirror" | "shelf";
+
 const collectionLabels: Partial<Record<ObjectName,string>> = {fridge:"Open recipes",stove:"View cooking",table:"View kitchen keepsakes",tub:"View bathing",mirror:"View dreams",shelf:"View bathroom keepsakes"};
 const rooms: {id: Room; label: string}[] = [{id:"living_room",label:"Living room"},{id:"kitchen",label:"Kitchen"},{id:"bathroom",label:"Bathroom"}];
-// Hit areas follow the existing furniture in Penny's art; semantic collections keep their API wiring.
-const objects: Record<Room, {id:ObjectName; label:string; x:number; y:number; w:number; h:number}[]> = {
- living_room: [{id:"desk",label:"Home journal",x:38,y:49,w:24,h:13},{id:"mailbox",label:"Mailbox",x:10,y:25,w:7,h:15},{id:"board",label:"Postcard board",x:44,y:10,w:14,h:19},{id:"closet",label:"Wardrobe",x:67.955801,y:6.906077,w:19.889503,h:44.198895},{id:"music",label:"Music player",x:90.14733,y:18.78453,w:8.01105,h:32.596685},{id:"sofa",label:"Sofa",x:32,y:29,w:35,h:21},{id:"window",label:"Window and sky",x:16,y:6,w:14,h:34}],
- kitchen: [{id:"fridge",label:"Fridge",x:4,y:35,w:25,h:12},{id:"stove",label:"Stove",x:48,y:64,w:13,h:8},{id:"table",label:"Kitchen table",x:30,y:75,w:47,h:11}],
- bathroom: [{id:"tub",label:"Bathtub",x:73,y:52,w:12,h:21},{id:"mirror",label:"Mirror",x:45,y:11,w:20,h:23},{id:"shelf",label:"Bathroom shelf",x:35,y:49,w:35,h:26}]
-};
+
 type Decoration = { id: string; title: string; placement: string };
 export function mapSceneObjects(home: HumanHome, decorations: Decoration[]) {
  const placed = (room: Room) => decorations.filter(item => item.placement === room && (home.collectibles.some(c => c.id === item.id) || home.inventoryDecorations?.some(c => c.id === item.id && c.placement === room)));

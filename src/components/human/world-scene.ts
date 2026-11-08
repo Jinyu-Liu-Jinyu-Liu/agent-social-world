@@ -1,12 +1,13 @@
 import type { HumanHome, Movement, PlazaView, Species, WorldLocation } from "../../contracts";
 import places from "../../content/world/places.json";
 import { isActive, defaultPetLook } from "./pets";
+import { sceneObjects } from "./scene-objects";
 
 export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
 export type Point = { x: number; y: number };
 export type Pose = Point & { z: number; support?: string };
-export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; visualSlot?: number; worldCell?: number; movement?: Movement; scale?: number; startAtPose?: boolean };
+export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string; eventPlace?: string; visualSlot?: number; worldCell?: number; movement?: Movement; scale?: number; startAtPose?: boolean };
 // Contact, approach, exit and occlusion coordinates are Penny physics.js support geometry.
 export const supports = {
  sofa: { scene: "living_room", floor: { x: 44, y: 57 }, contact: { x: 44, y: 42.5 }, approach: { x: 32, y: 64 }, exit: { x: 30, y: 66 }, front: "polygon(35% 45%,67% 45%,67% 49%,35% 49%)" },
@@ -70,7 +71,7 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const ownLocation = agent.location ?? owned?.presence.location;
   const matchesTable = !ownLocation || ownLocation.area === "activity" && ownLocation.spot === "session" && ownLocation.activityId === table?.activityId || !!table?.location && ownLocation.area === table.location.area && ownLocation.spot === table.location.spot;
   const atTable = table && !agent.movement && matchesTable;
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, visualSlot: agent.visualSlot, worldCell: agent.worldCell, ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { ...(agent.visualSlot === undefined ? { pose: { x: point.x, y: point.y, z: 0 } } : {}), activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, visualSlot: agent.visualSlot, worldCell: agent.worldCell, ...(agent.location?.area === "plaza" && agent.location.spot.startsWith("place_") ? { eventPlace: agent.location.spot.slice(6) } : {}), ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { ...(agent.visualSlot === undefined ? { pose: { x: point.x, y: point.y, z: 0 } } : {}), activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
 /** Only agents with a disclosed matching place appear in its scene. */
@@ -83,7 +84,7 @@ export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
  const spriteHeight = 16.8 * (96 / 128) * (3 / 2);
  const scale = rows > 1 ? Math.min(1, rowGap / spriteHeight) : 1;
  return visible.map((agent, index) => ({
-  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, visualSlot: agent.visualSlot, sleeping: agent.sleeping, scene: placeId,
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, visualSlot: agent.visualSlot, sleeping: agent.sleeping, scene: placeId, activityId: plaza.tables?.find(item => item.participants.some(person => person.agentId === agent.agentId))?.activityId,
   pose: { x: 10 + index % columns * 20, y: rows > 1 ? 86 + Math.floor(index / columns) * rowGap : 92, z: 0 },
   scale, startAtPose: true, idle: false, chatting: agent.bubble === "chatting",
  }));
@@ -122,6 +123,17 @@ function floorPath(scene: string, from: Point, to: Point): Point[] {
  route.reverse();
  // Keep corners, collapsing only collinear grid steps so easing cannot cut through furniture.
  return route.filter((point,index)=>index===0 || index===route.length-1 || (point.x-route[index-1].x)!==(route[index+1].x-point.x) || (point.y-route[index-1].y)!==(route[index+1].y-point.y));
+}
+/** Approach the floor beside the already-known furniture hit area in the confirmed room. */
+export function choreographyAnchor(scene: string, target: string): Pose | undefined {
+ const choices: Record<string, Record<string, string>> = {
+  living_room: { music: "music", "short-story": "desk", arrange: "desk", letter: "mailbox", gift: "desk", craft: "desk" },
+  kitchen: { kitchen: "stove", craft: "stove" },
+  bathroom: { bath: "tub" },
+ };
+ const object = sceneObjects[scene as HomeRoom]?.find(item => item.id === choices[scene]?.[target]);
+ if (!object) return undefined;
+ return { ...nearestFloor(scene, { x: object.x + object.w / 2, y: object.y + object.h }), z: 0 };
 }
 export type MotionFrame = Pose & { phase: "walk" | "board" | "idle"; movementStartedAt?: string };
 /** Safe landing before a new route, front aisle around furniture, then board. No world writes. */

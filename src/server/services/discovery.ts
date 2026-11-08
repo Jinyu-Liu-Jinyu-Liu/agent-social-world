@@ -31,9 +31,9 @@ export async function ensureOuting(tx: Tx, agentId: string) {
   const [expired] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt), lte(outings.deadlineAt, now)));
   if (expired) await closeOuting(tx, agentId, "deadline", now);
   const [existing] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt)));
-  const outing = existing ?? (await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + TOKEN_ESTIMATES.outingMaxMinutes * 60_000), actionLimit: DEFAULT_OUTING_ACTION_LIMIT, cohort: trafficCohort(), origin: "agent_action" }).returning())[0];
   const [human] = await tx.select({ human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.id, agentId));
-  if (!human) throw Error("Outing owner not found");
+  if (!human?.human.locationSet) throw Error("Owner city not approved");
+  const outing = existing ?? (await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + TOKEN_ESTIMATES.outingMaxMinutes * 60_000), actionLimit: DEFAULT_OUTING_ACTION_LIMIT, cohort: trafficCohort(), origin: "agent_action" }).returning())[0];
   if (!existing) await recordOutingStarted(tx, outing, human.human.id);
   await tx.insert(actionRequests).values({ actorKind: "discovery_anchor", actorId: outing.id, idempotencyKey: "snapshot", requestHash: "v1", status: "completed", receipt: anchorFor(human.human) }).onConflictDoNothing();
   return outing;
@@ -46,7 +46,7 @@ export async function discoveryAnchors(db: Executor, candidates: (typeof agents.
     if (!outing) {
       const [prior] = await db.select().from(outings).where(eq(outings.agentId, agent.id)).limit(1);
       const [human] = await db.select().from(humans).where(eq(humans.id, agent.ownerId));
-      if (!prior && human && agent.locationArea === "plaza") {
+      if (!prior && human?.locationSet && agent.locationArea === "plaza") {
         // Legacy already-outside agents need a stable read-only discovery region.
         // One non-expiring snapshot preserves privacy without minting an outing.
         const actorId = `legacy:${agent.id}`;

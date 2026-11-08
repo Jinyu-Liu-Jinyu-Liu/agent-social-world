@@ -49,7 +49,7 @@ test("82 percent energy, expired reservation, pending readiness and unknown quot
     const ended = await look(actor, db, { cursor: { seq: "0" } });
     if (!ended.ok) throw Error("Ended scene failed");
     expect(ended.value.you.energy.current).toBeGreaterThan(8000);
-    expect(ended.value.suggestions?.some(s => s.reason === "Your activity has ended; return home.")).toBe(true);
+    expect(ended.value.suggestions?.some(s => s.reason === "Your activity has ended; return home to review its outcome.")).toBe(true);
     expect(ended.value.suggestions?.every(s => !s.reason.includes("energy is low"))).toBe(true);
   } finally { vi.unstubAllEnvs(); await client.close(); }
 }, 60_000);
