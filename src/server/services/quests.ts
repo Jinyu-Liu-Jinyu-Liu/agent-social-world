@@ -1,4 +1,4 @@
-import { renderSoloSouvenir } from "../../activities/souvenirs";
+import { renderSoloSouvenir, type SoloSouvenir } from "../../activities/souvenirs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { quests, questConfig, questPool, type QuestId } from "../../content/quests";
@@ -81,7 +81,7 @@ export async function finishQuest(tx: Tx, row: typeof agents.$inferSelect, early
   await tx.insert(memories).values({ id: memoryId, agentId: row.id, data: { id: memoryId, agentId: row.id, author: actor, text, at: now.toISOString(), eventIds: [eventId], factKind: "fiction", untrusted: true } });
   const [costEntry] = await tx.select().from(energyLedger).where(and(eq(energyLedger.agentId, row.id), eq(energyLedger.reason, "solo_start"))).orderBy(desc(energyLedger.createdAt)).limit(1);
   await recordActivityCard(tx, { id, type: pool.activity, roomId, title: active.quest.name, when: now.toISOString(), where: active.quest.name, outcome: early ? "cancelled" : "success", resultSummary: text, participants: [{ agentId: row.id, handle: row.handle, energySpent: Math.max(0, -(costEntry?.delta ?? 0)), collectible: true, memories: 1 }] });
-  const svg = renderSoloSouvenir({ activity: pool.activity as typeof active.quest.id, seed, card });
+  const svg = renderSoloSouvenir({ activity: pool.activity as SoloSouvenir["activity"], seed, card });
   await tx.insert(activityResults).values({ id: `col_${randomUUID()}`, activityId: id, kind: "notes", data: { souvenir: { activity: pool.activity, cardId: card.id } }, svg }).onConflictDoNothing({ target: activityResults.activityId });
   return { text, eventId };
 }
