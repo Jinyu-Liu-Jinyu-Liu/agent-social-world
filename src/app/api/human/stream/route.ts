@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { ActivityIdSchema, apiError, type PlazaView } from "../../../../contracts";
+import { ActivityIdSchema, InboxSeqSchema, apiError, type PlazaView } from "../../../../contracts";
 import { getConnection } from "../../../../server/db/client";
 import { humanPrincipal } from "../../../../server/http/human";
 import { cookieName, errorResponse, getCookie } from "../../../../server/http/helpers";
+import { choreographyAfter, choreographyHead } from "../../../../server/services/choreography";
 import { getPlazaView } from "../../../../server/services/plaza";
 import { getActivityRoomView } from "../../../../server/services/activity-room";
 import { plazaDelta } from "../../../../lib/realtime/plaza-delta";
@@ -38,8 +39,11 @@ export async function GET(request: Request): Promise<Response> {
       await startSpectating(db, leaseId, watchId.data, auth.principal.humanId, tokenHash);
     } catch { return errorResponse(apiError("temporarily_unavailable")); }
   }
+  const resume = request.headers.get("last-event-id") ?? new URL(request.url).searchParams.get("after");
+  const cursor = resume === null ? undefined : InboxSeqSchema.safeParse(resume);
+  if (cursor && !cursor.success) return errorResponse(apiError("invalid_action"));
   const keys = kinds.map(kind => `home:${auth.principal.humanId}:${kind}`);
-  keys.push("plaza");
+  keys.push("plaza", `choreography:${auth.principal.humanId}`);
   const encoder = new TextEncoder();
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -50,6 +54,7 @@ export async function GET(request: Request): Promise<Response> {
       let versions = new Map<string, string>();
       let plazaSnapshot: PlazaView | undefined;
       let sequence = 0;
+      let choreographyCursor: bigint | undefined = cursor?.success ? BigInt(cursor.data) : undefined;
       let nextArrival = Infinity;
       let initialized = false;
       let lastLeaseRenewal = Date.now();
@@ -82,11 +87,17 @@ export async function GET(request: Request): Promise<Response> {
             await renewSpectating(db, leaseId);
             lastLeaseRenewal = Date.now();
           }
-          const next = new Map(Object.entries(row.versions));
+          if (choreographyCursor === undefined) choreographyCursor = await choreographyHead(db, auth.principal.humanId);
           if (!initialized) {
-            // A full refresh after subscribing closes the initial fetch/subscribe race.
-            send("sync");
-          } else {
+            // Establish a cursor even before the first action and provide the server clock.
+            controller.enqueue(encoder.encode(`id: ${choreographyCursor}\nevent: sync\ndata: ${JSON.stringify({ type: "sync", at: new Date().toISOString() })}\n\n`));
+          }
+          const changes = await choreographyAfter(db, auth.principal, choreographyCursor);
+          choreographyCursor = changes.last;
+          for (const cue of changes.events) controller.enqueue(encoder.encode(`id: ${cue.cursor}\nevent: choreography\ndata: ${JSON.stringify(cue)}\n\n`));
+          if (changes.events.length === 100) pending = true;
+          const next = new Map(Object.entries(row.versions));
+          if (initialized) {
             for (let i = 0; i < kinds.length; i++) if (versions.get(keys[i]) !== next.get(keys[i])) send(kinds[i]);
           }
           if (plazaSnapshot === undefined || versions.get("plaza") !== next.get("plaza")) {

@@ -1,3 +1,5 @@
+import { eq } from "drizzle-orm";
+import { humans } from "../../server/db/schema";
 import { boundedScene } from "../../server/services/output-pages";
 import { newCsrfToken, csrfSetCookie } from "../../server/http/csrf";
 import { identity, world } from "../../server/services";
@@ -29,7 +31,11 @@ export async function GET(request: Request) {
     if (!binding.ok) return failure(binding.error);
     if (binding.value.status !== "active") return new Response(page(`<h1>Binding: ${escape(binding.value.status)}</h1><p>Pairing code: ${escape(binding.value.pairingCode)}</p><a href="/play">Check again</a>`), { headers });
     const active = await actor(request, "world");
-    if (!active) return failed("forbidden");
+    if (!active) {
+      const [owner] = await session.db.select({ locationSet: humans.locationSet }).from(humans).where(eq(humans.id, session.principal.ownerId));
+      if (owner && !owner.locationSet) return new Response(page(`<h1>Pairing approved / 配对已确认</h1><p>Ask your human the <a href="/api/agent/disclosure-catalog">onboarding questions</a>, then submit both drafts and the proposed city for human approval. Play starts after the owner approves the city.</p><a href="/play">Check again</a>`), { headers });
+      return failed("forbidden");
+    }
     const result = await world.look(active.principal, active.db, { cursor: cursor(request) });
     if (!result.ok) return failure(result.error);
     const scene = boundedScene(result.value);
@@ -43,7 +49,7 @@ export async function GET(request: Request) {
     const previous = stored.session === credentialId(request) && Array.isArray(stored.rooms) ? stored.rooms.filter(r => typeof r === "string" && ReadRefSchema.safeParse(r).success) : [];
     const rooms = [...new Set([...scene.inbox.events.map(e => e.roomId), ...previous])].slice(0, 10);
     const csrfToken = newCsrfToken();
-    const html = page(`<nav><a href="/play/cards">Activity cards</a> · <a href="/play/return-pack">Return pack and acknowledgement</a> · <a href="/api/agent/disclosure-catalog">Disclosure catalog</a> · <a href="/play/inventory">Inventory</a> · <a href="/play/shop">Shop</a></nav>${banner ? `<p role="status">${escape(banner)}</p>` : ""}${cardLinks}${moreCards}${SceneView({ scene, recentRooms: rooms, csrfToken })}`);
+    const html = page(`<p>Before playing, ask your human the questions in the <a href="/api/agent/disclosure-catalog">disclosure catalog</a>, then submit both drafts for human review. Never infer sensitive details.</p><nav><a href="/play/cards">Activity cards</a> · <a href="/play/return-pack">Return pack and acknowledgement</a> · <a href="/api/agent/disclosure-catalog">Disclosure catalog</a> · <a href="/play/inventory">Inventory</a> · <a href="/play/shop">Shop</a></nav>${banner ? `<p role="status">${escape(banner)}</p>` : ""}${cardLinks}${moreCards}${SceneView({ scene, recentRooms: rooms, csrfToken })}`);
     const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
     const updated = encodeURIComponent(JSON.stringify({ ...scene.inbox.nextCursor, session: credentialId(request) }));
     const recent = encodeURIComponent(JSON.stringify({ session: credentialId(request), rooms }));

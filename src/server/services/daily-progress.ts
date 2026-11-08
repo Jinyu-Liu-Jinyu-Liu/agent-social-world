@@ -3,6 +3,7 @@ import { agents, dailyCycles, dailyRewards, friendshipStars, humans, placeVisits
 import { places } from "../../content/world/registry";
 import { nextLocalMidnight } from "./budget";
 import type { Db } from "./types";
+import { friendships } from "./friendship";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export type DailyGoal = "explore" | "create" | "story";
@@ -37,11 +38,16 @@ export async function recordFirstPlace(tx: Tx, agentId: string, placeId: string,
  if (inserted.length) await earnDailyReward(tx, agentId, "explore", now);
 }
 export async function recordFriendCreation(tx: Tx, players: string[], now = new Date()) {
+ const relationships = await friendships(tx);
  for (const player of [...players].sort()) {
   const others = players.filter(id => id !== player);
   if (!others.length) continue;
-  const [friend] = await tx.select({ first: friendshipStars.firstAgent }).from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, player), inArray(friendshipStars.secondAgent, others)), and(eq(friendshipStars.secondAgent, player), inArray(friendshipStars.firstAgent, others)))).limit(1);
-  if (friend) await earnDailyReward(tx, player, "create", now);
+  const active = relationships.some(relation => relation.stars > 0 && relation.agentIds.includes(player) && relation.agentIds.some(id => others.includes(id)));
+  // Preserve old star-only records that predate encounter rows. When a derived
+  // relationship exists, its current rating state is authoritative.
+  const legacyCandidates = others.filter(other => !relationships.some(relation => relation.agentIds.includes(player) && relation.agentIds.includes(other)));
+  const [legacy] = legacyCandidates.length ? await tx.select({ first: friendshipStars.firstAgent }).from(friendshipStars).where(or(and(eq(friendshipStars.firstAgent, player), inArray(friendshipStars.secondAgent, legacyCandidates)), and(eq(friendshipStars.secondAgent, player), inArray(friendshipStars.firstAgent, legacyCandidates)))).limit(1) : [];
+  if (active || legacy) await earnDailyReward(tx, player, "create", now);
  }
 }
 /** Owner-scoped read; no cycle or reward is created by visiting the page. */

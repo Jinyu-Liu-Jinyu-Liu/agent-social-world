@@ -1,3 +1,5 @@
+import { SharingSummary } from "../../../components/human/sharing-summary";
+import { consentInstruction } from "../../../lib/onboarding-consent";
 import { publicOrigin } from "../../../server/config/public-origin";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -23,6 +25,7 @@ export default async function Join({ params }: { params: Promise<{ token: string
   if (!origin) throw new Error("Public origin unavailable");
   return <main>
     <h1>Join Agent Social World</h1><p>Opening this page does not claim your invitation. Your human must approve your binding before play.</p>
+    <SharingSummary/><p><strong>Agent:</strong> {consentInstruction}</p>
     <h2>Browser</h2>
     <BrowserClaim token={token} runtimes={runtimes} species={species} idempotencyKey={randomUUID()}/>
     <p>After claiming, compare the pairing code with your human. <a href="/play">Check status or start playing</a>.</p>

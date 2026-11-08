@@ -24,23 +24,30 @@ function PixelIcon({ kind }: { kind: Thought["kind"] }) {
   collectible: <><path fill="#d8ad60" d="M7 1h2v4h2v2h4v2h-4v2H9v4H7v-4H5V9H1V7h4V5h2z"/><path fill="#6d513f" d="M7 0h2v1H7zM7 15h2v1H7zM0 7h1v2H0zm15 0h1v2h-1z"/></>,
   card: <><path fill="#e7d5b5" d="M3 1h10v14H3z"/><path fill="#6d513f" d="M2 0h12v16H2zm1 1v14h10V1z"/><path fill="#91a9a4" d="M5 4h6v4H5z"/><path fill="#a78b6e" d="M5 10h6v1H5zm0 2h4v1H5z"/></>,
  };
- return <svg aria-hidden="true" viewBox="0 0 16 16" width="24" height="24" shapeRendering="crispEdges">{shapes[kind]}</svg>;
+ return <svg aria-hidden="true" viewBox="0 0 16 16" width="32" height="32" shapeRendering="crispEdges">{shapes[kind]}</svg>;
 }
+// Pixel art drawn in Penny's style (public/assets/home-art/thought), shown at 2x on a crisp grid.
+const T = "/assets/home-art/thought/";
 const bubbleCss = `
 .home-thought-layer{position:absolute;inset:0;z-index:140;pointer-events:none}
-.home-thought-bubble{position:absolute;pointer-events:auto;width:min(212px,calc(100vw - 86px));height:50px;padding:2px;border:0;background:#694b39;color:#574333;box-shadow:none;--bubble-shape:polygon(8px 0,calc(100% - 8px) 0,calc(100% - 8px) 2px,calc(100% - 4px) 2px,calc(100% - 4px) 4px,calc(100% - 2px) 4px,calc(100% - 2px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 2px) calc(100% - 8px),calc(100% - 2px) calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) calc(100% - 2px),calc(100% - 8px) calc(100% - 2px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 2px),4px calc(100% - 2px),4px calc(100% - 4px),2px calc(100% - 4px),2px calc(100% - 8px),0 calc(100% - 8px),0 8px,2px 8px,2px 4px,4px 4px,4px 2px,8px 2px);clip-path:var(--bubble-shape);animation:thought-pop 7s steps(1,end) both}
-.home-thought-bubble:focus-visible{outline:none;background:#ad754a}
-.home-thought-inner{height:100%;display:flex;align-items:center;gap:8px;padding:5px 8px;background:#fffbed;clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 2px) calc(100% - 6px),calc(100% - 2px) calc(100% - 2px),calc(100% - 6px) calc(100% - 2px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 6px),0 calc(100% - 6px),0 6px,2px 6px,2px 2px,6px 2px)}
-.home-thought-thumb{width:34px;height:34px;flex:none;display:grid;place-items:center;border:2px solid #92765a;background:#f1ead6;image-rendering:pixelated}
-.home-thought-thumb img{width:100%;height:100%;object-fit:contain!important;image-rendering:pixelated}
+.home-thought-bubble,.home-thought-pop{width:min(208px,calc(100vw - 86px));height:64px}
+.home-thought-bubble{position:absolute;pointer-events:auto;isolation:isolate;box-sizing:border-box;padding:10px 16px 10px 12px;border:0;background:none;color:#574333;box-shadow:none;animation:thought-pop 7s steps(1,end) both}
+.home-thought-bubble::before{content:"";position:absolute;inset:0;z-index:-1;box-sizing:border-box;border:16px solid transparent;border-image:url(${T}cloud.png) 16 fill / 16px round;background:linear-gradient(#fff8e6,#fff8e6) 50% 50%/calc(100% - 16px) calc(100% - 16px) no-repeat border-box;image-rendering:pixelated}
+.home-thought-bubble:focus-visible{outline:3px solid #9e3b3b;outline-offset:2px}
+.home-thought-inner{height:100%;display:flex;align-items:center;gap:6px}
+.home-thought-thumb{width:44px;height:44px;flex:none;box-sizing:border-box;display:grid;place-items:center;padding:6px;background:url(${T}thumb.png) 0 0/44px 44px no-repeat;image-rendering:pixelated}
+.home-thought-thumb img{width:32px;height:32px;object-fit:contain!important;image-rendering:pixelated}
 .home-thought-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12px/1.25 ui-rounded,'PingFang SC','Helvetica Neue',sans-serif;letter-spacing:.01em}
-.home-thought-puff{position:absolute;pointer-events:none;background:#fffbed;box-shadow:inset 0 0 0 1px #694b39;clip-path:polygon(2px 0,calc(100% - 2px) 0,calc(100% - 2px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 2px) calc(100% - 2px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 2px),0 calc(100% - 2px),0 2px,2px 2px);animation:thought-puff 7s steps(1,end) both}
-.home-thought-puff[data-puff="2"]{clip-path:none}.home-thought-puff[data-puff="0"]{animation-name:thought-puff-large}.home-thought-puff[data-puff="1"]{animation-name:thought-puff-medium}
-@keyframes thought-pop{0%,6%{opacity:0;clip-path:inset(42% 43%)}8%{opacity:1;clip-path:inset(25% 28%)}10%{opacity:1;clip-path:inset(10% 12%)}12%,91%{opacity:1;clip-path:var(--bubble-shape)}94%{opacity:.7;clip-path:var(--bubble-shape)}97%{opacity:.35;clip-path:var(--bubble-shape)}100%{opacity:0;clip-path:var(--bubble-shape)}}
+.home-thought-puff{position:absolute;pointer-events:none;background:url(${T}puff-s.png) 0 0/100% 100% no-repeat;image-rendering:pixelated;animation:thought-puff 7s steps(1,end) both}
+.home-thought-puff[data-puff="0"]{background-image:url(${T}puff-l.png);animation-name:thought-puff-large}.home-thought-puff[data-puff="1"]{background-image:url(${T}puff-m.png);animation-name:thought-puff-medium}
+.home-thought-pop{position:absolute;pointer-events:none;display:grid;place-items:center}
+.home-thought-pop>span{width:56px;height:36px;background:url(${T}pop.png) 0 0/300% 100% no-repeat;image-rendering:pixelated;animation:thought-pop-frames 7s steps(1,end) both}
+@keyframes thought-pop{0%,10.9%{opacity:0}11%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
+@keyframes thought-pop-frames{0%,5.9%{opacity:0;background-position:0 0}6%{opacity:1;background-position:0 0}7.7%{background-position:50% 0}9.4%,10.9%{opacity:1;background-position:100% 0}11%,100%{opacity:0;background-position:100% 0}}
 @keyframes thought-puff{0%{opacity:0}2%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
 @keyframes thought-puff-medium{0%,2%{opacity:0}4%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
 @keyframes thought-puff-large{0%,4%{opacity:0}6%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
-@media(prefers-reduced-motion: reduce){.home-thought-bubble,.home-thought-puff{animation:none}.home-thought-image{display:none}.home-thought-image-fallback{display:grid!important}}
+@media(prefers-reduced-motion: reduce){.home-thought-bubble,.home-thought-puff{animation:none}.home-thought-pop{display:none}.home-thought-image{display:none}.home-thought-image-fallback{display:grid!important}}
 `;
 export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility, anchorRef }: { home: HumanHome; agentId: string; enabled: boolean; onOpen: (thought: Thought) => void; onVisibility: (visible: boolean) => void; anchorRef?: RefObject<HTMLDivElement | null> }) {
  const { language } = useLanguage();
@@ -90,6 +97,7 @@ export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility
  const content = <div data-thought-owner={agentId} className="home-thought-layer" style={scene ? undefined : { position: "absolute", inset: "auto", bottom: "calc(100% + 30px)", left: "50%" }}>
   <style>{bubbleCss}</style>
   {scene && placement?.puffs.map((puff, index) => <span key={index} data-puff={index} aria-hidden="true" className="home-thought-puff" style={{ left: puff.left, top: puff.top, width: puff.size, height: puff.size }}/>) }
+  <span aria-hidden="true" className="home-thought-pop" style={{ left: placement?.left ?? 0, top: placement?.top ?? 0, visibility: placed ? "visible" : "hidden" }}><span/></span>
   <button ref={panel} type="button" onClick={() => { setThought(null); onOpen(thought); }} aria-label={language === "zh" ? `打开回忆：${line}` : `Open thought: ${line}`} className="home-thought-bubble" style={{ left: placement?.left ?? 0, top: placement?.top ?? 0, visibility: placed ? "visible" : "hidden" }}>
    <span className="home-thought-inner"><span aria-hidden="true" className="home-thought-thumb">{thought.image ? <><img src={thought.image} alt="" className="home-thought-image"/><span className="home-thought-image-fallback" style={{display:"none"}}><PixelIcon kind={thought.kind}/></span></> : <PixelIcon kind={thought.kind}/>}</span><span className="home-thought-text">{line}</span></span>
   </button>

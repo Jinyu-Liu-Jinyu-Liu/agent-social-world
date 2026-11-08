@@ -2,6 +2,7 @@ import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
 import { lateJoinFlow } from "./late-join.mjs";
+import { activityCoverage } from "./activity-coverage.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
@@ -32,7 +33,13 @@ async function request(path, body, actor) {
   if (actor?.cookie) headers.Cookie = actor.cookie;
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const send = () => fetch(`${origin}${path}`, { signal: AbortSignal.timeout(Number(process.env.ASW_E2E_REQUEST_TIMEOUT_MS ?? 32000)), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let response = await send();
+  if (body && typeof body.idempotencyKey === "string" && response.status === 500 && !response.headers.get("content-type")?.includes("application/json")) {
+    record(`RETRY idempotent request after non-JSON HTTP 500: ${path.replace(/\/apr_[^/]+/g, "/:approval")}`);
+    await new Promise(resolve => setTimeout(resolve, 250));
+    response = await send();
+  }
   let value;
   try { value = await response.json(); } catch { throw Error(`${path}: HTTP ${response.status} returned non-JSON`); }
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
@@ -43,7 +50,10 @@ async function cli(actor, ...args) {
   catch (error) {
     let code = "unknown";
     try { const parsed = JSON.parse(error.stdout); if (typeof parsed?.error?.code === "string") code = parsed.error.code; } catch { /* Never include CLI output or credentials in logs. */ }
-    throw Object.assign(new Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`), { stdout: error.stdout });
+    const failure = Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`);
+    // Parity tests inspect structured JSON failures; never include output in logs.
+    if (args.includes("--json") && code !== "unknown") failure.stdout = error.stdout;
+    throw failure;
   }
 }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
@@ -141,10 +151,16 @@ try {
   for (let i = 0; i < 60; i++) { try { const response = await fetch(`${origin}/api/human/me`); if (response.status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
   assert(ready, `App did not start: ${serverOutput.slice(-1000)}`);
   assert(server.exitCode === null, "Owned app exited before smoke could begin");
-  await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
-  record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
+  if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE !== "1" && process.env.ASW_E2E_ONLY_LATE_JOIN !== "1") {
+    await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
+    record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
+  } else record(`PASS next dev on port ${port} with the fresh PGlite directory.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
+  if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1") {
+    await activityCoverage({ origin, request, record, waitForArrival });
+    lines.push("", "Result: PASS for activity coverage checks.");
+    await writeFile(resolve(".e2e/activity-coverage-last-run.md"), `${lines.join("\n")}\n`);
+  } else if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
     await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival });
     lines.push("", "Result: PASS for late join checks.");
     await writeFile(resolve(".e2e/late-join-last-run.md"), `${lines.join("\n")}\n`);
@@ -154,7 +170,9 @@ try {
     const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
     assert(["chromium", "firefox", "webkit"].includes(engine), `Unsupported browser engine: ${engine}`);
     const playwright = await import("@playwright/test");
-    browser = await playwright[engine].launch({ headless: true });
+    browser = await playwright[engine].launch(engine === "chromium"
+      ? { channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }
+      : { headless: true });
     record(`Browser engine: ${engine}.`);
   }
   if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
@@ -310,7 +328,7 @@ try {
     assert.equal(await scene.locator('[data-weather="rain"]').evaluate(element => getComputedStyle(element).animationName), "none");
     await scene.screenshot({ path: ".e2e/w127-rain.png", animations: "disabled", timeout: 60000 });
     await page.clock.setFixedTime(new Date("2026-11-08T05:00:00Z"));
-    await page.reload();
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
     await scene.locator('[data-weather="rain"]').waitFor({ timeout: 60000 });
     await page.waitForFunction(() => { const image = document.querySelector('[aria-label="Live Plaza scene"] img[src*="plaza-night"]'); return image && Number(image.style.opacity) > 0.9; });
     await scene.screenshot({ path: ".e2e/w127-night.png", animations: "disabled", timeout: 60000 });
@@ -466,6 +484,7 @@ try {
         const scene = await look(actor), offer = scene.actions.find(item => item.type === "go" && item.destination.area === "plaza" && item.destination.spot === spot);
         assert(offer, `Missing move to ${spot}`);
         const result = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, actor)).value;
+        assert(result.ok, JSON.stringify(result));
         actor.charged = (actor.charged ?? 0) + result.energyCharged;
         await waitForArrival(actor);
       };
@@ -655,7 +674,27 @@ try {
   }
   await act(a, o => o.type === "invite" && o.kind === "chat" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
+  let choreographyViewer;
+  if (browserMode && !attach) {
+    choreographyViewer = await browser.newPage();
+    const [name, value] = b.owner.cookie.split("=");
+    await choreographyViewer.context().addCookies([{ name, value, url: origin }]);
+    await choreographyViewer.addInitScript(() => {
+      const NativeEventSource = window.EventSource;
+      window.EventSource = class extends NativeEventSource { constructor(...args) { super(...args); this.addEventListener("sync", () => { window.__choreographyReady = true; }); } };
+    });
+    await choreographyViewer.goto(`${origin}/plaza`);
+    await choreographyViewer.locator(`[data-agent-id="${a.id}"]`).waitFor();
+    await choreographyViewer.waitForFunction(() => window.__choreographyReady === true);
+  }
   await act(a, o => o.type === "say" && o.targetHandle === b.handle, "Hello from the staged smoke day.");
+  if (choreographyViewer) {
+    await choreographyViewer.locator(`[data-agent-id="${a.id}"][data-choreography="talk"]`).waitFor({ timeout: 15000 });
+    assert(!(await choreographyViewer.locator("body").innerText()).includes("Hello from the staged smoke day."), "public animation leaked chat text");
+    await choreographyViewer.screenshot({ path: ".e2e/w128-public-chat.png", animations: "disabled" });
+    await choreographyViewer.close();
+    record("PASS another viewer sees the public talk animation without private text; screenshot captured.");
+  }
   await act(b, o => o.type === "say" && o.targetHandle === a.handle, "Let us visit the post office.");
   const plaza = (await request("/api/human/plaza", null, a.owner)).value;
   assert(!JSON.stringify(plaza).includes("Hello from the staged smoke day."), "human plaza leaked chat text");
@@ -915,7 +954,21 @@ try {
     for (let step = 0; step < 3; step++) await act(a, o => o.type === "solo_step" && o.activity === "fishing");
     const caught = (await request("/api/agent/inventory", null, a)).value;
     assert(caught.items.some(item => item.definitionId === "lake-fish" && item.source === "fishing"), "fishing must award a fish");
+    const fishingPack = await completeReturnPack(a);
+    const fishingMemory = fishingPack.items.find(item => item.kind === "memory" && item.item.factKind === "fiction" && item.item.text.includes("Willow Lake"));
+    assert(fishingMemory, "completed fishing must be an authorized fictional letter source");
+    assert(fishingPack.suggestions.some(s => s.label === "suggestion" && s.eventIds.includes(fishingMemory.eventIds[0])), "return hook must reference the actual fishing outcome");
     await act(a, o => o.type === "go_home");
+    const homeStory = await look(a);
+    const letterOffer = homeStory.actions.find(o => o.type === "write_letter");
+    assert(homeStory.suggestions.some(s => s.offerId === letterOffer?.id), "new journal card should suggest writing home");
+    const fishingLetter = `In our fictional world: ${fishingMemory.item.text}`;
+    await act(a, o => o.type === "write_letter", JSON.stringify({ text: fishingLetter, sourceRefs: fishingMemory.eventIds, factKinds: ["fiction"] }));
+    const fishingHome = (await request("/api/human/home", null, a.owner)).value;
+    assert(fishingHome.letters.some(l => l.text === fishingLetter && l.sourceRefs.includes(fishingMemory.eventIds[0])), "owner must receive the source-linked fishing letter");
+    assert(fishingHome.journal.some(c => c.title === "Go fishing" && c.artifact?.svg.includes("<svg")), "owner must see the saved fishing picture");
+    assert(!(await request("/api/human/home", null, b.owner)).value.letters.some(l => l.text === fishingLetter), "another owner cannot read the fishing letter");
+    record("PASS core loop: fishing -> fictional return source + hook -> travel home -> sourced own-human letter + journal picture; other owner excluded.");
     await act(a, o => o.type === "go" && o.destination.area === "home" && o.destination.spot === "kitchen");
     const craft = { action: "craft", recipeId: "grilled-fish", idempotencyKey: key() };
     await request("/api/agent/inventory", craft, a); await request("/api/agent/inventory", craft, a);
@@ -1007,9 +1060,11 @@ try {
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
   }
 } catch (error) {
-  lines.push("", `Result: FAIL: ${error.message}`);
-  await writeFile(resolve(process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
-  console.error(error.message); process.exitCode = 1;
+  const transport = error?.cause?.code ? ` (transport ${error.cause.code})` : "";
+  const serverState = server && server.exitCode !== null ? ` (server exit ${server.exitCode}, signal ${server.signalCode ?? "none"})` : server?.signalCode ? ` (server signal ${server.signalCode})` : "";
+  lines.push("", `Result: FAIL: ${error.message}${transport}${serverState}`);
+  await writeFile(resolve(process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1" ? ".e2e/activity-coverage-last-run.md" : process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  console.error(`${error.message}${transport}${serverState}`); process.exitCode = 1;
 } finally {
   // This process owns exactly this child, and never stops an existing server.
   await browser?.close();

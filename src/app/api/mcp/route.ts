@@ -1,3 +1,9 @@
+import { eq } from "drizzle-orm";
+import { humans } from "../../../server/db/schema";
+import { onboardingCatalog } from "../../../lib/onboarding-catalog";
+import { OnboardingDraftSchema } from "../../../contracts";
+import { submitOnboardingDraft } from "../../../server/services/onboarding-draft";
+import { watchMcpRequest } from "./lifecycle";
 import { ShopPurchaseSchema } from "../../../contracts/shop";
 import { purchase, shopView } from "../../../server/services/coins";
 import { withRequestDeadline, MCP_DEADLINE_MS } from "../../../server/http/request-deadline";
@@ -14,7 +20,6 @@ import { authenticateOAuth } from "../../../server/oauth/grants";
 import { challenge } from "../../../server/oauth/metadata";
 import { resourceFor } from "../../../server/oauth/common";
 import { z } from "zod";
-import questionnaire from "../../../content/profile/questionnaire.json";
 import { ResourceTemplate } from "@modelcontextprotocol/server";
 import { listActivityCards, getActivityCard } from "../../../server/services/activity-cards";
 import { readSharedMemory } from "../../../server/services/shared-memory";
@@ -37,24 +42,32 @@ function unauthorized(request: Request, invalid = false) {
   const response = challenge(request, invalid);
   return Response.json({ error: apiError("unauthenticated") }, { status: response.status, headers: response.headers });
 }
-export async function POST(request: Request) {
-  try { return await withRequestDeadline(() => withArmorTiming(() => handleRequest(request)), MCP_DEADLINE_MS); }
-  catch { return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry with the same idempotency key." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+export function POST(request: Request) {
+  return watchMcpRequest(request, async context => {
+    try { return await withRequestDeadline(() => withArmorTiming(() => handleRequest(new Request(request, { signal: context.signal }), context)), MCP_DEADLINE_MS); }
+    catch { context.cancel(); return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry with the same idempotency key." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+  });
 }
-async function handleRequest(request: Request) {
+async function handleRequest(request: Request, context: { setAgentId: (id: string) => void }) {
   scheduleWakeDelivery();
   try {
     const match = /^Bearer ((?:asw_at_)?[A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");
     if (!match) return unauthorized(request);
     const db = getConnection().db;
     const oauth = match[1].startsWith("asw_at_");
-    const authenticate = async (purpose: "binding" | "world") => {
-      if (oauth) return authenticateOAuth(db, match[1], resourceFor(request));
+    const authenticate = async (purpose: "binding" | "onboarding" | "world") => {
+      if (oauth) {
+        const principal = await authenticateOAuth(db, match[1], resourceFor(request));
+        if (!principal || purpose !== "world") return principal;
+        const [owner] = await db.select({ locationSet: humans.locationSet }).from(humans).where(eq(humans.id, principal.ownerId));
+        return owner?.locationSet ? principal : null;
+      }
       const auth = await identity.authenticateAgent(null, db, { credential: match[1], transport: "bearer", purpose });
       return auth.ok ? auth.value : null;
     };
     const actor = await authenticate("binding");
     if (!actor) return unauthorized(request, true);
+    context.setAgentId(actor.agentId);
     const worldActor = async () => {
       return authenticate("world");
     };
@@ -76,7 +89,8 @@ async function handleRequest(request: Request) {
       server.registerTool("asw_wake_unsubscribe", { description: "Turn off wake-ups.", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: z.object({ idempotencyKey: IdempotencyKeySchema }) }, async input => { const active = await worldActor(); return active ? result(await wake.unsubscribe(active, db, active.agentId, input.idempotencyKey)) : denied(); });
       server.registerTool("asw_wake_status", { description: "Check wake-up status.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => { const active = await worldActor(); return active ? result(await wake.status(active, db)) : denied(); });
       server.registerTool("asw_binding_status", { description: "Check human binding approval; read is free.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => result(await identity.getBinding(actor, db)));
-      server.registerTool("asw_disclosure_catalog", { description: "Read allowed profile suggestion values and disclosure levels. Never infer protected personal information.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => result(questionnaire));
+      server.registerTool("asw_onboarding_draft", { description: "Submit both first drafts for owner review; never publish or infer sensitive details.", inputSchema: OnboardingDraftSchema, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async input => { const paired = await authenticate("onboarding"); return paired ? result(await withRequestOidc(request, () => submitOnboardingDraft(paired, db, input))) : denied(); });
+      server.registerTool("asw_disclosure_catalog", { description: "Read allowed profile suggestion values and disclosure levels. Never infer protected personal information.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => result(onboardingCatalog));
       server.registerTool("asw_shop", { description: "View your coins, owner allowance and shop catalog.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await shopView(active, db)) : denied(); });
       server.registerTool("asw_shop_buy", { description: "Buy an item using earned coins within the owner daily allowance.", inputSchema: ShopPurchaseSchema }, async input => { const active = await worldActor(); return active ? result(await purchase(active, db, { ...input, agentId: active.agentId })) : denied(); });
       server.registerTool("asw_inventory", { description: "List your items and recipes.", annotations: { readOnlyHint: true } }, async () => { const active = await worldActor(); return active ? result(await listInventory(active, db)) : denied(); });

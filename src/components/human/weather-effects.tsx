@@ -5,9 +5,11 @@ import type { WeatherKind } from "../../server/services/weather";
 export function useWeather(label: string) {
  const [kind, setKind] = useState<WeatherKind>("unknown");
  useEffect(() => {
-  let alive = true; setTimeout(() => { if (alive) setKind("unknown"); }, 0);
+  let alive = true;
   const refresh = async () => { try { const response = await fetch("/api/human/weather", { cache: "no-store" }); const value: unknown = await response.json(); if (response.ok && alive && value && typeof value === "object" && "kind" in value && typeof value.kind === "string" && ["clear", "clouds", "fog", "drizzle", "rain", "snow", "wind", "unknown"].includes(value.kind)) setKind(value.kind as WeatherKind); } catch { if (alive) setKind("unknown"); } };
-  void refresh(); const timer = setInterval(refresh, 20 * 60_000); return () => { alive = false; clearInterval(timer); };
+  // Reset before fetching so a fast response cannot be overwritten by the reset.
+  const initial = setTimeout(() => { if (alive) { setKind("unknown"); void refresh(); } }, 0);
+  const timer = setInterval(refresh, 20 * 60_000); return () => { alive = false; clearTimeout(initial); clearInterval(timer); };
  }, [label]);
  return kind;
 }

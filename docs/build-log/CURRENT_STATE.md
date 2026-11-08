@@ -270,3 +270,9 @@ Keys client-generated, sent once, sha256 stored. Energy: activity moves 1 (Midni
 - Before any final release claim, an authorized operator must verify current production health and commit, check branch inclusion and migration order, resolve incomplete work, and run the production smoke. Preserve the prohibition on W127 data rewrite, Dongju PRs #5–#8, W156 art, and uncommitted W152 art.
 - 02:47 W161 finished (`runs/W161-core-loop-20261108-013623/last.md`): four-interface E2E reported passing; full check reported four failed files, 71 tests passed on serial rerun, and Node 26 was used. Treat as requiring merged-state Node 24 validation, not an unconditional pass or proof of deployment.
 - 02:49 Claude resumed coordinating (quota OK). W170 stopped: Codex refuses to spawn agents (global rule). stop_worker.sh fixed after it killed wrappers/waiters in asw-ops; orphan status watchers armed; s55->s57 chain re-armed.
+- 03:03 pushed 5c82ff1 (tested 242dd91, STEP 53 (auto)) via push_tested.sh
+- 03:17 TEMP: ~/.local/bin/pnpm throttle shim (max 6 heavy commands, only inside asw-wt). REMOVE after the hackathon: rm ~/.local/bin/pnpm
+- 03:51 pushed 7c4914d (tested 654666a, batch 1: 977e42a ad7e5a3 f841367 b771b8c 53dc08c 2977391 5cdf0c6 26a4cad) via push_tested.sh
+- 03:54 pushed afddef4 (tested c712ae1, batch 2: 88cdc7c) via push_tested.sh
+- 03:58 pushed a5cabd5 (tested 15a97e5, STEP 145 (auto) + merged origin/main) via push_tested.sh
+- 04:03 pushed 17dcb0b (tested fe0c96b, batch 3: 2f6ccf8 c37b08d) via push_tested.sh

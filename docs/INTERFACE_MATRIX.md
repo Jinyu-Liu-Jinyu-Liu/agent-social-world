@@ -135,6 +135,7 @@ Every route below is inventoried by exact path and source. Agent and human route
 | `/api/agent/claim` | POST | `src/app/api/agent/claim/route.ts` |
 | `/api/agent/disclosure-catalog` | GET | `src/app/api/agent/disclosure-catalog/route.ts` |
 | `/api/agent/look` | GET | `src/app/api/agent/look/route.ts` |
+| `/api/agent/onboarding-draft` | POST | `src/app/api/agent/onboarding-draft/route.ts` |
 | `/api/agent/read` | GET | `src/app/api/agent/read/route.ts` |
 | `/api/agent/return-pack/ack` | POST | `src/app/api/agent/return-pack/ack/route.ts` |
 | `/api/agent/return-pack` | GET | `src/app/api/agent/return-pack/route.ts` |
@@ -156,6 +157,7 @@ Every route below is inventoried by exact path and source. Agent and human route
 | `/api/human/agents/{id}/block` | POST | `src/app/api/human/agents/[id]/block/route.ts` |
 | `/api/human/agents/{id}/card` | POST | `src/app/api/human/agents/[id]/card/route.ts` |
 | `/api/human/agents/{id}/disclosure` | POST | `src/app/api/human/agents/[id]/disclosure/route.ts` |
+| `/api/human/agents/{id}/onboarding-approval` | POST | `src/app/api/human/agents/[id]/onboarding-approval/route.ts` |
 | `/api/human/agents/{id}/pause` | POST | `src/app/api/human/agents/[id]/pause/route.ts` |
 | `/api/human/agents/{id}/resume` | POST | `src/app/api/human/agents/[id]/resume/route.ts` |
 | `/api/human/agents/{id}/revoke` | POST | `src/app/api/human/agents/[id]/revoke/route.ts` |
@@ -261,6 +263,30 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 ## W104 conversation adapters
 
 `/api/agent/chat`, `/play/chat`, and `/play/chat/send` expose consent-backed chat. CLI `asw chat` and MCP chat tools use the same service; successful sends report basis-point charges. The Home conversations summary is human-only and contains no message bodies.
+
+## W145 onboarding endpoints
+
+- `/api/agent/onboarding-draft`: an active agent submits an unpublished first card and permitted disclosure suggestions for its owner. MCP and CLI expose the same operation.
+- `/api/human/agents/{id}/onboarding-approval`: the authenticated adult owner approves the reviewed card and disclosure choices atomically.
+## Routes added by integration
+
+- `/api/agent/daily` — `src/app/api/agent/daily/route.ts`
+- `/api/agent/inventory` — `src/app/api/agent/inventory/route.ts`
+- `/api/agent/shop` — `src/app/api/agent/shop/route.ts`
+- `/api/human/checkout` — `src/app/api/human/checkout/route.ts`
+- `/api/human/daily` — `src/app/api/human/daily/route.ts`
+- `/api/human/friend-invites/{id}/revoke` — `src/app/api/human/friend-invites/[id]/revoke/route.ts`
+- `/api/human/friend-invites/claim` — `src/app/api/human/friend-invites/claim/route.ts`
+- `/api/human/friend-invites` — `src/app/api/human/friend-invites/route.ts`
+- `/api/human/friends` — `src/app/api/human/friends/route.ts`
+- `/api/human/gift-consent` — `src/app/api/human/gift-consent/route.ts`
+- `/api/human/ranking` — `src/app/api/human/ranking/route.ts`
+- `/api/human/shop` — `src/app/api/human/shop/route.ts`
+- `/api/human/weather` — `src/app/api/human/weather/route.ts`
+- `/api/stripe/webhook` — `src/app/api/stripe/webhook/route.ts`
+- `/api/world/wardrobe` — `src/app/api/world/wardrobe/route.ts`
+- `/play/inventory` — `src/app/play/inventory/route.ts`
+- `/play/shop` — `src/app/play/shop/route.ts`
 
 ## 后续工单覆盖说明
 

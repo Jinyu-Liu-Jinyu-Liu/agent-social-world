@@ -5,9 +5,9 @@ cd ${ASW_REPO_DIR:-$HOME/Downloads/agent-social-world} || exit 1
 while true; do
   a=$($V logs --environment production --since 1m --query armor 2>/dev/null | grep -v '"type":"summary"' || true)
   m=$($V logs --environment production --since 1m --query mcp 2>/dev/null | grep -v '"type":"summary"' || true)
-  x=$($V logs --environment production --since 1m --query error 2>/dev/null | grep -v '"type":"summary"' || true)
+  x=$($V logs --environment production --since 1m --query error 2>/dev/null | grep -v '"type":"summary"' | grep '"level":"error"' || true)
   na=$(printf '%s' "$a" | grep -c . || true); nm=$(printf '%s' "$m" | grep -c . || true); nx=$(printf '%s' "$x" | grep -c . || true)
-  ea=$(printf '%s' "$a$m" | grep -ciE 'error|timeout|unavailable|503|504|fail' || true)
+  ea=$(printf '%s' "$a$m" | grep -c '"level":"error"' || true)
   if [ "${na:-0}" -gt 0 ] || [ "${nm:-0}" -gt 0 ] || [ "${nx:-0}" -gt 0 ]; then
     sig="$([ "${na:-0}" -gt 0 ] && echo A)$([ "${nm:-0}" -gt 0 ] && echo M)$([ "${nx:-0}" -gt 0 ] && echo X)$(printf '%s' "$x" | grep -oE 'Timeout Error|[A-Z][a-z]+Error' | sort -u | tr -d '\n')"
     now=$(date +%s)
