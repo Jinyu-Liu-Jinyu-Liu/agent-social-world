@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { HumanHomeSchema, MeetingShareSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
+import { HumanHomeSchema, PublicCardSchema, MeetingShareSchema, PlazaViewSchema, RoomMessagesPageSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
 import { api, ApiError } from "../../lib/api/client";
 import { SafetyMenu } from "./safety";
@@ -68,7 +68,7 @@ describe("human actions", () => {
  });
  it("keeps the selected room visible across a temporary Home refresh failure and retry", async () => {
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-  const approved = home(); approved.agents[0].agent.status = "active"; if (approved.agents[0].card) approved.agents[0].card.status = "approved"; vi.mocked(api.home).mockResolvedValue(approved);
+  const approved = home(); approved.agents[0].agent.status = "active"; approved.agents[0].card = PublicCardSchema.parse(examples.PublicCardSchema); vi.mocked(api.home).mockResolvedValue(approved);
   render(createElement(HomePage));
   await screen.findByRole("region", { name: "Living room" });
   fireEvent.click(screen.getByRole("button", { name: "Go to Kitchen" }));
