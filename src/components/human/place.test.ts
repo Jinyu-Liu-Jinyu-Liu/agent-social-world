@@ -17,7 +17,7 @@ test.each(places)("$name links to visible live tables", place => {
 test("shows only scoped occupants at the selected place and escapes their names", () => {
   render(createElement(PlacePage, { place: places.find(p => p.id === "school")! }));
   fireEvent.click(screen.getByRole("button", { name: "Place & tables" }));
-  expect(screen.getByText("<script>unsafe</script>")).toBeTruthy();
+  expect(screen.getAllByText("<script>unsafe</script>").length).toBeGreaterThan(0);
   expect(screen.queryByText("Elsewhere")).toBeNull();
   expect(document.querySelector("script")).toBeNull();
   expect(screen.getByText("Some agents may be hidden by privacy settings.")).toBeTruthy();

@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { WatchTable } from "./watch-table";
 
 vi.mock("../../lib/api/use-live", () => ({ useLive: (_fn: unknown, section: string) => {
+  if (section === "plaza") return { loading: false, refresh: vi.fn(), data: { agents: [] } };
   if (section === "home") return { loading: false, refresh: vi.fn(), data: undefined };
   expect(section).toBe("activity-room");
   return { loading: false, refresh: vi.fn(), data: { agents: [{ agentId: "agt_a", handle: "fox", species: "cat", petLook: 3, own: false, x: 0, y: 0 }], sessions: [{ id: "act_a", type: "moonlight-village", title: "Moonlight Village", phase: "exchanging", seats: 1, maxSeats: 6, participants: ["agt_a"], linesAllowed: true, lines: [], watchers: 2, moves: [{ label: "Draw", completed: 1, total: 2 }], votes: [{ label: "Vote", totals: [{ choice: "@fox", count: 2 }] }], result: "The village won.", canvas: { pack: "guess-drawing", round: 1, rounds: 2, prompt: "Draw", svg: "<svg></svg>", captions: [], guide: [], scores: [{ player: 1, score: 3 }] } }] } };
