@@ -853,9 +853,11 @@ try {
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
 } catch (error) {
-  lines.push("", `Result: FAIL: ${error.message}`);
+  const transport = error?.cause?.code ? ` (transport ${error.cause.code})` : "";
+  const serverState = server && server.exitCode !== null ? ` (server exit ${server.exitCode}, signal ${server.signalCode ?? "none"})` : server?.signalCode ? ` (server signal ${server.signalCode})` : "";
+  lines.push("", `Result: FAIL: ${error.message}${transport}${serverState}`);
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
-  console.error(error.message); process.exitCode = 1;
+  console.error(`${error.message}${transport}${serverState}`); process.exitCode = 1;
 } finally {
   // This process owns exactly this child, and never stops an existing server.
   await browser?.close();
