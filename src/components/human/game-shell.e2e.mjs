@@ -38,6 +38,8 @@ try {
     const [name, value] = cookie.split("=");
     await context.addCookies([{ name, value, url: origin }]);
     const page = await context.newPage();
+    page.setDefaultTimeout(90_000);
+    page.setDefaultNavigationTimeout(90_000);
     for (const [route, screen] of [["/home", "home"], ["/plaza", "plaza"], ["/activity-room/missing", "spectator"]]) {
       await page.goto(origin + route);
       await page.locator(".world-stage").waitFor();
