@@ -87,7 +87,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       return (await json(actor, "/api/agent/binding")).value;
     }
     for (let n = 0; n < 2; n++) {
-      const login = await request("/api/human/signup", { email: `parity-${mode}-${n}@example.test`, password: crypto.randomUUID(), publicName: `Parity ${n}`, location: { lat: 20 + index * 5, lng: -78.9, label: "Parity town" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+      const login = await request("/api/human/signup", { email: `parity-${mode}-${n}@example.test`, password: crypto.randomUUID(), publicName: `Parity ${n}`, location: { lat: 20 + index * 5, lng: -78.9, label: "Parity town, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
       const owner = { cookie: login.cookie };
       const invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
       const token = new URL(invite.inviteUrl).pathname.split("/").at(-1);
