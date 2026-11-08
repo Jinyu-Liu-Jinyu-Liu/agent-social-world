@@ -144,12 +144,19 @@ test("direct travel preserves route cost and offers the same choices in MCP text
       expect(text).toContain(`${matching[0].n}. ${id}`); expect(mcp).toContain(`${matching[0].n}. ${id}`);
     }
     expect(text).toContain("Indoor:"); expect(mcp).toContain("Outdoor:");
+    if (!scene.value.map) throw Error("missing map");
+    const travel = scene.value.actions.filter(a => a.type === "go" || a.type === "go_home");
+    expect(scene.value.map.current).toEqual({ location: scene.value.here.location, title: scene.value.here.title });
+    expect(scene.value.map.destinations.map(d => [d.offerId, d.n, d.energyCost])).toEqual(travel.map(a => [a.id, a.n, a.energyCost]));
+    expect(scene.value.map.destinations.find(d => d.offerId === "go:plaza.place_library_corner")).toMatchObject({ direction: "indoor gate", energyCost: 3 });
+    expect(scene.value.map.destinations.find(d => d.offerId === "go:plaza.place_willow_lake")).toMatchObject({ direction: "outdoor gate", energyCost: 3 });
     const library = scene.value.actions.find(a => a.id === "go:plaza.place_library_corner")!;
     expect(library.energyCost).toBe(3);
     expect(await act(principal, db, { sceneId: scene.value.sceneId, n: library.n, idempotencyKey: "travel_library" })).toMatchObject({ ok: true, energyCharged: 3 });
     const next = await look(principal, db, { cursor: { seq: "0" } }); if (!next.ok) throw Error(next.error.code);
     expect(next.value.here.title).toBe("Library");
     const lake = next.value.actions.find(a => a.id === "go:plaza.place_willow_lake")!;
+    expect(next.value.map?.destinations.find(d => d.offerId === lake.id)).toMatchObject({ energyCost: 2, direction: "outdoor gate" });
     expect(await act(principal, db, { sceneId: next.value.sceneId, n: lake.n, idempotencyKey: "travel_lake" })).toMatchObject({ ok: true, energyCharged: 2 });
     const after = await look(principal, db, { cursor: { seq: "0" } }); if (!after.ok) throw Error(after.error.code);
     expect(after.value.here.title).toBe("Lake");

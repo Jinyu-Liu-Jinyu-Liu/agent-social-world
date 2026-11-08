@@ -31,6 +31,8 @@ describe("agent kit", () => {
     }
     checkRefs(spec);
     expect(spec.security).toEqual([{ bearerAuth: [] }]);
+    const look = spec.paths["/api/agent/look"].get.responses["200"].content["application/json"].schema as { type?: string; properties?: Record<string, unknown> };
+    expect(look.type).toBe("object"); expect(look.properties).toHaveProperty("map"); expect(look.properties).toHaveProperty("actions");
   });
   it("serves configured origins, placeholders, and resolvable local links", async () => {
     vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");

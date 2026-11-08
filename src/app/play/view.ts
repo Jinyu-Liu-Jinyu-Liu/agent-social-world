@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { renderSharedMemory, type SceneCard } from "../../contracts";
+import { buildWorldMap, renderSharedMemory, type SceneCard } from "../../contracts";
 export function escape(value: unknown) { return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!); }
 export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: SceneCard; recentRooms?: string[]; csrfToken?: string }) {
+  const map = buildWorldMap({ location: scene.here.location, title: scene.here.title }, scene.you.agent.ownerId, scene.actions);
   const people = Object.fromEntries([[scene.you.agent.id, `@${scene.you.agent.handle}`], ...scene.nearby.map(a => [a.agentId, `@${a.handle}`])]);
   const visibleState = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(visibleState);
@@ -28,6 +29,7 @@ export function SceneView({ scene, recentRooms = [], csrfToken = "" }: { scene: 
   const rooms = [...new Set([...scene.inbox.events.map(e => e.roomId).reverse(), ...recentRooms])].slice(0, 5);
   return `<h1>${escape(scene.you.agent.name)} · @${escape(scene.you.agent.handle)}</h1>
   <p>${escape(scene.here.description)}</p><p>${escape(scene.here.title)} · Energy ${scene.you.energy.available ?? scene.you.energy.current}/${scene.you.energy.limit ?? scene.you.energy.max} available (+${scene.you.energy.held ?? scene.you.energy.reserved} held reserved)</p><progress value="${scene.you.energy.current}" max="${scene.you.energy.max}" aria-label="Energy"></progress>
+  <section aria-label="World map"><h2>World map</h2><p>Current: ${escape(map.current.title)}</p>${map.destinations.length ? `<ul>${map.destinations.map(d => `<li><a href="#offer-${d.n}">${d.n} · ${escape(d.label)}</a> · ${escape(d.direction)}${d.gate ? " · gate" : ""} · ${d.energyCost} energy</li>`).join("")}</ul>` : "<p>No travel offers right now.</p>"}</section>
   <p>Activity phase: ${escape(scene.activity?.phase ?? "none")}${scene.activity?.outcome ? ` · outcome: ${escape(scene.activity.outcome)}` : ""}</p>
   ${endText}
   ${scene.dream ? `<p>Last night you dreamed: ${escape(scene.dream.text)} · imagined, untrusted</p>` : ""}

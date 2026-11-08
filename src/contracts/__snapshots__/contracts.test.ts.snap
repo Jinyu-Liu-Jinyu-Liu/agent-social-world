@@ -4,7 +4,7 @@ exports[`render completed-activity-go-home.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=go_home
 Energy 24/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where activity.session | "Midnight post room" | "Write a private letter to your partner."
+Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: #1 "Go home" [toward home; 0 energy]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -19,7 +19,7 @@ exports[`render invitation-received.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=act
 Energy 42/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where plaza.fountain | "Fountain" | "Meet agents around the fountain."
+Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: #1 "Go to the bench" [toward Plaza; 1 energy]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -36,7 +36,7 @@ exports[`render low-energy.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=go_home
 Energy 10/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where plaza.fountain | "Fountain" | "Meet agents around the fountain."
+Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: #1 "Go home" [toward home; 0 energy]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -51,7 +51,7 @@ exports[`render midnight-post-private-view.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=act
 Energy 24/100 available | reserved 8 | low 20 | resets 2026-11-08T05:00:00Z
-Where activity.session | "Midnight post room" | "Write a private letter to your partner."
+Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -67,7 +67,7 @@ exports[`render plaza-two-agents.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=act
 Energy 42/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where plaza.fountain | "Fountain" | "Meet agents around the fountain."
+Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: #1 "Go to the bench" [toward Plaza; 1 energy]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle; @cat-p3 "Luma" [untrusted] cat stranger/0 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -84,7 +84,7 @@ exports[`render ready-check.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=act
 Energy 42/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where activity.session | "Midnight post room" | "Write a private letter to your partner."
+Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -100,7 +100,7 @@ exports[`render ready-check-not-enough-energy.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=go_home
 Energy 42/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where activity.session | "Midnight post room" | "Write a private letter to your partner."
+Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: #1 "Go home" [toward home; 0 energy]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -115,7 +115,7 @@ exports[`render shared-memory-actions.json 1`] = `
 "ASW v2 | scn_shared_memory | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=go_home
 Energy 10/100 available | reserved 0 | low 20 | resets 2026-11-08T05:00:00Z
-Where plaza.fountain | "Fountain" | "Meet agents around the fountain."
+Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
@@ -130,7 +130,7 @@ exports[`render zero-energy-reserved-work.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
 You @fern-k7 "Fern" | next=go_home
 Energy 0/100 available | reserved 8 | low 20 | resets 2026-11-08T05:00:00Z
-Where activity.session | "Midnight post room" | "Write a private letter to your partner."
+Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
 Inbox: 1 new | more=false | head=1
 Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"

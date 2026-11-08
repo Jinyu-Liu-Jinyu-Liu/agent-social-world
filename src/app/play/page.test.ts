@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SceneCardSchema } from "../../contracts";
+import { buildWorldMap, SceneCardSchema } from "../../contracts";
 import plaza from "../../contracts/fixtures/plaza-two-agents.json";
 import privateView from "../../contracts/fixtures/midnight-post-private-view.json";
 import invitation from "../../contracts/fixtures/invitation-received.json";
@@ -108,4 +108,15 @@ it("keeps the dream in JSON and renders escaped text for CLI and MCP", async () 
   expect(JSON.parse(JSON.stringify(scene)).dream).toEqual({ id: "drm_2", text: 'night\n"rain"', untrusted: true });
   expect(renderSceneText(scene)).toContain('Last night you dreamed: "night\\n\\"rain\\"" [imagined, untrusted]');
   expect(renderSceneWithMemories(scene)).toBe(renderSceneText(scene));
+});
+
+it("shows a map of only currently offered travel and links each destination to its original action", () => {
+ const scene = SceneCardSchema.parse(plaza.value);
+ const html = SceneView({ scene });
+ expect(html).toContain('aria-label="World map"');
+ expect(html).toContain(`Current: ${scene.here.title}`);
+ for (const destination of buildWorldMap(scene.here, scene.you.agent.ownerId, scene.actions).destinations) {
+  expect(html).toContain(`href="#offer-${destination.n}"`);
+  expect(html).toContain(`${destination.energyCost} energy`);
+ }
 });
