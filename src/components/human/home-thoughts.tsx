@@ -80,8 +80,8 @@ export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility
     const origin = scene.getBoundingClientRect();
     const rect = (element: Element): ThoughtRect => { const r = element.getBoundingClientRect(); return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }; };
     const tag = actor.querySelector("[data-thought-name]");
-    const obstacles = Array.from(scene.querySelectorAll("[data-agent-id], [data-thought-name], .home-thought-bubble, .home-thought-puff"))
-     .filter(element => element.closest("[data-thought-owner]")?.getAttribute("data-thought-owner") !== agentId && getComputedStyle(element).visibility !== "hidden")
+    const obstacles = [...scene.querySelectorAll("[data-agent-id], [data-thought-name], .home-thought-bubble, .home-thought-puff"), ...document.querySelectorAll(".world-stage .game-toast")]
+     .filter(element => element.closest("[data-thought-owner]")?.getAttribute("data-thought-owner") !== agentId && getComputedStyle(element).visibility !== "hidden" && element.getClientRects().length > 0)
      .map(rect);
     const area = { left: 0, top: 0, right: origin.width, bottom: origin.height };
     const next = tag ? placeHomeThought(area, rect(actor), rect(tag), button.offsetWidth, button.offsetHeight, obstacles) : null;
