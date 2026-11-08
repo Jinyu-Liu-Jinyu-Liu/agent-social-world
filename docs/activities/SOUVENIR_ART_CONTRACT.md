@@ -1,6 +1,6 @@
 # Souvenir art integration contract
 
-Status: existing W129/W151 renderers are temporary placeholders. No new art is included in this change. The integration entry point is `renderSouvenir(record)` in `src/activities/souvenirs/registry.ts`, with one registry function for each `SouvenirRecordSchema` kind in `src/contracts/souvenir.ts`. Every renderer returns a self-contained SVG string; caller renders it as an image, never as inline HTML. The same validated record must always return the same image.
+Status: the registry now draws the final pixel art from `src/activities/souvenirs/art/render.ts`; the renderer names below record the placeholders it replaced. Art is a 120-pixel-wide grid (240 x 240 CSS at 2:1) embedded as one or more local PNG data URLs inside the SVG. The integration entry point is `renderSouvenir(record)` in `src/activities/souvenirs/registry.ts`, with one registry function for each `SouvenirRecordSchema` kind in `src/contracts/souvenir.ts`. Every renderer returns a self-contained SVG string; caller renders it as an image, never as inline HTML. The same validated record must always return the same image.
 
 | Registry kind | Available facts | Placeholder function | Suggested viewBox |
 |---|---|---|---|

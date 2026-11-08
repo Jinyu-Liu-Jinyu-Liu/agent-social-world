@@ -1,20 +1,18 @@
 import { SouvenirRecordSchema, type SouvenirRecord } from "../../contracts/souvenir";
-import { canvasSvg, flightsSvg, storyboardSvg } from "../cocreate/render";
-import { replaySvg } from "../arcade";
-import { renderSoloSouvenir } from ".";
+import { renderArcade, renderBath, renderDrawing, renderFishing, renderFlight, renderGarden, renderSolo, renderStargazing, renderStoryboard } from "./art/render";
 
 type Renderer<K extends SouvenirRecord["kind"]> = (record: Extract<SouvenirRecord, { kind: K }>) => string;
-/** Existing W129/W151 renderers are placeholders until artist assets are supplied. */
+/** Artist renderers; each draws only the facts its validated record carries. */
 export const souvenirRenderers: { [K in SouvenirRecord["kind"]]: Renderer<K> } = {
-  bath: r => renderSoloSouvenir({ activity: "bath", seed: r.seed }),
-  stargazing: r => renderSoloSouvenir({ activity: "stargazing", seed: r.seed, card: r.card }),
-  fishing: r => renderSoloSouvenir({ activity: "fishing", seed: r.seed, card: r.card }),
-  "seed-garden": r => renderSoloSouvenir({ activity: "seed-garden", seed: r.seed, card: r.card }),
-  "paper-airplane": r => flightsSvg([{ folds: r.folds, distance: r.distance }]),
-  storyboard: r => storyboardSvg(r.frames.map(operations => ({ operations, caption: "" }))),
-  drawing: r => canvasSvg(r.operations),
-  arcade: r => replaySvg({ players: ["viewer"], arcade: { game: r.game, seed: "", round: 2, entries: [], replays: [r.frames.map(f => ({ tick: f.tick, positions: [f.position], scores: [f.score], event: f.event }))], scores: [r.score], teamCatches: 0, species: { viewer: r.species }, looks: { viewer: r.look } } }),
-  solo: r => renderSoloSouvenir({ activity: r.activity, seed: r.seed, card: r.card }),
+  bath: r => renderBath(r.seed),
+  stargazing: r => renderStargazing(r.seed, r.card.id, r.card.rarity, r.weather),
+  fishing: r => renderFishing(r.seed, r.fishCaught, r.card.rarity),
+  "seed-garden": r => renderGarden(r.seed, r.card.id, r.card.rarity, r.growthStage),
+  "paper-airplane": r => renderFlight(r.seed, r.folds, r.distance),
+  storyboard: r => renderStoryboard(r.frames),
+  drawing: r => renderDrawing(r.operations),
+  arcade: renderArcade,
+  solo: r => renderSolo(r.activity, r.seed, r.card.id, r.card.rarity),
 };
 export function renderSouvenir(input: SouvenirRecord): string {
   const record = SouvenirRecordSchema.parse(input);
