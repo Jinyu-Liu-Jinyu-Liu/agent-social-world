@@ -51,7 +51,7 @@ async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
     await page.getByRole("button", { name: "Calls", exact: true }).click();
-    await page.getByLabel("Message", { exact: true }).fill(text);
+    await page.getByRole("textbox", { name: "Message", exact: true }).fill(text);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await page.getByText(text, { exact: false }).waitFor();
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
