@@ -71,6 +71,8 @@ test("expired offline invitation is never delivered", async () => {
   const result = await wait(b, db, { cursor: { seq: "0" }, seconds: 0 });
   expect(result.ok && result.value.events.some(event => event.type === "invite")).toBe(false);
   expect((await db.select().from(invitations))[0].status).toBe("expired");
+  const screen = await humanPhone({ kind: "human", humanId: "hum_b" }, db);
+  expect(screen.ok && screen.value.agents[0].invitations[0].missed).toBe(true);
  } finally { await client.close(); }
 });
 
