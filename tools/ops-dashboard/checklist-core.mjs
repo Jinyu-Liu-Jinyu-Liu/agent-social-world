@@ -6,6 +6,16 @@ export const SECTIONS = ['✅ 已上线','🧪 已测好、等合并上线','�
 export const read = f => { try { return fs.readFileSync(f,'utf8'); } catch { return ''; } };
 const list = f => { try { return fs.readdirSync(f); } catch { return []; } };
 const matches = (name,id) => new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?:[-_]|$)`,'i').test(name);
+// Only recent primary work orders without a run for their work number are queued.
+export function queuedOrders(orders, runs, now = Date.now()) {
+  const cutoff = now - 3 * 60 * 60 * 1000;
+  return orders.filter(({name, mtimeMs}) => {
+    const match = name.match(/^(W\d+)_([^/]+)\.md$/i);
+    if (!match || /(?:^|_)(?:followup|start)(?:_|$)/i.test(match[2]) || mtimeMs < cutoff || mtimeMs > now) return false;
+    const prefix = new RegExp(`^(?:SHIP-)?${match[1]}-`, 'i');
+    return !runs.some(run => prefix.test(run));
+  }).map(({name}) => name.replace(/\.md$/i, ''));
+}
 export function facts(root,cfg,health) {
   const runs = list(path.resolve(root,cfg.runs)).map(id => { const dir=path.resolve(root,cfg.runs,id); const meta=read(path.join(dir,'meta')); const status=read(path.join(dir,'status')); const started=meta.match(/\bstarted=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)/)?.[1]; const rc=status.match(/\brc=(-?\d+)/)?.[1]; return {id,started:started || '',rc:rc===undefined?null:Number(rc)}; }).filter(r=>r.started).sort((a,b)=>b.started.localeCompare(a.started));
   const orders = list(path.resolve(root,cfg.orders)).filter(n=>/\.md$/i.test(n));
@@ -16,7 +26,7 @@ export function facts(root,cfg,health) {
 }
 export function derive(data,f) {
   return data.items.map(item=>{
-    const links=item.workers||[]; const runsByWorker=links.map(w=>f.runs.filter(r=>matches(r.id,w))); const active=runsByWorker.flat().filter(r=>r.rc===null); let status=item.section;
+    const links=item.workers||[]; const runsByWorker=links.map(w=>f.runs.filter(r=>matches(r.id,w) || (r.id.toUpperCase().startsWith('SHIP-') && matches(r.id.slice(5),w)))); const active=runsByWorker.flat().filter(r=>r.rc===null); let status=item.section;
     if (active.length) status=SECTIONS[2];
     else if (links.length && runsByWorker.every(r=>r.length && r[0].rc===0)) {
       const stepIds=item.steps||[];
