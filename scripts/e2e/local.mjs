@@ -408,6 +408,7 @@ try {
         assert(offer, `Missing move to ${spot}`);
         const result = (await request("/api/agent/act", { sceneId: scene.sceneId, n: offer.n, idempotencyKey: key() }, actor)).value;
         actor.charged = (actor.charged ?? 0) + result.energyCharged;
+        await waitForArrival(actor);
       };
       await assertConverged();
       record("PASS both browsers show the same Plaza set.");
