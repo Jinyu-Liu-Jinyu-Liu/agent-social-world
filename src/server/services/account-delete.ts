@@ -3,7 +3,7 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
-import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions, dailyCycles, dailyRewards, placeVisits, coinLedger, coinAllowances, choreographyEvents } from "../db/schema";
+import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions, dailyCycles, dailyRewards, placeVisits, coinLedger, coinAllowances, choreographyEvents, worldMovements, worldMovementResults } from "../db/schema";
 import { giftConsents, gifts, inventoryItems, legacyCardOwners } from "../db/schema/inventory";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
@@ -136,6 +136,8 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
       await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), inArray(actionRequests.actorId, ids)));
       await tx.delete(auditLog).where(inArray(auditLog.actor, ids));
       await tx.delete(choreographyEvents).where(inArray(choreographyEvents.actorId, ids));
+      await tx.delete(worldMovements).where(inArray(worldMovements.agentId, ids));
+      await tx.delete(worldMovementResults).where(inArray(worldMovementResults.agentId, ids));
     }
     await tx.delete(giftConsents).where(eq(giftConsents.ownerId, human.id));
     const memberships = await tx.select({ roomId: roomMembers.roomId }).from(roomMembers).where(ids.length ? or(and(eq(roomMembers.kind, "agent"), inArray(roomMembers.memberId, ids)), and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, human.id))) : and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, human.id)));
