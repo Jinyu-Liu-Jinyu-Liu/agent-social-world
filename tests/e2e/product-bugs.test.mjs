@@ -8,6 +8,6 @@ test('agent bearer credential receives 403 on human binding approval', { skip: !
 });
 test('127.0.0.1 same-origin signup is not rejected as cross-origin', { skip: !origin }, async () => {
   const url = new URL(origin); url.hostname = '127.0.0.1';
-  const response = await fetch(new URL('/api/human/signup', url), { method: 'POST', headers: { Origin: url.origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: `probe-${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: 'Probe', location: { lat: 36, lng: -78.9, label: 'Durham' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: `intent_${crypto.randomUUID()}` }) });
+  const response = await fetch(new URL('/api/human/signup', url), { method: 'POST', headers: { Origin: url.origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: `probe-${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: 'Probe', location: { lat: 36, lng: -78.9, label: 'Durham, United States', country: 'United States', timezone: 'America/New_York' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: `intent_${crypto.randomUUID()}` }) });
   assert.notEqual(response.status, 403);
 });

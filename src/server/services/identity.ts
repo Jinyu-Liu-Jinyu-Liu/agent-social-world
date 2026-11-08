@@ -5,8 +5,8 @@ import { publicOrigin } from "../config/public-origin";
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
-import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants } from "../db/schema";
+import { apiError, HumanSchema, AgentSchema, CityLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
+import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants, worldMovements } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, SignUpRequest, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
 import { detectOutgoing } from "../safety/detector";
 import { agentBudgetTokens, energyView } from "./energy";
@@ -19,7 +19,7 @@ const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const SESSION_MS = SESSION_SECONDS * 1000;
 function humanValue(row: typeof humans.$inferSelect): Human {
-  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 100) / 100, lng: Math.round(row.longitude * 100) / 100, label: row.placeLabel }, plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
+  return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 10) / 10, lng: Math.round(row.longitude * 10) / 10, label: row.placeLabel }, plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
 }
 async function passwordHash(password: string, salt = randomBytes(16).toString("hex")): Promise<string> {
   const key = await scrypt(password, salt, 64) as Buffer;
@@ -37,7 +37,7 @@ export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: 
   if (principal !== null) return { ok: false, error: apiError("conflict") };
   if (input.adultAttested !== true) return { ok: false, error: { ...apiError("invalid_action"), message: "You must confirm that you are 18 or older." } };
   const email = input.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 8 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !HumanLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || input.password.length < 8 || input.password.length > 1024 || input.publicName.length < 1 || input.publicName.length > 60 || !CityLocationSchema.safeParse(input.location).success || !PlazaRangeKmSchema.safeParse(input.plazaRangeKm).success || !TimeZoneSchema.safeParse(input.timezone ?? "America/New_York").success) return { ok: false, error: apiError("invalid_action") };
   if (detectOutgoing(input.publicName).tier !== "allow") return { ok: false, error: apiError("relay_blocked") };
   const screeningError = await screenPublicBootstrap(input.publicName);
   if (screeningError) return { ok: false, error: screeningError };
@@ -47,7 +47,7 @@ export async function signUpHuman(principal: BootstrapPrincipal, db: Db, input: 
   return db.transaction(async tx => {
     const [request] = await tx.insert(actionRequests).values({ actorKind: "signup", actorId: email, idempotencyKey: input.idempotencyKey, requestHash, status: "pending" }).onConflictDoNothing().returning();
     if (!request) return { ok: false as const, error: apiError("conflict") };
-    const [row] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email, adultAttestedAt: new Date(), passwordHash: hash, publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.timezone ?? "America/New_York" }).onConflictDoNothing().returning();
+    const [row] = await tx.insert(humans).values({ id: `hum_${randomUUID()}`, email, adultAttestedAt: new Date(), passwordHash: hash, publicName: input.publicName, latitude: input.location.lat, longitude: input.location.lng, placeLabel: input.location.label, plazaRangeKm: input.plazaRangeKm, timezone: input.location.timezone ?? input.timezone ?? "America/New_York" }).onConflictDoNothing().returning();
     if (!row) { await tx.update(actionRequests).set({ status: "completed", receipt: { ok: false, error: apiError("conflict") } }).where(and(eq(actionRequests.actorKind, "signup"), eq(actionRequests.actorId, email), eq(actionRequests.idempotencyKey, input.idempotencyKey))); return { ok: false as const, error: apiError("conflict") }; }
     await tx.insert(humanSessions).values({ tokenHash: sha(token), humanId: row.id, expiresAt: expires });
     await tx.update(actionRequests).set({ status: "completed", receipt: { humanId: row.id } }).where(and(eq(actionRequests.actorKind, "signup"), eq(actionRequests.actorId, email), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
@@ -233,6 +233,7 @@ async function changeAgentStatus(principal: Principal, db: Db, input: { agentId:
     else {
       const [updated] = await tx.update(agents).set({ status: target }).where(eq(agents.id, agent.id)).returning();
       if (target === "paused" || target === "revoked") {
+        await tx.delete(worldMovements).where(eq(worldMovements.agentId, agent.id));
         await tx.update(oauthGrants).set({ revokedAt: new Date() }).where(and(eq(oauthGrants.agentId, agent.id), isNull(oauthGrants.revokedAt)));
       }
       if (target === "revoked") {
@@ -285,7 +286,7 @@ export async function getHuman(principal: Principal, db: Db): Promise<ServiceRes
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const [human] = await db.select().from(humans).where(eq(humans.id, principal.humanId)).limit(1);
   if (!human) return { ok: false, error: apiError("not_found") };
-  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 100) / 100, lng: Math.round(human.longitude * 100) / 100, label: human.placeLabel }, plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, createdAt: human.createdAt.toISOString() }) };
+  return { ok: true, value: HumanSchema.parse({ id: human.id, publicName: human.publicName, location: { lat: Math.round(human.latitude * 10) / 10, lng: Math.round(human.longitude * 10) / 10, label: human.placeLabel }, plazaRangeKm: human.plazaRangeKm, timezone: human.timezone, spectatorLinesAllowed: human.spectatorLinesAllowed, createdAt: human.createdAt.toISOString() }) };
 }
 
 /** Human-only: update coarse location/timezone and owned per-agent energy settings. */

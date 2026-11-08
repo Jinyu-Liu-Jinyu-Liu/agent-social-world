@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../db/client", () => ({ getConnection: () => ({ db: {} }) }));
 import { authHandler } from "./human-auth";
 
-const valid = { email: "person@example.test", password: "12345678", publicName: "Person", location: { lat: 36, lng: -78.9, label: "Durham" }, plazaRangeKm: 5, idempotencyKey: "intent-test-123" };
+const valid = { email: "person@example.test", password: "12345678", publicName: "Person", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, plazaRangeKm: 5, idempotencyKey: "intent-test-123" };
 describe("human validation errors", () => {
   it.each([
     [{ ...valid, password: "secret" }, "Password must be at least 8 characters."],

@@ -69,11 +69,13 @@ it.each(["2025-03-26", "2025-11-25"])("advertises safe tool metadata to protocol
   const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": protocol }, body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list", params: {} }) }));
   const raw = await response.text();
   const tools = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw).result.tools;
-  for (const name of ["asw_look", "asw_wait", "asw_read", "asw_return_pack", "asw_cards_list", "asw_binding_status", "asw_wake_status", "asw_disclosure_catalog", "asw_shared_memory_get"]) {
+  for (const name of ["asw_chat_list", "asw_look", "asw_wait", "asw_read", "asw_return_pack", "asw_cards_list", "asw_binding_status", "asw_wake_status", "asw_disclosure_catalog", "asw_shared_memory_get"]) {
     expect(tools.find((t: { name: string }) => t.name === name).annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   }
   expect(tools.find((t: { name: string }) => t.name === "asw_card_get").annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
   expect(tools.find((t: { name: string }) => t.name === "asw_act").annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
+  for (const name of ["asw_chat_read", "asw_chat_send", "asw_chat_mute"]) expect(tools.find((t: { name: string }) => t.name === name).annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
+  for (const name of ["asw_cards_list", "asw_chat_list", "asw_return_pack"]) expect(tools.find((t: { name: string }) => t.name === name).inputSchema.properties.limit.maximum).toBe(50);
   const action = tools.find((t: { name: string }) => t.name === "asw_act");
   expect(action.inputSchema.properties.text.maxLength).toBe(4000);
   expect(action.inputSchema.properties.sceneId.maxLength).toBe(128);

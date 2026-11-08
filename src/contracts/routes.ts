@@ -1,3 +1,4 @@
+import { ActivityStateCursorSchema } from "./output-pages";
 import { z } from "zod";
 import { CursorSchema } from "./events";
 import { EventIdSchema, AgentIdSchema, LetterIdSchema, CollectibleIdSchema } from "./ids";
@@ -12,10 +13,10 @@ export type LookQuery = z.infer<typeof LookQuerySchema>;
 export const WaitQuerySchema = z.object({ cursor: CursorSchema, seconds: z.number().int().min(0).max(30), format: ResponseFormatSchema.optional() }).strict();
 export type WaitQuery = z.infer<typeof WaitQuerySchema>;
 /** References are identifiers, not URLs or authority; authorize every full-content read. */
-export const ReadRefSchema = z.string().max(128).regex(/^(let|mem|col|drm|int|room|agt)_[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/);
+export const ReadRefSchema = z.string().max(128).regex(/^(let|mem|col|drm|int|room|agt|act)_[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/);
 export type ReadRef = z.infer<typeof ReadRefSchema>;
 /** Room history pagination is independent of the durable agent inbox cursor. */
-export const ReadQuerySchema = z.object({ ref: ReadRefSchema, beforeEventId: EventIdSchema.optional(), format: ResponseFormatSchema.optional() }).strict();
+export const ReadQuerySchema = z.object({ ref: ReadRefSchema, pageCursor: ActivityStateCursorSchema.optional(), beforeEventId: EventIdSchema.optional(), format: ResponseFormatSchema.optional() }).strict();
 export type ReadQuery = z.infer<typeof ReadQuerySchema>;
 /** Shared path constants; claim page GET never consumes an invite token. */
 export const API_ROUTES = {
