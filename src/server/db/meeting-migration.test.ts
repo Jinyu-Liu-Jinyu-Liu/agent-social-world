@@ -12,7 +12,7 @@ test("meeting shares migration preserves existing proposals and upgrades once", 
  try {
   await mkdir(`${folder}/meta`);
   const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
-  const baseline = journal.entries.filter((entry: { idx: number }) => entry.idx <= 29);
+  const baseline = journal.entries.filter((entry: { idx: number }) => entry.idx <= 30);
   for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   await migrate(db, { migrationsFolder: folder });

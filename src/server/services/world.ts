@@ -41,7 +41,7 @@ import { recordProvenance } from "./provenance";
 import { closeOuting, countOutingAction, latestOuting, outingExhausted } from "./outings";
 import { agentBudgetTokens, energyView, getEnergy, lockEnergy, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { cardTextAllowed } from "./cards";
-import { appendEvent, markPhoneDelivered, readInbox, safeEventIdentity, visibleEvent } from "./inbox";
+import { appendEvent, markPhoneDelivered, readInbox, visibleEvent } from "./inbox";
 import { canInvite, pairIds, takeTurn } from "./conversation";
 import { checkOutgoing, confirmMessage, roomMessageAudience } from "./relay";
 import { currentActivity, move as activityMove, readyCheck, start as startActivity, sweepDeadlines, terminateActivity } from "./activities";
