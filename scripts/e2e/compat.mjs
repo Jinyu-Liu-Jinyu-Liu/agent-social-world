@@ -35,6 +35,7 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
     };
     if (phase === "home") {
       await page.goto(`${origin}/home`);
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await page.getByRole("tab", { name: "Living room" }).waitFor();
       for (const [name, slug] of [["Living room", "home-living"], ["Kitchen", "home-kitchen"], ["Bathroom", "home-bathroom"]]) {
         await page.getByRole("tab", { name }).click();

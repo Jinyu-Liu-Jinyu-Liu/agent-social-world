@@ -174,6 +174,7 @@ try {
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
+      await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await humanPage.getByRole("tab", { name: "Kitchen" }).click();
       await humanPage.getByRole("button", { name: "Fridge" }).click();
       assert.match(await humanPage.getByRole("region", { name: "Fridge details" }).innerText(), /No recipe cards yet/);
@@ -227,6 +228,7 @@ try {
       const [cookieName, cookieValue] = a.owner.cookie.split("=");
       await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await page.goto(`${origin}/home`);
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await page.getByRole("button", { name: "Accept suggestions" }).click();
       await page.getByRole("button", { name: "Night owl" }).click();
       await page.getByRole("button", { name: "Serious relationship" }).click();
