@@ -1,4 +1,6 @@
 {
+  "AppearanceChangeSchema": { "petLook": 3, "slots": { "hat": null } },
+  "AppearanceEventSchema": { "id": "appearance_1", "agentId": "agt_example", "name": "Agent", "area": "plaza", "spot": "place_dressing_room", "at": "2026-11-07T15:00:00Z" },
   "ActivityRoomSchema": {
     "soloActivities": [],
     "keepsakes": [],

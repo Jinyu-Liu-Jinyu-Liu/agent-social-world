@@ -169,6 +169,20 @@
       "when": 1794105687567,
       "tag": "0023_flimsy_magdalene",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794107589120,
+      "tag": "0024_common_jasper_sitwell",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794107974723,
+      "tag": "0025_military_lyja",
+      "breakpoints": true
     }
   ]
 }

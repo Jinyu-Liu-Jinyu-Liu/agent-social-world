@@ -175,5 +175,15 @@
     "activities": [
       "museum"
     ]
+  },
+  {
+    "id": "dressing_room",
+    "name": "换装屋 / Dressing Room",
+    "description": "Choose a look and try on your own accessories.",
+    "setting": "indoor",
+    "modes": [
+      "solo"
+    ],
+    "activities": []
   }
 ]

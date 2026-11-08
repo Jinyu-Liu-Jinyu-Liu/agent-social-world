@@ -191,7 +191,7 @@ export async function approveBinding(principal: Principal, db: Db, input: { bind
     if (binding.binding.status !== "pending_confirmation" || binding.agent.status !== "pending_confirmation") result = { ok: false, error: apiError("conflict") };
     else {
       await tx.update(agentBindings).set({ status: "active", approvedAt: new Date() }).where(eq(agentBindings.id, binding.binding.id));
-      await tx.update(agents).set({ status: "active" }).where(eq(agents.id, binding.agent.id));
+      await tx.update(agents).set({ status: "active", appearancePromptPending: true }).where(eq(agents.id, binding.agent.id));
       result = { ok: true, value: AgentBindingSchema.parse({ id: binding.binding.id, agentId: binding.agent.id, ownerId: principal.humanId, handle: binding.agent.handle, pairingCode: binding.binding.pairingCode, status: "active", createdAt: binding.binding.createdAt.toISOString() }) };
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));

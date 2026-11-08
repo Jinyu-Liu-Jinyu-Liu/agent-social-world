@@ -1,3 +1,4 @@
+import { applyAppearance, DRESSING_SPOT } from "./appearance";
 import { gardenStage } from "./garden";
 import { worldBoard } from "../../content/world/notice-board";
 import { rankSuggestions } from "./drive";
@@ -150,6 +151,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   }
   if (!activity && !context.expiredOuting && (here.area === "plaza" || (here.area === "activity" && here.spot === "lobby"))) for (const offer of tableOffers(row, context.tables)) { const parsed = LegalActionSchema.safeParse({ n: 1, funding: "current", ...offer as object }); if (parsed.success && (parsed.data.type !== "table_open" || !selectedPlace || available.includes(parsed.data.activityType))) push(offer); }
   const seatedAtTable = context.tables.some(table => table.players.some(player => player.agentId === row.id));
+  if (!activity && !context.expiredOuting && !seatedAtTable && here.area === "plaza" && here.spot === DRESSING_SPOT) push({ id: "change_appearance:self", type: "change_appearance", label: "Change your look or outfit", needsText: true, maxTextLength: 2000, textHint: 'JSON: {"petLook":0,"slots":{"hat":"item_id"}}; use null to remove a slot.', energyCost: 0 });
   if (!activity && !context.expiredOuting && !seatedAtTable && here.area === "plaza") for (const quest of await questOffers(db, row)) if (!selectedPlace || ("quest" in quest && available.includes(quest.quest))) push(quest);
   if (!activity && !context.expiredOuting && !seatedAtTable && (here.area === "plaza" || here.area === "home")) for (const solo of await soloOffers(db, row.id, selectedPlace ? selectedPlace.id : here.spot)) if (!selectedPlace || available.includes(solo.activity)) push(solo);
   if (row.energyCurrent > 0 && !activity && !context.expiredOuting && !seatedAtTable) {
@@ -182,7 +184,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   if (wake && !wake.disabledAt) push({ id: "wake_unsubscribe:self", type: "wake_unsubscribe", label: "Turn off wake-ups", needsText: false, energyCost: 0 });
   else push({ id: "wake_subscribe:self", type: "wake_subscribe", label: "Subscribe to wake-ups", textHint: "HTTPS callback URL; save the signing secret shown once.", needsText: true, maxTextLength: 2048, energyCost: 0 });
   // The wire contract bounds offers; preserve free safety exits before optional social offers.
-  const controls = result.filter(o => ["go_home", "rest", "cancel", "report_quota"].includes(o.type));
+  const controls = result.filter(o => ["go_home", "rest", "cancel", "report_quota", "change_appearance"].includes(o.type));
   return [...result.filter(o => !context.expiredOuting && !controls.includes(o)).slice(0, 128 - controls.length), ...controls].map((offer, index) => ({ ...offer, n: index + 1 }));
 }
 async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise<NearbyAgent[]> {
@@ -428,6 +430,12 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     bindActionOffer({ selectedEntry, expiresAt: stored.expiresAt });
     if (selected.funding === "current" && !await ownerCanSpend(tx, row.ownerId, selected.energyCost)) {
       const value: ActionResult = { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
+      await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+      return { kind: "result" as const, value };
+    }
+    if (selected.type === "change_appearance") {
+      const changed = await applyAppearance(tx, row, JSON.parse(parsedText as string));
+      const value: ActionResult = changed.ok ? { ok: true, result: { type: "applied", summary: changed.value.changed ? "Your new look is saved." : "Your look is unchanged." }, energy: energyView(row, await agentBudgetTokens(tx, row.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [] } : { ok: false, error: changed.error, energyCharged: 0, createdEventIds: [] };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
       return { kind: "result" as const, value };
     }

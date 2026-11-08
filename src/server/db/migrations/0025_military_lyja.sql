@@ -1,0 +1,1 @@
+CREATE INDEX "appearance_events_agent_created_idx" ON "appearance_events" USING btree ("agent_id","created_at");
