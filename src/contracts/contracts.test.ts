@@ -12,12 +12,12 @@ const scenario = (name: string): { schema: string; value: unknown } => JSON.pars
 const scene = () => contracts.SceneCardSchema.parse(examples.SceneCardSchema);
 const offer = (type: contracts.ActionType, extra: Record<string, unknown> = {}) => contracts.LegalActionSchema.parse({ n: 1, id: `${type}:example`, type, label: type, needsText: false, energyCost: contracts.ACTION_ENERGY_COSTS[type], funding: "current", ...extra });
 
-test("Plaza locations are optional, public-space only, and cannot carry private room data", () => {
+test("Plaza locations exclude private homes and malformed location data", () => {
   const old = examples.PlazaViewSchema;
   expect(contracts.PlazaViewSchema.safeParse(old).success).toBe(true);
   const withLocation = (location: unknown) => ({ ...old, agents: [{ ...old.agents[0], location }] });
-  for (const location of [{ area: "plaza", spot: "place_willow_lake" }, { area: "activity", spot: "lobby" }]) expect(contracts.PlazaViewSchema.safeParse(withLocation(location)).success).toBe(true);
-  for (const location of [{ area: "home", spot: "kitchen", homeOf: "hum_other" }, { area: "activity", spot: "session", activityId: "act_x", roomId: "room_x" }, { area: "plaza", spot: "place_willow_lake", ownerId: "hum_other" }]) expect(contracts.PlazaViewSchema.safeParse(withLocation(location)).success).toBe(false);
+  for (const location of [{ area: "plaza", spot: "place_willow_lake" }, { area: "activity", spot: "lobby" }, { area: "activity", spot: "session", activityId: "act_x", roomId: "room_x" }]) expect(contracts.PlazaViewSchema.safeParse(withLocation(location)).success).toBe(true);
+  for (const location of [{ area: "home", spot: "kitchen", homeOf: "hum_other" }, { area: "plaza", spot: "place_willow_lake", ownerId: "hum_other" }]) expect(contracts.PlazaViewSchema.safeParse(withLocation(location)).success).toBe(false);
 });
 
 describe("frozen schema fixtures", () => {

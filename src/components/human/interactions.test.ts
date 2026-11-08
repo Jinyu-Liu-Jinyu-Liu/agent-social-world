@@ -193,8 +193,9 @@ it("shows a failed energy write while More is open", async () => {
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  fireEvent.click(screen.getByRole("button", { name: "More" }));
  fireEvent.click(screen.getByRole("button", { name: "300" }));
- expect((await screen.findByRole("alert")).textContent).toContain("Offline");
- expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+ const error = await screen.findByText("Offline", { exact: false });
+ expect(error.getAttribute("role")).toBe("alert");
+ expect(within(error).getByRole("button", { name: "Retry" })).toBeTruthy();
 });
 
 it("moves the human view through the map and cottage doors without moving the agent", () => {
