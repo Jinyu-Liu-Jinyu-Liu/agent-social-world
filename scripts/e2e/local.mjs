@@ -226,7 +226,7 @@ try {
   if (browserMode && !attach) {
     {
     const context = await browser.newContext({ javaScriptEnabled: false });
-    const [name, value] = a.cookie.split("=");
+    const [name, value] = b.cookie.split("=");
     await context.addCookies([{ name, value, url: origin }]);
     const page = await context.newPage();
     await page.goto(`${origin}/play`);
