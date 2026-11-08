@@ -40,7 +40,7 @@ export async function markPhoneDelivered(db: Executor, agentId: string, rows: (t
 
 const digestCursorSchema = z.object({ base: InboxSeqSchema, head: InboxSeqSchema, afterAt: TimestampSchema.optional(), afterId: EventIdSchema.optional() }).strict().refine(v => BigInt(v.base) <= BigInt(v.head) && !!v.afterAt === !!v.afterId);
 type DigestCursor = z.infer<typeof digestCursorSchema>;
-const digestTime = sql<string>`case when ${agentEvents.event}->>'type' = 'invite' then coalesce(${agentEvents.event}->'data'->>'createdAt', ${agentEvents.event}->>'at') else ${agentEvents.event}->>'at' end`;
+const digestTime = sql<string>`case when ${agentEvents.event}->>'type' = 'invite' or ${agentEvents.event}->'data'->>'phoneExpiredInvitation' = 'true' then coalesce(${agentEvents.event}->'data'->>'createdAt', ${agentEvents.event}->>'at') else ${agentEvents.event}->>'at' end`;
 export function decodeCatchUpCursor(value: string): DigestCursor {
   if (value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) throw Error("invalid catch-up cursor");
   return digestCursorSchema.parse(JSON.parse(Buffer.from(value, "base64url").toString("utf8")));
@@ -52,8 +52,8 @@ export async function readCatchUp(db: Executor, agentId: string, cursor: DigestC
   const catchUp = selected.map(event => {
     const data = event.data && typeof event.data === "object" && !Array.isArray(event.data) ? event.data : undefined;
     const expiresAt = data && typeof data.expiresAt === "string" && Number.isFinite(Date.parse(data.expiresAt)) ? data.expiresAt : undefined;
-    const at = event.type === "invite" && typeof data?.createdAt === "string" && Number.isFinite(Date.parse(data.createdAt)) ? data.createdAt : event.at;
-    const what = data?.expired === true ? "message expired" : event.type === "invite" && typeof data?.kind === "string" ? `${data.kind} invitation` : event.type;
+    const at = (event.type === "invite" || data?.phoneExpiredInvitation === true) && typeof data?.createdAt === "string" && Number.isFinite(Date.parse(data.createdAt)) ? data.createdAt : event.at;
+    const what = data?.phoneExpiredInvitation === true && typeof data.kind === "string" ? `${data.kind} invitation expired` : data?.expired === true ? "message expired" : event.type === "invite" && typeof data?.kind === "string" ? `${data.kind} invitation` : event.type;
     return { id: event.id, who: event.actor.kind === "agent" ? `@${event.actor.handle}` : event.actor.name, what: what.slice(0, 80), at, href: `/api/agent/read?ref=${encodeURIComponent(event.roomId)}`, ...(expiresAt ? { expiresAt, expired: data?.expired === true || (event.type === "invite" && Date.parse(expiresAt) <= Date.now()) } : {}) };
   });
   const last = catchUp.at(-1);

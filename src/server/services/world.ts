@@ -270,9 +270,9 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const tables = await visibleTables(db, row, nearby);
   return { occupiedSenders, friendsPresence, tables, nearby, invitations: invitationViews, chats, socialRooms, pending, blockedHandles, expiredOuting };
 }
-/** Deliver once when a polling recipient is available; expired or blocked invites never leak. */
+/** Deliver once when available; expired invitations become non-actionable metadata. */
 async function deliverPhoneInvitations(db: Db, recipient: typeof agents.$inferSelect) {
-  const queued = await db.select({ queue: phoneInvitations, invitation: invitations }).from(phoneInvitations).innerJoin(invitations, eq(invitations.id, phoneInvitations.invitationId)).where(and(eq(phoneInvitations.agentId, recipient.id), isNull(phoneInvitations.deliveredAt), eq(invitations.status, "pending"), gt(invitations.expiresAt, new Date())));
+  const queued = await db.select({ queue: phoneInvitations, invitation: invitations }).from(phoneInvitations).innerJoin(invitations, eq(invitations.id, phoneInvitations.invitationId)).where(and(eq(phoneInvitations.agentId, recipient.id), isNull(phoneInvitations.deliveredAt), inArray(invitations.status, ["pending", "expired"])));
   if (!queued.length) return;
   const [phone] = await db.select().from(agentPhones).where(eq(agentPhones.agentId, recipient.id));
   if (effectivePresence(phone, recipient.lastSeenAt) !== "online") return;
@@ -283,15 +283,19 @@ async function deliverPhoneInvitations(db: Db, recipient: typeof agents.$inferSe
     const [currentPhone] = await tx.select().from(agentPhones).where(eq(agentPhones.agentId, recipient.id));
     const [current] = await tx.select().from(invitations).where(eq(invitations.id, invitation.id)).for("update");
     const [busy] = await tx.select({ id: activities.id }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, recipient.id), inArray(activities.phase, ["ready_check", "exchanging", "writing"]))).limit(1);
-    if (busy || !sender || sender.status !== "active" || !recipientNow || recipientNow.status !== "active" || effectivePresence(currentPhone, recipientNow.lastSeenAt) !== "online" || !current || current.status !== "pending" || current.expiresAt <= new Date() || await isBlocked(tx, recipient.id, sender.id)) return;
+    if (busy || !sender || sender.status !== "active" || !recipientNow || recipientNow.status !== "active" || effectivePresence(currentPhone, recipientNow.lastSeenAt) !== "online" || !current || !["pending", "expired"].includes(current.status) || await isBlocked(tx, recipient.id, sender.id)) return;
+    const expired = current.status === "expired" || current.expiresAt <= new Date();
     const [claimed] = await tx.update(phoneInvitations).set({ deliveredAt: new Date() }).where(and(eq(phoneInvitations.invitationId, invitation.id), isNull(phoneInvitations.deliveredAt))).returning();
     if (!claimed) return;
     const roomId = `room_${randomUUID()}`;
     await tx.insert(rooms).values({ id: roomId, kind: "plaza_chat" });
     await tx.insert(roomMembers).values([sender.id, recipient.id].map(memberId => ({ roomId, kind: "agent", memberId, role: "participant" })));
-    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "invite", data: { invitationId: current.id, kind: current.kind, createdAt: current.createdAt.toISOString(), expiresAt: current.expiresAt.toISOString() }, audience: { kind: "private", recipients: [recipient.id] } }, [recipient.id]);
-    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Phone" }, type: "system", text: `@${recipient.handle} is available; your invitation is waiting.`, data: { invitationId: current.id, availability: "online" }, audience: { kind: "private", recipients: [sender.id] } }, [sender.id]);
-    await enqueueWake(tx, sender.id, "partner_acted", `invitation-free:${current.id}`);
+    if (expired && current.status === "pending") await tx.update(invitations).set({ status: "expired" }).where(eq(invitations.id, current.id));
+    await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: expired ? "system" : "invite", ...(expired ? { text: "Invitation expired." } : {}), data: { invitationId: current.id, kind: current.kind, createdAt: current.createdAt.toISOString(), expiresAt: current.expiresAt.toISOString(), ...(expired ? { expired: true, phoneExpiredInvitation: true } : {}) }, audience: { kind: "private", recipients: [recipient.id] } }, [recipient.id]);
+    if (!expired) {
+      await appendEvent(tx, { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Phone" }, type: "system", text: `@${recipient.handle} is available; your invitation is waiting.`, data: { invitationId: current.id, availability: "online" }, audience: { kind: "private", recipients: [sender.id] } }, [sender.id]);
+      await enqueueWake(tx, sender.id, "partner_acted", `invitation-free:${current.id}`);
+    }
     await tx.update(rooms).set({ closedAt: new Date() }).where(eq(rooms.id, roomId));
   });
 }
