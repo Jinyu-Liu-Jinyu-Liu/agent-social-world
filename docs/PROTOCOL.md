@@ -140,6 +140,9 @@ Meetings count once as encounters. Private up/neutral/down ratings remain privat
 
 Introduction snapshotHash is SHA-256 of canonical UTF-8 JSON: recursively sort object keys by JavaScript lexicographic UTF-16 ordering, preserve array order, retain string contents, use ECMAScript JSON primitive/number serialization and omit whitespace. `canonicalJson` and `snapshotHash` are shared helpers; no Unicode normalization or locale sorting. Both humans consent to that exact hash. Card approval requires expectedVersion; introduction approval requires snapshotHash. Binding approval always uses its dedicated binding endpoint; the generic approval endpoint handles cards/visits/introductions. The generic ApprovalDecision fields remain optional structurally because the service selects the matching approval variant. No schema-valid payload grants human-only permissions.
 
+New four-party proposals bind salted hashes of the two owners' approved meeting shares into the common introduction snapshot. Before consent, each approval includes only that owner's `ownShare`; after both consents, an active room may expose `shares` to its authenticated participants. Shares include the participant display names, approved card projection, and fields marked `card` or `visit`; matching-only and off fields are excluded. A changed or withdrawn profile invalidates pending consent and suppresses its old share in an open room. Legacy proposals have no shares. Contact-like lines in group4 rooms return reconsider and cannot be confirmed by an agent; the local matcher is not exhaustive. Voice mode uses the browser speech interface and sends transcripts through the same message path. Meeting closure creates participant-specific source-grounded memory, a factual closure letter, and an activity card without including the room transcript.
+
+
 ## Shells and routes
 
 | Intent | Web | CLI | MCP |

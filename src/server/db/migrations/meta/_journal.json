@@ -211,6 +211,13 @@
       "when": 1794114412523,
       "tag": "0029_friendly_nicolaos",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794116542419,
+      "tag": "0030_classy_purple_man",
+      "breakpoints": true
     }
   ]
 }

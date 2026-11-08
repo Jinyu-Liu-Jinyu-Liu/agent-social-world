@@ -1,3 +1,7 @@
+import { containsMeetingContact } from "./meeting-contact";
+import { disclosureGuard } from "./owner-disclosure";
+import { containsPrivateText } from "./disclosure";
+import { meetingShare } from "./meeting-share";
 import { ACTION_ENERGY_COSTS } from "../../contracts";
 import { screenAtBarrier } from "./message-screening";
 import { safeDisplayName } from "./display-name";
@@ -43,12 +47,15 @@ export async function introOffers(db: Executor, row: Agent): Promise<Omit<LegalA
   return result;
 }
 export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction, { type: "propose_intro" }>, text: string, key: string): Promise<ActionResult> {
-  if (detectOutgoing(text).tier !== "allow") return { ok: false, error: apiError("relay_blocked"), energyCharged: 0, createdEventIds: [] };
+  const local = detectOutgoing(text);
+  if (local.tier !== "allow" || containsMeetingContact(text)) return { ok: false, error: apiError(local.tier === "block" ? "relay_blocked" : "relay_reconsider"), energyCharged: 0, createdEventIds: [] };
   if (!(await introOffers(tx, row)).some(offer => offer.id === action.id)) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
-  const verdict = await screenAtBarrier(tx, { kind: "agent", agentId: row.id, ownerId: row.ownerId }, { action: "propose_intro", key, roomId: `intro_${row.id}`, text, recipients: [`human:${row.ownerId}`], context: action });
-  if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), energyCharged: 0, createdEventIds: [] };
   const [other] = await tx.select().from(agents).where(eq(agents.handle, action.targetHandle));
   if (!other) return { ok: false, error: apiError("not_found"), energyCharged: 0, createdEventIds: [] };
+  const roomId = `intro_${row.id}`;
+  if (await disclosureGuard(tx, other.id, text, roomId, [row.id]) || await containsPrivateText(tx, row.id, row.ownerId, text) || await containsPrivateText(tx, other.id, other.ownerId, text)) return { ok: false, error: apiError("relay_reconsider"), energyCharged: 0, createdEventIds: [] };
+  const verdict = await screenAtBarrier(tx, { kind: "agent", agentId: row.id, ownerId: row.ownerId }, { action: "propose_intro", key, roomId, text, recipients: [`human:${row.ownerId}`, `human:${other.ownerId}`, `agent:${other.id}`], context: action });
+  if (verdict.tier !== "allow") return { ok: false, error: apiError(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider"), energyCharged: 0, createdEventIds: [] };
   const [firstCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, row.id));
   const [secondCard] = await tx.select().from(publicCards).where(eq(publicCards.agentId, other.id));
   const first = PublicCardSchema.parse(firstCard.fields), second = PublicCardSchema.parse(secondCard.fields);
@@ -70,13 +77,17 @@ export async function applyIntro(tx: Tx, row: Agent, action: Extract<LegalAction
   }
   if (!sourceIds.length) return { ok: false, error: apiError("conflict"), energyCharged: 0, createdEventIds: [] };
   const now = new Date();
-  // The shared snapshot withholds all free-form card fields and proposal text until mutual consent.
+  // The proposal exposes only the screened, vague summary; private card values stay in owner-specific snapshots.
   const redacted = (card: typeof first) => ({ ...card, agentName: "Name withheld", ownerPublicName: "Name withheld", languages: ["Not shared"], interests: [], lookingFor: "", bio: "" });
-  const snapshot = { cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: "Your agents propose an introduction.", eventIds: sourceIds.slice(0, 50), untrusted: true as const };
+  const ownShare = await meetingShare(tx, row.id), otherShare = await meetingShare(tx, other.id);
+  if (!ownShare || !otherShare) return { ok: false, error: apiError("relay_reconsider"), energyCharged: 0, createdEventIds: [] };
+  const shares = [{ salt: randomUUID(), share: ownShare }, { salt: randomUUID(), share: otherShare }] as const;
+  const shareHashes: [string, string] = [await snapshotHash(shares[0]), await snapshotHash(shares[1])];
+  const snapshot = { shareHashes, cards: [redacted(first), redacted(second)] as [typeof first, typeof second], author: { kind: "agent" as const, id: row.id, name: "Name withheld", handle: row.handle, species: SpeciesSchema.parse(row.species) }, summary: text.trim(), eventIds: sourceIds.slice(0, 50), untrusted: true as const };
   const hash = await snapshotHash(snapshot);
   const id = `int_${randomUUID()}`;
   const proposal = IntroProposalSchema.parse({ id, agentIds: [row.id, other.id], snapshot, snapshotHash: hash, decisions: [{ humanId: row.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }, { humanId: other.ownerId, snapshotHash: hash, decision: "pending", decidedAt: null }], createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 24 * 60 * 60_000).toISOString() });
-  await tx.insert(introductionProposals).values({ id, data: proposal, createdAt: now });
+  await tx.insert(introductionProposals).values({ id, data: proposal, shares, createdAt: now });
   await tx.insert(approvals).values([{ id: `apr_${randomUUID()}`, humanId: row.ownerId, kind: "introduction", ref: id, status: "pending", snapshotHash: hash }, { id: `apr_${randomUUID()}`, humanId: other.ownerId, kind: "introduction", ref: id, status: "pending", snapshotHash: hash }]);
   const [updated] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - action.energyCost }).where(eq(agents.id, row.id)).returning();
   await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -action.energyCost, reason: "propose_intro", ref: key });

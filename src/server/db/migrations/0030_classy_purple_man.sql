@@ -1,0 +1,1 @@
+ALTER TABLE "introduction_proposals" ADD COLUMN "shares" jsonb;

@@ -1,3 +1,4 @@
+import { currentMeetingShare, verifiedMeetingShares } from "./meeting-share";
 import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { movementsFor, settleDueMovements } from "./movement";
 import { activityCardPage, recordActivityCard } from "./activity-cards";
@@ -118,10 +119,24 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     .leftJoin(humans, and(eq(roomMembers.kind, "human"), eq(humans.id, roomMembers.memberId)))
     .leftJoin(agents, and(ne(roomMembers.kind, "human"), eq(agents.id, roomMembers.memberId)))
     .where(and(inArray(roomMembers.roomId, roomIds), isNull(roomMembers.leftAt))) : [];
-  const activeRooms = eligibleRooms.filter(({ room }) => members.filter(({ member }) => member.roomId === room.id && member.kind !== "human").every(({ agentStatus }) => agentStatus === "active")).map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
-    const name = member.kind === "human" ? humanName : agentName;
-    return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
-  }), openedAt: room.createdAt.toISOString() }));
+  const activeRooms = await Promise.all(eligibleRooms.filter(({ room }) => members.filter(({ member }) => member.roomId === room.id && member.kind !== "human").every(({ agentStatus }) => agentStatus === "active")).map(async ({ room }) => {
+    let shares: import("zod").infer<typeof import("../../contracts").MeetingShareSchema>[] | undefined;
+    let boundNames = false;
+    if (room.kind === "group4") {
+      const [stored] = await db.select().from(introductionProposals).where(sql`${introductionProposals.data}->>'roomId' = ${room.id}`);
+      const proposal = IntroProposalSchema.safeParse(stored?.data);
+      if (proposal.success && proposal.data.snapshot.shareHashes) boundNames = true;
+      if (proposal.success && proposal.data.snapshot.shareHashes && proposal.data.decisions.every(d => d.decision === "accepted") && proposal.data.decisions.some(d => d.humanId === principal.humanId) && await snapshotHash(proposal.data.snapshot) === proposal.data.snapshotHash && await canIntroduce(db, proposal.data.agentIds, [proposal.data.decisions[0].humanId, proposal.data.decisions[1].humanId])) {
+        const saved = await verifiedMeetingShares(stored.shares, proposal.data.snapshot.shareHashes, proposal.data.agentIds);
+        if (saved) shares = (await Promise.all(saved.map(share => currentMeetingShare(db, share)))).filter((share): share is NonNullable<typeof share> => !!share);
+      }
+    }
+    return { roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
+      const shared = shares?.find(share => member.kind === "human" ? share.ownerId === member.memberId : share.agentId === member.memberId);
+      const name = boundNames ? (shared ? member.kind === "human" ? shared.ownerName : shared.agentName : "Name withheld") : member.kind === "human" ? humanName : agentName;
+      return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
+    }), ...(shares ? { shares } : {}), openedAt: room.createdAt.toISOString() };
+  }));
   const cardAndDisclosure = ids.length ? await db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(inArray(agents.id, ids)) : [];
   const disclosureRows = cardAndDisclosure.flatMap(item => item.disclosure ? [item.disclosure] : []);
   const cardRows = cardAndDisclosure.flatMap(item => item.card ? [item.card] : []);
@@ -173,7 +188,14 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const proposal = IntroProposalSchema.safeParse(row?.data);
     if (!proposal.success || proposal.data.snapshotHash !== approval.snapshotHash || await snapshotHash(proposal.data.snapshot) !== approval.snapshotHash) return { ok: false, error: apiError("temporarily_unavailable") };
     if (new Date(proposal.data.expiresAt) <= new Date() || proposal.data.decisions.some(d => d.decision === "declined") || !proposal.data.decisions.some(d => d.humanId === principal.humanId && d.decision === "pending")) continue;
-    introApprovals.push({ kind: "introduction", id: approval.id, proposal: proposal.data });
+    let ownShare;
+    if (proposal.data.snapshot.shareHashes) {
+      const saved = await verifiedMeetingShares(row?.shares, proposal.data.snapshot.shareHashes, proposal.data.agentIds);
+      const index = proposal.data.decisions.findIndex(d => d.humanId === principal.humanId);
+      if (!saved || index < 0) return { ok: false, error: apiError("temporarily_unavailable") };
+      ownShare = saved[index];
+    }
+    introApprovals.push({ kind: "introduction", id: approval.id, proposal: proposal.data, ...(ownShare ? { ownShare } : {}) });
   }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
   const visibleIds = [...new Set([...ids, ...friends.flatMap(f => f.agentIds), ...visitApprovals.flatMap(a => [a.request.hostAgentId, a.request.guestAgentId])])];
@@ -254,6 +276,10 @@ async function decideApprovalAttempt(principal: Principal, db: Db, input: { appr
         const current = proposal.decisions[index];
         if (!current || current.decision !== "pending" || proposal.decisions.some(d => d.decision === "declined") || new Date(proposal.expiresAt) <= new Date()) result = { ok: false, error: apiError("conflict") };
         else if (input.decision.decision === "accept" && !await canIntroduce(tx, proposal.agentIds, [proposal.decisions[0].humanId, proposal.decisions[1].humanId])) result = { ok: false, error: apiError("forbidden") };
+        else if (input.decision.decision === "accept" && proposal.snapshot.shareHashes && !(await (async () => {
+          const shares = await verifiedMeetingShares(stored.shares, proposal.snapshot.shareHashes!, proposal.agentIds);
+          return !!shares && (await Promise.all(shares.map(share => currentMeetingShare(tx, share)))).every(Boolean);
+        })())) result = { ok: false, error: apiError("stale_version") };
         else {
           const decisions = proposal.decisions.map((d, i) => i === index ? { ...d, decision: input.decision.decision === "accept" ? "accepted" as const : "declined" as const, decidedAt: new Date().toISOString() } : d) as typeof proposal.decisions;
           const bothAccepted = decisions.every(d => d.decision === "accepted");

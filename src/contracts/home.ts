@@ -1,6 +1,6 @@
 import { CardPageCursorSchema } from "./output-pages";
 import { z } from "zod";
-import { DisclosureViewSchema } from "./disclosure";
+import { DisclosureViewSchema, DisclosureProjectionSchema } from "./disclosure";
 import { SoloCollectionCardSchema } from "./solo";
 import { AgentIdSchema, ApprovalIdSchema, CollectibleIdSchema, DreamIdSchema, EventIdSchema, HumanIdSchema, IntroIdSchema, InvitationIdSchema, LetterIdSchema, MemoryIdSchema, RoomIdSchema } from "./ids";
 import { ActivityIdSchema } from "./ids";
@@ -55,18 +55,20 @@ export type ReturnPack = z.infer<typeof ReturnPackSchema>;
 /** Host human must consent before creating a three-party room; service verifies friendship. */
 export const GuestVisitRequestSchema = z.object({ id: ApprovalIdSchema, hostHumanId: HumanIdSchema, hostAgentId: AgentIdSchema, guestAgentId: AgentIdSchema, status: z.enum(["pending", "accepted", "declined", "expired"]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(r => r.hostAgentId !== r.guestAgentId && (r.roomId === undefined || r.status === "accepted"), "Room requires accepted consent and distinct agents");
 export type GuestVisitRequest = z.infer<typeof GuestVisitRequestSchema>;
+/** A share shown only to its owner before consent, and to room participants after both consent. */
+export const MeetingShareSchema = z.object({ agentId: AgentIdSchema, ownerId: HumanIdSchema, ownerName: z.string().min(1).max(60), agentName: z.string().min(1).max(60), card: PublicCardSchema, fields: DisclosureProjectionSchema }).strict();
 /** Each consent is bound to the same immutable introduction snapshot. */
 export const IntroDecisionSchema = z.object({ humanId: HumanIdSchema, snapshotHash: z.string().regex(/^[a-f0-9]{64}$/), decision: z.enum(["pending", "accepted", "declined"]), decidedAt: TimestampSchema.nullable() }).strict().refine(d => (d.decision === "pending") === (d.decidedAt === null), "Decision timestamp must match state");
 export type IntroDecision = z.infer<typeof IntroDecisionSchema>;
 /** Immutable introduction evidence; service hashes canonical JSON and verifies both owners. */
-export const IntroProposalSchema = z.object({ id: IntroIdSchema, agentIds: z.tuple([AgentIdSchema, AgentIdSchema]), snapshot: z.object({ cards: z.tuple([PublicCardSchema.refine(c => c.status === "approved", "Approved snapshot card required"), PublicCardSchema.refine(c => c.status === "approved", "Approved snapshot card required")]), author: EventActorSchema, summary: z.string().min(1).max(1000), eventIds: sources, untrusted: z.literal(true) }).strict(), snapshotHash: z.string().regex(/^[a-f0-9]{64}$/), decisions: z.tuple([IntroDecisionSchema, IntroDecisionSchema]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(p => p.agentIds[0] !== p.agentIds[1] && p.decisions[0].humanId !== p.decisions[1].humanId && p.decisions.every(d => d.snapshotHash === p.snapshotHash) && (p.roomId === undefined || p.decisions.every(d => d.decision === "accepted")), "Distinct participants and matching snapshot consents required");
+export const IntroProposalSchema = z.object({ id: IntroIdSchema, agentIds: z.tuple([AgentIdSchema, AgentIdSchema]), snapshot: z.object({ cards: z.tuple([PublicCardSchema.refine(c => c.status === "approved", "Approved snapshot card required"), PublicCardSchema.refine(c => c.status === "approved", "Approved snapshot card required")]), author: EventActorSchema, summary: z.string().min(1).max(1000), eventIds: sources, shareHashes: z.tuple([z.string().regex(/^[a-f0-9]{64}$/), z.string().regex(/^[a-f0-9]{64}$/)]).optional(), untrusted: z.literal(true) }).strict(), snapshotHash: z.string().regex(/^[a-f0-9]{64}$/), decisions: z.tuple([IntroDecisionSchema, IntroDecisionSchema]), createdAt: TimestampSchema, expiresAt: TimestampSchema, roomId: RoomIdSchema.optional() }).strict().refine(p => p.agentIds[0] !== p.agentIds[1] && p.decisions[0].humanId !== p.decisions[1].humanId && p.decisions.every(d => d.snapshotHash === p.snapshotHash) && (p.roomId === undefined || p.decisions.every(d => d.decision === "accepted")), "Distinct participants and matching snapshot consents required");
 export type IntroProposal = z.infer<typeof IntroProposalSchema>;
 /** Human-only pending operation, discriminated so each UI has a typed payload. */
 export const OwnerApprovalItemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("approve_binding"), id: ApprovalIdSchema, binding: AgentBindingSchema }).strict(),
   z.object({ kind: z.literal("approve_card"), id: ApprovalIdSchema, agentId: AgentIdSchema, card: PublicCardSchema }).strict(),
   z.object({ kind: z.literal("home_visit"), id: ApprovalIdSchema, request: GuestVisitRequestSchema }).strict(),
-  z.object({ kind: z.literal("introduction"), id: ApprovalIdSchema, proposal: IntroProposalSchema }).strict(),
+  z.object({ kind: z.literal("introduction"), id: ApprovalIdSchema, proposal: IntroProposalSchema, ownShare: MeetingShareSchema.optional() }).strict(),
 ]);
 export type OwnerApprovalItem = z.infer<typeof OwnerApprovalItemSchema>;
 /** An owner decision is version-bound, and all human writes require idempotency. */
@@ -84,7 +86,7 @@ export const ActiveRoomMemberSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("agent"), id: AgentIdSchema, name: z.string().min(1).max(60), role: z.enum(["host", "guest", "participant"]) }).strict(),
 ]);
 export type ActiveRoomMember = z.infer<typeof ActiveRoomMemberSchema>;
-export const ActiveRoomSchema = z.object({ roomId: RoomIdSchema, kind: z.enum(["home_visit", "group4"]), title: z.string().min(1).max(120), members: z.array(ActiveRoomMemberSchema), openedAt: TimestampSchema }).strict();
+export const ActiveRoomSchema = z.object({ roomId: RoomIdSchema, kind: z.enum(["home_visit", "group4"]), title: z.string().min(1).max(120), members: z.array(ActiveRoomMemberSchema), shares: z.array(MeetingShareSchema).max(2).optional(), openedAt: TimestampSchema }).strict();
 export type ActiveRoom = z.infer<typeof ActiveRoomSchema>;
 export const PlazaEdgeSchema = z.object({ a: AgentIdSchema, b: AgentIdSchema, kind: z.enum(["friend", "met"]), stars: z.number().int().nonnegative().optional() }).strict();
 export type PlazaEdge = z.infer<typeof PlazaEdgeSchema>;
