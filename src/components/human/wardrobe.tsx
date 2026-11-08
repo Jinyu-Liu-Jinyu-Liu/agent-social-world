@@ -14,6 +14,8 @@ export function WardrobeAccessory({ layer, pet, preview = false }: { layer: Ward
   const look = Number.isInteger(pet) && pet >= 0 && pet < wardrobeLookOffsets.length ? pet : 0;
   const offset = asset === "shared" ? wardrobeOffset(look) : { x: 0, y: 0 };
   if (items[layer.definitionId]?.slot !== layer.slot) return null;
+  // These beret looks have no reviewed variant; do not use the shared fallback.
+  if (layer.definitionId === "beret" && look >= 2 && look <= 5) return null;
   if (asset === "missing") return preview ? <span aria-label={`${items[layer.definitionId]?.name ?? layer.slot} art pending`} className="absolute inset-0 border border-current"/> : null;
   const suffix = asset === "variant" ? `--pet-${look}` : "";
   return <img alt="" aria-hidden="true" data-wardrobe-slot={layer.slot} data-wardrobe-asset={asset} src={`/assets/wardrobe/${layer.definitionId}${suffix}.png`} onError={() => setAsset(asset === "variant" ? "shared" : "missing")} style={{ position: "absolute", left: `${offset.x / 128 * 100}%`, top: `${offset.y / 96 * 100}%`, width: "100%", height: "100%", imageRendering: "pixelated", pointerEvents: "none" }}/>;

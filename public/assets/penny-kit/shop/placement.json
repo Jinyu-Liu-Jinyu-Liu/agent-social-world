@@ -1,0 +1,21 @@
+{
+  "image": {
+    "w": 768,
+    "h": 512
+  },
+  "overlay": {
+    "leftPct": 1.041667,
+    "topPct": 17.1875,
+    "widthPct": 22.916667
+  },
+  "hotspot": {
+    "leftPct": 2.083333,
+    "topPct": 26.171875,
+    "widthPct": 14.583333,
+    "heightPct": 21.484375
+  },
+  "door": {
+    "xPct": 12.5,
+    "yPct": 53.125
+  }
+}

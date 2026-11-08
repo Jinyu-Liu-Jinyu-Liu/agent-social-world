@@ -33,6 +33,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | `/api/human/home-group` | GET, POST | `src/app/api/human/home-group/route.ts` |
 | `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
 | `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
+| `/api/human/wardrobe` | GET | `src/app/api/human/wardrobe/route.ts` |
 | `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
 | `/api/stripe/webhook` | POST | `src/app/api/stripe/webhook/route.ts` |
 | `/api/world/wardrobe` | GET | `src/app/api/world/wardrobe/route.ts` |

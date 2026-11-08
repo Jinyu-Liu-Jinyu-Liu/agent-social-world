@@ -1,0 +1,21 @@
+{
+  "public/assets/wardrobe/icons/hat@2x.png": "c3f214975deb1c09a993a4a086058851fa7501d83bd9ccb80d3037fc49533135",
+  "public/assets/wardrobe/icons/glasses@2x.png": "ff67f6ce1e39d5a72cd0a6e62ea546b708fc133cf632b37c166212a375edffa3",
+  "public/assets/wardrobe/icons/outfit@2x.png": "39fa47fc83a366dbb228195fd7b56e9db1b506ec0b4d3a74bf2a02aaef61a6dc",
+  "public/assets/wardrobe/icons/flower-crown@2x.png": "9cc429493051e6ac001193056f964011d309c98c455f61043e57545a77312e8a",
+  "public/assets/wardrobe/icons/beanie@2x.png": "2fdee499877eab3a97fcdda6245b1f194454385484385b88ae27003ddaf63bc4",
+  "public/assets/wardrobe/icons/lantern@2x.png": "79187886fbc30207dc8eb51846d6f01b0ff38ad07c3f909c7f7024c987b7b153",
+  "public/assets/wardrobe/icons/scarf@2x.png": "9434d8df4fa5867d90efb3737362949846b840ccb687b12e5ddea27ae7e08693",
+  "public/assets/wardrobe/icons/beret@2x.png": "e1781f03659d57d0a347a9ee78e23f8b89ac6bc812d06a3429510beac2f8db00",
+  "public/assets/wardrobe/icons/bag@2x.png": "09c9ef7944b7642cf48c8c3f79a3341dd7e18a79ad6179cc07c94b82b96a96f5",
+  "public/assets/penny-kit/home/closet-slots.json": "bb907240a31d3df627801cf06e6c17260132f6aa032cd0c2e0239625f5301274",
+  "public/assets/penny-kit/home/closet-placement.json": "0bedcc5a750bc1c37ae19309b4d552d10af3932a0612e8e2def43f87bcdc157e",
+  "public/assets/penny-kit/home/living-room-night.png": "3d35f70e69ec2da3f595f82d469f477a3392dee76dd21b047746e814cd03f802",
+  "public/assets/penny-kit/home/living-room-day.png": "122a5458cabccf24cab288834b42e555f3ca67aeead5b2fd2dbe241968f951d6",
+  "public/assets/penny-kit/shop/exterior-day.png": "a012499f504d2ad006fa49486202c444224657fee75ec7008181963e0bc6f9fe",
+  "public/assets/penny-kit/shop/placement.json": "c56bb67e3c3495d50ed010eb53419242115561530959e0b424ce8b6a1607d07f",
+  "public/assets/penny-kit/shop/bench-foreground-mask.png": "6e74df0cdd3dcf788e35b8d4b3bf8e84d882c8f429fc3932ccf77d6ce300c314",
+  "public/assets/penny-kit/shop/exterior-night.png": "d0fd59a7fafb81c82d4cb72c0433ad96775499d17743be2451ea9c927713c963",
+  "preview/plaza-with-shop-day.png": "6b64c6d7cfd7576b0e9d95f9a7fc46e6ac0b8f2c95cfa613cedbce14ec45bef1",
+  "preview/plaza-with-shop-night.png": "848a8fefdfa4c0d2ac3feeac6a571139f3d03c22fd6827dabf277ae579c46fcd"
+}

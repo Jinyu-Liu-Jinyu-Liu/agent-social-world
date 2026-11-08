@@ -2208,4 +2208,6 @@
     ],
     "hasMore": false
   }
+,
+  "OwnedWardrobeResponseSchema": { "agentId": "agt_fox", "items": [{ "id": "item_example", "definitionId": "hat", "quantity": 1, "location": "closet", "equippedSlot": null }] }
 }

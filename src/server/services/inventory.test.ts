@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { agents, blocks, encounters, humans, inventoryItems, ratings } from "../db/schema";
-import { dropFor, grantItem, inventoryAction, listInventory, setGiftConsent } from "./inventory";
+import { dropFor, grantItem, inventoryAction, listInventory, listOwnedWardrobe, setGiftConsent } from "./inventory";
 import { getHumanHome } from "./home";
 import { act, look } from "./world";
 import { wardrobeOffset, orderedWardrobeLayers } from "../../components/human/wardrobe";
@@ -189,5 +189,18 @@ it("does not gift a co-created collectible without the other holder's consent", 
     const item = list.value.items.find(row => row.source === "legacy:collectible:col_shared")!;
     expect(await inventoryAction(a, db, { action: "give", itemId: item.id, recipientId: b.agentId, idempotencyKey: "share_gift" })).toMatchObject({ ok: false, error: { code: "invalid_action", retryable: false } });
     expect((await db.select().from(collectibleHolders).where(eq(collectibleHolders.collectibleId, artifact.id))).map(row => row.agentId).sort()).toEqual([a.agentId, "agt_c"]);
+  } finally { await client.close(); }
+}, 30000);
+
+it("restricts owner wardrobe reads to an active owned agent", async () => {
+  const { db, client } = await setup(); try {
+    const owner = { kind: "human" as const, humanId: "hum_a" };
+    expect(await listOwnedWardrobe(owner, db, "agt_a")).toMatchObject({ ok: true, value: { agentId: "agt_a", items: [] } });
+    expect(await listOwnedWardrobe(owner, db, "agt_b")).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(await listOwnedWardrobe(a, db, "agt_a")).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    await db.transaction(async tx => { await grantItem(tx, "agt_a", "beret", "test"); });
+    expect(await listOwnedWardrobe(owner, db, "agt_a")).toMatchObject({ ok: true, value: { items: [{ definitionId: "beret", quantity: 1, location: "inventory", equippedSlot: null }] } });
+    await db.update(agents).set({ status: "paused" }).where(eq(agents.id, "agt_a"));
+    expect(await listOwnedWardrobe(owner, db, "agt_a")).toMatchObject({ ok: false, error: { code: "forbidden" } });
   } finally { await client.close(); }
 }, 30000);

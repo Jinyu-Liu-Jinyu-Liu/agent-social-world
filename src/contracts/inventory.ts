@@ -15,3 +15,5 @@ export const InventoryActionSchema = z.discriminatedUnion("action", [
 ]).and(z.object({ idempotencyKey: IdempotencyKeySchema }));
 export type InventoryAction = z.infer<typeof InventoryActionSchema>;
 export type WardrobeSlot = z.infer<typeof WardrobeSlotSchema>;
+
+export const OwnedWardrobeResponseSchema = z.object({ agentId: z.string(), items: z.array(z.object({ id: z.string(), definitionId: z.string(), quantity: z.number().int().positive(), location: z.string(), equippedSlot: z.string().nullable() })) });

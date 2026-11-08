@@ -1,0 +1,68 @@
+{
+  "room": "living_room",
+  "image": {
+    "w": 1086,
+    "h": 724
+  },
+  "background": {
+    "day": "/assets/penny-kit/home/living-room-day.png",
+    "night": "/assets/penny-kit/home/living-room-night.png",
+    "required": true
+  },
+  "overlay": {
+    "leftPct": 0,
+    "topPct": 0,
+    "widthPct": 100
+  },
+  "hotspot": {
+    "leftPct": 67.955801,
+    "topPct": 6.906077,
+    "widthPct": 19.889503,
+    "heightPct": 44.198895
+  },
+  "hotspotOverrides": {
+    "remove": [
+      "bookshelf"
+    ],
+    "replace": {
+      "music": {
+        "label": "Music player",
+        "x": 90.14733,
+        "y": 18.78453,
+        "w": 8.01105,
+        "h": 32.596685,
+        "note": "Existing music semantic is preserved; hit target follows the relocated lamp artwork. No action remapping is authorized."
+      }
+    },
+    "add": {
+      "closet": {
+        "label": "Wardrobe",
+        "action": "open-closet",
+        "matches": "hotspot"
+      }
+    },
+    "unchanged": [
+      "desk",
+      "mailbox",
+      "board",
+      "sofa",
+      "window"
+    ]
+  },
+  "removedDecorativeObjects": [
+    "original right bookshelf and plant",
+    "original right floor basket",
+    "blue checked footstool"
+  ],
+  "newPropOpaqueBoundsPixels": [
+    738,
+    50,
+    956,
+    372
+  ],
+  "rendering": {
+    "base": "required living-room background",
+    "furnitureOverlay": "full-room transparent PNG; do not crop or resize independently",
+    "sameDayNightPlacement": true
+  }
+}

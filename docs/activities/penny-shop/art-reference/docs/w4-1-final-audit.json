@@ -1,0 +1,93 @@
+{
+  "status": "Worker final files exist. Independently checked; art is usable with the compatibility bench mask and recommended door-point correction. No approval inferred from worker exit status.",
+  "files": [
+    {
+      "path": "public/assets/penny-kit/shop/exterior-day.png",
+      "bytes": 29345,
+      "sha256": "a012499f504d2ad006fa49486202c444224657fee75ec7008181963e0bc6f9fe",
+      "dimensions": [
+        176,
+        200
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "under_300_KiB": true,
+      "matches_audited_round3": true
+    },
+    {
+      "path": "public/assets/penny-kit/shop/exterior-night.png",
+      "bytes": 26258,
+      "sha256": "d0fd59a7fafb81c82d4cb72c0433ad96775499d17743be2451ea9c927713c963",
+      "dimensions": [
+        176,
+        200
+      ],
+      "mode": "RGBA",
+      "alpha_extrema": [
+        0,
+        255
+      ],
+      "under_300_KiB": true,
+      "matches_audited_round3": true
+    },
+    {
+      "path": "public/assets/penny-kit/shop/placement.json",
+      "bytes": 326,
+      "sha256": "958a22e5b34122e1a511518adb3acbcc8fb9fbfa4735555093b60929351d00e9"
+    },
+    {
+      "path": "docs/activities/penny-kit-compare/shop-exterior-compare.png",
+      "bytes": 99657,
+      "sha256": "c481a44c8a0f6d21062c8d7ef3ad1977aa4c6d451c9195e222769b1c674653c3",
+      "dimensions": [
+        510,
+        414
+      ],
+      "mode": "P",
+      "alpha_extrema": [
+        255,
+        255
+      ],
+      "under_300_KiB": true
+    }
+  ],
+  "placement": {
+    "image": {
+      "w": 768,
+      "h": 512
+    },
+    "overlay": {
+      "leftPct": 1.041667,
+      "topPct": 17.1875,
+      "widthPct": 22.916667
+    },
+    "hotspot": {
+      "leftPct": 2.083333,
+      "topPct": 26.171875,
+      "widthPct": 14.583333,
+      "heightPct": 21.484375
+    },
+    "door": {
+      "xPct": 14.0625,
+      "yPct": 49.609375
+    }
+  },
+  "recommended_door": {
+    "xPct": 12.5,
+    "yPct": 53.125
+  },
+  "recommended_door_pixels": [
+    96,
+    272
+  ],
+  "reason": "Original (108,254) is walkable but all nine opaque idle sprites are cut by the foreground bench strip (151\u2013224 pixels with the compatibility mask). Moving x only to96 still leaves3\u201337 cut pixels in eight looks. At(96,272) actor depth rounds to53, above shop47 and bench51; all nine sprites have zero layer occlusion and the point is walkable.",
+  "visual_review": "Compared final round3 day/night kiosk with Penny original book stall at same scale and mobile screenshots. Reused awning pixels, warm outlines, muted palette and violet night/window lighting fit the source setting. Kiosk facade is simpler than the original book stall but coherent at actual mobile scale. No text, people, fountain obstruction or static UI-chip collision observed. This is an art/compositing review, not a live browser integration test.",
+  "limitations": [
+    "Bench silhouette overlap test uses a hand-traced approximate silhouette; visual check confirms no visible bench loss.",
+    "Review screenshots use the fixed supplied desktop/mobile reference sizes, not every responsive viewport.",
+    "Existing floating pet-name label can approach the awning on mobile; mandatory navigation chips remain clear."
+  ]
+}

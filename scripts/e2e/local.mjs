@@ -1,4 +1,8 @@
+
+import { pennyShopFlow, pennyPurchaseFlow } from "./penny-shop.mjs";
+
 import { waitForArrival } from "./arrival.mjs";
+
 import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
@@ -201,7 +205,7 @@ try {
   }
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
-  for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
+  for (const [index, email] of (process.env.ASW_E2E_PENNY_ONLY === "1" ? ["jl@example.test"] : ["jl@example.test", "penny@example.test"]).entries()) {
     const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie, id: login.value?.human.id };
     assert(owner.cookie);
@@ -250,7 +254,7 @@ try {
     const denied = await fetch(`${origin}/api/agent/look`, { headers: actor.cookie ? { Cookie: actor.cookie } : { Authorization: `Bearer ${actor.key}` } }); assert.equal(denied.status, 403);
     const pendingHome = (await request("/api/human/home", null, owner)).value;
     assert(pendingHome.bindings.some(b => b.id === binding.id && b.pairingCode === binding.pairingCode), "pairing code must match Home");
-    if (browserMode) {
+    if (browserMode && process.env.ASW_E2E_PENNY_ONLY !== "1") {
       const humanPage = await browser.newPage();
       configurePage(humanPage, record);
       const [cookieName, cookieValue] = owner.cookie.split("=");
@@ -318,11 +322,28 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+
+  if (browserMode && !attach && process.env.ASW_E2E_PURCHASE_ONLY !== "1") await pennyShopFlow({ browser, origin, owner: a.owner, record });
+  if (browserMode && !attach && process.env.ASW_E2E_PENNY_ONLY === "1") {
+    let scene = await look(a);
+    if (!scene.actions.some(o => o.type === "go" && o.destination?.spot === "place_willow_lake")) {
+      await act(a, o => o.type === "go" && o.destination?.area === "plaza");
+      scene = await look(a);
+    }
+    assert(scene.actions.some(o => o.type === "go" && o.destination?.spot === "place_willow_lake"), "Willow Lake must be reachable");
+    await act(a, o => o.type === "go" && o.destination?.spot === "place_willow_lake");
+    await act(a, o => o.type === "solo_start" && o.activity === "fishing");
+    for (let step = 0; step < 3; step++) await act(a, o => o.type === "solo_step" && o.activity === "fishing");
+    await pennyPurchaseFlow({ browser, origin, owner: a.owner, agentId: a.id, request, record });
+  }
+  if (process.env.ASW_E2E_PENNY_ONLY !== "1") {
+
   if (process.env.ASW_COMPAT_HOME_ONLY === "1") {
     assert(browserMode && !attach, "Shell-only capture requires an isolated browser run");
     await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "home" });
     record("PASS shell-only captures; full browser flow, spectator table and chat were not run.");
   } else {
+
   if (browserMode && !attach) {
     {
     const context = await browser.newContext({ javaScriptEnabled: false });
@@ -1122,6 +1143,7 @@ try {
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
   if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival: actor => waitForArrival(() => look(actor)) }); }
   if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  }
   }
   }
   if (failures) process.exitCode = 1;
