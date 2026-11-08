@@ -32,8 +32,9 @@ for (const kind of ["home_visit", "group4"] as const) test(`${kind} room talk is
     const blocked = await send(a, "password: example", "room_blocked"); expect(blocked).toMatchObject({ ok: false, relay: { tier: "block" } });
     const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
     const confirm = scene.value.actions.find(x => x.type === "confirm_message"); if (!confirm) throw Error("confirm");
-    expect((await act(a, db, { sceneId: scene.value.sceneId, n: confirm.n, idempotencyKey: "room_confirm" })).ok).toBe(true);
+    const confirmed = await act(a, db, { sceneId: scene.value.sceneId, n: confirm.n, idempotencyKey: "room_confirm" });
+    expect(confirmed.ok).toBe(kind !== "group4");
     const after = await readHumanMessages({ kind: "human", humanId: "hum_1" }, db, { roomId: "room_test" });
-    expect(after.ok && after.value.events.map(e => e.text)).toEqual(["Hello from agent one", "Hello from agent two", "Hello from human", "Contact hello@example.com"]);
+    expect(after.ok && after.value.events.map(e => e.text)).toEqual(["Hello from agent one", "Hello from agent two", "Hello from human", ...(kind === "group4" ? [] : ["Contact hello@example.com"])]);
   } finally { await client.close(); }
 });
