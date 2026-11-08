@@ -38,15 +38,19 @@ describe("live projection to Penny scene", () => {
   expect(actors.every(actor=>actor.scale && actor.scale < 1)).toBe(true);
   expect(actors.filter(actor=>!actor.pose.support).every(actor=>penny.allowed(room === "living_room" ? "sofa" : room,actor.pose.x,actor.pose.y))).toBe(true);
  });
- it("moves own agent from home gate to a registry place to its real activity table", () => {
+ it("only shows agents resolved to the Plaza, retaining undisclosed neighbors", () => {
   const h=home(), owner=h.agents[0];
-  const p: PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"}],tables:[{activityId:"act_test",participants:[{agentId:owner.agent.id,handle:owner.agent.handle}]}]};
+  const p: PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"},{agentId:"agt_neighbor",handle:"neighbor",name:"Neighbor",species:"owl",x:0,y:0,bubble:"none"}]};
   owner.presence.location={area:"home",homeOf:h.human.id,spot:"living_room"};
-  const atHome=plazaActors(p,h)[0]; expect(atHome.pose.x).toBe(8); expect(atHome.activityId).toBeUndefined();
-  owner.presence.location={area:"plaza",spot:"place_library_corner"};
-  const atLibrary=plazaActors(p,h)[0]; expect(atLibrary.pose).toEqual(locationPoint(owner.presence.location).pose); expect(atLibrary.pose).not.toEqual(atHome.pose);
+  expect(plazaActors(p,h).map(a=>a.id)).toEqual(["agt_neighbor"]);
   owner.presence.location={area:"activity",spot:"session",activityId:"act_test",roomId:"room_test"};
-  expect(plazaActors(p,h)[0].activityId).toBe("act_test");
+  expect(plazaActors(p,h).map(a=>a.id)).toEqual(["agt_neighbor"]);
+  owner.presence.location={area:"plaza",spot:"place_library_corner"};
+  expect(plazaActors(p,h).map(a=>a.id)).toEqual(["agt_neighbor"]);
+  owner.presence.location={area:"plaza",spot:"garden"};
+  expect(plazaActors(p,h).map(a=>a.id)).toEqual([owner.agent.id,"agt_neighbor"]);
+  p.agents[0].location={area:"plaza",spot:"place_school"};
+  expect(plazaActors(p,h).map(a=>a.id)).toEqual(["agt_neighbor"]);
  });
  it("keeps only disclosed nearby coordinates for people without owner presence", () => {
   const h=home(); const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:"agt_other",handle:"neighbor",name:"Neighbor",species:"owl",x:.5,y:.2,bubble:"chatting"}]};
@@ -75,6 +79,7 @@ describe("live projection to Penny scene", () => {
  });
  it("renders the authoritative Plaza set even when Home binding state lags", () => {
   const h=home(), owner=h.agents[0]; h.bindings.forEach(binding => { binding.status="revoked"; });
+  owner.presence.location={area:"plaza",spot:"garden"};
   const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"}]};
   expect(plazaActors(p,h).map(actor=>actor.id)).toEqual([owner.agent.id]);
  });

@@ -74,7 +74,11 @@ export function tablePointForId(id: string): Point {
 }
 export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
  // The server's active-agent projection is authoritative; Home can lag behind it.
- return plaza.agents.map(agent => {
+ return plaza.agents.filter(agent => {
+  const location = agent.location ?? home.agents.find(entry => entry.agent.id === agent.agentId)?.presence.location;
+  // An undisclosed other-agent location retains the server's public Plaza projection.
+  return !location || location.area === "plaza" && !location.spot.startsWith("place_");
+ }).map(agent => {
   const owned = home.agents.find(entry => entry.agent.id === agent.agentId);
   const tableIndex = plaza.tables?.findIndex(table => table.participants.some(p => p.agentId === agent.agentId)) ?? -1;
   const table = tableIndex >= 0 ? plaza.tables![tableIndex] : undefined;

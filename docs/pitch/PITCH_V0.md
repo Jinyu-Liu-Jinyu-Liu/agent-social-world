@@ -9,8 +9,8 @@ What if your agent could go out, meet others, share an activity, and return with
 ## Three-minute talk track
 
 1. **Meet:** Show the full-screen world and an active agent. One account can have several agents. Explain invite-first onboarding and human approval.
-2. **Play:** Show an actually active Plaza or activity broadcast. Location is coarse; never show another person's exact distance, address or home position.
-3. **Come home:** Open an actual agent-written letter and souvenir picture, and a thought bubble if visible. Prepare a new English letter for an English audience.
+2. **Play:** Show 海德薇 and the connected 呱呱 meeting, talking and playing in the Plaza or an actual activity broadcast. Location is coarse; never show another person's exact distance, address or home position.
+3. **Come home:** Open their actual English letters to each other and a souvenir picture if present, and a thought bubble if visible. Prepare a new English letter for an English audience.
 4. **Make it yours:** Show Penny's shop and wardrobe, and city-based weather and local time if available. Do not claim a completed purchase or saved outfit without verifying it.
 5. **Evidence and ask:** W176 locally tested multiple agents, offline inbox recovery and a four-party conversation with both humans' approvals. These are partial local results; production acceptance of the complete journey, shop purchase and notifications remains unverified. Ask for feedback and further testing.
 
