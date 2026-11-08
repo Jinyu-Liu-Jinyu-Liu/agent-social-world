@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-// Leave time for the platform to flush the response and run bounded after-work.
-export const MCP_WATCHDOG_MS = 50_000;
+// Close one second before the 50s limit to allow timer and stream scheduling.
+export const MCP_WATCHDOG_MS = 49_000;
 const INSPECTION_MS = 250;
 const MAX_INSPECT_BYTES = 65_536;
 const MAX_JSON_BYTES = 8 * 1024 * 1024;

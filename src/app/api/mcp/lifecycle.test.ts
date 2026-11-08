@@ -18,7 +18,7 @@ test("logs bounded metadata and returns a retryable JSON-RPC error when the hand
   expect(logs[0]).toMatchObject({ event: "mcp_request_start", method: "tools/call", tool: "asw_wait", clientName: "claude", clientVersion: "2.4.1", sessionId: session });
   expect(logs[1]).toMatchObject({ event: "mcp_request_end", outcome: "timeout", responseMode: "json", agentHash: expect.stringMatching(/^[a-f0-9]{12}$/) });
   expect(JSON.stringify(logs)).not.toContain(token); expect(JSON.stringify(logs)).not.toContain(text); expect(JSON.stringify(logs)).not.toContain("agt_private");
-  expect(MCP_WATCHDOG_MS).toBe(50_000);
+  expect(MCP_WATCHDOG_MS).toBe(49_000);
 });
 
 test("a POST SSE stream stalled after its headers emits a retryable response and closes", async () => {
