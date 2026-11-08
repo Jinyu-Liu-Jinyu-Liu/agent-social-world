@@ -19,7 +19,7 @@ export function renderSceneText(scene: SceneCard): string {
     `Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% | ${scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable"} | reserved ${(scene.you.energy.reserved / 100).toFixed(1)}% | resets ${scene.you.energy.resetsAt}`,
     ...(scene.you.coins === undefined ? [] : [`Coins ${scene.you.coins} | shop: /play/shop`]),
     `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)} | Map: ${map.destinations.map(d => `#${d.n} ${quote(d.label)} [${d.direction}${d.gate ? ", gate" : ""}; ≈${(d.costPct ?? d.energyCost / 100).toFixed(1)}%${d.costTokens === undefined ? "" : ` / ≈${d.costTokens} tokens`} estimated]`).join("; ") || "no travel offers"}`,
-    `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
+    `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars}${a.familyTag ? " 家人" : ""} ${a.status}`).join("; ") || "none"}`,
   ];
   const inboxLines = [`Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`];
   if (scene.inbox.catchUp?.length) for (let i = 0; i < scene.inbox.catchUp.length; i += 7) inboxLines.push(`Catch-up: ${scene.inbox.catchUp.slice(i, i + 7).map(e => `${quote(e.who, 60)} ${e.what} ${e.at} ${e.href}${e.expiresAt ? ` expires=${e.expiresAt}${e.expired ? " [expired]" : ""}` : ""}`).join("; ")}`);

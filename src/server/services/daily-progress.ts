@@ -39,8 +39,12 @@ export async function recordFirstPlace(tx: Tx, agentId: string, placeId: string,
 }
 export async function recordFriendCreation(tx: Tx, players: string[], now = new Date()) {
  const relationships = await friendships(tx);
+ const owners = players.length ? await tx.select({ id: agents.id, ownerId: agents.ownerId }).from(agents).where(inArray(agents.id, players)) : [];
+ const ownerByAgent = new Map(owners.map(agent => [agent.id, agent.ownerId]));
  for (const player of [...players].sort()) {
-  const others = players.filter(id => id !== player);
+  const owner = ownerByAgent.get(player);
+  if (!owner) continue;
+  const others = players.filter(id => id !== player && ownerByAgent.has(id) && ownerByAgent.get(id) !== owner);
   if (!others.length) continue;
   const active = relationships.some(relation => relation.stars > 0 && relation.agentIds.includes(player) && relation.agentIds.some(id => others.includes(id)));
   // Preserve old star-only records that predate encounter rows. When a derived

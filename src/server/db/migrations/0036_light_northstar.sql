@@ -1,0 +1,1 @@
+ALTER TABLE "humans" ADD COLUMN "household_public" boolean DEFAULT false NOT NULL;

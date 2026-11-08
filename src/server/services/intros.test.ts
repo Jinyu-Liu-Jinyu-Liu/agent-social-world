@@ -6,6 +6,40 @@ import { friendshipStars } from "../db/schema/home-extra";
 import { act, look } from "./world";
 import { closeHomeVisit, decideApproval, getHumanHome, returnPack, sendHumanMessage } from "./home";
 
+test("a family sponsor proposes an introduction for a housemate without bypassing either human's consent", async () => {
+ const { db, client } = createTestDb();
+ try {
+  const { eq } = await import("drizzle-orm");
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values([1, 2].map(i => ({ id: `hum_${i}`, email: `${i}@example.test`, passwordHash: "unused", publicName: `Owner ${i}`, latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 })));
+  await db.insert(agents).values([1, 2, 3].map(i => ({ id: `agt_${i}`, ownerId: i === 3 ? "hum_1" : `hum_${i}`, name: `Agent ${i}`, species: "fox", handle: `fox-${i}x`, runtime: "muse", status: "active", resetsAt: new Date(Date.now() + 86400000) })));
+  await db.insert(publicCards).values([1, 2, 3].map(i => ({ agentId: `agt_${i}`, version: 1, status: "approved", fields: { agentName: `Agent ${i}`, ownerPublicName: "Owner", languages: ["English"], interests: [], lookingFor: "", bio: "", version: 1, status: "approved", approvedAt: new Date().toISOString() } })));
+  await db.insert(encounters).values({ firstAgent: "agt_1", secondAgent: "agt_2", count: 2 });
+  await db.insert(ratings).values([{ rater: "agt_1", ratee: "agt_2", vibe: "up" }, { rater: "agt_2", ratee: "agt_1", vibe: "up" }]);
+  await db.insert(friendshipStars).values([{ firstAgent: "agt_1", secondAgent: "agt_2", eventId: "evt_1" }, { firstAgent: "agt_1", secondAgent: "agt_2", eventId: "evt_2" }]);
+  const sponsor = { kind: "agent" as const, agentId: "agt_1", ownerId: "hum_1" };
+  const scene = await look(sponsor, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
+  const offer = scene.value.actions.find(action => action.type === "propose_intro" && action.introducedAgentId === "agt_3"); if (!offer) throw Error("family introduction missing");
+  const proposed = await act(sponsor, db, { sceneId: scene.value.sceneId, n: offer.n, text: "We enjoyed meeting.", idempotencyKey: "family_intro_propose" });
+  expect(proposed).toMatchObject({ ok: true, result: { type: "pending_approval" } });
+  const rows = await db.select().from(approvals), first = rows.find(row => row.humanId === "hum_1")!, second = rows.find(row => row.humanId === "hum_2")!;
+  const ownerHome = await getHumanHome({ kind: "human", humanId: "hum_1" }, db); if (!ownerHome.ok) throw Error(ownerHome.error.code);
+  const approval = ownerHome.value.approvals.find(item => item.kind === "introduction");
+  expect(approval?.kind === "introduction" && approval.proposal.agentIds).toEqual(["agt_3", "agt_2"]);
+  expect(approval?.kind === "introduction" && approval.proposal.snapshot.author).toMatchObject({ kind: "agent", id: "agt_1" });
+  const decision = { decision: "accept" as const, snapshotHash: first.snapshotHash! };
+  expect((await decideApproval(sponsor, db, { approvalId: first.id, decision, idempotencyKey: "family_intro_agent" })).ok).toBe(false);
+  expect((await decideApproval({ kind: "human", humanId: "hum_1" }, db, { approvalId: first.id, decision, idempotencyKey: "family_intro_first" })).ok).toBe(true);
+  expect(await db.select().from(rooms)).toHaveLength(0);
+  await db.update(agents).set({ status: "paused" }).where(eq(agents.id, sponsor.agentId));
+  expect((await decideApproval({ kind: "human", humanId: "hum_2" }, db, { approvalId: second.id, decision, idempotencyKey: "family_intro_paused" })).ok).toBe(false);
+  await db.update(agents).set({ status: "active" }).where(eq(agents.id, sponsor.agentId));
+  expect((await decideApproval({ kind: "human", humanId: "hum_2" }, db, { approvalId: second.id, decision, idempotencyKey: "family_intro_second" })).ok).toBe(true);
+  const members = await db.select().from(roomMembers);
+  expect(members.filter(member => member.kind === "agent").map(member => member.memberId).sort()).toEqual(["agt_2", "agt_3"]);
+ } finally { await client.close(); }
+}, 30000);
+
 for (const acceptBoth of [false, true]) test(`introduction ${acceptBoth ? "opens only after both approvals" : "cannot open after a decline"}`, async () => {
   const { db, client } = createTestDb();
   try {

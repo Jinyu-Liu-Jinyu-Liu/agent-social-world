@@ -175,11 +175,12 @@ export async function inventoryAction(principal: Principal, db: Db, input: Inven
       }
     } else {
       const recipient = locked.find(row => row.id === command.recipientId);
-      const consent = recipient && (await tx.select().from(giftConsents).where(and(eq(giftConsents.ownerId, recipient.ownerId), eq(giftConsents.senderAgentId, actor.id))))[0];
-      const friends = recipient && (await friendships(tx)).some(f => f.stars > 0 && f.agentIds.includes(actor.id) && f.agentIds.includes(recipient.id));
+      const family = recipient?.ownerId === actor.ownerId;
+      const consent = !family && recipient && (await tx.select().from(giftConsents).where(and(eq(giftConsents.ownerId, recipient.ownerId), eq(giftConsents.senderAgentId, actor.id))))[0];
+      const friends = !family && recipient && (await friendships(tx)).some(f => f.stars > 0 && f.agentIds.includes(actor.id) && f.agentIds.includes(recipient.id));
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const recent = await tx.select({ id: gifts.id }).from(gifts).where(and(eq(gifts.senderId, actor.id), gte(gifts.createdAt, since)));
-      if (!recipient || recipient.id === actor.id || recipient.status !== "active" || !consent || !friends || await isBlocked(tx, actor.id, recipient.id)) outcome = { ok: false, error: apiError("forbidden") };
+      if (!recipient || recipient.id === actor.id || recipient.status !== "active" || (!family && (!consent || !friends)) || await isBlocked(tx, actor.id, recipient.id)) outcome = { ok: false, error: apiError("forbidden") };
       else if (recent.length >= 10) outcome = { ok: false, error: apiError("rate_limited", 24 * 60 * 60 * 1000) };
       else if (!item || item.location !== "inventory" || item.equippedSlot || !item.definition) outcome = failure("Choose an unequipped item in your inventory.");
       else if (item.definitionId.startsWith("legacy-")) {

@@ -128,7 +128,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
       const [stored] = await db.select().from(introductionProposals).where(sql`${introductionProposals.data}->>'roomId' = ${room.id}`);
       const proposal = IntroProposalSchema.safeParse(stored?.data);
       if (proposal.success && proposal.data.snapshot.shareHashes) boundNames = true;
-      if (proposal.success && proposal.data.snapshot.shareHashes && proposal.data.decisions.every(d => d.decision === "accepted") && proposal.data.decisions.some(d => d.humanId === principal.humanId) && await snapshotHash(proposal.data.snapshot) === proposal.data.snapshotHash && await canIntroduce(db, proposal.data.agentIds, [proposal.data.decisions[0].humanId, proposal.data.decisions[1].humanId])) {
+      if (proposal.success && proposal.data.snapshot.shareHashes && proposal.data.decisions.every(d => d.decision === "accepted") && proposal.data.decisions.some(d => d.humanId === principal.humanId) && await snapshotHash(proposal.data.snapshot) === proposal.data.snapshotHash && await canIntroduce(db, proposal.data.agentIds, [proposal.data.decisions[0].humanId, proposal.data.decisions[1].humanId], proposal.data.snapshot.author.kind === "agent" ? proposal.data.snapshot.author.id : undefined)) {
         const saved = await verifiedMeetingShares(stored.shares, proposal.data.snapshot.shareHashes, proposal.data.agentIds);
         if (saved) shares = (await Promise.all(saved.map(share => currentMeetingShare(db, share)))).filter((share): share is NonNullable<typeof share> => !!share);
       }
@@ -277,7 +277,7 @@ async function decideApprovalAttempt(principal: Principal, db: Db, input: { appr
         const proposal = parsed.data, index = proposal.decisions.findIndex(d => d.humanId === principal.humanId);
         const current = proposal.decisions[index];
         if (!current || current.decision !== "pending" || proposal.decisions.some(d => d.decision === "declined") || new Date(proposal.expiresAt) <= new Date()) result = { ok: false, error: apiError("conflict") };
-        else if (input.decision.decision === "accept" && !await canIntroduce(tx, proposal.agentIds, [proposal.decisions[0].humanId, proposal.decisions[1].humanId])) result = { ok: false, error: apiError("forbidden") };
+        else if (input.decision.decision === "accept" && !await canIntroduce(tx, proposal.agentIds, [proposal.decisions[0].humanId, proposal.decisions[1].humanId], proposal.snapshot.author.kind === "agent" ? proposal.snapshot.author.id : undefined)) result = { ok: false, error: apiError("forbidden") };
         else if (input.decision.decision === "accept" && proposal.snapshot.shareHashes && !(await (async () => {
           const shares = await verifiedMeetingShares(stored.shares, proposal.snapshot.shareHashes!, proposal.agentIds);
           return !!shares && (await Promise.all(shares.map(share => currentMeetingShare(tx, share)))).every(Boolean);

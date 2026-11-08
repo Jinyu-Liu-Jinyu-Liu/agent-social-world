@@ -58,12 +58,12 @@ test("declining an invitation hides new invitations for the pair during cooldown
   const { db, client } = createTestDb();
   try {
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
-    await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "hash", publicName: "A", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(humans).values(["a", "b"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "hash", publicName: id, latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 })));
     const base = { ownerId: "hum_a", species: "fox", runtime: "muse", status: "active", locationArea: "plaza", locationSpot: "fountain", resetsAt: new Date(Date.now() + 60_000) };
-    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa" }, { ...base, id: "agt_b", name: "B", handle: "fox-bb" }]);
+    await db.insert(agents).values([{ ...base, id: "agt_a", name: "A", handle: "fox-aa" }, { ...base, ownerId: "hum_b", id: "agt_b", name: "B", handle: "fox-bb" }]);
     const card = { ownerPublicName: "Human", languages: ["English"], interests: [], lookingFor: "", bio: "Hello", status: "approved", version: 1, approvedAt: new Date().toISOString() };
     await db.insert(publicCards).values([{ agentId: "agt_a", status: "approved", version: 1, fields: { ...card, agentName: "A" } }, { agentId: "agt_b", status: "approved", version: 1, fields: { ...card, agentName: "B" } }]);
-    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_a" };
+    const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" }, b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
     const first = await look(a, db, { cursor: { seq: "0" } }); if (!first.ok) throw Error("look failed");
     const invite = first.value.actions.find(o => o.type === "invite" && o.kind === "chat"); if (!invite) throw Error("missing invite");
     expect((await act(a, db, { sceneId: first.value.sceneId, n: invite.n, idempotencyKey: "invite_001" })).ok).toBe(true);

@@ -119,6 +119,16 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 
 69 operation rows × 11 interfaces = 759 cells. Supported: **604**; partial: **7**; automated evidence: **272**; documented: **611**. Counts describe this matrix, not a claim of exhaustive runtime verification.
 
+## Household action additions
+
+These actions use the existing scene offers and `act` transports. They are listed separately from the W120 counts above; those counts have not been re-audited for these additions.
+
+| Action | Behavior and evidence |
+| --- | --- |
+| go_party | The leader moves eligible, co-located household party members together, charging each member's travel energy. `household.test.ts`; `scripts/e2e/household.mjs`. |
+| party_leave | A member leaves the household party. `household.test.ts`. |
+| table_join_party | The leader seats the eligible party together at a table, subject to capacity and participant checks. `household.test.ts`; `scripts/e2e/household.mjs`. |
+
 ## HTTP 路由清单
 
 Every route below is inventoried by exact path and source. Agent and human routes are represented in OpenAPI with distinct bearer/cookie security. Provider/public/OAuth protocols retain separate semantics. `tests/review/interface-inventory.test.ts` fails if a route or frozen action type is missing.

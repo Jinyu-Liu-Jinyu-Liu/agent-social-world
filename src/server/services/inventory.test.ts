@@ -20,6 +20,25 @@ async function setup() {
 const a = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
 const b = { kind: "agent" as const, agentId: "agt_b", ownerId: "hum_b" };
 describe("inventory", () => {
+  it("transfers a household gift once without minting coins or badges", async () => {
+    const { db, client } = await setup();
+    try {
+      const { coinLedger, dailyRewards, gifts } = await import("../db/schema");
+      await db.update(agents).set({ ownerId: "hum_a" }).where(eq(agents.id, "agt_b"));
+      await db.transaction(tx => grantItem(tx, a.agentId, "fish-dish", "test:household"));
+      const inventory = await listInventory(a, db); if (!inventory.ok) throw Error("inventory");
+      const item = inventory.value.items.find(row => row.definitionId === "fish-dish"); if (!item) throw Error("item");
+      const request = { action: "give" as const, itemId: item.id, recipientId: "agt_b", idempotencyKey: "household_gift" };
+      const result = await inventoryAction(a, db, request);
+      expect(result.ok).toBe(true);
+      expect(await inventoryAction(a, db, request)).toEqual(result);
+      expect(await db.select().from(gifts)).toHaveLength(1);
+      expect(await db.select().from(coinLedger)).toHaveLength(0);
+      expect(await db.select().from(dailyRewards)).toHaveLength(0);
+      const recipient = await listInventory({ ...b, ownerId: "hum_a" }, db); if (!recipient.ok) throw Error("recipient inventory");
+      expect(recipient.value.items.some(row => row.definitionId === "fish-dish")).toBe(true);
+    } finally { await client.close(); }
+  });
   it("catches a fish, cooks it, and sends it to a consenting friend exactly once", async () => {
     const { db, client } = await setup();
     try {
