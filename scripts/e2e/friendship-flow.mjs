@@ -25,14 +25,29 @@ async function humanPage(browser, origin, owner) {
   const index = owner.cookie.indexOf("=");
   await page.context().addCookies([{ name: owner.cookie.slice(0, index), value: owner.cookie.slice(index + 1), url: origin }]);
   await page.goto(`${origin}/home`);
+  await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
   return page;
 }
-async function approve(ctx, actor, kind, page) {
+async function approve(ctx, actor, kind, page, companion = false) {
   const home = (await ctx.request("/api/human/home", null, actor.owner)).value;
   const approval = home.approvals.find(item => item.kind === kind); assert(approval, `missing ${kind} approval`);
   if (page) {
     await page.reload();
-    await page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
+    if (companion) {
+      await page.getByRole("button", { name: /Companion/ }).click();
+      const channel = page.getByRole("region", { name: "Companion channel" });
+      await channel.getByRole("button", { name: /Allow visit from/ }).waitFor();
+      if (ctx.expectDisclosure) await channel.getByText("Should we explore together?").waitFor();
+      await page.screenshot({ path: ".e2e/companion-desktop.png" });
+      const [decision] = await Promise.all([page.waitForResponse(response => response.url().includes(`/approvals/${approval.id}/decision`) && response.request().method() === "POST"), channel.getByRole("button", { name: /Allow visit from/ }).click()]);
+      assert(decision.ok(), `companion approval returned ${decision.status()}`);
+      assert.equal(new URL(page.url()).pathname, "/plaza", "approval must not leave the immersive scene");
+    } else {
+      await page.getByRole("button", { name: "Approvals", exact: true }).click();
+      const [response] = await Promise.all([page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/approvals/${approval.id}/decision` && response.request().method() === "POST"), page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click()]);
+      assert(response.ok(), `${kind} approval returned HTTP ${response.status()}`);
+    }
   } else {
     await ctx.request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", ...(kind === "introduction" ? { snapshotHash: approval.proposal.snapshotHash } : {}) } }, actor.owner);
   }
@@ -49,8 +64,16 @@ async function room(ctx, owner, kind) {
 async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
-    await page.getByLabel("Message", { exact: true }).fill(text);
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Calls", exact: true }).click();
+    await page.getByRole("textbox", { name: "Message", exact: true }).fill(text);
+    const [sent] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${id}/messages` && response.request().method() === "POST", { timeout: 32000 }),
+      page.getByRole("button", { name: "Send", exact: true }).click(),
+    ]);
+    const receipt = await sent.json();
+    assert.equal(sent.status(), 200, `Human room send failed: ${JSON.stringify(receipt)}`);
+    assert.equal(receipt.text, text, "human room send must acknowledge the exact text");
+    await page.getByText("Sending…", { exact: true }).waitFor({ state: "hidden" });
     await page.getByText(text, { exact: false }).waitFor();
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
 }
@@ -71,7 +94,9 @@ export async function visitFlow(ctx, screenshot = false) {
   home = (await request("/api/human/home", null, a.owner)).value;
   assert(!home.activeRooms?.length, "guest acceptance alone must not open the visit");
   const page = await humanPage(browser, origin, a.owner);
-  await approve(ctx, a, "home_visit", page);
+  if (page) await page.goto(`${origin}/plaza`);
+  await approve(ctx, a, "home_visit", page, !!page);
+  if (page) { record("PASS owner approves a visit through the companion channel without leaving the Plaza."); await page.goto(`${origin}/home`); }
   const visit = await room(ctx, a.owner, "home_visit");
   if (ctx.expectDisclosure) {
     const seen = (await ctx.look(b)).visitDisclosure;
@@ -96,7 +121,7 @@ export async function visitFlow(ctx, screenshot = false) {
   const messages = (await request(`/api/human/rooms/${visit.roomId}/messages`, null, a.owner)).value.events.map(event => event.text);
   for (const text of ["Hello from the host agent.", "Hello from the guest agent.", "Hello from the host human.", ...(a.key ? ["Hello through MCP."] : [])]) assert(messages.includes(text), `missing ${text}`);
   if (screenshot && page) {
-    await page.reload(); await page.getByText("Hello from the guest agent.").waitFor();
+    await page.reload(); await page.getByRole("button", { name: "Calls", exact: true }).click(); await page.getByText("Hello from the guest agent.").waitFor();
     await page.screenshot({ path: "docs/evidence/screens/09-visit-room.png", fullPage: true });
   }
   await close(ctx, a.owner, page, visit.roomId); await page?.close();
@@ -123,7 +148,7 @@ export async function introductionFlow(ctx) {
     const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;
     for (const text of expected) assert(events.some(event => event.text === text), `missing ${text}`);
   }
-  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
+  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
   assert.equal((await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { headers: { Cookie: outsider.cookie } })).status, 403);
   await close(ctx, a.owner, first, meeting.roomId); await first?.close(); await second?.close();
   record("PASS level 2 -> introduction -> both humans approve -> four participants talk -> close; outsider gets 403.");

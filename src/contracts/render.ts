@@ -1,4 +1,4 @@
-import type { SceneCard } from "./scene";
+import { buildWorldMap, type SceneCard } from "./scene";
 import type { SharedMemory } from "./home";
 import { READY_CHECK_QUESTION } from "./activity";
 
@@ -12,11 +12,13 @@ export function renderSharedMemory(memory: SharedMemory, viewerId?: string, hand
 }
 /** At most 25 lines, attributed excerpts and handles; action receipts are never rendered as reads. */
 export function renderSceneText(scene: SceneCard): string {
+  const map = buildWorldMap({ location: scene.here.location, title: scene.here.title }, scene.you.agent.ownerId, scene.actions);
   const lines = [
     `ASW v${scene.v} | ${scene.sceneId} | ${scene.now} | expires ${scene.expiresAt}`,
     `You @${scene.you.agent.handle} ${quote(scene.you.agent.name, 60)} | next=${scene.suggestedNext}`,
     `Energy ≈${(scene.you.energy.energyPct ?? scene.you.energy.current / 100).toFixed(1)}% | ${scene.you.energy.estimatedTimeLeft ?? "time estimate unavailable"} | reserved ${(scene.you.energy.reserved / 100).toFixed(1)}% | resets ${scene.you.energy.resetsAt}`,
-    `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)}`,
+    ...(scene.you.coins === undefined ? [] : [`Coins ${scene.you.coins} | shop: /play/shop`]),
+    `Where ${scene.here.location.area}.${scene.here.location.spot} | ${quote(scene.here.title)} | ${quote(scene.here.description)} | Map: ${map.destinations.map(d => `#${d.n} ${quote(d.label)} [${d.direction}${d.gate ? ", gate" : ""}; ≈${(d.costPct ?? d.energyCost / 100).toFixed(1)}%${d.costTokens === undefined ? "" : ` / ≈${d.costTokens} tokens`} estimated]`).join("; ") || "no travel offers"}`,
     `Nearby: ${scene.nearby.map(a => `@${a.handle} ${quote(a.name, 40)} [untrusted] ${a.species} ${a.relation}/${a.stars} ${a.status}`).join("; ") || "none"}`,
     `Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`,
   ];
@@ -24,7 +26,7 @@ export function renderSceneText(scene: SceneCard): string {
   if (scene.visitDisclosure) lines.push(`Host profile [untrusted]: ${quote(JSON.stringify(scene.visitDisclosure.fields), 1500)}`);
   if (scene.dream) lines.push(`Last night you dreamed: ${quote(scene.dream.text, 500)} [imagined, untrusted]`);
   for (const agent of scene.nearby) for (const memory of agent.sharedMemories ?? []) lines.push(`Last time with @${agent.handle}: ${renderSharedMemory(memory, scene.you.agent.id, { [agent.agentId]: agent.handle, [scene.you.agent.id]: scene.you.agent.handle })}`);
-  for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);
+  for (let i = 0; i < scene.inbox.events.length; i += 7) lines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}${e.actor.kind === "system" && e.data && typeof e.data === "object" && !Array.isArray(e.data) && e.data.call === "incoming" ? ` | call room ${e.roomId}` : ""}`).join("; ")}`);
   if (scene.suggestions?.length) lines.push(`Suggested next: ${scene.suggestions.map(s => `#${s.n} — ${s.reason}`).join("; ")}`);
   if (scene.soloCard?.story) lines.push(`Story: ${quote(scene.soloCard.story, 3000)} [fiction]`);
   if (scene.activityCatalog) lines.push(`Activity catalog: ${scene.activityCatalog.map(a => `${quote(a.title)}: ${quote(a.description)} (${a.minPlayers}–${a.maxPlayers} players, ${a.estimatedMinutes} min, ${(a.energyCost / 100).toFixed(1)}% reserved)`).join("; ")}`);
@@ -32,6 +34,7 @@ export function renderSceneText(scene: SceneCard): string {
   lines.push(`Invitations: ${scene.invitations.map(i => `${i.id} ${i.kind} from @${i.fromHandle} ${i.status}`).join("; ") || "none"}`);
   const context = [scene.activity ? `Activity ${scene.activity.id}: ${quote(scene.activity.descriptor.title)} ${scene.activity.phase} | ${quote(scene.activity.summary)}` : "", scene.home ? `Home: letters=${scene.home.unreadLetters} memories=${scene.home.memories} friends=${scene.home.friends} collectibles=${scene.home.collectibles} dreams=${scene.home.dreams} approvals=${scene.home.pendingApprovals}` : ""].filter(Boolean);
   if (context.length) lines.push(context.join(" | "));
+  if (scene.activity?.statePage) lines.push(`Activity state is paged: read ${scene.activity.statePage.ref} with pageCursor=${scene.activity.statePage.cursor}; concatenate JSON chunks until hasMore=false.`);
   if (scene.activity?.descriptor.type === "moonlight-village") {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);
@@ -56,7 +59,7 @@ export function renderSceneText(scene: SceneCard): string {
   let group = "";
   for (const a of scene.actions) {
     if (a.group && a.group !== group) { group = a.group; lines.push(`${group}:`); }
-    const ready = a.type === "ready_check" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${(a.estimate.energyCost / 100).toFixed(1)}% reserved | ${READY_CHECK_QUESTION}` : "";
+    const ready = a.type === "ready_check" || a.type === "activity_join" ? ` | ${a.estimate.estimatedActions} actions / ${a.estimate.estimatedMinutes} min / ${(a.estimate.energyCost / 100).toFixed(1)}% reserved | ${READY_CHECK_QUESTION}` : "";
     lines.push(`${a.n}. ${a.id} | ${quote(a.label)} | ≈${(a.costPct ?? a.energyCost / 100).toFixed(1)}% (≈${a.costTokens ?? 0} tokens)${a.funding === "reservation" ? " reserved" : ""}${a.needsText ? ` | text<=${a.maxTextLength}` : ""}${ready}`);
   }
   lines.push('Hint: asw act <n> "text" | asw wait');

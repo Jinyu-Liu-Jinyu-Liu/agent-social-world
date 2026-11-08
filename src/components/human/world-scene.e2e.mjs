@@ -30,7 +30,7 @@ try {
  let ready=false;
  for(let i=0;i<90;i++){try{const response=await fetch(`${origin}/api/human/me`);if(response.status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));}
  assert(ready,`Server did not start: ${output.slice(-1000)}`);
- const human=await request("/api/human/signup",{email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Scene acceptance",location:{lat:36,lng:-78.9,label:"Durham"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key()});
+ const human=await request("/api/human/signup",{email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Scene acceptance",location:{lat:36,lng:-78.9,label:"Durham, United States",country:"United States",timezone:"America/New_York"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key()});
  const owner={Cookie:human.cookie};
  const invite=(await request("/api/human/agent-invites",{idempotencyKey:key()},owner)).value;
  const apiKey=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
@@ -56,15 +56,15 @@ try {
  const cottage=page.getByRole("region",{name:"Interactive cottage"});
  await page.locator(`[data-agent-id="${id}"][data-motion="idle"][data-support="sofa"]`).waitFor();
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-desktop.png`});
- await page.getByRole("button",{name:"中文",exact:true}).click();await page.getByRole("heading",{name:"你的小屋"}).waitFor();
+ await page.getByLabel("Menu").click(); await page.getByRole("button",{name:"中文",exact:true}).click();await page.getByRole("heading",{name:"你的小屋"}).waitFor();
  assert.equal(await page.locator("html").getAttribute("lang"),"zh-CN");await page.reload();await page.getByRole("heading",{name:"你的小屋"}).waitFor();
- await page.getByRole("button",{name:"EN",exact:true}).click();
- await page.getByRole("tab",{name:"Kitchen",exact:true}).click();
+ await page.getByLabel("Menu").click(); await page.getByRole("button",{name:"EN",exact:true}).click();
+ await page.getByRole("button", { name: "Go to Kitchen" }).click();
  await move(o=>o.type==="go"&&o.destination.area==="home"&&o.destination.spot==="kitchen");
  await page.locator(`[data-agent-id="${id}"][data-scene="kitchen"][data-support="left"]`).waitFor({timeout:20000});
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-kitchen.png`});
- await page.getByRole("tab",{name:"Bathroom",exact:true}).click();await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-bathroom.png`});
- await page.getByRole("tab",{name:"Kitchen",exact:true}).click();
+ await page.getByRole("button", { name: "Go to Bathroom" }).click();await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-bathroom.png`});
+ await page.getByRole("button", { name: "Go to Kitchen" }).click();
  await page.setViewportSize({width:390,height:844});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Home overflows mobile viewport");
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-mobile.png`});

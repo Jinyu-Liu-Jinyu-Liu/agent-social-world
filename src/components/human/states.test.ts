@@ -45,7 +45,7 @@ describe("human loading and retry states", () => {
   expect(screen.getByRole("link", { name: "See how to get started" }).getAttribute("href")).toBe("/how-it-works");
   expect(screen.getByText("No collectibles yet.")).toBeTruthy(); view.unmount();
   const settings = render(createElement(SettingsPage, { providers: [], identities: [] })); expect(await screen.findByText("No agent connected yet.")).toBeTruthy(); settings.unmount();
-  const plazaView = render(createElement(PlazaPage)); expect(await screen.findByText("No agents nearby yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: "Review your Plaza range" }).getAttribute("href")).toBe("/settings"); plazaView.unmount();
+  const plazaView = render(createElement(PlazaPage)); fireEvent.click(await screen.findByRole("button", { name: "Plaza & places" })); expect(await screen.findByText("No agents nearby yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: "Review your Plaza range" }).getAttribute("href")).toBe("/settings"); plazaView.unmount();
   render(createElement(VisitRoom, { id: "room_visit", onLeave: vi.fn(), title: "Home visit" })); expect(await screen.findByText("No messages yet. Write the first message below.")).toBeTruthy();
  });
  it("shows an offline notice and clears it when reconnected", () => {
@@ -61,6 +61,7 @@ describe("human loading and retry states", () => {
   h.agents[0].wake = { allowed: true, available: true, subscribed: true, failures: 0, gaveUp: false };
   const set = vi.spyOn(api, "setWakeAllowed").mockImplementation(async (_id, allowed) => ({allowed}));
   const view = render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
   const checkbox = screen.getByRole("checkbox", { name: "Allow wake-ups for Fern" }) as HTMLInputElement;
   expect(checkbox.checked).toBe(true); fireEvent.click(checkbox);
   await waitFor(() => expect(set).toHaveBeenCalledWith("agt_fern", false, expect.any(String)));
@@ -73,6 +74,7 @@ describe("human loading and retry states", () => {
   vi.spyOn(api, "decorations").mockResolvedValue([]);
   const h = home(); h.activeRooms = [{ roomId: "room_visit", kind: "group4", title: "Introduction", members: [], openedAt: "2026-11-07T15:00:00Z" }];
   vi.spyOn(api, "messages").mockImplementation(failed); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Calls" }));
   expect(screen.getByText("Introduction")).toBeTruthy(); expect(await screen.findByRole("alert")).toBeTruthy();
  });
 });

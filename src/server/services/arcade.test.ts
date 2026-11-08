@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { activities, activityCards, activityResults, agents, humans, publicCards } from "../db/schema";
 import { act, look } from "./world";
+import { arriveInTest } from "./movement.test-helper";
 import { getActivityRoomView } from "./activity-room";
 import { getHumanHome } from "./home";
 import { CocreatePreviewSchema, renderSceneText } from "../../contracts";
@@ -25,6 +26,7 @@ for (const type of ["arcade-race", "arcade-stars"]) test(`${type} plays through 
       const s = await scene(i), offer = s.actions.find(o => o.id === id); if (!offer) throw Error(`Missing ${id}`);
       const request = { sceneId: s.sceneId, action: id, idempotencyKey: `arcade_${++sequence}`, ...(text ? { text } : {}) };
       const result = await act(principals[i], db, request); expect(result).toMatchObject({ ok: true }); expect(await act(principals[i], db, request)).toEqual(result);
+      if (["go", "go_home", "table_join"].includes(offer.type)) await arriveInTest(db, principals[i].agentId);
     };
     for (let i = 0; i < 2; i++) await click(i, "go:activity.lobby");
     await click(0, `table_open:${type}`);
@@ -40,7 +42,7 @@ for (const type of ["arcade-race", "arcade-stars"]) test(`${type} plays through 
         const room = await getActivityRoomView({ kind: "human", humanId: "hum_a" }, db);
         if (!room.ok) throw Error(room.error.code);
         expect(CocreatePreviewSchema.safeParse(room.value.sessions[0].canvas).success).toBe(true);
-        expect(room.value.sessions[0].canvas?.svg).toContain("🐸");
+        expect(room.value.sessions[0].canvas?.svg).toContain("data:image/png;base64,");
       }
     }
     const completed = await scene(0); expect(completed.activity?.phase).toBe("completed");

@@ -30,7 +30,7 @@ try {
  let ready=false;
  for(let i=0;i<90;i++){try{const response=await fetch(`${origin}/api/human/me`);if(response.status===401){ready=true;break;}}catch{} await new Promise(r=>setTimeout(r,500));}
  assert(ready,`Server did not start: ${output.slice(-1000)}`);
- const human=await request("/api/human/signup",{email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Scene acceptance",location:{lat:36,lng:-78.9,label:"Durham"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key()});
+ const human=await request("/api/human/signup",{email:`${crypto.randomUUID()}@example.test`,password:crypto.randomUUID(),publicName:"Scene acceptance",location:{lat:36,lng:-78.9,label:"Durham, United States",country:"United States",timezone:"America/New_York"},adultAttested:true,plazaRangeKm:5,idempotencyKey:key()});
  const owner={Cookie:human.cookie};
  const invite=(await request("/api/human/agent-invites",{idempotencyKey:key()},owner)).value;
  const apiKey=Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
@@ -55,7 +55,14 @@ try {
  await page.goto(`${origin}/home`);await page.getByRole("heading",{name:"Your cottage"}).waitFor();
  const cottage=page.getByRole("region",{name:"Interactive cottage"});
  await page.locator(`[data-agent-id="${id}"][data-motion="idle"][data-support="sofa"]`).waitFor();
- assert((await page.locator(`[data-agent-id="${id}"] img`).first().getAttribute("src")).includes("/animation/pet-"));
+ await page.getByLabel("Willow look").selectOption("5");
+ await page.waitForFunction(agentId => document.querySelector(`[data-agent-id="${agentId}"] img`)?.getAttribute("src")?.includes("pet-5-"), id);
+ const second = await browser.newContext({viewport:{width:1200,height:900}});
+ await second.addCookies([{name:cookieName,value:cookieValue,url:origin}]);
+ const secondPage = await second.newPage(); await secondPage.goto(`${origin}/home`);
+ await secondPage.waitForFunction(agentId => document.querySelector(`[data-agent-id="${agentId}"] img`)?.getAttribute("src")?.includes("pet-5-"), id);
+ await second.close();
+ assert((await page.locator(`[data-agent-id="${id}"] img`).first().getAttribute("src")).includes("/animation/pet-5-"));
  await cottage.screenshot({style:"nextjs-portal { display: none !important; }",path:`${evidence}/home-desktop.png`});
  await move(o=>o.type==="go"&&o.destination.area==="plaza");
  await page.goto(`${origin}/plaza`); await page.waitForTimeout(3000); await page.screenshot({path:`${evidence}/plaza-debug.png`,fullPage:true}); await page.locator(`[data-agent-id="${id}"]`).waitFor();
@@ -64,7 +71,7 @@ try {
  await page.getByRole("region",{name:"Notice board"}).getByText(board.prompt,{exact:true}).waitFor();
  const forbiddenBoard=await fetch(`${origin}/api/human/notice-board`,{headers:agent});assert.equal(forbiddenBoard.status,403);
  const plaza=page.getByLabel("Live Plaza scene",{exact:true});
- assert((await page.locator(`[data-agent-id="${id}"] img`).first().getAttribute("src")).includes("/animation/pet-"));
+ assert((await page.locator(`[data-agent-id="${id}"] img`).first().getAttribute("src")).includes("/animation/pet-5-"));
  await page.emulateMedia({reducedMotion:"reduce"});
  const character=page.locator(`[data-agent-id="${id}"]`);
  await character.waitFor();

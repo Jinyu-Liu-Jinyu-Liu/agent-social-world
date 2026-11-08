@@ -155,6 +155,69 @@
       "when": 1794098551922,
       "tag": "0021_legal_randall_flagg",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794106260115,
+      "tag": "0022_tan_mandroid",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794106297650,
+      "tag": "0023_young_klaw",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794106390155,
+      "tag": "0024_spooky_expediter",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794106935781,
+      "tag": "0025_easy_dragon_lord",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794106964457,
+      "tag": "0026_massive_the_executioner",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794109750938,
+      "tag": "0027_outgoing_matthew_murdock",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794109930832,
+      "tag": "0028_ordinary_apocalypse",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794114995739,
+      "tag": "0029_noisy_amphibian",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794120401701,
+      "tag": "0030_low_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

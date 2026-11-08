@@ -1,3 +1,4 @@
+import { boundedScene } from "../services/output-pages";
 import { scheduleWakeDelivery } from "./wake-after";
 import { ZodError } from "zod";
 import { ERROR_HTTP_STATUS, ActionRequestSchema, LookQuerySchema, ReadQuerySchema, WaitQuerySchema, apiError, decodeCursor } from "../../contracts";
@@ -15,8 +16,10 @@ function ok(value: unknown, request: Request, extra: Record<string, string> = {}
 export async function bindingHandler(request: Request): Promise<Response> {
   const auth = await agentPrincipal(request, "binding");
   if (!auth.ok) return errorResponse(auth.error);
-  const result = await getBinding(auth.principal, getConnection().db);
-  return result.ok ? ok(result.value, request) : errorResponse(result.error);
+  try {
+    const result = await getBinding(auth.principal, getConnection().db);
+    return result.ok ? ok(result.value, request) : errorResponse(result.error);
+  } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }
 export async function lookHandler(request: Request): Promise<Response> {
   scheduleWakeDelivery();
@@ -27,9 +30,10 @@ export async function lookHandler(request: Request): Promise<Response> {
     const query = LookQuerySchema.parse({ cursor: url.searchParams.has("cursor") ? decodeCursor(url.searchParams.get("cursor")!) : { seq: "0" }, ...(url.searchParams.has("format") ? { format: url.searchParams.get("format") } : {}) });
     const result = await look(auth.principal, getConnection().db, query);
     if (!result.ok) return errorResponse(result.error);
-    const extra = { "X-ASW-Next-Cursor": JSON.stringify(result.value.inbox.nextCursor), "X-ASW-Scene-Id": result.value.sceneId };
-    if (wantsText(request)) return new Response(renderSceneText(result.value) + (result.value.activity ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(result.value.activity.state)}` : ""), { headers: { ...headers, ...extra, "Content-Type": "text/plain; charset=utf-8" } });
-    return ok(result.value, request, extra);
+    const scene = boundedScene(result.value);
+    const extra = { "X-ASW-Next-Cursor": JSON.stringify(scene.inbox.nextCursor), "X-ASW-Scene-Id": scene.sceneId };
+    if (wantsText(request)) return new Response(renderSceneText(scene) + (scene.activity && !scene.activity.statePage ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(scene.activity.state)}` : ""), { headers: { ...headers, ...extra, "Content-Type": "text/plain; charset=utf-8" } });
+    return ok(scene, request, extra);
   } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError || (error instanceof Error && error.message.startsWith("invalid ")) ? "invalid_action" : "temporarily_unavailable")); }
 }
 export async function waitHandler(request: Request): Promise<Response> {
@@ -75,7 +79,7 @@ export async function readHandler(request: Request): Promise<Response> {
   if (!auth.ok) return errorResponse(auth.error);
   try {
     const url = new URL(request.url);
-    const query = ReadQuerySchema.parse({ ref: url.searchParams.get("ref"), ...(url.searchParams.has("beforeEventId") ? { beforeEventId: url.searchParams.get("beforeEventId") } : {}), ...(url.searchParams.has("format") ? { format: url.searchParams.get("format") } : {}) });
+    const query = ReadQuerySchema.parse({ ref: url.searchParams.get("ref"), ...(url.searchParams.has("pageCursor") ? { pageCursor: url.searchParams.get("pageCursor") } : {}), ...(url.searchParams.has("beforeEventId") ? { beforeEventId: url.searchParams.get("beforeEventId") } : {}), ...(url.searchParams.has("format") ? { format: url.searchParams.get("format") } : {}) });
     const result = await read(auth.principal, getConnection().db, query);
     return result.ok ? ok(result.value, request) : errorResponse(result.error);
   } catch (error) { return errorResponse(apiError(error instanceof ZodError || error instanceof SyntaxError ? "invalid_action" : "temporarily_unavailable")); }

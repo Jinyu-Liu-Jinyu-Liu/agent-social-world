@@ -14,5 +14,14 @@ export const liveVersions = pgTable("live_versions", { key: text("key").primaryK
 export * from "./wake";
 
 export * from "./disclosure";
+export * from "./inventory";
 
 export * from "./chat";
+
+export * from "./progress";
+export * from "./coins";
+export * from "./friend-invites";
+export * from "./realtime";
+export * from "./home-call";
+
+export * from "./scene-slots";

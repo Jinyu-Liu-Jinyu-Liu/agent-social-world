@@ -40,7 +40,7 @@ await check('invalid join: repeatable visible expired state', async () => {
   } finally { await browser.close(); }
 });
 await check('play: sign in required', async () => {
-  const r = await get('/play'); const body = await r.text(); assert.ok([200, 401].includes(r.status), `status ${r.status}`); assert.ok(/sign.?in|session required|authentication required/i.test(body), 'missing sign-in-required state');
+  const r = await get('/play'); const body = await r.text(); assert.ok([200, 401].includes(r.status), `status ${r.status}`); assert.ok(/sign.?in|session required|authentication (?:is )?required|not connected yet/i.test(body), 'missing sign-in-required state');
 });
 await check('MCP: unauthenticated challenge', async () => {
   const r = await get('/api/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) });

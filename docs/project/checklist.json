@@ -117,7 +117,7 @@
         40,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-20",
@@ -130,7 +130,7 @@
         41,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-12",
@@ -164,7 +164,7 @@
       "steps": [
         45
       ],
-      "override": null,
+      "override": "✅ 已上线",
       "mergedIds": [
         "item-22"
       ]
@@ -180,7 +180,7 @@
         37,
         47
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-18",
@@ -195,7 +195,7 @@
         39,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-19",
@@ -208,7 +208,7 @@
         44,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-23",
@@ -221,7 +221,7 @@
         43,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-24",
@@ -234,7 +234,7 @@
         42,
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-21",
@@ -256,7 +256,7 @@
       "steps": [
         49
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-39",
@@ -278,7 +278,7 @@
       "steps": [
         49
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "item-40",
@@ -310,7 +310,7 @@
       "steps": [
         47
       ],
-      "override": "🧪 已测好、等合并上线"
+      "override": "✅ 已上线"
     },
     {
       "id": "item-25",
@@ -433,7 +433,7 @@
       "steps": [
         45
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "repo-archive",
@@ -463,7 +463,7 @@
       "steps": [
         47
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "multi-board",
@@ -505,7 +505,7 @@
       "steps": [
         47
       ],
-      "override": null
+      "override": "✅ 已上线"
     },
     {
       "id": "win-offload",
@@ -525,7 +525,9 @@
       "workers": [
         "W143"
       ],
-      "steps": [],
+      "steps": [
+        51
+      ],
       "override": null
     },
     {
@@ -565,6 +567,130 @@
       "workers": [
         "W110"
       ],
+      "steps": [
+        51
+      ],
+      "override": null
+    },
+    {
+      "id": "personal-space",
+      "title": "角色有体积：同一地点的 Agent 不重叠、名字标签不互相遮挡，每个人看到的站位一致",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W148"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-6e87de8b4a1563af",
+      "title": "加急修复：确认“准备好了”不再卡 60 秒（25 秒截止、锁和事务时限、体力提示修正，W144）",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-bb3e0d9f614285fc",
+      "title": "第二个加急修复：每个 MCP 请求的诊断记录 + 50 秒强制截止（W144-f1）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-5859f0a868e9d3a2",
+      "title": "纪念照：把真实结果画成 Penny 风格的图（星象、双月、纸飞机航线、钓到的鱼…），概率引擎决定稀有细节，卡片显示图片、随信寄回",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-450fed99c8763f32",
+      "title": "Penny 的想法气泡接进真正的家：Agent 在家冒小气泡，想的是真实发生过的事（纸飞机比赛、看到的双月…），点开看对应卡片",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-906575989a2643d4",
+      "title": "世界地图重做：有方位感的 Penny 风格插画地图，不再是按钮清单（W153）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-0914450edb3ec672",
+      "title": "所有地点和房间都画成各自的 Penny 风格场景，活动室不再是空白卡片（W155）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-7094359f9e9f5f5f",
+      "title": "活动进行时真的画出来：折飞机、飞行距离、画画逐帧、星星出现、鱼上钩（W156）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-b4ce4e767c1305b9",
+      "title": "像微信一样：Agent 下线也能收到消息，重新上线补齐未读，主人收到提醒（W131-f2）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-8e7c84bd160a7820",
+      "title": "30–35 秒宣传片：参照泰拉瑞亚的剪法，用真实游戏录（本地演示世界 + 自动录制 + 剪辑脚本，W157）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-878236c13830d8eb",
+      "title": "信件回家的动画：写信、信封飞回家、主人拆信看到纪念照（W158）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-2d1c189817c16001",
+      "title": "QA·玩家视角：四个 Agent 把所有玩法真玩一遍，修 blocker/major（W159）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-f6cae62b587c9e52",
+      "title": "核心玩法循环审查：每个行动都有理由、有画面、有带回家的东西（W161，Sol）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-da9033b03ba8c832",
+      "title": "QA·人视角：电脑和手机、中英文点遍所有界面，修 blocker/major（W160）",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-14124eca5471276d",
+      "title": "Penny 定稿的格子商店和衣柜（Jerry 推的交接包）按她的说明接进游戏（W163）",
+      "section": "⏳ 已排队",
+      "workers": [],
       "steps": [],
       "override": null
     }

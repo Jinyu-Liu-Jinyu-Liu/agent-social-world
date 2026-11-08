@@ -1,6 +1,13 @@
+import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
+import { movementsFor, settleDueMovements } from "./movement";
+import { activityCardPage } from "./activity-cards";
+import { cardPosition } from "./output-pages";
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
+import { items } from "../../content/items/catalog";
+import { SoloPoolSchema } from "../../content/solo";
+import { giftConsents, gifts, inventoryItems } from "../db/schema/inventory";
 import { soloCollection } from "./solo";
 import { enqueueWake, wakeAvailable } from "./wake";
 import { recordMetric } from "./metrics";
@@ -12,11 +19,11 @@ import { safeEventIdentity } from "./inbox";
 import { detectOutgoing } from "../safety/detector";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
-import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
+import { agents, agentBindings, letters, memories, dreams, homeActivityState, collectibles, collectibleHolders, soloDraws, quotaReports, invitations, approvals, roomMembers, roomMessages, rooms, publicCards, ownerDisclosures, actionRequests, humans, sharedMemories, activityCards, activityResults, wakeSubscriptions } from "../db/schema";
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
-import { energyView, lockEnergyOwners } from "./energy";
+import { energyView, lockEnergyOwners, sleepingAtHome } from "./energy";
 import { budgetTokens, plannedOutingHoursRemaining } from "../../lib/energy/token-estimates";
 import { QuotaReportInputSchema } from "../../contracts/energy";
 import { appendEvent } from "./inbox";
@@ -24,7 +31,7 @@ import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./d
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
 import { canIntroduce } from "./intros";
-import { apiError, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
+import { ReturnPackQuerySchema, type ReturnPackQuery, apiError, CollectibleSchema, EventEnvelopeSchema, RoomMessagesPageSchema, HumanHomeSchema, PublicCardSchema, LetterSchema, MemorySchema, ReturnPackSchema, IntroProposalSchema, snapshotHash, type Principal, type HumanHome, type ApprovalDecision, type OwnerApprovalItem, type EventEnvelope, type RoomMessagesPage, type ReturnPack, type ReturnPackItem, type ReturnPackAckRequest } from "../../contracts";
 import { type Db, type ServiceResult, type WriteOptions } from "./types";
 
 // Recheck potentially due work before suppressing a sweep: deadlines and outings can
@@ -62,6 +69,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const human = await getHuman(principal, db);
   if (!human.ok) return human;
+  await settleDueMovements(db);
   await sweepForHome(db);
   await expireHomeVisits(db);
   const [rows, pending, roomRows, feedbackRows] = await Promise.all([
@@ -71,6 +79,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
   ]);
   const ids = rows.map(row => row.id);
+  const movements = await movementsFor(db, ids);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
   const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, journal, soloCards, roomActivityRows] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
@@ -82,19 +91,34 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     soloCollection(db, ids),
     db.select().from(homeActivityState).where(inArray(homeActivityState.agentId, ids)),
   ]) : [[], [], [], [], [], [], [], []];
+  const consents = await db.select().from(giftConsents).where(eq(giftConsents.ownerId, principal.humanId));
+  const placedItems = ids.length ? await db.select().from(inventoryItems).where(and(inArray(inventoryItems.agentId, ids), inArray(inventoryItems.location, ["living_room", "kitchen", "bathroom"]))) : [];
+  const inventoryDecorations = placedItems.filter(i => i.definitionId !== "legacy-collectible").flatMap(i => { const placement = i.location; return (placement === "living_room" || placement === "kitchen" || placement === "bathroom") && items[i.definitionId] ? [{ id: i.id, title: items[i.definitionId].name, placement }] : []; });
+  const receivedGifts = ids.length ? await db.select().from(gifts).where(inArray(gifts.recipientId, ids)).orderBy(desc(gifts.createdAt)) : [];
+  const giftCollectibleIds = receivedGifts.filter(g => g.definitionId.startsWith("legacy:collectible:")).map(g => g.definitionId.slice("legacy:collectible:".length));
+  const giftDrawIds = receivedGifts.filter(g => g.definitionId.startsWith("legacy:card:")).map(g => g.definitionId.slice("legacy:card:".length));
+  const [giftCollectibles, giftDraws] = await Promise.all([
+    giftCollectibleIds.length ? db.select().from(collectibles).where(inArray(collectibles.id, giftCollectibleIds)) : [],
+    giftDrawIds.length ? db.select().from(soloDraws).where(inArray(soloDraws.id, giftDrawIds)) : [],
+  ]);
+  const giftName = (id: string) => {
+    if (id.startsWith("legacy:collectible:")) { const parsed = CollectibleSchema.safeParse(giftCollectibles.find(c => `legacy:collectible:${c.id}` === id)?.data); return parsed.success ? parsed.data.title : "Collectible"; }
+    if (id.startsWith("legacy:card:")) { const draw = giftDraws.find(d => `legacy:card:${d.id}` === id); const pool = SoloPoolSchema.safeParse(draw?.pool); return pool.success ? pool.data.cards.find(c => c.id === draw?.cardId)?.name ?? "Activity card" : "Activity card"; }
+    return items[id]?.name ?? "Gift";
+  };
   const journalResults = journal.length ? await db.select({ activityId: activityResults.activityId, data: activityResults.data, svg: activityResults.svg }).from(activityResults).where(inArray(activityResults.activityId, journal.map(c => c.activityId))) : [];
-  const journalArtifacts = new Map(journalResults.filter(r => r.svg && r.data && typeof r.data === "object" && "cocreate" in r.data).map(r => [r.activityId, r.svg!]));
+  const journalArtifacts = new Map(journalResults.filter(r => r.svg && r.data && typeof r.data === "object" && ("cocreate" in r.data || "arcade" in r.data || "souvenir" in r.data || ("title" in r.data && r.data.title === "Teach each other one thing"))).map(r => [r.activityId, r.svg!]));
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
   if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
   const [shared, relationships] = await Promise.all([projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"))), friendships(db)]);
   const friends = relationships.filter(e => e.agentIds.some(id => ids.includes(id))).map(e => ({ ...e, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && e.agentIds.every(id => m.participantIds.includes(id))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) }));
   const eligibleRooms = roomRows.filter(({ room }) => !room.closedAt && ["home_visit", "group4"].includes(room.kind) && !(room.kind === "home_visit" && room.createdAt.getTime() + 30 * 60_000 <= Date.now()));
   const roomIds = eligibleRooms.map(({ room }) => room.id);
-  const members = roomIds.length ? await db.select({ member: roomMembers, humanName: humans.publicName, agentName: agents.name }).from(roomMembers)
+  const members = roomIds.length ? await db.select({ member: roomMembers, humanName: humans.publicName, agentName: agents.name, agentStatus: agents.status }).from(roomMembers)
     .leftJoin(humans, and(eq(roomMembers.kind, "human"), eq(humans.id, roomMembers.memberId)))
     .leftJoin(agents, and(ne(roomMembers.kind, "human"), eq(agents.id, roomMembers.memberId)))
     .where(and(inArray(roomMembers.roomId, roomIds), isNull(roomMembers.leftAt))) : [];
-  const activeRooms = eligibleRooms.map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
+  const activeRooms = eligibleRooms.filter(({ room }) => members.filter(({ member }) => member.roomId === room.id && member.kind !== "human").every(({ agentStatus }) => agentStatus === "active")).map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
     const name = member.kind === "human" ? humanName : agentName;
     return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
   }), openedAt: room.createdAt.toISOString() }));
@@ -122,7 +146,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
     const wake = wakes.find(w => w.agentId === row.id);
-    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
+    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, petLook: row.petLook, ...(row.appearancePromptPending ? { appearancePromptPending: true } : {}), runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, ...(movements.has(row.id) ? { movement: movements.get(row.id) } : {}), homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState, sleeping: sleepingAtHome(energyRow) } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));
@@ -153,10 +177,10 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
   const visibleIds = [...new Set([...ids, ...friends.flatMap(f => f.agentIds), ...visitApprovals.flatMap(a => [a.request.hostAgentId, a.request.guestAgentId])])];
-  const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, visibleIds)) : [];
-  const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species }));
-  const friendsWithPeople = friends.map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
-  const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
+  const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species, petLook: agents.petLook }).from(agents).where(and(inArray(agents.id, visibleIds), eq(agents.status, "active"))) : [];
+  const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species, petLook: row.petLook }));
+  const friendsWithPeople = friends.filter(friend => friend.agentIds.every(id => people.some(person => person.id === id))).map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
+  const parsed = HumanHomeSchema.safeParse({ inventoryDecorations, giftConsents: consents.map(c => c.senderAgentId), gifts: receivedGifts.map(g => ({ id: g.id, recipientId: g.recipientId, senderId: g.senderId, itemName: giftName(g.definitionId), letter: g.letter, at: g.createdAt.toISOString() })), journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }
 
@@ -315,8 +339,12 @@ async function sendHumanMessageAttempt(principal: Principal, db: Db, input: { ro
 }
 
 /** Agent-only: return source-grounded stories for its human; never synthesize evidence. */
-export async function returnPack(principal: Principal, db: Db): Promise<ServiceResult<ReturnPack>> {
+export async function returnPack(principal: Principal, db: Db, query: Partial<ReturnPackQuery> = {}): Promise<ServiceResult<ReturnPack>> {
   if (principal.kind !== "agent") return { ok: false, error: apiError("forbidden") };
+  const parsedQuery = ReturnPackQuerySchema.safeParse(query);
+  if (!parsedQuery.success) return { ok: false, error: apiError("invalid_action") };
+  try { cardPosition(parsedQuery.data.cardsCursor); } catch { return { ok: false, error: apiError("invalid_action") }; }
+  const pageQuery = parsedQuery.data;
   // One read-only snapshot prevents a concurrently committed queue entry from
   // advancing past facts that were absent in an earlier statement's snapshot.
   return db.transaction<ServiceResult<ReturnPack>>(async tx => {
@@ -324,13 +352,13 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
   if (!agent) return { ok: false, error: apiError("forbidden") };
   const facts = await disclosureFactPack(tx, agent.id, agent.ownerId), cards = await disclosedCollectibles(tx, agent.id);
   const [progress] = await tx.select().from(returnPackProgress).where(eq(returnPackProgress.agentId, agent.id));
-  const entries = await tx.select().from(returnPackEntries).where(and(eq(returnPackEntries.agentId, agent.id), gt(returnPackEntries.seq, progress?.ackSeq ?? 0n))).orderBy(asc(returnPackEntries.seq));
+  const after = pageQuery.afterSeq && BigInt(pageQuery.afterSeq) > (progress?.ackSeq ?? 0n) ? BigInt(pageQuery.afterSeq) : progress?.ackSeq ?? 0n;
+  const entries = await tx.select().from(returnPackEntries).where(and(eq(returnPackEntries.agentId, agent.id), gt(returnPackEntries.seq, after))).orderBy(asc(returnPackEntries.seq)).limit(pageQuery.limit + 1);
   const letterRows = await tx.select().from(letters).where(eq(letters.agentId, agent.id));
   const visibleRefs = await visibleSourceIds(tx, agent.id, agent.ownerId);
   const items: ReturnPackItem[] = [];
-  let upToSeq = progress?.ackSeq ?? 0n, consumed = 0;
-  for (const entry of entries) {
-    if (items.length === 50) break;
+  let upToSeq = after, consumed = 0;
+  for (const entry of entries.slice(0, pageQuery.limit)) {
     consumed++; upToSeq = entry.seq;
     if (entry.kind === "memory") {
       const fact = facts.find(f => `mem_${f.id.slice(4)}` === entry.itemId);
@@ -346,8 +374,10 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
       if (item) items.push({ kind: "collectible", seq: entry.seq.toString(), item, eventIds: item.eventIds });
     }
   }
-  const unseen = await tx.select().from(activityCards).where(and(eq(activityCards.agentId, agent.id), isNull(activityCards.seenAt))).orderBy(desc(activityCards.createdAt));
-  return { ok: true, value: ReturnPackSchema.parse({ unseenCards: unseen.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: true })), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  let unseen;
+  try { unseen = await activityCardPage(tx, agent.id, { limit: pageQuery.limit, cursor: pageQuery.cardsCursor }, true); }
+  catch (error) { if (error instanceof Error && error.message === "Invalid page cursor") return { ok: false, error: apiError("invalid_action") }; throw error; }
+  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 

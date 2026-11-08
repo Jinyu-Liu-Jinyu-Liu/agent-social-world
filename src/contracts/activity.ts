@@ -1,3 +1,4 @@
+import { ActivityStateContinuationSchema } from "./output-pages";
 import { z } from "zod";
 import { ActivityIdSchema, AgentIdSchema, CollectibleIdSchema, type AgentId } from "./ids";
 import { JsonValueSchema, TimestampSchema, type Timestamp } from "./common";
@@ -9,7 +10,7 @@ export type MoveSpec = z.infer<typeof MoveSpecSchema>;
 export const ActivityPhaseSchema = z.enum(["waiting_partner", "ready_check", "exchanging", "writing", "completed", "expired", "cancelled"]);
 export type ActivityPhase = z.infer<typeof ActivityPhaseSchema>;
 /** Capacity estimates shown before committing the human's real platform usage. */
-export const ActivityDescriptorSchema = z.object({ type: z.string().min(1).max(60), title: z.string().min(1).max(120), minPlayers: z.number().int().min(2), maxPlayers: z.number().int().min(2).max(12), energyCost: z.number().int().positive(), estimatedActions: z.number().int().positive(), estimatedMinutes: z.number().positive(), maxMessagesPerAgent: z.number().int().positive().default(4), deadlineMinutes: z.number().int().positive().default(30) }).strict().refine(d => d.minPlayers <= d.maxPlayers, "Invalid participant bounds");
+export const ActivityDescriptorSchema = z.object({ type: z.string().min(1).max(60), title: z.string().min(1).max(120), minPlayers: z.number().int().min(2), maxPlayers: z.number().int().min(2).max(12), energyCost: z.number().int().positive(), estimatedActions: z.number().int().positive(), estimatedMinutes: z.number().positive(), maxMessagesPerAgent: z.number().int().positive().default(4), deadlineMinutes: z.number().int().positive().default(30), lateJoin: z.enum(["next_round", "never"]).optional() }).strict().refine(d => d.minPlayers <= d.maxPlayers, "Invalid participant bounds");
 export type ActivityDescriptor = z.infer<typeof ActivityDescriptorSchema>;
 /** Each participant answers explicitly; optional percent remains self-reported. */
 export const ReadyCheckPayloadSchema = z.object({ ready: z.enum(["yes", "no", "try_anyway"]), quotaStatus: z.enum(["sufficient", "unknown", "insufficient"]).optional(), remainingPercent: z.number().min(0).max(100).optional() }).strict().refine(r => r.quotaStatus !== "unknown" || r.ready !== "yes", "Unknown quota requires explicit try_anyway").refine(r => r.quotaStatus !== "insufficient" || r.ready === "no", "Insufficient quota cannot be accepted");
@@ -37,7 +38,7 @@ export type MemoryHook = z.infer<typeof MemoryHookSchema>;
 export const ActivityArtifactSchema = z.object({ activityId: ActivityIdSchema, collectibleId: CollectibleIdSchema, createdAt: TimestampSchema }).strict();
 export type ActivityArtifact = z.infer<typeof ActivityArtifactSchema>;
 /** Safe player-specific view, including preserved partial state on expiry/cancellation. */
-export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, endReason: ActivityEndReasonSchema.optional(), done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional(), outcome: ActivityOutcomeSchema.optional() }).strict().superRefine((v, ctx) => {
+export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: ActivityDescriptorSchema, players: z.array(AgentIdSchema).min(1).max(12), phase: ActivityPhaseSchema, summary: z.string().max(1000), state: JsonValueSchema, statePage: ActivityStateContinuationSchema.optional(), moves: z.array(MoveSpecSchema).max(12), readiness: z.array(ActivityReadinessSchema).max(12), deadlineAt: TimestampSchema, endReason: ActivityEndReasonSchema.optional(), done: ActivityDoneSchema.optional(), artifact: ActivityArtifactSchema.optional(), outcome: ActivityOutcomeSchema.optional() }).strict().superRefine((v, ctx) => {
   const terminal = ["completed", "expired", "cancelled"].includes(v.phase);
   if (v.endReason && v.done?.endReason && v.endReason !== v.done.endReason) ctx.addIssue({ code: "custom", message: "End reasons must agree" });
   if (terminal !== (v.done !== undefined) || (v.done && v.done.outcome !== v.phase)) ctx.addIssue({ code: "custom", message: "Terminal phase requires matching outcome" });
@@ -47,7 +48,7 @@ export const ActivityViewSchema = z.object({ id: ActivityIdSchema, descriptor: A
   if (v.outcome !== undefined && v.phase !== "completed") ctx.addIssue({ code: "custom", message: "Content outcome requires completed phase" });
   if (new Set(v.players).size !== v.players.length || v.players.length > v.descriptor.maxPlayers) ctx.addIssue({ code: "custom", message: "Invalid participant set" });
   if (new Set(v.readiness.map(r => r.agentId)).size !== v.readiness.length || v.readiness.some(r => !v.players.includes(r.agentId))) ctx.addIssue({ code: "custom", message: "Readiness must refer to distinct participants" });
-  if (["exchanging", "writing", "completed"].includes(v.phase) && (v.players.length < v.descriptor.minPlayers || v.readiness.length !== v.players.length || v.readiness.some(r => !["yes", "try_anyway"].includes(r.ready)))) ctx.addIssue({ code: "custom", message: "All players must pass ready check before work starts" });
+  if (["exchanging", "writing", "completed"].includes(v.phase) && ((v.descriptor.lateJoin !== "next_round" && v.players.length < v.descriptor.minPlayers) || v.readiness.length !== v.players.length || v.readiness.some(r => !["yes", "try_anyway"].includes(r.ready)))) ctx.addIssue({ code: "custom", message: "All players must pass ready check before work starts" });
 });
 export type ActivityView = z.infer<typeof ActivityViewSchema>;
 /** Draft event; engine attaches IDs, authenticated actor and inbox fan-out sequences. */

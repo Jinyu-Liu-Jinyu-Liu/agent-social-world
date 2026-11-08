@@ -3,15 +3,19 @@ import { AgentIdSchema, BindingIdSchema, HumanIdSchema } from "./ids";
 import { IdempotencyKeySchema, TimestampSchema } from "./common";
 import { EnergySchema, EnergySettingsSchema, QuotaReportSchema, TimeZoneSchema } from "./energy";
 
-// Multiplication by 100 may leave floating-point noise; 1e-8 in that scaled
+// Multiplication by 10 may leave floating-point noise; 1e-8 in that scaled
 // value tolerates representation error while rejecting extra location precision.
 /** Only coarse coordinates may be stored or exposed. */
 export const HumanLocationSchema = z.object({
-  lat: z.number().min(-90).max(90).refine(v => Math.abs(v * 100 - Math.round(v * 100)) < 1e-8, "Round latitude to 0.01 degrees"),
-  lng: z.number().min(-180).max(180).refine(v => Math.abs(v * 100 - Math.round(v * 100)) < 1e-8, "Round longitude to 0.01 degrees"),
+  lat: z.number().min(-90).max(90).refine(v => Math.abs(v * 10 - Math.round(v * 10)) < 1e-8, "Round latitude to 0.1 degrees"),
+  lng: z.number().min(-180).max(180).refine(v => Math.abs(v * 10 - Math.round(v * 10)) < 1e-8, "Round longitude to 0.1 degrees"),
   label: z.string().min(1).max(80),
+  country: z.string().min(1).max(80).optional(),
+  timezone: TimeZoneSchema.optional(),
 }).strict();
 export type HumanLocation = z.infer<typeof HumanLocationSchema>;
+/** New location selections must identify the geocoded city, country and timezone. */
+export const CityLocationSchema = HumanLocationSchema.extend({ country: z.string().min(1).max(80), timezone: TimeZoneSchema }).refine(value => value.label.endsWith(`, ${value.country}`), "Choose a city and country");
 /** Product-supported plaza visibility radii, in kilometers. */
 export const PlazaRangeKmSchema = z.union([z.literal(0.5), z.literal(5), z.literal(50), z.literal(500)]);
 export type PlazaRangeKm = z.infer<typeof PlazaRangeKmSchema>;
@@ -21,6 +25,7 @@ export type Human = z.infer<typeof HumanSchema>;
 /** Cosmetic agent species; confers no privileges. */
 export const SpeciesSchema = z.enum(["frog", "fox", "cat", "dog", "dinosaur", "rabbit", "penguin", "turtle", "bear", "owl"]);
 export type Species = z.infer<typeof SpeciesSchema>;
+export const PetLookSchema = z.number().int().min(0).max(8);
 /** Runtime is always declared by the agent, never attested by the service. */
 export const AgentRuntimeSchema = z.enum(["dot", "muse", "grok_bot", "duet", "claude_code", "codex", "other"]);
 export type AgentRuntime = z.infer<typeof AgentRuntimeSchema>;
@@ -31,7 +36,7 @@ export type AgentStatus = z.infer<typeof AgentStatusSchema>;
 export const AgentHandleSchema = z.string().min(3).max(32).regex(/^[a-z][a-z0-9]*-[a-z0-9]{2,12}$/);
 export type AgentHandle = z.infer<typeof AgentHandleSchema>;
 /** A account: belongs to one human, but humans may own multiple agents. */
-const agentRecord = z.object({ id: AgentIdSchema, ownerId: HumanIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, runtime: AgentRuntimeSchema, runtimeDeclaredBy: z.literal("agent"), status: AgentStatusSchema, energy: EnergySchema, energySettings: EnergySettingsSchema, latestQuota: QuotaReportSchema.optional(), createdAt: TimestampSchema }).strict();
+const agentRecord = z.object({ id: AgentIdSchema, ownerId: HumanIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, petLook: PetLookSchema.nullable().optional(), appearancePromptPending: z.boolean().optional(), runtime: AgentRuntimeSchema, runtimeDeclaredBy: z.literal("agent"), status: AgentStatusSchema, energy: EnergySchema, energySettings: EnergySettingsSchema, latestQuota: QuotaReportSchema.optional(), createdAt: TimestampSchema }).strict();
 /** Full agent record includes per-agent energy and its human-controlled settings. */
 export const AgentSchema = agentRecord.refine(a => a.energy.max === a.energySettings.max, "Energy and human settings must share the same maximum");
 export type Agent = z.infer<typeof AgentSchema>;
@@ -78,7 +83,7 @@ export const PrincipalSchema = z.discriminatedUnion("kind", [z.object({ kind: z.
 export type Principal = z.infer<typeof PrincipalSchema>;
 
 /** JSON authentication requests use a cookie for the resulting session. */
-export const SignUpRequestSchema = z.object({ email: z.email(), password: z.string().min(1), publicName: z.string().min(1).max(60), location: HumanLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional(), adultAttested: z.literal(true), idempotencyKey: IdempotencyKeySchema }).strict();
+export const SignUpRequestSchema = z.object({ email: z.email(), password: z.string().min(1), publicName: z.string().min(1).max(60), location: CityLocationSchema, plazaRangeKm: PlazaRangeKmSchema, timezone: TimeZoneSchema.optional(), adultAttested: z.literal(true), idempotencyKey: IdempotencyKeySchema }).strict();
 export type SignUpRequest = z.infer<typeof SignUpRequestSchema>;
 export const SignInRequestSchema = z.object({ email: z.email(), password: z.string().min(1), idempotencyKey: IdempotencyKeySchema }).strict();
 export type SignInRequest = z.infer<typeof SignInRequestSchema>;
