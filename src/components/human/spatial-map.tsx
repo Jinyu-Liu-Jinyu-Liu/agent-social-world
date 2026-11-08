@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { useLanguage } from "./language";
 import type { HumanHome, PlazaView, Species, WorldLocation } from "../../contracts";
 import { places } from "../../content/world/registry";
 import { api } from "../../lib/api/client";
@@ -58,6 +59,7 @@ function IndependentMap(props: {home?:HumanHome;onRoomChange?:(room:HomeRoom)=>v
  return <MapContent {...props} live={live}/>;
 }
 function MapContent({home,onRoomChange,close,live}: {home?:HumanHome;onRoomChange?:(room:HomeRoom)=>void;close:()=>void;live:PlazaLive}) {
+ const { t } = useLanguage();
  const [zoom,setZoom]=useState(0.8);
  const [selected,setSelected]=useState<string | null>(null);
  const night = useNight(home);
@@ -73,7 +75,7 @@ function MapContent({home,onRoomChange,close,live}: {home?:HumanHome;onRoomChang
  <img className="spatial-art" src={mapDay.src} alt="" draggable={false}/>
  {night>0 && <img className="spatial-art" data-map-night src={mapNight.src} alt="" draggable={false} style={{opacity:night}}/>}
  <span className="spatial-north" role="img" aria-label="North is up" style={{left:COMPASS_NORTH.x,top:COMPASS_NORTH.y}}>N</span>
- {destinations.map(place=>{const point=landmarks[place.id]; if(!point)return null; const here=agents.filter(a=>a.place===place.id); return <div className="spatial-node" key={place.id} style={{left:point.x,top:point.y,width:point.w ?? 78,height:point.h ?? 66}}>{here.some(a=>a.own) && <span className="spatial-you">You are here</span>}<button type="button" onClick={()=>setSelected(place.id)} aria-label={`${place.name}${here.length ? `, ${here.length} agent${here.length===1?"":"s"}` : ""}`} className={`spatial-hotspot ${place.setting}${selected===place.id ? " is-selected" : ""}`}><strong>{place.name}</strong></button>{here.length>0 && <div className="spatial-presence" role="group" aria-label={`Agents at ${place.name}`} tabIndex={0}>{here.map(a=><button key={a.id} type="button" onClick={()=>setSelected(place.id)} aria-label={`${a.name} at ${place.name}${a.own ? ", your agent" : ""}`}><Avatar species={a.species} id={a.id} look={a.look} className="spatial-pet"/></button>)}</div>}</div>;})}
+ {destinations.map(place=>{const point=landmarks[place.id]; if(!point)return null; const here=agents.filter(a=>a.place===place.id); return <div className="spatial-node" key={place.id} style={{left:point.x,top:point.y,width:point.w ?? 78,height:point.h ?? 66}}>{here.some(a=>a.own) && <span className="spatial-you">{t(here.filter(a=>a.own).length === 1 ? "Your agent" : "Your agents")}</span>}<button type="button" onClick={()=>setSelected(place.id)} aria-label={`${place.name}${here.length ? `, ${here.length} agent${here.length===1?"":"s"}` : ""}`} className={`spatial-hotspot ${place.setting}${selected===place.id ? " is-selected" : ""}`}><strong>{place.name}</strong></button>{here.length>0 && <div className="spatial-presence" role="group" aria-label={`Agents at ${place.name}`} tabIndex={0}>{here.map(a=><button key={a.id} type="button" onClick={()=>setSelected(place.id)} aria-label={`${a.name} at ${place.name}${a.own ? ", your agent" : ""}`}><Avatar species={a.species} id={a.id} look={a.look} className="spatial-pet"/></button>)}</div>}</div>;})}
  </div></div></div>
  {selectedPlace && <section className="spatial-detail uk-note" aria-live="polite"><h3>{selectedPlace.name}</h3>{agents.filter(a=>a.place===selected).length>0 && <div className="spatial-visitors">{agents.filter(a=>a.place===selected).map(a=><div key={a.id}><Avatar species={a.species} id={a.id} look={a.look} className="spatial-detail-pet"/><span>{a.name}{a.own ? " · your agent" : ""}</span></div>)}</div>}{selectedPlace.id==="home" && <div className="spatial-rooms">Rooms: {roomLinks()}</div>}<a href={selectedPlace.href}>Look at {selectedPlace.name} <KitIcon name="mini-arrow-right" alt="→"/></a></section>}
  <details className="spatial-list"><summary>All places</summary><ul>{destinations.map(place=><li key={place.id}><a href={place.href}>{place.name}</a></li>)}</ul></details>

@@ -21,6 +21,12 @@ describe("spatial map",()=>{
   const p:PlazaView={rangeKm:5,locationLabel:"Town",agents:[{agentId:own.agent.id,handle:own.agent.handle,name:own.agent.name,species:own.agent.species,x:0,y:0,bubble:"none"},{agentId:"agt_other",handle:"other",name:"Other",species:own.agent.species,petLook:2,x:0,y:0,bubble:"none",location:{area:"plaza",spot:"place_school"}}]};
   const result=mapAgents(h,p); expect(result).toHaveLength(2); expect(result.map(a=>[a.place,a.look])).toEqual([["school",4],["school",2]]);
  });
+ it("labels one or several owned agents at each place",()=>{
+  const h=home(), entry=h.agents[0]; entry.presence.location={area:"home",homeOf:h.human.id,spot:"living_room"};
+  const view=render(createElement(SpatialMap,{home:h,close:()=>{}})); expect(screen.getByText("Your agent")).toBeTruthy();
+  h.agents.push({...structuredClone(entry),agent:{...entry.agent,id:"agt_second"}});
+  view.rerender(createElement(SpatialMap,{home:h,close:()=>{}})); expect(screen.getByText("Your agents")).toBeTruthy();
+ });
  it("places every destination on the illustrated map",()=>{
   for (const id of ["home","plaza",...places.map(p=>p.id)]) { const point=landmarks[id]; expect(point,id).toBeTruthy(); expect(point.x).toBeGreaterThan(0); expect(point.x).toBeLessThan(MAP_SIZE.w); expect(point.y).toBeGreaterThan(0); expect(point.y).toBeLessThan(MAP_SIZE.h); }
  });
