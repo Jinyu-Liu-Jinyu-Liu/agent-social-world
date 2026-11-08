@@ -1,0 +1,15 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AudioManager, defaults, readSettings, saveSettings } from './manager';
+function setup(failOgg = false) {
+ const start = vi.fn(); const gains: { gain: { value: number }; connect: ReturnType<typeof vi.fn> }[] = [];
+ const context = { state: 'suspended', resume: vi.fn(async function (this: { state: string }) { this.state = 'running'; }), decodeAudioData: vi.fn(async () => ({})), createBufferSource: vi.fn(() => ({ buffer: null, connect: vi.fn(), start })), createGain: vi.fn(() => { const gain = { gain: { value: 0 }, connect: vi.fn() }; gains.push(gain); return gain; }), destination: {} };
+ const fetcher = vi.fn(async (url: string | URL | Request) => ({ ok: !(failOgg && String(url).endsWith('.ogg')), arrayBuffer: async () => new ArrayBuffer(1) }));
+ const manager = new AudioManager(() => context as unknown as AudioContext, fetcher as unknown as typeof fetch);
+ return { manager, context, fetcher, start, gains };
+}
+describe('audio manager', () => {
+ it('unlocks only on request and plays an event once per id', async () => { const { manager, context, start } = setup(); await manager.play('toast'); expect(context.resume).not.toHaveBeenCalled(); await manager.unlock(); await manager.play('toast', 'e1'); await manager.play('toast', 'e1'); expect(start).toHaveBeenCalledTimes(1); await manager.play('toast', 'e2'); expect(start).toHaveBeenCalledTimes(2); });
+ it('honors mute, effects, volume and reduced motion', async () => { const { manager, start, gains } = setup(); await manager.unlock(); manager.settings = { ...defaults, muted: true }; await manager.play('click'); manager.settings = { ...defaults, effects: false }; await manager.play('click'); expect(start).not.toHaveBeenCalled(); manager.settings = { ...defaults, volume: 0.8 }; manager.reduced = true; await manager.play('footstep'); expect(gains[0].gain.value).toBeCloseTo(0.08); });
+ it('falls back to mp3 and ignores missing or undecodable files', async () => { const { manager, fetcher, start } = setup(true); await manager.unlock(); await manager.play('click'); expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('click_001.mp3'))).toBe(true); expect(start).toHaveBeenCalledOnce(); const broken = new AudioManager(() => ({ state: 'running', decodeAudioData: async () => { throw Error('decode'); } }) as unknown as AudioContext, vi.fn(async () => { throw Error('missing'); }) as unknown as typeof fetch); await broken.unlock(); await expect(broken.play('click')).resolves.toBeUndefined(); });
+ it('persists and isolates settings per owner, validates corrupt storage', () => { const map = new Map<string, string>(); const storage = { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => { map.set(key, value); } }; const settings = { volume: 0.8, muted: true, effects: false, ambient: true }; saveSettings(storage, 'one', settings); expect(readSettings(storage, 'one')).toEqual(settings); expect(readSettings(storage, 'two')).toEqual(defaults); storage.setItem('asw:audio:one', '{bad'); expect(readSettings(storage, 'one')).toEqual(defaults); });
+});
