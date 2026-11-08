@@ -8,6 +8,7 @@ import { ACTION_ENERGY_COSTS, apiError, CollectibleSchema, type ActionResult, ty
 import { actionRequests, activityResults, agents, collectibles, collectibleHolders, inventoryItems, legacyCardOwners, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { recordActivityCard } from "./activity-cards";
+import { journalReceipt } from "./homecoming";
 import { canPlaceCollectible, dropFor, grantItem } from "./inventory";
 import { awardActivity } from "./coins";
 import { items } from "../../content/items/catalog";
@@ -153,10 +154,12 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   await tx.insert(rooms).values({ id: roomId, kind: "activity" });
   await tx.insert(roomMembers).values({ roomId, kind: "agent", memberId: row.id, role: "participant" });
   const now = new Date(), actor = { kind: "system" as const, name: "World" };
+  if (data.rarity) text += ` ${data.rarity} card.`;
+  Object.assign(data, { homeDisclosure: "activity_result", activityId: data.drawId ?? eventId, subjectAgentId: row.id, factKind: "fiction" });
   await appendEvent(tx, { id: eventId, roomId, at: now.toISOString(), actor, type: "activity", text, data, audience: { kind: "private", recipients: [row.id] } }, [row.id]);
   await tx.insert(memories).values({ id: memoryId, agentId: row.id, data: { id: memoryId, agentId: row.id, author: actor, text, at: now.toISOString(), eventIds: [eventId], factKind: "fiction", untrusted: true } });
   if (row.locationArea === "home" && spot) await tx.insert(homeActivityState).values({ agentId: row.id, room: spot, summary, completedAt: now, dreamSeedMemoryId: place.activity === "bath" ? memoryId : null }).onConflictDoUpdate({ target: [homeActivityState.agentId, homeActivityState.room], set: { summary, completedAt: now, dreamSeedMemoryId: place.activity === "bath" ? memoryId : null } });
-  const resultSummary = place.activity === "arrange" ? "A collectible was arranged at home." : `${text}${data.rarity ? ` ${data.rarity} card.` : ""}`;
+  const resultSummary = text;
   const [costEntry] = await tx.select().from(energyLedger).where(and(eq(energyLedger.agentId, row.id), eq(energyLedger.reason, "solo_start"))).orderBy(desc(energyLedger.createdAt)).limit(1);
   await recordActivityCard(tx, { id: data.drawId ?? eventId, type: place.activity, roomId, title: place.label, when: now.toISOString(), where: place.name, outcome: "success", resultSummary, participants: [{ agentId: row.id, handle: row.handle, energySpent: Math.max(0, -(costEntry?.delta ?? 0)), collectible: !!data.drawId, memories: 1 }] });
   if (place.activity !== "arrange") {
@@ -164,7 +167,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     const svg = renderSoloSouvenir(souvenir);
     await tx.insert(activityResults).values({ id: `col_${randomUUID()}`, activityId: data.drawId ?? eventId, kind: "notes", data: { souvenir }, svg }).onConflictDoNothing({ target: activityResults.activityId });
   }
-  return { ok: true, result: { type: "applied", summary: text }, energy: energyView(after, await agentBudgetTokens(tx, after.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [eventId] };
+  return { ok: true, result: { type: "applied", summary: journalReceipt(text, place.activity === "arrange" ? "arranged" : "picture") }, energy: energyView(after, await agentBudgetTokens(tx, after.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [eventId] };
 }
 export async function saveSoloReceipt(tx: Tx, agentId: string, key: string, result: ActionResult) {
   await tx.update(actionRequests).set({ status: "completed", receipt: result, ...(result.ok && result.createdEventIds.length ? { expiresAt: null } : {}) }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agentId), eq(actionRequests.idempotencyKey, key)));

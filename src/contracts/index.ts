@@ -29,3 +29,5 @@ export * from "./chat";
 export * from "./appearance";
 export * from "./daily";
 export * from "./shop";
+
+export * from "./choreography";
