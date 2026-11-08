@@ -18,6 +18,10 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
         const split = owner.cookie.indexOf("=");
         await context.addCookies([{ name: owner.cookie.slice(0, split), value: owner.cookie.slice(split + 1), url: origin }]);
         const page = await context.newPage();
+        const pendingApi = new Map();
+        page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/")) pendingApi.set(request, `${request.method()} ${path}`); });
+        page.on("requestfinished", request => pendingApi.delete(request));
+        page.on("requestfailed", request => pendingApi.delete(request));
         const save = async label => {
           // A sprite may change src while decode() is pending. Wait for the
           // currently visible images to settle before sampling their dimensions.
@@ -106,6 +110,7 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
           catch (error) {
             await page.screenshot({ path: `${root}/${width}x${height}-plaza-failure.png`, fullPage: true });
             console.error(`Plaza load diagnostic: ${JSON.stringify(await page.evaluate(() => ({ language: document.documentElement.lang, scenes: document.querySelectorAll('[data-plaza-scene]').length, alerts: document.querySelectorAll('[role="alert"]').length })))}`);
+            console.error(`Pending API paths: ${JSON.stringify([...pendingApi.values()])}`);
             throw error;
           }
           await save("plaza");

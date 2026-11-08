@@ -2,6 +2,12 @@
 
 Local, synthetic PGlite data on macOS; Node 26.7.0 was used despite the repository requiring Node 24. Browser binaries are the bundled Playwright builds, not branded Safari, Chrome, or a real mobile device. All scripted e2e app servers used port 9800; see the later integration update for unit-test listeners. Results do not establish production deployment or real platform compatibility.
 
+## Place-art integration update — 2026-11-08
+
+Upstream place and activity artwork was merged at `7454461`, retaining localized scene descriptions, door clearance, and the upstream station placement. Type checking and 58 focused tests passed on this merge (`.e2e/w121-art-merge-typecheck.log`, `.e2e/w121-art-focused.log`). No complete three-engine matrix has passed against this art integration.
+
+A separately labeled shell-only driver uses CLI agents and captures the Home/scene portion; it does not run the full browser flow, spectator table or chat. With offline weather and port 9800, Chromium recorded 20 captures through the 768×1024 Chinese questionnaire before Plaza remained on a loading skeleton for 30 seconds (`.e2e/compat-shell/chromium/768x1024-plaza-failure.png`). Its diagnostic showed English selected, zero Plaza scenes and zero alerts. Firefox and WebKit each recorded five 375×812 captures, then navigation to Plaza was aborted; WebKit reported another navigation to Home. See `.e2e/w121-art-chromium-shell.log`, `.e2e/w121-art-firefox-shell.log`, `.e2e/w121-art-webkit-shell.log` and the per-engine `home-metrics.json`. Remaining screenshots, spectator and chat captures in those folders may be from earlier merges. The cause of the loading/navigation failures and the original intermittent room-switch timeout remain unresolved.
+
 ## Later integration update — 2026-11-08
 
 A later `origin/main` merge added real-time movement, city selection, and Home messages, group chat and calls. Conflicts were combined with this branch's localization, responsive layout and room/panel state changes. The city picker and its validation now have Chinese labels; the new panel names are localized. The post-merge targeted run passed 72 tests and type checking. The earlier full three-engine matrix below predates this later integration and does **not** establish the current state. The Chromium screenshot directory was partially overwritten by a post-merge attempt; do not interpret its older and newer files as one passing run. Consult each metrics file and its timestamps.

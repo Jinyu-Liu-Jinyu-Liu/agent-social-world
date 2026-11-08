@@ -182,7 +182,7 @@ try {
     const home = `${dir}/home-${index}`; await mkdir(home);
     const actor = { owner, home, name: index ? "Smoke Fox" : "Smoke Frog", species: index ? "fox" : "frog" };
     let binding;
-    if (browserMode && (attach || index === 1)) {
+    if (browserMode && process.env.ASW_COMPAT_HOME_ONLY !== "1" && (attach || index === 1)) {
       actor.page = await browser.newPage();
       configurePage(actor.page, record);
       await actor.page.goto(`${origin}${new URL(invite.inviteUrl).pathname}`);
@@ -266,6 +266,11 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (process.env.ASW_COMPAT_HOME_ONLY === "1") {
+    assert(browserMode && !attach, "Shell-only capture requires an isolated browser run");
+    await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "home" });
+    record("PASS shell-only captures; full browser flow, spectator table and chat were not run.");
+  } else {
   if (browserMode && !attach) {
     {
     const context = await browser.newContext({ javaScriptEnabled: false });
@@ -851,12 +856,13 @@ try {
   if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
   if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
+  }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);
-  await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : process.env.ASW_COMPAT_HOME_ONLY === "1" ? ".e2e/shell-only-last-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
 } catch (error) {
   lines.push("", `Result: FAIL: ${error.message}`);
-  await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : process.env.ASW_COMPAT_HOME_ONLY === "1" ? ".e2e/shell-only-last-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
   console.error(error.message); process.exitCode = 1;
 } finally {
   // This process owns exactly this child, and never stops an existing server.
