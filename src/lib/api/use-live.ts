@@ -38,8 +38,8 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
         const query = params.toString();
         const stream = new EventSource(`/api/human/stream${query ? `?${query}` : ""}`);
         source = stream;
-        stream.onopen = run;
-        stream.onerror = () => { if (source !== stream) return; view = undefined; snapshotActive.current = false; run(); };
+        stream.onopen = () => { if (source === stream) { connected = true; run(); } };
+        stream.onerror = () => { if (source !== stream) return; connected = false; view = undefined; snapshotActive.current = false; run(); };
         stream.addEventListener("sync", run);
         if (section === "plaza") {
           stream.addEventListener("world_snapshot", event => {
@@ -56,9 +56,9 @@ export function useLive<T>(fn: () => Promise<T>, section: "home" | "plaza" | "ac
             try {
               const delta = PlazaDeltaSchema.parse(JSON.parse((event as MessageEvent).data));
               const next = view && applyPlazaDelta(view, sequence, delta);
-              if (!next) { stream.close(); snapshotActive.current = false; connect(); return; }
+              if (!next) { stream.close(); connected = false; snapshotActive.current = false; connect(); return; }
               view = next.view; sequence = next.sequence; generation.current++; setData(view as T); setError(undefined);
-            } catch { stream.close(); snapshotActive.current = false; connect(); }
+            } catch { stream.close(); connected = false; snapshotActive.current = false; connect(); }
           });
         }
         for (const type of section === "home" ? ["agent", "activity", "letter", "collectible", "card", "approval", "memory"] : section === "activity-room" ? ["plaza", "activity", "agent", "collectible"] : ["plaza"]) stream.addEventListener(type, () => { if (source === stream && (section !== "plaza" || !view)) run(); });
