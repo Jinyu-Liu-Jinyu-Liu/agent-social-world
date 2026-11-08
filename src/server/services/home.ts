@@ -76,7 +76,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   await sweepForHome(db);
   await expireHomeVisits(db);
   const [rows, pending, roomRows, feedbackRows] = await Promise.all([
-    db.select().from(agents).where(eq(agents.ownerId, principal.humanId)),
+    db.select().from(agents).where(eq(agents.ownerId, principal.humanId)).orderBy(asc(agents.createdAt), asc(agents.id)),
     db.select().from(approvals).where(and(eq(approvals.humanId, principal.humanId), eq(approvals.status, "pending"))),
     db.select({ room: rooms }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).where(and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, principal.humanId), isNull(roomMembers.leftAt))),
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),

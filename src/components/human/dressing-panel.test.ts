@@ -18,6 +18,7 @@ it("previews nine looks and owned accessories, then saves the chosen outfit atom
  const layers = [...container.querySelectorAll<HTMLImageElement>("[data-wardrobe-slot]")];
  expect(layers.map(layer => layer.dataset.wardrobeSlot)).toEqual(["bag", "hat"]);
  expect(screen.getByAltText("A mirror preview").getAttribute("src")).toContain("pet-5-idle");
+ expect(screen.getByRole("option", { name: "Bucket hat" })).toBeTruthy();
  fireEvent.click(screen.getByRole("button", { name: "Save look" }));
  await waitFor(() => expect(onDone).toHaveBeenCalledOnce());
  const request = fetcher.mock.calls[1][1];

@@ -192,3 +192,24 @@ test("only a participating human can end a four-party room", async () => {
     expect((await db.select().from(rooms))[0].closedAt).not.toBeNull();
   } finally { await client.close(); }
 });
+
+
+test("home keeps the oldest companion first across agent updates", async () => {
+  const { createTestDb } = await import("../db/client");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const { humans, agents } = await import("../db/schema");
+  const { getHumanHome } = await import("./home");
+  const { eq } = await import("drizzle-orm");
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_order", email: "order@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    await db.insert(agents).values([
+      { id: "agt_new", ownerId: "hum_order", name: "New", species: "fox", handle: "fox-new", runtime: "muse", status: "active", createdAt: new Date("2026-01-02T00:00:00Z"), resetsAt: new Date(Date.now() + 86400000) },
+      { id: "agt_old", ownerId: "hum_order", name: "Old", species: "fox", handle: "fox-old", runtime: "muse", status: "active", createdAt: new Date("2026-01-01T00:00:00Z"), resetsAt: new Date(Date.now() + 86400000) },
+    ]);
+    await db.update(agents).set({ name: "Updated" }).where(eq(agents.id, "agt_old"));
+    const result = await getHumanHome({ kind: "human", humanId: "hum_order" }, db);
+    expect(result.ok && result.value.agents.map(entry => entry.agent.id)).toEqual(["agt_old", "agt_new"]);
+  } finally { await client.close(); }
+});
