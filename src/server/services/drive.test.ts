@@ -36,3 +36,13 @@ test("species and approved personality tags adjust ordering without adding offer
   expect(rankSuggestions(actions, { ...base, species: "fox", personality: ["creative"] })[0].offerId).toBe("table_open:storyboard");
   expect(rankSuggestions(actions, { ...base, species: "owl", personality: ["curious"] })[0].offerId).toBe("solo_start:music");
 });
+
+test("ending an activity or outing prioritizes home without claiming 82 percent energy is low", () => {
+  const home = LegalActionSchema.parse({ n: 1, id: "go_home:self", type: "go_home", label: "Go home", needsText: false, energyCost: 0, funding: "current" });
+  for (const returnHome of ["activity_ended", "outing_ended"] as const) {
+    const [suggestion] = rankSuggestions([home], { low: false, returnHome, waiting: false, nearby: [], hour: 12 });
+    expect(suggestion.reason).toContain("has ended");
+    expect(suggestion.reason).not.toContain("energy is low");
+  }
+  expect(rankSuggestions([home], { low: true, waiting: false, nearby: [], hour: 12 })[0].reason).toContain("energy is low");
+});
