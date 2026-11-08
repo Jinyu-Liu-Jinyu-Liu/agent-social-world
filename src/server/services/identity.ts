@@ -4,7 +4,7 @@ import { rememberPrincipal } from "./principal-proof";
 import { publicOrigin } from "../config/public-origin";
 import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { apiError, HumanSchema, AgentSchema, CityLocationSchema, PlazaRangeKmSchema, TimeZoneSchema, AgentClaimRequestSchema, AgentBindingSchema, HighEntropyTokenSchema } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants, worldMovements } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, SignUpRequest, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
@@ -18,6 +18,8 @@ const scrypt = promisify(scryptCallback);
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const SESSION_MS = SESSION_SECONDS * 1000;
+export const HOUSEHOLD_AGENT_LIMIT = 6;
+const householdFull = () => ({ ...apiError("conflict"), message: "This household already has six agents. Revoke an agent before adding another." });
 function humanValue(row: typeof humans.$inferSelect): Human {
   return HumanSchema.parse({ id: row.id, publicName: row.publicName, location: { lat: Math.round(row.latitude * 10) / 10, lng: Math.round(row.longitude * 10) / 10, label: row.placeLabel }, ...(!row.locationSet ? { locationSet: false } : {}), plazaRangeKm: row.plazaRangeKm, timezone: row.timezone, spectatorLinesAllowed: row.spectatorLinesAllowed, createdAt: row.createdAt.toISOString() });
 }
@@ -89,9 +91,15 @@ export async function createAgentInvite(principal: Principal, db: Db, input: Cre
   if (!url) return { ok: false, error: apiError("temporarily_unavailable") };
   const token = randomBytes(32).toString("base64url"), expiresAt = new Date(Date.now() + 30 * 60_000);
   return db.transaction(async tx => {
+    const [owner] = await tx.select({ id: humans.id }).from(humans).where(eq(humans.id, principal.humanId)).for("update");
+    if (!owner) return { ok: false as const, error: apiError("forbidden") };
     if (input.agentId) {
       const [owned] = await tx.select().from(agents).where(and(eq(agents.id, input.agentId), eq(agents.ownerId, principal.humanId)));
       if (!owned) return { ok: false as const, error: apiError("forbidden") };
+    }
+    if (!input.agentId) {
+      const current = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.ownerId, owner.id), ne(agents.status, "revoked")));
+      if (current.length >= HOUSEHOLD_AGENT_LIMIT) return { ok: false as const, error: householdFull() };
     }
     const [request] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: principal.humanId, idempotencyKey: input.idempotencyKey, requestHash: sha(JSON.stringify(["invite", input.agentId ?? null])), status: "completed" }).onConflictDoNothing().returning();
     if (!request) return { ok: false as const, error: apiError("conflict") };
@@ -134,12 +142,15 @@ export async function claimAgentWithCookie(principal: BootstrapPrincipal, db: Db
       return { ok: true as const, value: { credentials: previous.receipt as AgentCredentials } };
     }
     if (invite.consumedAt || invite.expiresAt <= new Date()) return { ok: false as const, error: apiError("expired") };
-    const [owner] = await tx.select().from(humans).where(eq(humans.id, invite.ownerId));
+    const [owner] = await tx.select().from(humans).where(eq(humans.id, invite.ownerId)).for("update");
     if (!owner) return { ok: false as const, error: apiError("not_found") };
     let agent: typeof agents.$inferSelect | undefined;
+    const current = await tx.select({ id: agents.id }).from(agents).where(and(eq(agents.ownerId, owner.id), ne(agents.status, "revoked")));
+    if (!invite.agentId && current.length >= HOUSEHOLD_AGENT_LIMIT) return { ok: false as const, error: householdFull() };
     if (invite.agentId) {
       [agent] = await tx.select().from(agents).where(and(eq(agents.id, invite.agentId), eq(agents.ownerId, owner.id))).for("update");
       if (!agent || (detectOutgoing(agent.name).tier === "allow" ? agent.name : "Agent") !== safeName || agent.species !== input.species) return { ok: false as const, error: apiError("conflict") };
+      if (agent.status === "revoked" && current.length >= HOUSEHOLD_AGENT_LIMIT) return { ok: false as const, error: householdFull() };
       await tx.update(agentCredentials).set({ revokedAt: new Date() }).where(and(eq(agentCredentials.agentId, agent.id), isNull(agentCredentials.revokedAt)));
       await tx.update(agentBindings).set({ status: "revoked" }).where(eq(agentBindings.agentId, agent.id));
       [agent] = await tx.update(agents).set({ status: "pending_confirmation", runtime: input.runtime, name: safeName }).where(eq(agents.id, agent.id)).returning();

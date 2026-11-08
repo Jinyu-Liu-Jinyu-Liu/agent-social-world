@@ -8,6 +8,27 @@ import { authenticateAgent, authenticateHuman, getBinding, getHuman, signUpHuman
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
+test("household limit counts pending and paused agents and is enforced again at claim", async () => {
+  const { db, client } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values({ id: "hum_limit", email: "limit@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36, longitude: -78.9, placeLabel: "Durham", plazaRangeKm: 5 });
+    const owner = { kind: "human" as const, humanId: "hum_limit" };
+    const agent = (i: number) => ({ id: `agt_limit${i}`, ownerId: owner.humanId, name: `Fox ${i}`, species: "fox", handle: `fox-limit${i}`, runtime: "other", status: i === 1 ? "paused" : "pending_confirmation", resetsAt: new Date() });
+    await db.insert(agents).values([1, 2, 3, 4, 5].map(agent));
+    const invite = await createAgentInvite(owner, db, { idempotencyKey: "limit_invite" });
+    if (!invite.ok) throw Error("invite failed");
+    await db.insert(agents).values(agent(6));
+    expect(await createAgentInvite(owner, db, { idempotencyKey: "limit_full" })).toMatchObject({ ok: false, error: { code: "conflict", retryable: false, message: expect.stringContaining("six agents") } });
+    expect((await createAgentInvite(owner, db, { idempotencyKey: "limit_repair", agentId: "agt_limit1" })).ok).toBe(true);
+    const claim = { token: new URL(invite.value.inviteUrl).pathname.split("/").at(-1)!, name: "New Fox", species: "fox" as const, runtime: "other" as const, transport: "bearer" as const, apiKey: "C".repeat(43), idempotencyKey: "limit_claim" };
+    expect(await claimAgent(null, db, claim)).toMatchObject({ ok: false, error: { message: expect.stringContaining("six agents") } });
+    await db.update(agents).set({ status: "revoked" }).where(eq(agents.id, "agt_limit6"));
+    expect((await claimAgent(null, db, claim)).ok).toBe(true);
+    expect(await claimAgent(null, db, claim)).toMatchObject({ ok: true });
+  } finally { await client.close(); }
+});
+
 test("authentication checks expiry, binding state, ownership, and immediate revocation", async () => {
   const { db, client } = createTestDb();
   try {
