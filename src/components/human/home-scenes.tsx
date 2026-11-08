@@ -1,6 +1,6 @@
 "use client";
 import { useGameAudio } from "../ui/audio/provider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { HumanHome } from "../../contracts";
 import { SceneCharacter } from "./scene-character";
 import { isActive } from "./pets";
@@ -40,13 +40,13 @@ function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home
  if(name === "mirror") return home.dreams.length ? <>{home.dreams.map(d => <p key={d.id} className="whitespace-pre-wrap border-b py-2">{d.text} <span className="text-sm">(imagined)</span></p>)}</> : <p><UI>No dreams yet.</UI></p>;
  return <p>{t(name === "fridge" ? "No recipe cards yet." : "No music cards yet.")}</p>;
 }
-export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations?: Decoration[]}) {
+export function HomeScenes({home, decorations = [], room: controlledRoom, onRoomChange}: {home:HumanHome;decorations?: Decoration[]; room?: Room; onRoomChange?: (room: Room) => void}) {
  const { t, language } = useLanguage();
+ const [localRoom,setLocalRoom]=useState<Room>("living_room"); const room = controlledRoom ?? localRoom; const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null);
  const { play } = useGameAudio();
  const selectObject = (object: ObjectName | null) => { play(object ? "panelOpen" : "panelClose"); setSelected(object); };
- const [room,setRoom]=useState<Room>("living_room"); const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null); const touch=useRef<number|null>(null);
  useEffect(() => { const tick=()=>setNow(new Date()); tick(); const timer=window.setInterval(tick,60000); return ()=>window.clearInterval(timer); },[]);
- const change=(index:number)=>{setRoom(rooms[(index+rooms.length)%rooms.length].id);setSelected(null);};
+ const change=(next: Room)=>{ if (onRoomChange) onRoomChange(next); else setLocalRoom(next); setSelected(null); };
  const index=rooms.findIndex(r=>r.id===room);
  const position=solarPosition(now ?? new Date("2026-01-01T12:00:00Z"),home.human.location.lat,home.human.location.lng);
  const phase=lightPhase(position.elevation,position.rising); const colors=lightColors(position.elevation);
@@ -55,8 +55,8 @@ export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations
  const active=objects[room].find(o=>o.id===selected); const actors=homeActors(home); const finds=thoughtfulFinds(home);
  const background=(mode:string)=>`${PENNY_ART}${roomArt[room]}-${mode}.webp`;
  return <section aria-label="Interactive cottage" className="overflow-hidden rounded-2xl border border-[#bbae8f] bg-[#fffbed]">
- <div className="flex items-center justify-between gap-1 p-2"><button type="button" aria-label={t("Previous room")} className="min-h-11 px-3" onClick={()=>change(index-1)}>←</button><div role="tablist" aria-label="Cottage rooms" className="flex flex-wrap justify-center gap-1" onKeyDown={e=>{if(e.key === "ArrowRight" || e.key === "ArrowLeft"){e.preventDefault();const next=(index+(e.key === "ArrowRight" ? 1 : -1)+3)%3;change(next);(e.currentTarget.children[next] as HTMLElement).focus();}}}>{rooms.map(r=><button key={r.id} role="tab" aria-selected={room===r.id} aria-controls="cottage-scene" tabIndex={room===r.id?0:-1} onClick={()=>{setRoom(r.id);setSelected(null);}} className={`min-h-11 rounded-full px-2 text-xs font-semibold sm:px-4 sm:text-sm ${room===r.id?"bg-[#768465] text-white":"text-[#574e3d]"}`}>{t(r.label)}</button>)}</div><button type="button" aria-label={t("Next room")} className="min-h-11 px-3" onClick={()=>change(index+1)}>→</button></div>
- <div id="cottage-scene" role="tabpanel" aria-label={t(rooms[index].label)} onTouchStart={e=>{touch.current=e.touches[0].clientX;}} onTouchEnd={e=>{if(touch.current!==null){const delta=e.changedTouches[0].clientX-touch.current;if(Math.abs(delta)>50)change(index+(delta<0?1:-1));touch.current=null;}}} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall,touchAction:"pan-y"}}>
+ <div id="cottage-scene" role="region" aria-label={t(rooms[index].label)} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall}}>
+ {rooms.filter(r => r.id !== room).map((r, i) => <button key={r.id} type="button" aria-label={`Go to ${r.label}`} onClick={() => change(r.id)} className="absolute z-[130] min-h-11 rounded-xl border border-[#b89770] bg-[#fffbedee] px-2 text-xs font-semibold shadow" style={{left: i === 0 ? "3%" : undefined, right: i === 1 ? "3%" : undefined, top:"45%"}}>🚪 {t(r.label)}</button>)}
  <img src={background("day")} alt="" className="pointer-events-none absolute inset-0 h-full w-full"/>
  <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full" style={{opacity:night}}/>
  {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}

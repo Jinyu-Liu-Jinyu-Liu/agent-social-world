@@ -18,6 +18,7 @@ describe("human actions", () => {
   const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
   vi.spyOn(api, "saveCard").mockResolvedValue({ agentName: "Fern", ownerPublicName: "Owner", languages: ["English"], interests: [], bio: "", lookingFor: "", version: 1, status: "draft", approvedAt: null });
   render(createElement(HomeView, { home: home(), refresh }));
+  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
   fireEvent.click(screen.getByLabelText("English"));
   fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   await waitFor(() => expect(approve).toHaveBeenCalledWith("bnd_fern", expect.any(String)));
@@ -27,6 +28,7 @@ describe("human actions", () => {
   const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
   const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active";
   render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
   fireEvent.click(screen.getByRole("button", { name: "300" }));
   await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 30000, limit: 30000, autoRestAtPercent: 20 } } }, expect.any(String)));
  });
@@ -35,12 +37,14 @@ describe("human actions", () => {
   const h = home(); h.approvals.push(visit);
   const decide = vi.spyOn(api, "decide").mockResolvedValue(visit);
   render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Approvals" }));
   fireEvent.click(screen.getByRole("button", { name: /Allow visit from/ }));
   await waitFor(() => expect(decide).toHaveBeenCalledWith("apr_visit", { decision: "accept" }, expect.any(String)));
  });
  it("retries a failed write with the original key", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockRejectedValueOnce(new ApiError("Offline", "temporarily_unavailable", true, 503)).mockResolvedValue(home().bindings[0]);
   render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
   fireEvent.click(screen.getByLabelText("English"));
   fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
@@ -101,6 +105,7 @@ it("marks an opened unread letter as read and refreshes the badge", async () => 
 it("records explicit postcard feedback only after success", async () => {
  const feedback = vi.spyOn(api, "feedback").mockResolvedValue({});
  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: "Collection" }));
  const section = screen.getByText("Collectibles").closest("section")!;
  const button = within(section).getByRole("button", { name: "Worth reading" });
  expect(button.getAttribute("aria-pressed")).toBe("false"); fireEvent.click(button);
@@ -155,4 +160,52 @@ it("shows a pending chat immediately and rolls it back when screening rejects it
  expect((await screen.findByRole("alert")).textContent).toContain("Message blocked");
  expect(screen.queryByText("Sending…")).toBeNull();
  expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
+});
+
+it("opens each Home panel, displays badges and navigates the map", () => {
+ const h = home(); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByLabelText("1 Letters")).toBeTruthy();
+ expect(screen.getByLabelText(`${h.approvals.length} Approvals`)).toBeTruthy();
+ for (const [button, panel] of [["Letters","letters"],["Journal","journal"],["Cards","cards"],["Friends","friends"],["Collection","collection"],["Gallery","gallery"],["Approvals","approvals"],["More","more"]]) {
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  expect(screen.getByLabelText(`${panel} panel`).hasAttribute("hidden")).toBe(false);
+ }
+ fireEvent.click(screen.getByRole("button", { name: "More" }));
+ expect(within(screen.getByLabelText("more panel")).getByText("Safety")).toBeTruthy();
+ fireEvent.click(screen.getByRole("button", { name: /Map/ }));
+ expect(screen.getByRole("link", { name: /Plaza/ }).getAttribute("href")).toBe("/plaza");
+ expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toContain("/places/library_corner");
+ fireEvent.keyDown(window, { key: "Escape" });
+ expect(screen.getByLabelText("map panel", { selector: "aside" }).hasAttribute("hidden")).toBe(true);
+});
+
+it("opens the place panel when a Plaza gate is selected", async () => {
+ vi.spyOn(api, "plaza").mockResolvedValue(PlazaViewSchema.parse(examples.PlazaViewSchema));
+ render(createElement(PlazaPage));
+ fireEvent.click(await screen.findByRole("button", { name: /Indoor ↗/ }));
+ expect(screen.getByLabelText("nearby panel").hasAttribute("hidden")).toBe(false);
+ expect(screen.getByRole("button", { name: /Library/ })).toBeTruthy();
+});
+
+it("shows a failed energy write while More is open", async () => {
+ const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active";
+ vi.spyOn(api, "settings").mockRejectedValue(new ApiError("Offline", "temporarily_unavailable", true, 503));
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: "More" }));
+ fireEvent.click(screen.getByRole("button", { name: "300" }));
+ expect((await screen.findByRole("alert")).textContent).toContain("Offline");
+ expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+});
+
+it("moves the human view through the map and cottage doors without moving the agent", () => {
+ const h = home(); const before = structuredClone(h.agents[0].presence.location);
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.queryByRole("tablist", { name: "Cottage rooms" })).toBeNull();
+ expect(screen.queryByRole("navigation", { name: "World navigation" })).toBeNull();
+ fireEvent.click(screen.getByRole("button", { name: /Map/ }));
+ fireEvent.click(within(screen.getByLabelText("map panel")).getByRole("button", { name: /Kitchen/ }));
+ expect(screen.getByRole("region", { name: "Kitchen" })).toBeTruthy();
+ fireEvent.click(screen.getByRole("button", { name: "Go to Bathroom" }));
+ expect(screen.getByRole("region", { name: "Bathroom" })).toBeTruthy();
+ expect(h.agents[0].presence.location).toEqual(before);
 });
