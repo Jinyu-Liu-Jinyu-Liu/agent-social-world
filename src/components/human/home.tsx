@@ -1,6 +1,8 @@
 "use client";
 import { useLanguage } from "./language";
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "./language";
+import type { HomeRoom } from "./world-scene";
 import { useGameAudio } from "../ui/audio/provider";
 import type { HomeRoom } from "./world-scene";
 import type { FactKind, HumanFeedbackRequest, Letter, OwnerApprovalItem } from "../../contracts";

@@ -48,7 +48,7 @@ export function HomeScenes({home, decorations = [], room: controlledRoom, onRoom
  const { play } = useGameAudio();
  const selectObject = (object: ObjectName | null) => { play(object ? "panelOpen" : "panelClose"); setSelected(object); };
  useEffect(() => { const tick=()=>setNow(new Date()); tick(); const timer=window.setInterval(tick,60000); return ()=>window.clearInterval(timer); },[]);
- const change=(next: Room)=>{ if (onRoomChange) onRoomChange(next); else setLocalRoom(next); setSelected(null); };
+ const change=(next: Room)=>{ play("footstep"); if (onRoomChange) onRoomChange(next); else setLocalRoom(next); setSelected(null); };
  const index=rooms.findIndex(r=>r.id===room);
  const position=solarPosition(now ?? new Date("2026-01-01T12:00:00Z"),home.human.location.lat,home.human.location.lng);
  const phase=lightPhase(position.elevation,position.rising); const colors=lightColors(position.elevation);
