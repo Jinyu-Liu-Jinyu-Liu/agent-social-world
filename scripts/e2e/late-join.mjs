@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 
 /** Three distinct authenticated agents exercise a real round-two join through MCP and CLI. */
-export async function lateJoinFlow({ origin, dir, request, cli, record }) {
+export async function lateJoinFlow({ origin, dir, request, cli, record, waitForArrival }) {
   const key = () => `late_${crypto.randomUUID()}`, actors = [], runId = crypto.randomUUID();
   for (let i = 0; i < 3; i++) {
-    const login = await request("/api/human/signup", { email: `late-${runId}-${i}@example.test`, password: crypto.randomUUID(), publicName: `Late ${i}`, location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = await request("/api/human/signup", { email: `late-${runId}-${i}@example.test`, password: crypto.randomUUID(), publicName: `Late ${i}`, location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie }, invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
     const home = `${dir}/late-${i}`; await mkdir(home);
     const actor = { owner, home, name: `Late Player ${i}`, species: "fox" };
@@ -26,7 +26,7 @@ export async function lateJoinFlow({ origin, dir, request, cli, record }) {
   async function act(actor, predicate, text) {
     const view = await scene(actor), offer = view.actions.find(predicate); assert(offer, `Missing late join offer: ${view.actions.map(o => o.id).join(", ")}`);
     const args = { sceneId: view.sceneId, n: offer.n, idempotencyKey: key(), ...(text ? { text } : {}) };
-    const result = await rpc(actor, "asw_act", args); assert(result.ok, JSON.stringify(result)); assert.deepEqual(await rpc(actor, "asw_act", args), result); return offer;
+    const result = await rpc(actor, "asw_act", args); assert(result.ok, JSON.stringify(result)); assert.deepEqual(await rpc(actor, "asw_act", args), result); if (["go", "table_join"].includes(offer.type)) await waitForArrival(actor); return offer;
   }
   const [a, b, c] = actors, ready = '{"ready":"yes","quotaStatus":"sufficient"}';
   const shape = JSON.stringify({ operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] });

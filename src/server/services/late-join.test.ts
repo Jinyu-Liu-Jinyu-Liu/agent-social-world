@@ -8,6 +8,7 @@ import { act, look, read } from "./world";
 import { appendEvent } from "./inbox";
 import { getActivityRoomView } from "./activity-room";
 import { SceneView } from "../../app/play/view";
+import { arriveInTest } from "./movement.test-helper";
 
 test("join round two, reserve once, hide history, leave and rejoin at a boundary", async () => {
   const { db, client } = createTestDb();
@@ -29,11 +30,12 @@ test("join round two, reserve once, hide history, leave and rejoin at a boundary
       const result = await act(principals[i], db, input);
       expect(result).toMatchObject({ ok: true });
       expect(await act(principals[i], db, input)).toEqual(result);
+      if (type === "table_join" || type === "go") await arriveInTest(db, principals[i].agentId);
       return offer;
     };
     const shape = JSON.stringify({ operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] });
     const ready = '{"ready":"yes","quotaStatus":"sufficient"}';
-    for (let i = 0; i < 3; i++) { const s = await scene(i); expect((await act(principals[i], db, { sceneId: s.sceneId, action: "go:activity.lobby", idempotencyKey: `go_lobby_${i}` })).ok).toBe(true); }
+    for (let i = 0; i < 3; i++) { const s = await scene(i); expect((await act(principals[i], db, { sceneId: s.sceneId, action: "go:activity.lobby", idempotencyKey: `go_lobby_${i}` })).ok).toBe(true); await arriveInTest(db, principals[i].agentId); }
     const first = await scene(0), open = first.actions.find(action => action.id === "table_open:draw-together")!;
     expect((await act(principals[0], db, { sceneId: first.sceneId, action: open.id, idempotencyKey: "open_drawing_1" })).ok).toBe(true);
     await click(1, "table_join");

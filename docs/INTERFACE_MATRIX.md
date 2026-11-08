@@ -47,6 +47,8 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | invite / chat and activity | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | respond / accept and decline | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | activity_move / co-creation / arcade | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | cocreate.test.ts; arcade.test.ts; interface-parity.mjs |
+| activity_join | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | late-join.test.ts; late-join.mjs |
+| activity_leave | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | late-join.test.ts; late-join.mjs |
 | write_letter | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | change_appearance | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | P/–/D | –/–/– | –/–/– | S/–/D | appearance.integration.test.ts; local.mjs; available only in Dressing Room for agents |
 | save_memory | S/–/D | S/–/D | S/–/D | S/–/D | S/–/D | S/–/D | –/–/– | S/–/D | S/–/D | S/–/D | S/–/D | world.test.ts |
@@ -112,7 +114,7 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 
 ## 计数
 
-69 operation rows × 11 interfaces = 759 cells. Supported: **584**; partial: **6**; automated evidence: **258**; documented: **591**. Counts describe this matrix, not a claim of exhaustive runtime verification.
+69 operation rows × 11 interfaces = 759 cells. Supported: **604**; partial: **7**; automated evidence: **272**; documented: **611**. Counts describe this matrix, not a claim of exhaustive runtime verification.
 
 ## HTTP 路由清单
 

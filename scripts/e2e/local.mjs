@@ -145,7 +145,7 @@ try {
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
-    await lateJoinFlow({ origin, dir, request, cli, record });
+    await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival });
     lines.push("", "Result: PASS for late join checks.");
     await writeFile(resolve(".e2e/late-join-last-run.md"), `${lines.join("\n")}\n`);
   } else {
@@ -998,7 +998,7 @@ try {
   assert.equal(afterRevoke.activity?.endReason ?? afterRevoke.activity?.done?.endReason, "partner_unavailable");
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
-  if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record }); }
+  if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record, waitForArrival }); }
   if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
   if (failures) process.exitCode = 1;
