@@ -32,12 +32,13 @@ export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility
   schedule();
   return () => { clearTimeout(timer); setThought(null); };
  }, [enabled, thoughts]);
- useEffect(() => { onVisibility(!!thought && enabled); return () => onVisibility(false); }, [thought, enabled, onVisibility]);
- if (!enabled || !thought) return null;
+ const current = thought && thoughts.find(item => item.kind === thought.kind && item.id === thought.id && item.line === thought.line && item.image === thought.image);
+ useEffect(() => { onVisibility(!!current && enabled); return () => onVisibility(false); }, [current, enabled, onVisibility]);
+ if (!enabled || !thought || !current) return null;
  const line = thought.line.replace(/\s+/g, " ").trim();
  return <button type="button" onClick={() => { setThought(null); onOpen(thought); }} aria-label={language === "zh" ? `打开回忆：${line}` : `Open thought: ${line}`} className="home-thought-bubble pointer-events-auto absolute bottom-full left-1/2 z-10 mb-4 flex w-max max-w-48 -translate-x-1/2 items-center gap-2 rounded-2xl border border-[#bcae8c] bg-[#fffbed] px-3 py-2 text-left text-xs text-[#594d3b] shadow-md">
   <style>{`@keyframes home-thought-frames { 0%, 100% { transform: translateY(0) rotate(-5deg); } 33% { transform: translateY(-2px) rotate(0deg); } 66% { transform: translateY(0) rotate(5deg); } } .home-thought-picture { animation: home-thought-frames 1.5s steps(1,end) infinite; } @media (prefers-reduced-motion: reduce) { .home-thought-picture { animation: none; } }`}</style>
-  <span aria-hidden="true" className="home-thought-picture flex h-8 w-8 shrink-0 items-center justify-center text-xl">{thought.image ? <img src={thought.image} alt="" className="h-full w-full object-contain"/> : icons[thought.kind]}</span><span className="line-clamp-2 break-words">{line}</span>
+  <span aria-hidden="true" className="home-thought-picture flex h-8 w-8 shrink-0 items-center justify-center text-xl">{thought.image ? <><img src={thought.image} alt="" className="h-full w-full object-contain motion-reduce:hidden"/><span className="hidden motion-reduce:inline">{icons[thought.kind]}</span></> : icons[thought.kind]}</span><span className="line-clamp-2 break-words">{line}</span>
  </button>;
 }
 export function ThoughtDetail({ home, agentId, thought, onClose }: { home: HumanHome; agentId: string; thought: Thought; onClose: () => void }) {
