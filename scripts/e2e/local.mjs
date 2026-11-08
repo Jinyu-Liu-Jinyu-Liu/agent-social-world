@@ -316,7 +316,10 @@ try {
     const [humanName, humanValue] = b.owner.cookie.split("=");
     await humanPage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]);
     const before = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
-    humanPage.on("pageerror", error => record(`Browser page error: ${error.name}${error.message.includes("Unexpected end of JSON input") ? " (incomplete JSON)" : ""}`));
+    humanPage.on("pageerror", error => {
+      const diagnostic = ["Unexpected end of JSON input", "Unexpected end of input", "Invalid or unexpected token", "Unexpected token '<'", "Unexpected token 'export'"].find(message => error.message.includes(message));
+      record(`Browser page error: ${error.name}${diagnostic ? ` (${diagnostic})` : ""}`);
+    });
     humanPage.on("requestfailed", request => { if (new URL(request.url()).pathname.startsWith("/_next/")) record(`Home asset request failed: ${request.failure()?.errorText ?? "unknown"}`); });
     const homeResponse = await humanPage.goto(`${origin}/home`);
     assert.equal(homeResponse?.status(), 200, "Home must load successfully before starting a call");
