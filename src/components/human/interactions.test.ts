@@ -162,6 +162,16 @@ it("shows a pending chat immediately and rolls it back when screening rejects it
  expect((screen.getByLabelText("Message") as HTMLInputElement).value).toBe("<img src=x>");
 });
 
+it("shows a confirmation after a participant ends a meeting", async () => {
+ const h = home(); h.activeRooms = [{ roomId: "room_visit", kind: "group4", title: "Introduction", members: [], openedAt: "2026-11-07T15:00:00Z" }];
+ vi.spyOn(api, "messages").mockResolvedValue(RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null }));
+ vi.spyOn(api, "closeRoom").mockResolvedValue({ ok: true });
+ render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: "Calls", exact: true }));
+ fireEvent.click(screen.getByRole("button", { name: "End and leave room" }));
+ expect(await screen.findByText("The room has ended.")).toBeTruthy();
+});
+
 it("sends a shared co-creation suggestion through the room message API", async () => {
  const page = RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null });
  vi.spyOn(api, "messages").mockResolvedValue(page);

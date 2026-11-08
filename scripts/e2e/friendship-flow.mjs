@@ -78,7 +78,11 @@ async function sendHuman(ctx, owner, page, id, text) {
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
 }
 async function close(ctx, owner, page, id) {
-  if (page) { await page.getByRole("button", { name: "End and leave room" }).click(); await page.getByText("The room has ended.").waitFor(); }
+  if (page) {
+    const [response] = await Promise.all([page.waitForResponse(result => new URL(result.url()).pathname === `/api/human/rooms/${id}/close` && result.request().method() === "POST"), page.getByRole("button", { name: "End and leave room" }).click()]);
+    assert(response.ok(), `room close returned HTTP ${response.status()}`);
+    assert.equal((await response.json()).ok, true, "room close must acknowledge success");
+  }
   else await ctx.request(`/api/human/rooms/${id}/close`, {}, owner);
   const home = (await ctx.request("/api/human/home", null, owner)).value;
   assert(!home.activeRooms?.some(item => item.roomId === id));
