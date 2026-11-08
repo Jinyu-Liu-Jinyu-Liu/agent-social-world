@@ -465,6 +465,10 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     }
     if (selected.type === "activity_join" || selected.type === "activity_leave") {
       const result = await applyLateJoin(tx, row, selected, pairTargets, selected.type === "activity_join" ? parsedText as ReadyCheckPayload : undefined);
+      if (!result.ok && result.error.code === "stale_action") {
+        await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
+        return { kind: "stale" as const };
+      }
       const [updated] = await tx.select().from(agents).where(eq(agents.id, row.id));
       const value: ActionResult = result.ok ? { ok: true, result: { type: "applied", summary: result.summary }, energy: energyView(updated, await agentBudgetTokens(tx, row.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [] } : { ok: false, error: result.error, energyCharged: 0, createdEventIds: [] };
       await tx.update(actionRequests).set({ status: "completed", receipt: value }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
