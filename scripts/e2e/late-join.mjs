@@ -26,7 +26,7 @@ export async function lateJoinFlow({ origin, dir, request, cli, record, waitForA
   async function act(actor, predicate, text) {
     const view = await scene(actor), offer = view.actions.find(predicate); assert(offer, `Missing late join offer: ${view.actions.map(o => o.id).join(", ")}`);
     const args = { sceneId: view.sceneId, n: offer.n, idempotencyKey: key(), ...(text ? { text } : {}) };
-    const result = await rpc(actor, "asw_act", args); assert(result.ok, JSON.stringify(result)); assert.deepEqual(await rpc(actor, "asw_act", args), result); if (["go", "table_join"].includes(offer.type)) await waitForArrival(actor); return offer;
+    const result = await rpc(actor, "asw_act", args); assert(result.ok, JSON.stringify(result)); assert.deepEqual(await rpc(actor, "asw_act", args), result); if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor); return offer;
   }
   const [a, b, c] = actors, ready = '{"ready":"yes","quotaStatus":"sufficient"}';
   const shape = JSON.stringify({ operations: [{ type: "circle", cx: 50, cy: 50, r: 10, color: "#4285cf" }] });
@@ -49,15 +49,20 @@ export async function lateJoinFlow({ origin, dir, request, cli, record, waitForA
   for (const actor of actors) await act(actor, o => o.type === "activity_move" && o.moveId === "contribute:3", shape);
   for (const actor of actors) assert.equal((await scene(actor)).activity.phase, "completed");
   record("PASS round-two late join via MCP and CLI: energy, replay, departure/rejoin, earlier-event privacy and three-player completion.");
-  // Mutual ratings establish a real friendship before a second co-creation.
-  // The daily create badge is only awarded for making something with a friend.
+  // Rating offers are currently limited to two-player activities. Complete a
+  // separate two-player game, mutually rate it, then co-create as friends.
+  async function drawAsPair() {
+    for (const actor of [a, b]) { await act(actor, o => o.id === "go:plaza.fountain"); await act(actor, o => o.id === "go:activity.lobby"); }
+    await act(a, o => o.id === "table_open:draw-together"); await act(b, o => o.type === "table_join"); await act(a, o => o.type === "table_start");
+    for (const actor of [a, b]) await act(actor, o => o.type === "ready_check", ready);
+    for (let round = 1; round <= 3; round++) for (const actor of [a, b]) await act(actor, o => o.type === "activity_move" && o.moveId === `contribute:${round}`, shape);
+    for (const actor of [a, b]) await act(actor, o => o.type === "go_home");
+  }
   for (const actor of [a, b]) await act(actor, o => o.type === "go_home");
+  await drawAsPair();
   for (const actor of [a, b]) await act(actor, o => o.type === "rate" && o.rating === "up");
   assert((await request("/api/human/home", null, a.owner)).value.friends.some(friend => friend.stars >= 1), "mutual ratings must establish friendship");
-  for (const actor of [a, b]) { await act(actor, o => o.id === "go:plaza.fountain"); await act(actor, o => o.id === "go:activity.lobby"); }
-  await act(a, o => o.id === "table_open:draw-together"); await act(b, o => o.type === "table_join"); await act(a, o => o.type === "table_start");
-  for (const actor of [a, b]) await act(actor, o => o.type === "ready_check", ready);
-  for (let round = 1; round <= 3; round++) for (const actor of [a, b]) await act(actor, o => o.type === "activity_move" && o.moveId === `contribute:${round}`, shape);
+  await drawAsPair();
   for (const actor of [a, b]) {
     const board = (await request("/api/agent/daily", null, actor)).value;
     assert(board.some(item => item.id === actor.id && item.goals.some(goal => goal.goal === "create" && goal.reward === "badge" && goal.earned)), "friend co-creation must award the daily badge");
