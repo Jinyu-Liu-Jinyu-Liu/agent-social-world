@@ -1,3 +1,4 @@
+import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { earnDailyReward, recordFirstPlace } from "./daily-progress";
 import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
 import { gardenStage } from "./garden";
@@ -173,7 +174,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
       const energyCost = ACTION_ENERGY_COSTS.go * (here.area === "home" || selectedPlace ? 2 : 1);
       push({ id: "go:activity.lobby", type: "go", destination: { area: "activity", spot: "lobby" }, group: "Activity Room", label: `Go to ${room.name}`, needsText: false, energyCost });
     }
-    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: ACTION_ENERGY_COSTS.write_letter });
+    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Guide: /skills/agent-home-expression/SKILL.md. Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: ACTION_ENERGY_COSTS.write_letter });
   }
   if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", group: "Home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
@@ -882,7 +883,7 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
   if (input.ref.startsWith("let_")) {
     const [row] = await db.select().from(letters).where(and(eq(letters.id, input.ref), eq(letters.agentId, agentId)));
     const parsed = LetterSchema.safeParse(row?.data);
-    return parsed.success ? { ok: true, value: { kind: "letter", value: parsed.data } } : { ok: false, error: apiError("not_found") };
+    return parsed.success ? { ok: true, value: { kind: "letter", value: parsed.data, guide: HOME_EXPRESSION_GUIDE } } : { ok: false, error: apiError("not_found") };
   }
   if (input.ref.startsWith("mem_")) {
     const [row] = await db.select().from(memories).where(and(eq(memories.id, input.ref), eq(memories.agentId, agentId)));

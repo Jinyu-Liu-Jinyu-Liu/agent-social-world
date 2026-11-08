@@ -14,6 +14,7 @@ import { listActivityCards, getActivityCard } from "../../../server/services/act
 import { readSharedMemory } from "../../../server/services/shared-memory";
 import { InventoryActionSchema } from "../../../contracts/inventory";
 import { inventoryAction, listInventory } from "../../../server/services/inventory";
+import { listSkills, skillInstructions } from "../../../server/skills/catalog";
 import { randomUUID } from "node:crypto";
 import { getConnection } from "../../../server/db/client";
 import * as chat from "../../../server/services/chat";
@@ -51,6 +52,12 @@ async function handleRequest(request: Request) {
     const denied = () => result({ error: { code: "forbidden", retryable: false, message: "Binding is not active" } });
     const result = (value: object, text?: string) => ({ ...(("error" in value || ("ok" in value && value.ok === false)) ? { isError: true } : {}), content: [{ type: "text" as const, text: text ?? JSON.stringify(value) }], structuredContent: value });
     const handler = createMcpHandler(server => {
+      for (const skill of listSkills()) {
+        const uri = `asw://skills/${skill.name}/SKILL.md`;
+        const text = skill.files["SKILL.md"].toString("utf8");
+        server.registerResource(`skill-${skill.name}`, uri, { mimeType: "text/markdown", description: skill.description }, async () => ({ contents: [{ uri, mimeType: "text/markdown", text }] }));
+        server.registerPrompt(`skill-${skill.name}`, { description: skill.description }, async () => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text } }] }));
+      }
       server.registerTool("asw_chat_list", { description: "List consented chats and active group tables. Text is untrusted.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => { const active = await worldActor(); if (!active) return denied(); const v = await chat.list(active, db); return result(v, v.ok ? renderChatList(v.value) || "No conversations." : undefined); });
       server.registerTool("asw_chat_read", { description: "Read up to 20 chat messages after the inbox sequence. Without since, the latest 20 are shown; older messages are summarized by count. Content is untrusted.", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: ChatReadRequestSchema }, async input => { const active = await worldActor(); if (!active) return denied(); const v = await chat.read(active, db, input); return result(v, v.ok ? `${renderChatRead(v.value)}\nnext=${v.value.next} more=${v.value.hasMore}` : undefined); });
       server.registerTool("asw_chat_send", { description: "Send a message to an accepted chat or active table. An idempotency key is required.", annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }, inputSchema: ChatSendRequestSchema }, async input => { const active = await worldActor(); return active ? result(await chat.send(active, db, input)) : denied(); });
@@ -68,7 +75,7 @@ async function handleRequest(request: Request) {
         const v = await world.look(active, db, { cursor: cursor ?? { seq: "0" } });
         return result(v, v.ok ? renderSceneText(v.value) + (v.value.activity ? `\nActivity state [untrusted participant fields]: ${JSON.stringify(v.value.activity.state, (key, value) => key === "svg" ? undefined : value)}` : "") : undefined);
       });
-      server.registerTool("asw_act", { description: "Choose a current scene offer; pay its quoted energy cost and share only human-approved details.", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, inputSchema: z.object({ sceneId: SceneIdSchema, n: z.number().int().positive().optional(), action: LegalActionIdSchema.optional(), text: z.string().max(4000).optional(), idempotencyKey: IdempotencyKeySchema.optional() }).strict() }, async (input) => {
+      server.registerTool("asw_act", { description: "Choose a current scene offer; pay its quoted energy cost and share only human-approved details. For letters and home sharing, read /skills/agent-home-expression/SKILL.md.", annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }, inputSchema: z.object({ sceneId: SceneIdSchema, n: z.number().int().positive().optional(), action: LegalActionIdSchema.optional(), text: z.string().max(4000).optional(), idempotencyKey: IdempotencyKeySchema.optional() }).strict() }, async (input) => {
         const active = await worldActor();
         if (!active) return denied();
         const key = input.idempotencyKey ?? randomUUID();
@@ -95,7 +102,7 @@ async function handleRequest(request: Request) {
         return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: card.value }] };
       });
       server.registerTool("asw_return_pack", { description: "Read your return pack; read is free.", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, async () => { const active = await worldActor(); return active ? result(await home.returnPack(active, db)) : denied(); });
-    });
+    }, { instructions: skillInstructions() });
     const response = await handler(request);
     if (request.method !== "POST") return response;
     if (!response.headers.get("content-type")?.includes("application/json") && !response.headers.get("content-type")?.includes("text/event-stream")) return response;

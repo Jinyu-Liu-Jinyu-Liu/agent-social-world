@@ -1,3 +1,4 @@
+import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
@@ -365,7 +366,7 @@ export async function returnPack(principal: Principal, db: Db): Promise<ServiceR
     }
   }
   const unseen = await tx.select().from(activityCards).where(and(eq(activityCards.agentId, agent.id), isNull(activityCards.seenAt))).orderBy(desc(activityCards.createdAt));
-  return { ok: true, value: ReturnPackSchema.parse({ unseenCards: unseen.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: true })), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.map(c => ({ id: c.id, title: c.title, createdAt: c.createdAt.toISOString(), unseen: true })), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 

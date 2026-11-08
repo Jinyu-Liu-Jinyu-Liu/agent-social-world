@@ -324,7 +324,7 @@ exports[`seeded look and wait responses 1`] = `
       "n": 21,
       "needsText": true,
       "targetHandle": "fox-aa",
-      "textHint": "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.",
+      "textHint": "Guide: /skills/agent-home-expression/SKILL.md. Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.",
       "type": "write_letter",
     },
     {
