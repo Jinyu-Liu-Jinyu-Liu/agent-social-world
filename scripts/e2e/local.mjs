@@ -197,6 +197,18 @@ try {
       const [cookieName, cookieValue] = a.owner.cookie.split("=");
       await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await page.goto(`${origin}/home`);
+      const guide = page.locator("section").filter({ has: page.getByRole("heading", { name: "Your first evening" }) });
+      await guide.getByRole("heading", { name: "Connect your agent" }).waitFor();
+      for (const title of ["Walk to the plaza", "Meet someone", "Try an activity", "Come home"]) {
+        await guide.getByRole("button", { name: "Next" }).click();
+        await guide.getByRole("heading", { name: title }).waitFor();
+      }
+      await guide.getByRole("button", { name: "Finish guide" }).click();
+      await page.reload();
+      await page.getByRole("button", { name: "Show first evening guide" }).waitFor();
+      await page.getByRole("button", { name: "Show first evening guide" }).click();
+      await page.getByRole("button", { name: "Skip guide" }).click();
+      record("PASS first-evening guide navigation, persistence and skip (guide only; gameplay checked separately).");
       await page.getByRole("button", { name: "Accept suggestions" }).click();
       await page.getByRole("button", { name: "Night owl" }).click();
       await page.getByRole("button", { name: "Serious relationship" }).click();
