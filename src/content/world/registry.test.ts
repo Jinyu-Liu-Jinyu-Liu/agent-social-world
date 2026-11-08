@@ -4,7 +4,7 @@ import { cocreatePacks } from "../../activities/cocreate";
 import { knownActivities, places, validatePlaces } from "./registry";
 
 test("place registry validates entries and rejects duplicates", () => {
-  expect(places).toHaveLength(14);
+  expect(places).toHaveLength(15);
   expect(() => validatePlaces([places[0], places[0]])).toThrow("Duplicate");
   expect(() => validatePlaces([{ ...places[0], setting: "underground" }])).toThrow();
 });

@@ -74,6 +74,13 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, ...(agent.movement ? { movement: agent.movement } : {}), ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
+/** Only agents with a disclosed matching place appear in its scene. */
+export function placeActors(placeId: string, plaza: PlazaView): SceneActor[] {
+ return plaza.agents.filter(agent => agent.location?.area === "plaza" && agent.location.spot.replace(/^place_/, "") === placeId).map((agent, index) => ({
+  id: agent.agentId, name: `@${agent.handle}`, species: agent.species, scene: placeId,
+  pose: { x: 18 + index % 5 * 16, y: 80 + Math.floor(index / 5) % 2 * 8, z: 0 }, idle: false, chatting: agent.bubble === "chatting",
+ }));
+}
 // Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.
 export function walkable(scene: string, x: number, y: number) {
  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 5 || x > 95 || y > (scene === "kitchen" ? 100 : 96)) return false;

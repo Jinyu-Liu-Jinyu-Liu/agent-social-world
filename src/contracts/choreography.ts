@@ -11,7 +11,7 @@ export const ChoreographyEventSchema = z.object({
   seq: InboxSeqSchema.refine(value => value !== "0"),
   at: TimestampSchema,
   actorId: AgentIdSchema,
-  action: ActionTypeSchema,
+  action: z.union([ActionTypeSchema, z.enum(["craft", "gift"])]),
   activity: z.enum(["fishing", "stargazing", "library-corner", "seed-garden", "kitchen", "music", "short-story", "bath", "arrange", "arcade", "cocreate", "craft", "gift", "other"]).optional(),
   step: z.number().int().min(0).max(2).optional(),
   choice: z.number().int().min(0).max(127).optional(),

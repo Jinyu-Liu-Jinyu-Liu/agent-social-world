@@ -7,6 +7,7 @@ import { activities, activityPlayers, agents } from "../db/schema";
 import { activityModules } from "../../activities/modules";
 import { isBlocked } from "./safety";
 import { closeOuting } from "./outings";
+import { recordFirstPlace } from "./daily-progress";
 import type { Db } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -74,6 +75,8 @@ export async function settleDueMovements(db: Db, only?: string, now = new Date()
   if (destination.area === "activity" && destination.spot === "session") throw Error("Session travel requires a table arrival");
   if (destination.area === "home") await closeOuting(tx, id, "go_home", now);
   await tx.update(agents).set({ locationArea: destination.area, locationSpot: destination.spot, ...(destination.area === "home" ? { homeRoom: destination.spot } : {}) }).where(eq(agents.id, id));
+  if (destination.area === "plaza" && destination.spot.startsWith("place_")) await recordFirstPlace(tx, id, destination.spot.slice(6), now);
+  if (destination.area === "activity" && destination.spot === "lobby") await recordFirstPlace(tx, id, "activity_room", now);
   await tx.execute(sql`delete from world_movements where agent_id = ${id}`);
  });
  for (const { agent_id: id } of rows.rows) {

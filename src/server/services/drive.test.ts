@@ -25,7 +25,7 @@ test("board changes by UTC time", () => {
 test("board snapshots combine the timed prompt with the local world event", () => {
   const now = new Date("2026-11-07T20:00:00Z");
   const board = worldBoard(now, "America/New_York");
-  expect(board.prompt).toBe(boardPrompt(now));
+  expect(board.prompt).toBe(boardPrompt(now, "America/New_York"));
   expect(board.event?.text).toBeTruthy();
   expect(worldBoard(now, "America/New_York")).toEqual(board);
 });
@@ -35,6 +35,18 @@ test("species and approved personality tags adjust ordering without adding offer
   const base = { low: false, waiting: false, nearby: [], hour: 12 };
   expect(rankSuggestions(actions, { ...base, species: "fox", personality: ["creative"] })[0].offerId).toBe("table_open:storyboard");
   expect(rankSuggestions(actions, { ...base, species: "owl", personality: ["curious"] })[0].offerId).toBe("solo_start:music");
+});
+
+test("real conditions influence legal activity and place suggestions", () => {
+  const fishing = offer(1, "fishing");
+  const music = offer(2, "music");
+  const base = { low: false, waiting: false, nearby: [], hour: 18 };
+  expect(rankSuggestions([music, fishing], { ...base, weather: "drizzle" })[0]).toMatchObject({ offerId: fishing.id, reason: expect.stringContaining("drizzle") });
+  const destination = (n: number, spot: string) => LegalActionSchema.parse({ n, id: `go:${spot}`, type: "go", destination: { area: "plaza", spot }, label: spot, needsText: false, energyCost: 1, funding: "current" });
+  const library = destination(3, "place_library_corner"), hill = destination(4, "place_star_hill"), garden = destination(5, "place_seed_garden");
+  expect(rankSuggestions([garden, library], { ...base, weather: "rain" })[0].reason).toContain("rainy evening");
+  expect(rankSuggestions([garden, hill], { ...base, hour: 23, weather: "clear" })[0].reason).toContain("stargazing");
+  expect(rankSuggestions([garden, hill], { ...base, dryDays: 2 })[0].reason).toContain("dry days");
 });
 
 test("ending an activity or outing prioritizes home without claiming 82 percent energy is low", () => {

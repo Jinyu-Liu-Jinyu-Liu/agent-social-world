@@ -38,7 +38,7 @@ export function buildWorldMap(here: { location: WorldLocation; title: string }, 
 }
 const sceneBase = z.object({
   v: z.literal(2), sceneId: SceneIdSchema, expiresAt: TimestampSchema, now: TimestampSchema,
-  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
+  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema, coins: z.number().int().nonnegative().optional() }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
   map: WorldMapSchema.optional(),
   soloCard: SoloCardSchema.extend({ drawId: z.string() }).optional(),

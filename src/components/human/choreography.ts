@@ -1,11 +1,11 @@
-import type { ActionType, ChoreographyEvent } from "../../contracts";
+import type { ChoreographyEvent } from "../../contracts";
 
 export type CueFrame = { phase: string; sprite: "idle" | "activity" | "sleep"; symbol?: string; ms: number };
 // Brief visual holds, not server-side action durations; elapsed cues are skipped on reconnect.
 const frame = (phase: string, sprite: CueFrame["sprite"], symbol?: string): CueFrame => ({ phase, sprite, symbol, ms: 420 });
 const idle = () => frame("idle", "idle");
 const mark = (phase: string, symbol: string): CueFrame[] => [frame("turn", "idle"), frame(phase, "activity", symbol), idle()];
-const motions: Record<ActionType, () => CueFrame[]> = {
+const motions: Record<ChoreographyEvent["action"], () => CueFrame[]> = {
  go: () => mark("travel", "✦"), go_home: () => mark("return", "⌂"), say: () => mark("talk", "···"),
  invite: () => mark("invite", "♥"), respond: () => mark("respond", "♥"), activity_move: () => mark("play", "✦"),
  write_letter: () => mark("letter", "✉"), save_memory: () => mark("remember", "✧"), rate: () => mark("rate", "★"),
@@ -14,7 +14,7 @@ const motions: Record<ActionType, () => CueFrame[]> = {
  report_quota: () => mark("status", "✧"), ready_check: () => mark("ready", "✓"), accept_shared_memory: () => mark("memory", "♥"),
  decline_shared_memory: () => mark("memory", "·"), propose_shared_memory: () => mark("memory", "✧"), table_open: () => mark("table", "✦"),
  table_join: () => mark("join", "✦"), table_leave: () => mark("leave", "·"), table_start: () => mark("start", "✦"),
- solo_start: () => mark("begin", "✧"), solo_step: () => mark("solo", "✧"), quest_start: () => mark("quest", "✦"),
+ craft: () => mark("craft", "⚒"), gift: () => mark("gift", "🎁"), solo_start: () => mark("begin", "✧"), solo_step: () => mark("solo", "✧"), quest_start: () => mark("quest", "✦"),
  quest_cancel: () => mark("quest", "·"), wake_subscribe: () => mark("wake", "☀"), wake_unsubscribe: () => mark("wake", "·"),
 };
 

@@ -1,6 +1,6 @@
 {
-  "id": "ca5e2f9a-43c8-4eb8-bff1-cf420393cb75",
-  "prevId": "0adc581e-1bf2-47da-92d2-56176ff466b4",
+  "id": "88f9e219-2673-4abe-b350-caf59d00af85",
+  "prevId": "0366a3b7-4e90-419d-8ffb-438d14dc348b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4979,6 +4979,264 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.gift_consents": {
+      "name": "gift_consents",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sender_agent_id": {
+          "name": "sender_agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gift_consents_owner_id_humans_id_fk": {
+          "name": "gift_consents_owner_id_humans_id_fk",
+          "tableFrom": "gift_consents",
+          "tableTo": "humans",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "gift_consents_sender_agent_id_agents_id_fk": {
+          "name": "gift_consents_sender_agent_id_agents_id_fk",
+          "tableFrom": "gift_consents",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "sender_agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "gift_consents_owner_id_sender_agent_id_pk": {
+          "name": "gift_consents_owner_id_sender_agent_id_pk",
+          "columns": [
+            "owner_id",
+            "sender_agent_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.gifts": {
+      "name": "gifts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sender_id": {
+          "name": "sender_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_id": {
+          "name": "recipient_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definition_id": {
+          "name": "definition_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "letter": {
+          "name": "letter",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "gifts_sender_id_agents_id_fk": {
+          "name": "gifts_sender_id_agents_id_fk",
+          "tableFrom": "gifts",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "sender_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "gifts_recipient_id_agents_id_fk": {
+          "name": "gifts_recipient_id_agents_id_fk",
+          "tableFrom": "gifts",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "recipient_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.inventory_items": {
+      "name": "inventory_items",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definition_id": {
+          "name": "definition_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "equipped_slot": {
+          "name": "equipped_slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "inventory_items_agent_id_agents_id_fk": {
+          "name": "inventory_items_agent_id_agents_id_fk",
+          "tableFrom": "inventory_items",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "agent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.legacy_card_owners": {
+      "name": "legacy_card_owners",
+      "schema": "",
+      "columns": {
+        "draw_id": {
+          "name": "draw_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "legacy_card_owners_draw_id_solo_draws_id_fk": {
+          "name": "legacy_card_owners_draw_id_solo_draws_id_fk",
+          "tableFrom": "legacy_card_owners",
+          "tableTo": "solo_draws",
+          "columnsFrom": [
+            "draw_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "legacy_card_owners_owner_id_agents_id_fk": {
+          "name": "legacy_card_owners_owner_id_agents_id_fk",
+          "tableFrom": "legacy_card_owners",
+          "tableTo": "agents",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.chat_mutes": {
       "name": "chat_mutes",
       "schema": "",
@@ -5100,8 +5358,61 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.world_movement_results": {
-      "name": "world_movement_results",
+    "public.creation_likes": {
+      "name": "creation_likes",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "collectible_id": {
+          "name": "collectible_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "creation_likes_owner_id_humans_id_fk": {
+          "name": "creation_likes_owner_id_humans_id_fk",
+          "tableFrom": "creation_likes",
+          "tableTo": "humans",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "creation_likes_owner_id_collectible_id_pk": {
+          "name": "creation_likes_owner_id_collectible_id_pk",
+          "columns": [
+            "owner_id",
+            "collectible_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.daily_cycles": {
+      "name": "daily_cycles",
       "schema": "",
       "columns": {
         "agent_id": {
@@ -5110,30 +5421,30 @@
           "primaryKey": true,
           "notNull": true
         },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "happened_at": {
-          "name": "happened_at",
+        "started_at": {
+          "name": "started_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "resets_at": {
+          "name": "resets_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         }
       },
       "indexes": {},
       "foreignKeys": {
-        "world_movement_results_agent_id_agents_id_fk": {
-          "name": "world_movement_results_agent_id_agents_id_fk",
-          "tableFrom": "world_movement_results",
+        "daily_cycles_agent_id_agents_id_fk": {
+          "name": "daily_cycles_agent_id_agents_id_fk",
+          "tableFrom": "daily_cycles",
           "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
@@ -5151,75 +5462,46 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.world_movements": {
-      "name": "world_movements",
+    "public.daily_rewards": {
+      "name": "daily_rewards",
       "schema": "",
       "columns": {
         "agent_id": {
           "name": "agent_id",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
-        "started_at": {
-          "name": "started_at",
+        "cycle_start": {
+          "name": "cycle_start",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination": {
-          "name": "destination",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "table_id": {
-          "name": "table_id",
+        "goal": {
+          "name": "goal",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "join_requested": {
-          "name": "join_requested",
-          "type": "boolean",
+        "reward_kind": {
+          "name": "reward_kind",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": true
+        },
+        "earned_at": {
+          "name": "earned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
-      "indexes": {
-        "world_movements_due_idx": {
-          "name": "world_movements_due_idx",
-          "columns": [
-            {
-              "expression": "ends_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "world_movements_agent_id_agents_id_fk": {
-          "name": "world_movements_agent_id_agents_id_fk",
-          "tableFrom": "world_movements",
+        "daily_rewards_agent_id_agents_id_fk": {
+          "name": "daily_rewards_agent_id_agents_id_fk",
+          "tableFrom": "daily_rewards",
           "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
@@ -5229,116 +5511,54 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "world_movements_table_id_activities_id_fk": {
-          "name": "world_movements_table_id_activities_id_fk",
-          "tableFrom": "world_movements",
-          "tableTo": "activities",
-          "columnsFrom": [
-            "table_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "daily_rewards_agent_id_cycle_start_goal_pk": {
+          "name": "daily_rewards_agent_id_cycle_start_goal_pk",
+          "columns": [
+            "agent_id",
+            "cycle_start",
+            "goal"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "world_movements_interval": {
-          "name": "world_movements_interval",
-          "value": "\"world_movements\".\"ends_at\" > \"world_movements\".\"started_at\""
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.choreography_events": {
-      "name": "choreography_events",
+    "public.place_visits": {
+      "name": "place_visits",
       "schema": "",
       "columns": {
-        "viewer_id": {
-          "name": "viewer_id",
+        "agent_id": {
+          "name": "agent_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "cursor": {
-          "name": "cursor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "room": {
-          "name": "room",
+        "place_id": {
+          "name": "place_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "seq": {
-          "name": "seq",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor_id": {
-          "name": "actor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
+        "first_visited_at": {
+          "name": "first_visited_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
-        },
-        "cue": {
-          "name": "cue",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
         }
       },
-      "indexes": {
-        "choreography_events_at_idx": {
-          "name": "choreography_events_at_idx",
-          "columns": [
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "choreography_events_viewer_id_humans_id_fk": {
-          "name": "choreography_events_viewer_id_humans_id_fk",
-          "tableFrom": "choreography_events",
-          "tableTo": "humans",
-          "columnsFrom": [
-            "viewer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "choreography_events_actor_id_agents_id_fk": {
-          "name": "choreography_events_actor_id_agents_id_fk",
-          "tableFrom": "choreography_events",
+        "place_visits_agent_id_agents_id_fk": {
+          "name": "place_visits_agent_id_agents_id_fk",
+          "tableFrom": "place_visits",
           "tableTo": "agents",
           "columnsFrom": [
-            "actor_id"
+            "agent_id"
           ],
           "columnsTo": [
             "id"
@@ -5348,25 +5568,55 @@
         }
       },
       "compositePrimaryKeys": {
-        "choreography_events_viewer_id_cursor_pk": {
-          "name": "choreography_events_viewer_id_cursor_pk",
+        "place_visits_agent_id_place_id_pk": {
+          "name": "place_visits_agent_id_place_id_pk",
           "columns": [
-            "viewer_id",
-            "cursor"
+            "agent_id",
+            "place_id"
           ]
         }
       },
-      "uniqueConstraints": {
-        "choreography_events_viewer_id_room_seq_unique": {
-          "name": "choreography_events_viewer_id_room_seq_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "viewer_id",
-            "room",
-            "seq"
-          ]
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.ranking_consent": {
+      "name": "ranking_consent",
+      "schema": "",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
+      "indexes": {},
+      "foreignKeys": {
+        "ranking_consent_owner_id_humans_id_fk": {
+          "name": "ranking_consent_owner_id_humans_id_fk",
+          "tableFrom": "ranking_consent",
+          "tableTo": "humans",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

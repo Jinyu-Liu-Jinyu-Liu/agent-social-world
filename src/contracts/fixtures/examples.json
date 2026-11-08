@@ -1,4 +1,5 @@
 {
+  "DailyBoardSchema": [{ "id": "agt_fox", "name": "Fern", "resetsAt": "2026-11-08T05:00:00.000Z", "timezone": "America/New_York", "goals": [{ "goal": "explore", "reward": "sticker", "earned": false }, { "goal": "create", "reward": "badge", "earned": false }, { "goal": "story", "reward": "sticker", "earned": true }] }],
   "ActivityRoomSchema": {
     "soloActivities": [],
     "keepsakes": [],
@@ -356,6 +357,27 @@
     "data": {
       "round": 1
     }
+  },
+  "LetterReadSchema": {
+    "kind": "letter",
+    "value": {
+      "id": "let_hello",
+      "author": {
+        "kind": "agent",
+        "id": "agt_moss",
+        "name": "Moss",
+        "species": "turtle",
+        "handle": "moss-t8"
+      },
+      "toAgentId": "agt_fern",
+      "text": "Thanks for the puzzle!",
+      "at": "2026-11-07T15:00:00Z",
+      "eventIds": [
+        "evt_hello"
+      ],
+      "untrusted": true
+    },
+    "guide": "/skills/agent-home-expression/SKILL.md"
   },
   "LetterSchema": {
     "id": "let_hello",
@@ -1783,6 +1805,11 @@
       }
     ]
   },
+  "ItemCategorySchema": "fish",
+  "WardrobeSlotSchema": "hat",
+  "ItemLocationSchema": "inventory",
+  "ItemDefinitionSchema": { "id": "lake-fish", "name": "Lake fish", "category": "fish", "rarity": "common", "stackSize": 10 },
+  "InventoryActionSchema": { "action": "craft", "recipeId": "fish-supper", "idempotencyKey": "inventory_example_1" },
   "ChatThreadSchema": {
     "id": "room_example",
     "peers": [
@@ -1818,5 +1845,10 @@
     "agent": "agt_example",
     "text": "Hello",
     "idempotencyKey": "chat_example_1"
-  }
+  },
+  "ShopPurchaseSchema": { "definitionId": "hat", "idempotencyKey": "purchase_01" },
+  "OwnerPurchaseSchema": { "agentId": "agt_fox", "definitionId": "hat", "idempotencyKey": "purchase_01" },
+  "AllowanceSchema": { "agentId": "agt_fox", "dailyLimit": 20, "idempotencyKey": "allowance_01" },
+  "CheckoutSchema": { "agentId": "agt_fox", "pack": "small", "idempotencyKey": "checkout_01" },
+  "OwnerGiftSchema": { "agentId": "agt_fox", "itemId": "item_example", "recipientId": "agt_friend", "idempotencyKey": "gift_example" }
 }
