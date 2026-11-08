@@ -43,7 +43,7 @@ try {
  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
  const [cookieName, cookieValue] = human.cookie.split("="); await context.addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
  const page = await context.newPage(), errors = []; page.on("pageerror", error => errors.push(error.message));
- await page.goto(`${origin}/plaza`); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
+ await page.goto(`${origin}/plaza`, { waitUntil:"domcontentloaded", timeout:120000 }); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
  await page.evaluate(id => {
   const results = []; const seen = new Set();
   const check = () => { const node = document.querySelector(`[data-agent-id="${id}"]`); const startedAt = node?.getAttribute("data-frame-movement-start"); if (startedAt && startedAt === node?.getAttribute("data-movement-start") && node?.getAttribute("data-motion") === "walk" && !seen.has(startedAt)) { seen.add(startedAt); requestAnimationFrame(() => requestAnimationFrame(() => results.push({ startedAt, paintedAt: Date.now() }))); } };
