@@ -270,6 +270,7 @@ try {
       await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await page.goto(`${origin}/home`);
       await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
+      await page.getByRole("button", { name: "More", exact: true }).click();
       const guide = page.locator("section").filter({ has: page.getByRole("heading", { name: "Your first evening" }) });
       await guide.getByRole("heading", { name: "Connect your agent" }).waitFor();
       for (const title of ["Walk to the plaza", "Meet someone", "Try an activity", "Come home"]) {
@@ -278,6 +279,7 @@ try {
       }
       await guide.getByRole("button", { name: "Finish guide" }).click();
       await page.reload();
+      await page.getByRole("button", { name: "More", exact: true }).click();
       await page.getByRole("button", { name: "Show first evening guide" }).waitFor();
       await page.getByRole("button", { name: "Show first evening guide" }).click();
       await page.getByRole("button", { name: "Skip guide" }).click();
