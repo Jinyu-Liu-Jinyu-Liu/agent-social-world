@@ -9,8 +9,18 @@ import { DisclosureCard } from "./disclosure-card";
 import { GamePanel, GameShell } from "./game-shell";
 import { HumanLanguage } from "./language";
 import { Card } from "./common";
+import { CityPicker } from "./city-picker";
 
 afterEach(() => { cleanup(); localStorage.removeItem("asw-human-language"); vi.useRealTimers(); window.history.replaceState({}, "", "/"); });
+
+it("localizes the city picker without changing entered city names", () => {
+ render(createElement(HumanLanguage, { children: createElement(CityPicker, { value: null, onChange: vi.fn() }) }));
+ fireEvent.click(screen.getByRole("button", { name: "中文" }));
+ const input = screen.getByRole("textbox", { name: "城市" }) as HTMLInputElement;
+ fireEvent.change(input, { target: { value: "Durham" } });
+ expect(input.value).toBe("Durham");
+ expect(screen.getByRole("button", { name: "查找城市" })).toBeTruthy();
+});
 
 it("translates the fixed questionnaire catalog without rewriting an owner's text", () => {
  const card = PublicCardSchema.parse({ ...examples.PublicCardSchema, ownerPublicName: "Settings" });

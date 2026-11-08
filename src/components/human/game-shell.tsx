@@ -14,7 +14,7 @@ function PetPortrait({ agent, className }: { agent: HumanHome["agents"][number][
  return <Avatar species={agent.species} id={agent.id} className={className}/>;
 }
 const sections = [
- ["letters", "✉", "Letters"], ["journal", "▤", "Journal"], ["cards", "▧", "Cards"],
+ ["messages", "✎", "Message"], ["group-chat", "♧", "Group chat"], ["call", "☎", "Call"], ["letters", "✉", "Letters"], ["journal", "▤", "Journal"], ["cards", "▧", "Cards"],
  ["friends", "♧", "Friends"], ["collection", "✦", "Collection"], ["gallery", "▣", "Gallery"],
  ["approvals", "✓", "Approvals"], ["rooms", "☎", "Calls"], ["more", "⋯", "More"]
 ] as const;
@@ -24,7 +24,7 @@ export function useGamePanels() { return useContext(PanelContext); }
 export function GamePanel({ id, children, mountWhenOpen = false }: { id: string; children: ReactNode; mountWhenOpen?: boolean }) {
  const { panel, open } = useContext(PanelContext);
  const { t, language } = useLanguage();
- const names: Record<string, string> = { map: "Map", letters: "Letters", journal: "Journal", cards: "Cards", friends: "Friends", collection: "Collection", gallery: "Gallery", approvals: "Approvals", rooms: "Calls", more: "More", settings: "Settings", nearby: "Plaza & places", activities: "Activity details", place: "Place & tables" };
+ const names: Record<string, string> = { map: "Map", messages: "Message", "group-chat": "Group chat", call: "Call", letters: "Letters", journal: "Journal", cards: "Cards", friends: "Friends", collection: "Collection", gallery: "Gallery", approvals: "Approvals", rooms: "Calls", more: "More", settings: "Settings", nearby: "Plaza & places", activities: "Activity details", place: "Place & tables" };
 
  return <aside className="game-panel" data-game-panel={id} role="dialog" hidden={panel !== id} aria-label={language === "zh" ? `${t(names[id] ?? id)}面板` : `${id} panel`}><button type="button" className="game-close" onClick={() => open(null)} aria-label={t("Close panel")}>×</button>{(!mountWhenOpen || panel === id) && children}</aside>;
 }

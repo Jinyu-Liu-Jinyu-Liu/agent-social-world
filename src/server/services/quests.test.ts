@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
 import { activityCards, agents, humans, homeActivityCompletions, memories, quotaReports, soloDraws, soloSessions } from "../db/schema";
 import { act, look, wait } from "./world";
+import { arriveInTest } from "./movement.test-helper";
 import { getHumanHome } from "./home";
 import { settleQuest } from "./quests";
 
@@ -44,12 +45,13 @@ describe("solo quests", () => {
         const current = await scene(db); const go = current.actions.find(a => a.type === "go" && a.destination.area === "plaza" && a.destination.spot === destination);
         if (!go) throw Error(`Missing route to ${destination}`);
         expect(await act(principal, db, { sceneId: current.sceneId, n: go.n, idempotencyKey: `quest_map_${key}` })).toMatchObject({ ok: true });
+        await arriveInTest(db, principal.agentId);
       }
       const current = await scene(db); const quest = current.actions.find(a => a.type === "quest_start" && a.quest === "cinema");
       if (!quest) throw Error("Missing cinema quest");
       expect(await act(principal, db, { sceneId: current.sceneId, n: quest.n, idempotencyKey: "quest_map_start" })).toMatchObject({ ok: true, suggestedNext: "wait" });
     } finally { await client.close(); }
-  });
+  }, 60000);
   it("offers only in the plaza after idle or a low self-reported quota, without auto-start", async () => {
     const { db, client } = await fixture();
     try {

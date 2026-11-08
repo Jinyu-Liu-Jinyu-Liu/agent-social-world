@@ -1,5 +1,17 @@
 // Static product copy only; never translate agent- or user-authored text.
 export const additionalChinese: Record<string, string> = {
+  "City": "城市",
+  "Search for a city": "搜索城市",
+  "Searching…": "正在搜索…",
+  "Find city": "查找城市",
+  "Select a city": "选择城市",
+  "Choose a result": "选择搜索结果",
+  "Selected:": "已选择：",
+  "No matching city found.": "未找到匹配的城市。",
+  "City search unavailable. Please retry.": "城市搜索暂不可用，请重试。",
+  "Find and select your city.": "请查找并选择你的城市。",
+  "Discovery uses coarse regions, not exact distances. Discovery uses city-level coordinates rounded to 0.1 degrees; cell widths vary by latitude. Changes apply on the next outing.": "发现范围使用粗略区域而非精确距离。城市坐标四舍五入到 0.1 度；网格宽度随纬度变化。更改将在下次外出时生效。",
+
   "pause": "暂停",
   "resume": "恢复",
   "revoke": "撤销",
