@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "weather",
-      "text": "A soft breeze ruffles the pond.",
+      "text": "The breeze changes; a few ripples reach the bank.",
       "effect": "setback",
       "weight": 6,
       "cooldown": 0,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "风向变了，几圈水纹慢慢靠岸。"
     },
     {
       "id": "rare-fish",
-      "text": "A rare silver fish flashes beneath the surface.",
+      "text": "A silver flicker slips between two reeds.",
       "effect": "bonus",
       "weight": 1,
       "cooldown": 2,
-      "rarity": "rare"
+      "rarity": "rare",
+      "textZh": "一抹银光从两根芦苇间游过去。"
     },
     {
       "id": "ripple",
-      "text": "A friendly ripple circles the reeds.",
+      "text": "A small circle opens on the water beside the reeds.",
       "effect": "choice",
       "weight": 3,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "芦苇旁的水面轻轻漾开一个圆圈。"
     }
   ]
 }

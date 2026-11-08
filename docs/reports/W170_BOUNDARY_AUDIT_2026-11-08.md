@@ -1,0 +1,12 @@
+# W170 coordination audit — 2026-11-08 02:45 EST
+
+This is an interim audit, not the 08:30 production handoff. Observations are from files and process metadata in the operations directory; neither deployed code nor production health was independently checked.
+
+- The operations directory is not a Git checkout. The common rules restrict access to this directory, forbid starting agents and prohibit network use apart from package installation and official documentation. These restrictions prevent launching W147, resuming workers, inspecting or merging their branches, accessing Vercel logs, running production smoke, updating repository documentation, or creating a local Git commit. The dashboard's documented registry lives outside this directory and was not modified.
+- STEP 52 (`4f2e5c64`) is the last entry in the integration log. STEP 53's active run reported local E2E success and an ongoing browser gate. The existing auto-push process and integration waiters were observed, not started or controlled here. No current production receipt is available.
+- W145-f1 remains blocked on a schema/migration decision. W121-f1 has an incomplete browser matrix and unresolved intermittent MCP errors. W133-f1 reports two performance-test failures. W128-f1 reports incomplete browser testing. W162 could not establish the MCP 500 root cause.
+- W151-f1 reports a passing check (1,208 tests) and attachment/access E2E on Node 26; W159 reports a passing Node 24 check (1,200 tests), one unresolved transport major and untested scenarios. Neither report establishes deployment.
+- W147 has no observed run and is referenced by three queue scripts. Investigate duplicate queueing and gate state before a single authorized launch. Two W163 launcher processes were observed, including one newer active run; check for simultaneous writes before integration.
+- W131-f3, W114, W160, W161 and W163 had no final `status`/`last.md` at inspection. Review their eventual reports and actual branch state before integration.
+- Preserve the art backlog for the final handoff: souvenir illustrations under the existing art contract, activity scenes and broadcast, thought-bubble sprites, and map touch-up (night arcade neon and hills). Do not include W152's uncommitted artwork.
+- The requested final facts, production smoke, and Chinese handoff must be prepared near the specified times from fresh receipts by an operator authorized to access the application repository and production. Do not infer live status from historical notes.

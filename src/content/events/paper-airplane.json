@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "gust",
-      "text": "A playful gust crosses the practice field.",
+      "text": "The wind turns, lifting a paper corner off the grass.",
       "effect": "setback",
       "weight": 4,
       "cooldown": 0,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "风转了个方向，吹起草地上的一角纸。"
     },
     {
       "id": "contest",
-      "text": "A mini contest inspires a friendly challenge.",
+      "text": "Two paper planes wait at the same chalk line.",
       "effect": "choice",
       "weight": 3,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "两架纸飞机并排等在同一条粉笔线后。"
     },
     {
       "id": "glide",
-      "text": "A gentle breeze suggests a longer glide.",
+      "text": "For a moment, the air over the field feels still.",
       "effect": "bonus",
       "weight": 3,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "场地上方的风，忽然安静了一小会儿。"
     }
   ]
 }
