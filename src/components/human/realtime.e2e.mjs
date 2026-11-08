@@ -28,7 +28,7 @@ try {
  let ready = false;
  for (let i = 0; i < 90; i++) { try { if ((await fetch(`${origin}/api/human/me`)).status === 401) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 500)); }
  assert(ready, "Local test server did not start");
- const human = await request("/api/human/signup", { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Realtime test", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+ const human = await request("/api/human/signup", { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Realtime test", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
  const owner = { Cookie: human.cookie };
  const invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
  const apiKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"), agent = { Authorization: `Bearer ${apiKey}` };
