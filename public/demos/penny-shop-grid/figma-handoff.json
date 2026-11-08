@@ -1,0 +1,15 @@
+{
+  "fileKey": "PcRfOOKQJFLIStaSrvVAdF",
+  "url": "https://www.figma.com/design/PcRfOOKQJFLIStaSrvVAdF?node-id=4-14",
+  "sessionId": "e9ff17c0-ca67-492f-8594-cbed660c90bd",
+  "modalNode": "4:14",
+  "launcherNode": "4:11",
+  "scrollViewport": "4:32",
+  "font": "Nunito",
+  "editableDescendants": 64,
+  "imageNodes": 9,
+  "priceCurrency": "GAME_CREDIT",
+  "fontFallbackReason": "Source ui-rounded system font loaded but exported blank; Nunito is a rendered rounded fallback.",
+  "priceSymbol": "₳",
+  "sourceReferenceCurrency": "USD"
+}

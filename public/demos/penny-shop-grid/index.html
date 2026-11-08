@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Penny shop · Grid preview</title>
+  <style>
+    :root{--paper:#fffbed;--card:#f6f0db;--line:#bbae8f;--ink:#604331;--sage:#768465;--soft:#e7dfca;--muted:#806e59;--focus:#604331;font-family:ui-rounded,'SF Pro Rounded','Helvetica Neue',sans-serif;color:var(--ink);background:var(--card);font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px}
+    button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+    button:disabled{cursor:default;opacity:.55}
+    .plaza-launch{width:min(1080px,100%);text-align:center}
+    .plaza-frame{position:relative;width:100%;margin:0;overflow:hidden;border-radius:20px;background:#e7dfca;box-shadow:0 12px 40px #38291c1c}
+    .plaza-image{display:block;width:100%;height:auto}
+    .shop-hotspot{position:absolute;left:2.083333%;top:26.171875%;width:14.583333%;height:21.484375%;min-width:44px;min-height:44px;padding:0;border:2px solid transparent;border-radius:8px;background:transparent}
+    .shop-hotspot:hover{border-color:#fffbed99;background:#fffbed0d}
+    .shop-hotspot:focus-visible{outline:3px solid var(--paper);outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+    .mobile-shop{display:none;margin:16px auto 0;align-items:center;justify-content:center;min-width:112px}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .primary{border:1px solid #657358;background:var(--sage);color:var(--paper);border-radius:12px;font-weight:650;padding:0 22px;min-height:48px}
+    .primary:hover{background:#68775a}
+    .secondary{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:0 18px;min-height:48px;font-weight:600}
+    dialog{width:720px;max-width:calc(100vw - 32px);max-height:calc(100svh - 32px);padding:32px 24px;border:1px solid var(--line);border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:0 24px 80px #38291c33;overflow:hidden}
+    dialog::backdrop{background:#382e245c;backdrop-filter:blur(2px)}
+    .shop-layout{display:flex;flex-direction:column;gap:16px;min-height:0}
+    .shop-header{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .shop-header h2{margin:0;font-size:28px;line-height:34px;letter-spacing:-.02em}
+    .currency-mark{display:inline-grid;place-items:center;vertical-align:middle;min-width:30px;height:30px;margin-left:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:20px;font-weight:600}
+    .icon-button{width:44px;height:44px;display:grid;place-items:center;border:1px solid transparent;border-radius:12px;background:transparent;flex:none;font-size:29px;font-weight:400;line-height:1}
+    .icon-button:hover{background:var(--card);border-color:var(--line)}
+    .categories{display:flex;align-items:stretch;gap:8px;height:40px;flex:none;overflow-x:auto;scrollbar-width:none}
+    .categories::-webkit-scrollbar{display:none}
+    .category{border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 16px;white-space:nowrap;font-size:14px;font-weight:600;flex:none}
+    .category[aria-pressed="true"]{background:var(--sage);border-color:var(--sage);color:var(--paper)}
+    .category:hover:not([aria-pressed="true"]){background:var(--card)}
+    .catalog-viewport{height:380px;flex:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+    .catalog-viewport::-webkit-scrollbar{width:8px}
+    .catalog-viewport::-webkit-scrollbar-thumb{background:var(--line);border:3px solid var(--paper);border-radius:10px}
+    .item-grid{display:grid;grid-template-columns:repeat(3,212px);gap:12px;justify-content:center;margin:0;padding:0 0 4px;list-style:none}
+    .item-card{width:212px;height:176px;display:grid;grid-template-rows:96px 20px 24px;justify-items:center;row-gap:4px;padding:12px;border:2px solid #d8ceb7;border-radius:16px;background:var(--card);position:relative;text-align:center}
+    .item-card:hover{border-color:var(--line);background:#f1ead3}
+    .item-card[aria-pressed="true"]{border-color:var(--sage);background:#edf0e2;box-shadow:inset 0 0 0 1px var(--sage)}
+    .item-card img{width:96px;height:96px;display:block;object-fit:contain;image-rendering:pixelated;pointer-events:none}
+    .item-name{font-size:16px;line-height:20px;font-weight:500;white-space:nowrap}
+    .item-price{font-size:20px;line-height:24px;font-weight:700}
+    .selection-mark{display:none;position:absolute;right:10px;top:9px;width:21px;height:21px;border-radius:50%;background:var(--sage);color:var(--paper);font-size:14px;line-height:21px;font-weight:700}
+    .item-card[aria-pressed="true"] .selection-mark{display:block}
+    .shop-footer{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid #ded4bc;padding-top:0}
+    .selected-name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .shop-footer .primary,.shop-footer .secondary{height:48px;flex:none}
+    .confirmation{height:380px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;border:1px solid #d8ceb7;border-radius:16px;background:var(--card)}
+    .confirmation img{width:112px;height:112px;object-fit:contain;image-rendering:pixelated}
+    .confirmation h3{font-size:23px;line-height:1.25;margin:16px 0 6px}
+    .confirmation .quote{font-size:24px;font-weight:700;margin:0 0 20px}
+    .confirmation p{max-width:320px;margin:0;color:var(--muted);font-size:14px;line-height:1.6}
+    .error{padding:40px 20px;line-height:1.6}
+    [hidden]{display:none!important}
+    @media(max-width:710px){
+      .plaza-frame{border-radius:14px}
+      .mobile-shop{display:inline-flex}
+      dialog{padding:24px 16px;border-radius:20px}
+      .item-grid{grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:12px;padding-right:4px}
+      .item-card{width:100%;min-width:0}
+      .category{padding:0 13px}
+      .shop-header h2{font-size:25px}
+      .selected-name{font-size:14px}
+      .shop-footer{gap:10px}
+      .shop-footer .primary{padding:0 16px}
+    }
+    @media(max-height:765px){
+      dialog{padding-top:24px;padding-bottom:24px}
+      .catalog-viewport,.confirmation{height:min(380px,max(180px,calc(100svh - 300px)))}
+    }
+    @media(prefers-reduced-motion:no-preference){
+      dialog[open]{animation:appear .14s ease-out}
+      @keyframes appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    }
+  </style>
+</head>
+<body>
+  <main class="plaza-launch">
+    <h1 class="sr-only">Village Plaza</h1>
+    <figure class="plaza-frame">
+      <img id="plaza-image" class="plaza-image" src="assets/plaza-with-shop-day.png" width="768" height="512" alt="Village plaza with the little shop on the left">
+      <button id="open-shop" class="shop-hotspot" type="button" aria-label="Open shop" aria-haspopup="dialog" aria-controls="shop" title="Open shop"><span class="sr-only">Open shop</span></button>
+    </figure>
+    <button id="open-shop-mobile" class="primary mobile-shop" type="button" aria-haspopup="dialog" aria-controls="shop">Shop</button>
+  </main>
+
+  <dialog id="shop" aria-labelledby="shop-title">
+    <div class="shop-layout">
+      <header class="shop-header">
+        <h2 id="shop-title">Shop <span class="currency-mark" aria-label="Game credits">₳</span></h2>
+        <button id="close-shop" class="icon-button" type="button" aria-label="Close shop">×</button>
+      </header>
+      <div id="categories" class="categories" role="group" aria-label="Shop categories">
+        <button class="category" type="button" data-category="All" aria-pressed="true">All</button>
+        <button class="category" type="button" data-category="Hats" aria-pressed="false">Hats</button>
+        <button class="category" type="button" data-category="Clothes" aria-pressed="false">Clothes</button>
+        <button class="category" type="button" data-category="Accessories" aria-pressed="false">Accessories</button>
+        <button class="category" type="button" data-category="Decor" aria-pressed="false">Decor</button>
+      </div>
+      <section id="catalog-viewport" class="catalog-viewport" aria-label="Items for sale" tabindex="0">
+        <ul id="item-grid" class="item-grid"></ul>
+      </section>
+      <section id="confirmation" class="confirmation" aria-labelledby="confirmation-title" hidden>
+        <img id="quote-image" alt="">
+        <h3 id="confirmation-title">Confirm purchase</h3>
+        <div id="quote-name"></div>
+        <div id="quote-price" class="quote"></div>
+        <p>This is a purchase confirmation preview. No payment or inventory changes will be made.</p>
+      </section>
+      <footer class="shop-footer">
+        <div id="selected-name" class="selected-name" aria-live="polite">Bucket hat</div>
+        <button id="buy" class="primary" type="button">Buy for ₳25</button>
+        <button id="back" class="secondary" type="button" hidden>Back to shop</button>
+        <button id="close-preview" class="primary" type="button" hidden>Close preview</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <script id="catalog-data" type="application/json">{
+  "version": "us-retail-design-samples-2026-11-08-v1",
+  "checkedAtUtc": "2026-11-08T04:06:30Z",
+  "checkedAtAmericaNewYork": "2026-11-07T23:06:30-05:00",
+  "currency": "GAME_CREDIT",
+  "priceMeaning": "Integer game-credit design prices with unchanged numerical anchors from checked US retail sources. Not real-money prices, merchant offers or live checkout quotes.",
+  "sampleScope": "Ordinary human-sized US retail category analogues for illustrated game accessories; no claim that these exact pet illustrations are sold by the cited retailers.",
+  "taxAndShipping": "Retail sample item amounts; taxes, shipping, coupons, lens upgrades and other extras are excluded from the design anchor.",
+  "randomPricing": {
+    "enabledByDefault": false,
+    "default": "Use displayPrice values for the editable design.",
+    "ifEnabled": "Draw integer prices within each item suggestedIntegerRange once per explicit catalogVersion/restock; persist by catalogVersion and itemId.",
+    "refreshAllowed": "Only an explicit shop restock/new catalog version before a new shopping session, after existing selections are closed or completed.",
+    "refreshForbidden": [
+      "scroll",
+      "filter",
+      "resize",
+      "rerender",
+      "reopen popup",
+      "item selection",
+      "purchase confirmation",
+      "checkout"
+    ],
+    "purchaseLock": "Lock the displayed unit price for the selected item/cart quote through confirmation; never reroll or silently increase it at checkout.",
+    "format": "₳ followed by an integer; no decimal fraction."
+  },
+  "items": [
+    {
+      "id": "hat",
+      "name": "Bucket hat",
+      "nameZh": "Bucket hat",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 25,
+      "displayLabel": "₳25",
+      "suggestedIntegerRange": {
+        "min": 20,
+        "max": 30,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Rib-Knit Bucket Hat",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/hats.html",
+          "priceBasis": "Official category card; single hat",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/hat@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "A budget-fashion bucket hat; round the $24.99 example to $25.",
+      "rationale": "Use the unchanged integer design anchor 25 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "glasses",
+      "name": "Round glasses",
+      "nameZh": "Round glasses",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 35,
+      "displayLabel": "₳35",
+      "suggestedIntegerRange": {
+        "min": 25,
+        "max": 40,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "Zenni Optical US",
+          "title": "Clear Round Glasses #2031523 — Non-Prescription",
+          "observedUsd": 35.0,
+          "url": "https://www.zennioptical.com/p/tr-square-eyeglass-frames/20315/2031523?type=nonrx",
+          "priceBasis": "Official product page with Non-Prescription selected",
+          "lensScope": "Non-prescription clear eyewear; no prescription-lens or eye-exam pricing",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Accessories",
+      "image": "assets/glasses@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Use the directly verified non-prescription $35 sample; not prescription eyewear or reading magnification.",
+      "rationale": "Use the unchanged integer design anchor 35 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "scarf",
+      "name": "Scarf",
+      "nameZh": "Scarf",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 20,
+      "displayLabel": "₳20",
+      "suggestedIntegerRange": {
+        "min": 15,
+        "max": 25,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Fine-Knit Scarf",
+          "observedUsd": 19.99,
+          "url": "https://www2.hm.com/en_us/productpage.1308919009.html",
+          "priceBasis": "Official product page",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "H&M US",
+          "title": "Long Scarf",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/scarves.html",
+          "priceBasis": "Official category card",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Accessories",
+      "image": "assets/scarf@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Everyday knitted accessory; $20 follows the $19.99 fine-knit example.",
+      "rationale": "Use the unchanged integer design anchor 20 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "bag",
+      "name": "Backpack",
+      "nameZh": "Backpack",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 30,
+      "displayLabel": "₳30",
+      "suggestedIntegerRange": {
+        "min": 25,
+        "max": 40,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Packable Backpack",
+          "observedUsd": 29.99,
+          "url": "https://www2.hm.com/en_us/productpage.1346352001.html",
+          "priceBasis": "Official US product page; single adult backpack",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Accessories",
+      "image": "assets/bag@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Everyday fashion/daypack anchor, not a premium technical hiking pack; the illustrated mini backpack is a category analogue.",
+      "rationale": "Use the unchanged integer design anchor 30 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "outfit",
+      "name": "Autumn sweater",
+      "nameZh": "Autumn sweater",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 30,
+      "displayLabel": "₳30",
+      "suggestedIntegerRange": {
+        "min": 25,
+        "max": 40,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Knit Sweater — Light beige",
+          "observedUsd": 29.99,
+          "url": "https://www2.hm.com/en_us/productpage.0610962001.html",
+          "priceBasis": "Official product page",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "H&M US",
+          "title": "Loose-Fit Mock Turtleneck Sweater",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/products/cardigans-sweaters.html",
+          "priceBasis": "Official category card; ordinary price, not the knitwear-sale amount",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Clothes",
+      "image": "assets/outfit@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Mass-market knitted autumn sweater; $30 reflects the direct $29.99 example.",
+      "rationale": "Use the unchanged integer design anchor 30 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "beret",
+      "name": "Beret",
+      "nameZh": "Beret",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 25,
+      "displayLabel": "₳25",
+      "suggestedIntegerRange": {
+        "min": 20,
+        "max": 30,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Wool Beret",
+          "observedUsd": 24.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/hats.html",
+          "priceBasis": "Official category card; single beret",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/beret@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Use the direct wool-beret price anchor and round to $25.",
+      "rationale": "Use the unchanged integer design anchor 25 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "beanie",
+      "name": "Knit beanie",
+      "nameZh": "Knit beanie",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 15,
+      "displayLabel": "₳15",
+      "suggestedIntegerRange": {
+        "min": 10,
+        "max": 20,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "H&M US",
+          "title": "Knit Beanie — Cream",
+          "observedUsd": 14.99,
+          "url": "https://www2.hm.com/en_us/productpage.1356880004.html",
+          "priceBasis": "Official product page",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "H&M US",
+          "title": "Rib-Knit Beanie",
+          "observedUsd": 9.99,
+          "url": "https://www2.hm.com/en_us/women/accessories/hats.html",
+          "priceBasis": "Official category card",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/beanie@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Basic knit hats in the sample are $9.99–14.99; a $15 display price is credible.",
+      "rationale": "Use the unchanged integer design anchor 15 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "flower-crown",
+      "name": "Flower crown",
+      "nameZh": "Flower crown",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 20,
+      "displayLabel": "₳20",
+      "suggestedIntegerRange": {
+        "min": 14,
+        "max": 25,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "AbracadabraNYC",
+          "title": "Pink & White Flower Garland Crown",
+          "observedUsd": 22.95,
+          "url": "https://abracadabranyc.com/collections/flower-crowns",
+          "priceBasis": "Official US retailer category card; artificial-flower crown",
+          "availability": "Shown sold out; price used as category sample only",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "AbracadabraNYC",
+          "title": "Flower Crown Pink",
+          "observedUsd": 13.95,
+          "url": "https://abracadabranyc.com/products/flower-crown",
+          "priceBasis": "Official product/category price",
+          "availability": "Category shows sold out",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "Michaels",
+          "title": "Flower Crown Garland",
+          "observedUsd": 16.99,
+          "url": "https://www.michaels.com/product/flower-crown-garland-328750277171970051",
+          "priceBasis": "Official Michaels listing; marketplace listing, seller not independently verified",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Hats",
+      "image": "assets/flower-crown@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Artificial costume/festival flower crown, not a fresh-flower bridal arrangement. $20 lies between direct-US retail samples.",
+      "rationale": "Use the unchanged integer design anchor 20 in game credits; USD examples are internal reference data, not a conversion rate."
+    },
+    {
+      "id": "lantern",
+      "name": "Festival lantern",
+      "nameZh": "Festival lantern",
+      "currency": "GAME_CREDIT",
+      "displayPrice": 5,
+      "displayLabel": "₳5",
+      "suggestedIntegerRange": {
+        "min": 3,
+        "max": 8,
+        "inclusive": true
+      },
+      "rangeBasis": "Design estimate around official US retail samples; not observed market minimum/maximum.",
+      "examples": [
+        {
+          "merchant": "Paper Lantern Store US",
+          "title": "12-inch Traditional Chinese New Year Paper Lantern with Tassel",
+          "observedUsd": 4.24,
+          "url": "https://www.paperlanternstore.com/collections/specialty-lanterns/red",
+          "priceBasis": "Official category card; single decorative paper lantern",
+          "exclusions": "Do not assume LED, bulb, batteries, stand or carrying stick are included",
+          "sourceCurrency": "USD"
+        },
+        {
+          "merchant": "Paper Lantern Store US",
+          "title": "16-inch Traditional Chinese New Year Paper Lantern with Tassel",
+          "observedUsd": 5.32,
+          "url": "https://www.paperlanternstore.com/collections/specialty-lanterns/red",
+          "priceBasis": "Official category card; single decorative paper lantern",
+          "sourceCurrency": "USD"
+        }
+      ],
+      "category": "Decor",
+      "image": "assets/lantern@2x.png",
+      "sourceCurrency": "USD",
+      "symbol": "₳",
+      "sourceRationale": "Decorative paper festival lantern, not an expensive electric camping lantern. $5 is a rounded design price near the $4.24/$5.32 samples.",
+      "rationale": "Use the unchanged integer design anchor 5 in game credits; USD examples are internal reference data, not a conversion rate."
+    }
+  ],
+  "sourceCurrency": "USD",
+  "symbol": "₳",
+  "displayUnitMeaning": "In-game credits. US retail amounts are internal numerical references only; no exchange rate or dollar equivalence is asserted."
+}</script>
+  <script>
+    'use strict';
+    const catalog = JSON.parse(document.getElementById('catalog-data').textContent);
+    const items = Object.freeze(catalog.items.map(item => Object.freeze(item)));
+    const shop = document.getElementById('shop');
+    const opener = document.getElementById('open-shop');
+    const mobileOpener = document.getElementById('open-shop-mobile');
+    const plazaImage = document.getElementById('plaza-image');
+    const time = new URLSearchParams(location.search).get('time') === 'night' ? 'night' : 'day';
+    plazaImage.src = 'assets/plaza-with-shop-' + time + '.png';
+    plazaImage.dataset.time = time;
+    const grid = document.getElementById('item-grid');
+    const viewport = document.getElementById('catalog-viewport');
+    const categories = document.getElementById('categories');
+    const footerName = document.getElementById('selected-name');
+    const buy = document.getElementById('buy');
+    const back = document.getElementById('back');
+    const closePreview = document.getElementById('close-preview');
+    const confirmation = document.getElementById('confirmation');
+    let category = 'All';
+    let selectedId = 'hat';
+    let quote = null;
+    let lastOpener = opener;
+
+    const formatPrice = value => catalog.symbol + value;
+    const selectedItem = () => items.find(item => item.id === selectedId);
+
+    function updateSelection() {
+      const selected = selectedItem();
+      footerName.textContent = selected.name;
+      buy.textContent = 'Buy for ' + formatPrice(selected.displayPrice);
+      for (const card of grid.querySelectorAll('.item-card')) {
+        card.setAttribute('aria-pressed', String(card.dataset.itemId === selectedId));
+      }
+    }
+
+    function renderItems() {
+      grid.replaceChildren();
+      const visible = items.filter(item => category === 'All' || item.category === category);
+      for (const item of visible) {
+        const li = document.createElement('li');
+        const card = document.createElement('button');
+        card.type = 'button'; card.className = 'item-card'; card.dataset.itemId = item.id;
+        card.setAttribute('aria-label', item.name + ', ' + formatPrice(item.displayPrice));
+        card.setAttribute('aria-pressed', String(item.id === selectedId));
+        const image = document.createElement('img');
+        image.src = item.image; image.alt = ''; image.width = 96; image.height = 96;
+        image.draggable = false;
+        const name = document.createElement('span'); name.className = 'item-name'; name.textContent = item.name;
+        const price = document.createElement('span'); price.className = 'item-price'; price.textContent = formatPrice(item.displayPrice);
+        const mark = document.createElement('span'); mark.className = 'selection-mark'; mark.textContent = '✓'; mark.setAttribute('aria-hidden','true');
+        card.append(image, name, price, mark);
+        card.addEventListener('click', () => { selectedId = item.id; updateSelection(); });
+        li.append(card); grid.append(li);
+      }
+      updateSelection();
+    }
+
+    function showConfirmation(isOpen) {
+      confirmation.hidden = !isOpen;
+      viewport.hidden = isOpen;
+      categories.style.visibility = isOpen ? 'hidden' : '';
+      buy.hidden = isOpen;
+      footerName.hidden = isOpen;
+      back.hidden = !isOpen;
+      closePreview.hidden = !isOpen;
+      if (!isOpen) quote = null;
+    }
+
+    function openShop(event) {
+      lastOpener = event.currentTarget;
+      showConfirmation(false);
+      shop.showModal();
+    }
+    opener.addEventListener('click', openShop);
+    mobileOpener.addEventListener('click', openShop);
+    document.getElementById('close-shop').addEventListener('click', () => shop.close());
+    shop.addEventListener('close', () => { showConfirmation(false); lastOpener.focus(); });
+    categories.addEventListener('click', event => {
+      const button = event.target.closest('[data-category]');
+      if (!button) return;
+      category = button.dataset.category;
+      for (const tab of categories.querySelectorAll('button')) tab.setAttribute('aria-pressed', String(tab === button));
+      renderItems(); viewport.scrollTop = 0;
+    });
+    buy.addEventListener('click', () => {
+      const item = selectedItem();
+      quote = Object.freeze({ id:item.id, name:item.name, price:item.displayPrice, image:item.image, catalogVersion:catalog.version });
+      document.getElementById('quote-image').src = quote.image;
+      document.getElementById('quote-name').textContent = quote.name;
+      document.getElementById('quote-price').textContent = formatPrice(quote.price);
+      showConfirmation(true); back.focus();
+    });
+    back.addEventListener('click', () => { showConfirmation(false); buy.focus(); });
+    closePreview.addEventListener('click', () => shop.close());
+    renderItems();
+  </script>
+</body>
+</html>

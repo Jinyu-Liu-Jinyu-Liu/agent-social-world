@@ -1,0 +1,209 @@
+{
+  "rendering": "App native 16.8% scene width; resized 128x96 idle sprites to129x97 with nearest neighbour; translate(-50%,-94.79%); per-pixel alpha>=128. Masks use the compatibility bench mask. Results at native resolution; CSS subpixel interpolation may vary edge fringe.",
+  "checks": [
+    {
+      "pixels": [
+        108,
+        254
+      ],
+      "percent": [
+        14.0625,
+        49.609375
+      ],
+      "walkable": true,
+      "actor_z": 50,
+      "pets": [
+        {
+          "look": 0,
+          "bench_layer_occluded_opaque_pixels": 205,
+          "actual_bench_geometry_occluded_pixels_approx": 289,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 1,
+          "bench_layer_occluded_opaque_pixels": 163,
+          "actual_bench_geometry_occluded_pixels_approx": 211,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 2,
+          "bench_layer_occluded_opaque_pixels": 182,
+          "actual_bench_geometry_occluded_pixels_approx": 175,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 3,
+          "bench_layer_occluded_opaque_pixels": 185,
+          "actual_bench_geometry_occluded_pixels_approx": 265,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 4,
+          "bench_layer_occluded_opaque_pixels": 151,
+          "actual_bench_geometry_occluded_pixels_approx": 119,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 5,
+          "bench_layer_occluded_opaque_pixels": 224,
+          "actual_bench_geometry_occluded_pixels_approx": 296,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 6,
+          "bench_layer_occluded_opaque_pixels": 216,
+          "actual_bench_geometry_occluded_pixels_approx": 346,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 7,
+          "bench_layer_occluded_opaque_pixels": 179,
+          "actual_bench_geometry_occluded_pixels_approx": 204,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 8,
+          "bench_layer_occluded_opaque_pixels": 224,
+          "actual_bench_geometry_occluded_pixels_approx": 377,
+          "shop_occluded_pixels": 0
+        }
+      ]
+    },
+    {
+      "pixels": [
+        96,
+        254
+      ],
+      "percent": [
+        12.5,
+        49.609375
+      ],
+      "walkable": true,
+      "actor_z": 50,
+      "pets": [
+        {
+          "look": 0,
+          "bench_layer_occluded_opaque_pixels": 32,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 1,
+          "bench_layer_occluded_opaque_pixels": 11,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 2,
+          "bench_layer_occluded_opaque_pixels": 12,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 3,
+          "bench_layer_occluded_opaque_pixels": 7,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 4,
+          "bench_layer_occluded_opaque_pixels": 3,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 5,
+          "bench_layer_occluded_opaque_pixels": 37,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 6,
+          "bench_layer_occluded_opaque_pixels": 25,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 7,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 8,
+          "bench_layer_occluded_opaque_pixels": 32,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        }
+      ]
+    },
+    {
+      "pixels": [
+        96,
+        272
+      ],
+      "percent": [
+        12.5,
+        53.125
+      ],
+      "walkable": true,
+      "actor_z": 53,
+      "pets": [
+        {
+          "look": 0,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 1,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 2,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 3,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 4,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 5,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 6,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 7,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        },
+        {
+          "look": 8,
+          "bench_layer_occluded_opaque_pixels": 0,
+          "actual_bench_geometry_occluded_pixels_approx": 0,
+          "shop_occluded_pixels": 0
+        }
+      ]
+    }
+  ]
+}
