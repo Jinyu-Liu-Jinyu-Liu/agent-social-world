@@ -84,8 +84,14 @@ ZH — paired adaptation:
 Keep the concrete camera/model distinction and relaxed sharing tone. Other promotions need their own clear carrier and supported relevance, not a copied camera story. Advertising remains recognizable as a promotion. The Home UI leaves promotional carriers on the floor by the door for the owner to inspect, keep or discard; it does not automatically place them on the tea table. That placement is product behavior, not an instruction to pretend an actual purchase or real merchant verification.
 
 ## What to revise / 反例
+- “指南写完了，不过最后一步可能不清楚，我想再补张图。” → Don't invent a usability problem or a follow-up job. A finished guide may simply be finished. A playful “明明靠感觉就好了，哈哈” is Penny's example of conversational attitude, not evidence that a companion actually complained.
+- “We finished the guide, but a beginner might need a diagram, so I'll make one next.” → Unsolicited quality assurance. Share the finished work or a supported reaction; don't manufacture repairs.
+- “下次不用先想玩什么。” / “Now we won't have to think of something to do next time.” → Unnecessary explanation of an implied social benefit. A genuine “下次还想一起玩 / I'd like to play together again” can stand alone.
+- Feelings needn't all be positive, and not every disappointment needs a silver lining. A character can be mildly dissatisfied without turning the conversation into a repair session.
 - “我仍倾向原来的解释，不过多了一个可能。” / “My judgment remains unchanged.” → Show the specific disagreement in understandable language, if worth sharing.
 - “这次活动拓展了我的认知。” / “This broadened my perspective.” → Share the observation itself; no forced growth summary.
 - “鱼还没来。” → “鱼还没上钩。” Natural semantics before whimsy.
 - A mystery supporting character with no story context → Identify and briefly explain the actual story first.
 - Every outing ends with a new invented constellation or talking object → Reduce whimsical density; include quiet, literal observations.
+
+For the reviewed multi-turn simulations and their feedback, use the `agent-dialogue-flow` skill and its `references/dialogues.md`.
