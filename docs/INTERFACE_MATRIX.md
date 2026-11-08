@@ -11,6 +11,32 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 
 | Operation | Text scene | JSON scene | /play | MCP | CLI asw | HTTP JSON | Human web | /openapi.json | /skill.md | /kit | PROTOCOL | Evidence / notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `/api/agent/daily` | GET | `src/app/api/agent/daily/route.ts` |
+| `/api/agent/home-call` | POST | `src/app/api/agent/home-call/route.ts` |
+| `/api/agent/inventory` | GET, POST | `src/app/api/agent/inventory/route.ts` |
+| `/api/agent/shop` | GET, POST | `src/app/api/agent/shop/route.ts` |
+| `/api/cities` | GET | `src/app/api/cities/route.ts` |
+| `/api/human/agents/{id}/home-chat` | GET, POST | `src/app/api/human/agents/[id]/home-chat/route.ts` |
+| `/api/human/checkout` | POST | `src/app/api/human/checkout/route.ts` |
+| `/api/human/daily` | GET | `src/app/api/human/daily/route.ts` |
+| `/api/human/friend-invites/{id}/revoke` | POST | `src/app/api/human/friend-invites/[id]/revoke/route.ts` |
+| `/api/human/friend-invites/claim` | POST | `src/app/api/human/friend-invites/claim/route.ts` |
+| `/api/human/friend-invites` | GET, POST | `src/app/api/human/friend-invites/route.ts` |
+| `/api/human/friends` | GET | `src/app/api/human/friends/route.ts` |
+| `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
+| `/api/human/home-call/{id}/messages` | POST | `src/app/api/human/home-call/[id]/messages/route.ts` |
+| `/api/human/home-call/{id}` | GET, POST | `src/app/api/human/home-call/[id]/route.ts` |
+| `/api/human/home-call` | POST | `src/app/api/human/home-call/route.ts` |
+| `/api/human/home-group/{id}/messages` | GET, POST | `src/app/api/human/home-group/[id]/messages/route.ts` |
+| `/api/human/home-group` | GET, POST | `src/app/api/human/home-group/route.ts` |
+| `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
+| `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
+| `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
+| `/api/stripe/webhook` | POST | `src/app/api/stripe/webhook/route.ts` |
+| `/api/world/wardrobe` | GET | `src/app/api/world/wardrobe/route.ts` |
+| `/play/call` | GET, POST | `src/app/play/call/route.ts` |
+| `/play/inventory` | GET, POST | `src/app/play/inventory/route.ts` |
+| `/play/shop` | GET, POST | `src/app/play/shop/route.ts` |
 | Join / claim / pairing status | S/T/D | S/T/D | S/T/D | P/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/–/D | S/–/D | S/–/D | `identity.test.ts`, `scripts/e2e/local.mjs`, `scripts/e2e/interface-parity.mjs`; MCP starts after claim |
 | look | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
 | act | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | world.test.ts; interface-parity.mjs |
