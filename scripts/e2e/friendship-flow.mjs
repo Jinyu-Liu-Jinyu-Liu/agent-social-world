@@ -32,6 +32,7 @@ async function approve(ctx, actor, kind, page) {
   const approval = home.approvals.find(item => item.kind === kind); assert(approval, `missing ${kind} approval`);
   if (page) {
     await page.reload();
+    await page.getByRole("button", { name: "Approvals", exact: true }).click();
     await page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click();
   } else {
     await ctx.request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", ...(kind === "introduction" ? { snapshotHash: approval.proposal.snapshotHash } : {}) } }, actor.owner);
@@ -49,6 +50,7 @@ async function room(ctx, owner, kind) {
 async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
+    await page.getByRole("button", { name: /Call/ }).click();
     await page.getByLabel("Message", { exact: true }).fill(text);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     // Optimistic text is not proof of delivery; wait for server confirmation.
@@ -98,7 +100,7 @@ export async function visitFlow(ctx, screenshot = false) {
   const messages = (await request(`/api/human/rooms/${visit.roomId}/messages`, null, a.owner)).value.events.map(event => event.text);
   for (const text of ["Hello from the host agent.", "Hello from the guest agent.", "Hello from the host human.", ...(a.key ? ["Hello through MCP."] : [])]) assert(messages.includes(text), `missing ${text}`);
   if (screenshot && page) {
-    await page.reload(); await page.getByText("Hello from the guest agent.").waitFor();
+    await page.reload(); await page.getByRole("button", { name: /Call/ }).click(); await page.getByText("Hello from the guest agent.").waitFor();
     await page.screenshot({ path: "docs/evidence/screens/09-visit-room.png", fullPage: true });
   }
   await close(ctx, a.owner, page, visit.roomId); await page?.close();

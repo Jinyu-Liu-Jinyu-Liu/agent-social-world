@@ -291,9 +291,9 @@ try {
     const page = await context.newPage();
     await page.clock.install({ time: new Date(instant) });
     await page.goto(`${origin}/home`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("tab", { name: "Living room" }).waitFor();
+    await page.getByRole("region", { name: "Living room" }).waitFor();
     for (const [room, slug] of [["Living room", "living-room"], ["Kitchen", "kitchen"], ["Bathroom", "bathroom"]]) {
-      await page.getByRole("tab", { name: room }).click();
+      if (room !== "Living room") await page.getByRole("button", { name: `Go to ${room}` }).click();
       await page.locator("[aria-label='Interactive cottage']").screenshot({ path: `docs/evidence/screens/12-home-${slug}-${light}.png`, animations: "disabled" });
     }
     await context.close();
