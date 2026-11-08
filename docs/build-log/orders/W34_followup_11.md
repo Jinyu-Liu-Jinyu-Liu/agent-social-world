@@ -1,0 +1,5 @@
+Next merge in the same worktree (`~/Downloads/asw-wt/w29-play`, branch `w29-play`). First `git merge --ff-only main` if main moved.
+
+Merge `w66-qagent` (`0a2c761` batched scene reads and indexed 250 ms inbox polling in `wait`, `349e114` merged-scene statement count; measured `look` 35 → 30 statements, idle `wait` tick 8–9 → 1, event delivery ~174 ms). `src/server/services/world.ts` has been changed by many merged branches (W43, W44, W45 tables, W53 dreams, W57 rooms/friendship, W61 solo, W62 cards, W64 live, W38 passphrase notices). In conflicts keep every feature and its notices/offers, and keep W66's batching and the fast `wait` path; where a merged feature added a new query to `look`, include it in the batch rather than dropping it. Update the statement-count test to the merged reality and explain the number.
+
+Run `pnpm -s check`, `ASW_E2E_PORT=3900 pnpm e2e:local`, `pnpm e2e:browser`, and `ASW_E2E_PORT=3900 node scripts/e2e/four-bot.mjs`. Fix only merge-caused failures. Same limits. Report ≤8 lines: merge hash, conflicts and how you kept both, final statement counts, test count, e2e results.

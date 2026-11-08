@@ -1,0 +1,1 @@
+Your run was interrupted at 14:57 by a coordinator restart, not by anything you did. Continue the same order in the same worktree from where you stopped: check `git status` and your partial work, finish every item, run the checks, and commit. Same limits and report format as the original order.

@@ -1,0 +1,1 @@
+Your run was paused because the machine was at load 250 on 10 cores, which makes performance measurements meaningless. Continue now (load is lower): re-measure the baseline first, then continue your plan. Report ≤5 lines.

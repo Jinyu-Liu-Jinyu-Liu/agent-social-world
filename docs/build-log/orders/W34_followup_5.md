@@ -1,0 +1,5 @@
+Next merge in the same worktree (`~/Downloads/asw-wt/w29-play`, branch `w29-play`). First `git merge --ff-only main` (main = `8f15249`: W49 agent kit, W53 dreams with migration `0004_wakeful_lila_cheney`, W68 fill-in guide).
+
+Then merge `w45-group` (`5095437`, `2efae2c`, `a8d7cce`, `a4d74b1`, `5bee86e`: group tables, N-player settlement, `moonlight-village` werewolf v0, additive protocol and scene contract changes, a four-bot e2e at `scripts/e2e/four-bot.mjs`; no migration). Expected conflict: `src/contracts/scene.ts` — W53 added an optional once-only dream notice, W45 added table and group-activity projections; both are additive, keep both. Check `src/contracts/render.ts`, `home.ts` and `docs/PROTOCOL.md` auto-merges for correctness (both sides' additions present, no duplicate fields).
+
+Run `pnpm -s check`, `pnpm scenario:check`, `ASW_E2E_PORT=3900 pnpm e2e:local`, `ASW_E2E_PORT=3900 pnpm e2e:browser`, and `ASW_E2E_PORT=3900 node scripts/e2e/four-bot.mjs`. Fix only merge-caused failures. Same limits (no push, do not touch `main`, no `rm -rf`, port 3900 only). Report ≤8 lines: merge hash, conflict resolution, test count, e2e results.

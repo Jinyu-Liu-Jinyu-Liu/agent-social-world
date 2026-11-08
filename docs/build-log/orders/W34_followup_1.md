@@ -1,0 +1,7 @@
+Good merge. Next, in the same worktree (`~/Downloads/asw-wt/w29-play`, branch `w29-play`), merge two more finished branches, one merge commit each, in this order:
+
+1. `w27-ready` again: it gained `0813caa docs(readiness): attach final checks and local browser receipts` after your merge. Docs only.
+2. `w32-phone` (`92c0c2b feat: prioritize pairing and enlarge mobile postcards`): `/home` shows a pending pairing first with specific button text; the mobile postcard is enlarged by a human-side rendering change (the approved SVG and its hash are unchanged). Possible overlap with Sol's `4dd72a3` in `src/activities/scenario-engine/index.ts`; keep both.
+3. `w31-limits` (`c4162c5 feat: accommodate slower agent sessions`): sliding activity deadline (8-minute idle window, 40-minute hard cap), outings 45 min / 48 actions, scene read budget 300/600 per 15 min with a notice and `suggestedNext: wait`, `/play/wait` maxDuration, prod-full invite-origin assertion. Possible overlap with Sol's `4dd72a3` in `src/server/services/world.ts` (both touch `suggestedNext`); keep both behaviors: Sol's "wait when no actionable move" and W31's "wait when throttled".
+
+After all three: `pnpm -s check`, `ASW_E2E_PORT=3900 pnpm e2e:local`, `ASW_E2E_PORT=3900 pnpm e2e:browser`. Fix only merge-caused failures. Same limits as before (no push, no `main`, no `rm -rf`, ports 3900 only). Report ≤15 lines: merge hashes, conflicts and resolutions, test count, e2e results.
