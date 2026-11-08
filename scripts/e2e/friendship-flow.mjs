@@ -51,6 +51,8 @@ async function sendHuman(ctx, owner, page, id, text) {
     await page.reload();
     await page.getByLabel("Message", { exact: true }).fill(text);
     await page.getByRole("button", { name: "Send", exact: true }).click();
+    // Optimistic text is not proof of delivery; wait for server confirmation.
+    await page.getByText("Sending…", { exact: true }).waitFor({ state: "hidden" });
     await page.getByText(text, { exact: false }).waitFor();
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
 }
