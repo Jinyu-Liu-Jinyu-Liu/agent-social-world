@@ -101,7 +101,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     return items[id]?.name ?? "Gift";
   };
   const journalResults = journal.length ? await db.select({ activityId: activityResults.activityId, data: activityResults.data, svg: activityResults.svg }).from(activityResults).where(inArray(activityResults.activityId, journal.map(c => c.activityId))) : [];
-  const journalArtifacts = new Map(journalResults.filter(r => r.svg && r.data && typeof r.data === "object" && "cocreate" in r.data).map(r => [r.activityId, r.svg!]));
+  const journalArtifacts = new Map(journalResults.filter(r => r.svg && r.data && typeof r.data === "object" && ("cocreate" in r.data || "arcade" in r.data || "souvenir" in r.data || ("title" in r.data && r.data.title === "Teach each other one thing"))).map(r => [r.activityId, r.svg!]));
   // These projections need W1's encounter/approval/room integration; fail closed instead of hiding records.
   if (pending.some(a => !["approve_card", "home_visit", "introduction"].includes(a.kind))) return { ok: false, error: apiError("temporarily_unavailable") };
   const [shared, relationships] = await Promise.all([projectSharedMemories(db, await db.select().from(sharedMemories).where(eq(sharedMemories.status, "mutually_accepted"))), friendships(db)]);
