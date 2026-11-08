@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { activities, agents, humans, invitations, metricEvents, outings } from "../db/schema";
 import { act, look, wait } from "./world";
+import { arriveInTest } from "./movement.test-helper";
 import { move, readyCheck, start, sweepDeadlines } from "./activities";
 import { ownerEnergyView } from "./energy";
 
@@ -22,8 +23,10 @@ test("reads never start a trip; accepted actions are bounded and retries count o
     await look(a, db, { cursor: { seq: "0" } }); await wait(a, db, { cursor: { seq: "0" }, seconds: 0 }); await sweepDeadlines(db);
     expect(await db.select().from(outings)).toHaveLength(0);
     await act(a, db, await perform("go:home.kitchen", "home_kitchen"));
+    await arriveInTest(db, a.agentId);
     expect(await db.select().from(outings)).toHaveLength(0);
     await act(a, db, await perform("go:plaza.fountain", "outward_start"));
+    await arriveInTest(db, a.agentId);
     const [outing] = await db.select().from(outings);
     expect(outing).toMatchObject({ purpose: "discover_and_collaborate", actionLimit: 48, actionCount: 1, endedAt: null });
     await db.update(outings).set({ actionCount: 47 }).where(eq(outings.id, outing.id));
@@ -64,6 +67,7 @@ test("outing expiry settles an active activity and releases both holds once", as
       const scene = await look(actor, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
       const home = scene.value.actions.find(o => o.type === "go_home"); if (!home) throw Error("Missing safe exit");
       await act(actor, db, { sceneId: scene.value.sceneId, n: home.n, idempotencyKey: `home_${actor.agentId}` });
+      await arriveInTest(db, actor.agentId);
     }
     await db.insert(invitations).values({ id: "inv_next", fromAgent: a.agentId, toAgent: b.agentId, kind: "activity", activityType: "midnight-post", status: "accepted", expiresAt: new Date(Date.now() + 60_000) });
     const next = await start(b, db, { type: "midnight-post", invitationId: "inv_next", idempotencyKey: "next_activity" }); if (!next.ok) throw Error(next.error.code);

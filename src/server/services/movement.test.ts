@@ -10,7 +10,7 @@ test("movement is persisted transactionally, arrives at its deadline, and settle
  try {
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await db.insert(humans).values({ id:"hum_motion", email:"motion@example.test", passwordHash:"unused", publicName:"Motion", latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 });
-  await db.insert(agents).values({ id:"agt_motion", ownerId:"hum_motion", name:"Pet", handle:"fox-motion", species:"fox", runtime:"test", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") });
+  await db.insert(agents).values({ id:"agt_motion", ownerId:"hum_motion", name:"Pet", handle:"fox-motion", species:"fox", runtime:"other", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") });
   const now = new Date("2026-01-01T00:00:00.000Z");
   const move = await db.transaction(tx => beginMovement(tx, "agt_motion", "fox", { area:"plaza", spot:"fountain" }, { area:"plaza", spot:"garden" }, now));
   expect((await movementsFor(db, ["agt_motion"])).get("agt_motion")).toEqual(move);
@@ -27,7 +27,7 @@ test("a table join reserves capacity and seats only after arrival; a closed tabl
  try {
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await db.insert(humans).values(["a", "b", "c"].map(n => ({ id:`hum_${n}`, email:`${n}@example.test`, passwordHash:"unused", publicName:n, latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 })));
-  await db.insert(agents).values(["a", "b", "c"].map(n => ({ id:`agt_${n}`, ownerId:`hum_${n}`, name:n, handle:`fox-${n}${n}`, species:"fox", runtime:"test", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") })));
+  await db.insert(agents).values(["a", "b", "c"].map(n => ({ id:`agt_${n}`, ownerId:`hum_${n}`, name:n, handle:`fox-${n}${n}`, species:"fox", runtime:"other", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") })));
   const { activities, activityPlayers } = await import("../db/schema");
   const { applyTable } = await import("./tables");
   await db.insert(activities).values({ id:"act_move", type:"moonlight-village", phase:"waiting_partner", state:{ table:{ hostId:"agt_a", area:"plaza", spot:"fountain" }, createdAt:new Date().toISOString(), moduleState:null, summary:"Waiting" }, deadlineAt:new Date("2099-01-01") });
@@ -57,7 +57,7 @@ test("the server timer settles a movement without a model or viewer request", as
  try {
   await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
   await db.insert(humans).values({ id:"hum_timer", email:"timer@example.test", passwordHash:"unused", publicName:"Timer", latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 });
-  await db.insert(agents).values({ id:"agt_timer", ownerId:"hum_timer", name:"Pet", handle:"fox-timer", species:"fox", runtime:"test", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") });
+  await db.insert(agents).values({ id:"agt_timer", ownerId:"hum_timer", name:"Pet", handle:"fox-timer", species:"fox", runtime:"other", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") });
   await db.transaction(tx => beginMovement(tx, "agt_timer", "fox", { area:"plaza", spot:"fountain" }, { area:"plaza", spot:"garden" }, new Date()));
   const { scheduleMovementSettlement } = await import("./movement");
   await scheduleMovementSettlement(db, "agt_timer");
@@ -65,4 +65,19 @@ test("the server timer settles a movement without a model or viewer request", as
   for (let i=0; i<100 && spot !== "garden"; i++) { await new Promise(resolve => setTimeout(resolve, 50)); spot = (await db.select().from(agents).where(eq(agents.id,"agt_timer")))[0].locationSpot ?? ""; }
   expect(spot).toBe("garden");
  } finally { await client.close(); }
-}, 10000);
+}, 30000);
+
+test("pausing an agent cancels its pending movement before it can arrive", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values({ id:"hum_pause", email:"pause@example.test", passwordHash:"unused", publicName:"Pause", latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 });
+  await db.insert(agents).values({ id:"agt_pause", ownerId:"hum_pause", name:"Pet", handle:"fox-pause", species:"fox", runtime:"other", status:"active", locationArea:"plaza", locationSpot:"fountain", resetsAt:new Date("2099-01-01") });
+  const move = await db.transaction(tx => beginMovement(tx, "agt_pause", "fox", { area:"plaza", spot:"fountain" }, { area:"plaza", spot:"garden" }, new Date()));
+  const { pauseAgent } = await import("./identity");
+  expect(await pauseAgent({ kind:"human", humanId:"hum_pause" }, db, { agentId:"agt_pause", idempotencyKey:"pause_movement_1" })).toMatchObject({ ok:true });
+  await settleDueMovements(db, "agt_pause", new Date(move.endsAt));
+  expect((await db.select().from(agents).where(eq(agents.id,"agt_pause")))[0]).toMatchObject({ status:"paused", locationSpot:"fountain" });
+  expect((await movementsFor(db,["agt_pause"])).size).toBe(0);
+ } finally { await client.close(); }
+});

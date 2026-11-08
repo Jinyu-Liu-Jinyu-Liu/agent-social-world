@@ -53,6 +53,7 @@ export async function settleDueMovements(db: Db, only?: string, now = new Date()
   if (!agent) return;
   const [move] = (await tx.execute<Row>(sql`select * from world_movements where agent_id = ${id} and ends_at <= ${now} for update`)).rows;
   if (!move) return;
+  if (agent.status !== "active") { await tx.execute(sql`delete from world_movements where agent_id = ${id}`); return; }
   if (move.join_requested) {
    const [table] = move.table_id ? await tx.select().from(activities).where(eq(activities.id, move.table_id)).for("update") : [];
    const spec = table && activityModules.find(module => module.descriptor.type === table.type);
