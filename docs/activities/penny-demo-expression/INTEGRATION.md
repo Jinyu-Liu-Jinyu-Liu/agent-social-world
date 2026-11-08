@@ -91,3 +91,10 @@ visual: {kind:'artifact',mediaId:'approved-media-id',textExcerpt:'we made this t
 The excerpt must occur in the actual reply. Minimal fish/plane pictures use three discrete frames at 350 ms, three cycles, click to replay; reduced-motion uses one frame. The fish is deliberately tiny. These are illustrative loops, not evidence that an event happened. Actual replay/co-created media retains its source label. Settings → developer panel → Thought picture preview shows both fictional examples without creating events or user memories.
 
 Validation: standalone 168/168 checks; latest-main `pnpm check`: 155 test files passed, 1 skipped; 1,032 tests passed, 5 skipped; lint, typecheck and Next production build passed. Browser and independent review verified typed draft/retry, pause/end, EN/ZH disconnected/memory status and minimal three-frame previews. No real provider or production memory was connected during these checks. Existing baseline Vite config-loader warning remains non-failing.
+
+
+## Long-form letter authoring skill
+
+The fourth authoring skill is [agent-longform-letter](skills/agent-longform-letter/SKILL.md), with a [reviewed Chinese letter and paired English adaptation](skills/agent-longform-letter/references/reviewed-letter.md). Use it together with agent-home-expression for substantial letters: explain unfamiliar activity context, select readable outcomes, allow personality and varied minimal emoticons, and finish with a natural personal sign-off. Short-dialogue pacing does not constrain letter length.
+
+This commit updates portable skill documentation only. Existing browser policy snapshots and the three-policy Home chat adapter remain unchanged; it does not connect a live model, rewrite saved letters or deploy the app. A long-letter generator should explicitly load the current long-form and expression rules from this directory with approved event/source facts and actual media context.
