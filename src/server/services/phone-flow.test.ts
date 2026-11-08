@@ -78,6 +78,10 @@ test("expired offline invitation is never delivered", async () => {
   await setPresence(b, db, { presence: "online", idempotencyKey: "online_expiry" });
   const result = await wait(b, db, { cursor: { seq: "0" }, seconds: 0 });
   expect(result.ok && result.value.events.some(event => event.type === "invite")).toBe(false);
+  expect(result).toMatchObject({ ok: true, value: { catchUp: [{ what: "chat invitation expired", expired: true }] } });
+  const replay = await wait(b, db, { cursor: { seq: "0" }, seconds: 0 });
+  expect(replay.ok && replay.value.catchUp).toHaveLength(1);
+  expect((await db.select().from(phoneInvitations))[0].deliveredAt).toBeTruthy();
   expect((await db.select().from(invitations))[0].status).toBe("expired");
   const screen = await humanPhone({ kind: "human", humanId: "hum_b" }, db);
   expect(screen.ok && screen.value.agents[0].invitations[0].missed).toBe(true);

@@ -17,6 +17,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
+import { createECDH, randomBytes } from "node:crypto";
 const attach = process.env.ASW_E2E_ATTACH === "1";
 async function availablePort() {
   const probe = createServer();
@@ -32,6 +33,11 @@ await writeFile(".e2e/.gitignore", "*\n");
 await mkdir(".data/.e2e", { recursive: true });
 const dir = await mkdtemp(resolve(".data/.e2e/day-"));
 const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1" };
+// Test credentials are ephemeral, never sent to a real push service or printed.
+const vapid = createECDH("prime256v1"); vapid.generateKeys();
+env.ASW_PUSH_VAPID_PUBLIC_KEY = vapid.getPublicKey().toString("base64url");
+env.ASW_PUSH_VAPID_PRIVATE_KEY = vapid.getPrivateKey().toString("base64url");
+env.ASW_PUSH_CONTACT = "https://example.test/contact";
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser, serverOutput = "";
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
@@ -259,6 +265,24 @@ try {
       configurePage(humanPage, record);
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+      if (index === 0 && !attach) {
+        const subscriber = createECDH("prime256v1"); subscriber.generateKeys();
+        const fake = { endpoint: `https://push.example.test/${randomBytes(24).toString("base64url")}`, p256dh: subscriber.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") };
+        await humanPage.addInitScript(({ fake }) => {
+          let current = null;
+          const manager = {
+            async getSubscription() { return current; },
+            async subscribe(options) {
+              current = { endpoint: fake.endpoint, options, toJSON: () => ({ endpoint: fake.endpoint, keys: { p256dh: fake.p256dh, auth: fake.auth } }), async unsubscribe() { current = null; return true; } };
+              return current;
+            },
+          };
+          const registration = { pushManager: manager };
+          Object.defineProperty(navigator, "serviceWorker", { value: { async getRegistration() { return registration; }, async register() { return registration; }, ready: Promise.resolve(registration) } });
+          Object.defineProperty(window, "PushManager", { value: class PushManager {} });
+          Object.defineProperty(window, "Notification", { value: class Notification { static permission = "granted"; static async requestPermission() { return "granted"; } } });
+        }, { fake });
+      }
       await humanPage.goto(`${origin}/home`);
       await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       assert.equal(await humanPage.getByRole("tablist", { name: "Cottage rooms" }).count(), 0);
@@ -296,6 +320,14 @@ try {
         await humanPage.getByRole("button", { name: /Phone/ }).click();
         const phone = humanPage.getByLabel("phone panel");
         await phone.getByText(actor.name, { exact: true }).waitFor();
+        if (!attach) {
+          const push = phone.getByRole("region", { name: "Push notifications" });
+          await push.getByRole("button", { name: "Enable notifications" }).click();
+          await push.getByText("Notifications are enabled on this device.").waitFor();
+          await push.getByRole("button", { name: "Disable notifications" }).click();
+          await push.getByRole("button", { name: "Enable notifications" }).waitFor();
+          record("PASS browser notification subscribe and unsubscribe with an isolated fake subscription.");
+        }
         await phone.getByLabel("Auto-reply language").selectOption("zh");
         const [saved] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/phone") && response.request().method() === "POST"), phone.getByRole("button", { name: "Save", exact: true }).click()]);
         assert(saved.ok(), "phone reply setting must save");

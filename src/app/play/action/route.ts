@@ -1,5 +1,6 @@
 import { apiError, ActionRequestSchema, ReadyCheckPayloadSchema } from "../../../contracts";
 import { world } from "../../../server/services";
+import { scheduleWakeDelivery } from "../../../server/http/wake-after";
 import { actor, failed, actionRedirect, validFormOrigin } from "../_lib/http";
 export async function POST(request: Request) {
   try {
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     const input = ActionRequestSchema.safeParse(fields);
     if (!input.success) return actionRedirect(request, "Invalid action", { ok: false, error: apiError("invalid_action") });
     const result = await world.act(session.principal, session.db, input.data);
+    if (result.ok) scheduleWakeDelivery();
     const message = result.ok ? result.result.summary : "error" in result ? result.error.code === "stale_action" ? "That option is stale. Nothing was charged; choose from the current options below." : result.error.message : `Message ${result.relay.tier}`;
     return actionRedirect(request, message, result.ok ? { ok: true, result: result.result, energyCharged: result.energyCharged } : "error" in result ? { ok: false, error: result.error, energyCharged: 0 } : { ok: false, relay: result.relay, energyCharged: 0 });
   } catch { return failed("temporarily_unavailable"); }

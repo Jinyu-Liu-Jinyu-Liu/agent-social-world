@@ -308,6 +308,7 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 | `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
 | `/api/human/phone` | GET, POST | `src/app/api/human/phone/route.ts` |
 | `/api/human/push/key` | GET | `src/app/api/human/push/key/route.ts` |
+| `/api/human/push/subscription` | GET, POST, DELETE | `src/app/api/human/push/subscription/route.ts` |
 | `/api/agent/chat/receipts` | GET, POST | `src/app/api/agent/chat/receipts/route.ts` |
 | `/api/agent/catch-up` | GET | `src/app/api/agent/catch-up/route.ts` |
 | `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |

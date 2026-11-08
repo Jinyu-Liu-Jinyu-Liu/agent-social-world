@@ -2,11 +2,12 @@ import { after } from "next/server";
 import { getConnection } from "../db/client";
 import { dispatchWakes } from "../services/wake";
 import { withRequestDeadline } from "./request-deadline";
+import { dispatchOwnerPush } from "../services/web-push";
 
-/** The queue remains durable if a runtime cannot schedule background work. */
+/** Durable queues are retried by a later request if scheduling fails. */
 export function scheduleWakeDelivery() {
   try { after(async () => {
     const signal = AbortSignal.timeout(5000);
-    try { await withRequestDeadline(() => dispatchWakes(getConnection().db, { signal }), 5000); } catch { /* A later request retries the durable queue. */ }
+    try { const db = getConnection().db; await withRequestDeadline(() => Promise.allSettled([dispatchWakes(db, { signal }), dispatchOwnerPush(db)]), 5000); } catch { /* A later request retries. */ }
   }); } catch { /* Outside a Next request, such as a unit test. */ }
 }
