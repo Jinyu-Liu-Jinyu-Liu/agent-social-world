@@ -20,7 +20,8 @@ export async function currentHuman() {
 export async function requireHuman(path: "/home" | "/plaza" | "/activity-room" | "/settings" | "/leaderboards") {
  const human = await currentHuman();
  if (!human) redirect(`/signin?next=${encodeURIComponent(path)}`);
- const [row] = await getConnection().db.select({ adultAttestedAt: humans.adultAttestedAt }).from(humans).where(eq(humans.id, human.humanId)).limit(1);
+ const [row] = await getConnection().db.select({ adultAttestedAt: humans.adultAttestedAt, locationSet: humans.locationSet }).from(humans).where(eq(humans.id, human.humanId)).limit(1);
  if (!row?.adultAttestedAt) redirect(`/attest-adult?next=${encodeURIComponent(path)}`);
+ if (row?.locationSet === false && path !== "/home" && path !== "/settings") redirect("/home");
  return human;
 }

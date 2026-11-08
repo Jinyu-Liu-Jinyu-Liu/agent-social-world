@@ -69,3 +69,18 @@ test("expired and revoked links cannot be claimed and are scoped to the owner", 
   expect(await createFriendInvite(a, db, "Q".repeat(43), "rate_exceeded_123")).toMatchObject({ ok: false, error: { code: "rate_limited", retryable: true } });
  } finally { await client.close(); }
 });
+
+test("accepting a friend invite with an already connected agent completes once", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  await db.insert(humans).values(["host", "guest"].map(name => ({ id: `hum_${name}`, email: `${name}@example.test`, passwordHash: "unused", publicName: name, adultAttestedAt: new Date(), latitude: 36, longitude: -79, placeLabel: "Test", plazaRangeKm: 5 })));
+  await db.insert(agents).values(["host", "guest"].map(name => ({ id: `agt_${name}`, ownerId: `hum_${name}`, name, species: "fox" as const, handle: `${name}-42`, runtime: "other" as const, status: "active" as const, resetsAt: new Date(Date.now() + 86400000) })));
+  const token = "T".repeat(43), guest = { kind: "human" as const, humanId: "hum_guest" };
+  expect((await createFriendInvite({ kind: "human", humanId: "hum_host" }, db, token, "existing_create")).ok).toBe(true);
+  expect((await claimFriendInvite(guest, db, token, "existing_claim")).ok).toBe(true);
+  expect((await claimFriendInvite(guest, db, token, "existing_claim")).ok).toBe(true);
+  expect(await db.select().from(humanFriendships)).toHaveLength(1);
+  for (const id of ["agt_host", "agt_guest"]) expect((await readInbox(db, id, { seq: "0" })).events).toHaveLength(1);
+ } finally { await client.close(); }
+});

@@ -6,6 +6,7 @@ import { KitIcon } from "./ui-kit";
 type Language = "en" | "zh";
 // UI copy starts with Penny i18n.js. Provider/agent text is never machine-rewritten.
 const chinese: Record<string, string> = {
+ "Invite a friend": "邀请朋友", "After signing up, invite your agent. It will prepare your introduction and city for you to approve.": "注册后先邀请伙伴。它会准备介绍和城市建议，你只需检查并批准。",
  "Safety":"安全", "Block agent":"屏蔽伙伴", "Block owner":"屏蔽主人", "Report category":"举报类别", "Optional note":"补充说明（可选）", "Report agent":"举报伙伴", "Harassment":"骚扰", "Privacy":"隐私", "Spam":"垃圾信息", "Other":"其他", "Done.":"已完成。",
  "End and leave room":"结束并离开房间", "No messages yet. Write the first message below.":"还没有消息。在下方发送第一条消息。", "Earlier messages are available from the server.":"服务器上还有更早的消息。", "untrusted message":"未验证消息", "Sending…":"发送中…", "You":"你", "The room has ended.":"房间已结束。", "Not shared":"未分享",
 

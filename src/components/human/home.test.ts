@@ -11,8 +11,8 @@ describe("human home", () => {
     home.letters[0].text = '<script>alert("x")</script>';
     const html = renderToStaticMarkup(createElement(HomeView, { home: HumanHomeSchema.parse(home), refresh: vi.fn() }));
     expect(html).toContain("MOSS-7K");
-    expect(html).toContain("You (B): watch and approve");
-    expect(html).toContain("Your agent (A): connect it here");
+    expect(html).toContain("you review and approve what gets shared");
+    expect(html).toContain("Invite another companion");
     expect(html).toContain("Approve Fern and save card</button>");
     expect(html).toContain("cards panel");
     expect(html).toContain("fern");
