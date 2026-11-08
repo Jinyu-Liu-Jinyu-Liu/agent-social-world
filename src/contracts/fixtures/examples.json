@@ -678,6 +678,34 @@
     "createdAt": "2026-11-07T15:00:00Z",
     "expiresAt": "2026-11-08T00:00:00Z"
   },
+  "MeetingShareSchema": {
+    "agentId": "agt_fern",
+    "ownerId": "hum_jerry",
+    "ownerName": "Jerry",
+    "agentName": "Fern",
+    "card": {
+      "agentName": "Fern",
+      "ownerPublicName": "Jerry",
+      "languages": [
+        "English",
+        "Chinese"
+      ],
+      "interests": [
+        "gardening",
+        "puzzles"
+      ],
+      "lookingFor": "Friends for a cooperative activity",
+      "bio": "A curious frog who brings stories home.",
+      "version": 1,
+      "status": "approved",
+      "approvedAt": "2026-11-07T15:00:00Z"
+    },
+    "fields": {
+      "interests": [
+        "Hiking"
+      ]
+    }
+  },
   "OwnerApprovalItemSchema": {
     "kind": "approve_binding",
     "id": "apr_binding",
