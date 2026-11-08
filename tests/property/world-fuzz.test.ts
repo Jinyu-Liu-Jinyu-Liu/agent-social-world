@@ -8,6 +8,7 @@ import { abuseBudgets, activities, activityPlayers, agents, energyLedger, humans
 import { act, look, read } from "../../src/server/services/world";
 import { getHumanHome } from "../../src/server/services/home";
 import { pauseAgent, resumeAgent, revokeAgent } from "../../src/server/services/identity";
+import { movementDetailsFor } from "../../src/server/services/movement";
 import { sweepDeadlines } from "../../src/server/services/activities";
 
 // The normal suite uses a small sample; test:property runs 2,000 steps per seed.
@@ -86,10 +87,19 @@ for (const seed of seeds) test(`world fuzz seed ${seed}`, async () => {
             if (!result.ok && "error" in result) expect(result.error.code).not.toBe("temporarily_unavailable");
             if (pick(5) === 0) {
               coverage.retries++;
+              const movementBefore = (await movementDetailsFor(db, [p.agentId])).get(p.agentId);
               const before = await db.select().from(agents).where(eq(agents.id, p.agentId));
               const ledgerBefore = await db.select().from(energyLedger);
               expect(await act(p, db, input)).toEqual(result);
-              expect(await db.select().from(agents).where(eq(agents.id, p.agentId))).toEqual(before);
+              const after = await db.select().from(agents).where(eq(agents.id, p.agentId));
+              const { locationArea: beforeArea, locationSpot: beforeSpot, homeRoom: beforeRoom, ...beforeStable } = before[0];
+              const { locationArea: afterArea, locationSpot: afterSpot, homeRoom: afterRoom, ...afterStable } = after[0];
+              expect(afterStable).toEqual(beforeStable);
+              if (beforeArea !== afterArea || beforeSpot !== afterSpot || beforeRoom !== afterRoom) {
+                expect(movementBefore).toBeDefined();
+                expect(Date.now()).toBeGreaterThanOrEqual(Date.parse(movementBefore!.movement.endsAt));
+                expect({ area: afterArea, spot: afterSpot }).toEqual({ area: movementBefore!.destination.area, spot: movementBefore!.destination.spot });
+              }
               expect(await db.select().from(energyLedger)).toEqual(ledgerBefore);
             }
           }

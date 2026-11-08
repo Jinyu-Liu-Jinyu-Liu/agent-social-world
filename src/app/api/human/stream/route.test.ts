@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../../../../server/db/client";
@@ -33,6 +33,7 @@ test("sends only typed owner invalidations and no letter text", async () => {
  const reader = response.body!.getReader(), decoder = new TextDecoder();
  expect(decoder.decode((await reader.read()).value)).toContain("retry: 1000");
  expect(decoder.decode((await reader.read()).value)).toContain('event: sync');
+ expect(decoder.decode((await reader.read()).value)).toContain('event: world_snapshot');
  // Let the initial plaza projection finish before producing changes.
  await new Promise(resolve => setTimeout(resolve, 700));
  await connection.db.insert(letters).values({ id: "let_other", agentId: "agt_b", data: { text: "OTHER_SECRET" } });
@@ -63,12 +64,13 @@ test("plaza invalidations contain no chat text", async () => {
  await db.insert(roomMembers).values({ roomId: "room_live", kind: "agent", memberId: "agt_a", role: "participant" });
  const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: "asw_human=human-token" } }));
  const reader = response.body!.getReader(), decoder = new TextDecoder();
- await reader.read(); await reader.read();
+ await reader.read(); await reader.read(); await reader.read();
  await new Promise(resolve => setTimeout(resolve, 700));
  await db.insert(roomMessages).values({ id: "evt_live", roomId: "room_live", event: { id: "evt_live", roomId: "room_live", at: new Date().toISOString(), actor: { kind: "agent", id: "agt_a", name: "Fox", handle: "fox-aa", species: "fox" }, type: "message", text: "PRIVATE_CHAT_SENTINEL", audience: { kind: "room" } } });
  const chunk = decoder.decode((await reader.read()).value);
- expect(chunk).toBe('event: plaza\ndata: {"type":"plaza"}\n\n');
+ expect(chunk).toContain("event: world_delta");
  expect(chunk).not.toContain("PRIVATE_CHAT_SENTINEL");
+ expect(decoder.decode((await reader.read()).value)).toContain("event: plaza");
  await reader.cancel();
 }, 15000);
 
@@ -77,7 +79,7 @@ test("closes the stream when its human session is revoked", async () => {
  await connection.db.insert(humanSessions).values({ tokenHash: hash(token), humanId: "hum_a", expiresAt: new Date(Date.now()+60000) });
  const response = await GET(new Request("http://localhost/api/human/stream", { headers: { cookie: `asw_human=${token}` } }));
  const reader = response.body!.getReader();
- await reader.read(); await reader.read();
+ await reader.read(); await reader.read(); await reader.read();
  await connection.db.delete(humanSessions).where(eq(humanSessions.tokenHash, hash(token)));
  expect((await reader.read()).done).toBe(true);
 }, 15000);
@@ -101,4 +103,29 @@ test("watch streams count people once, release leases on disconnect and exclude 
  await db.delete(humanSessions).where(eq(humanSessions.tokenHash, hash("human-token")));
  expect((await spectatorCounts(db, ["act_watch"])).get("act_watch") ?? 0).toBe(0);
  await third.body!.cancel();
+}, 15000);
+
+
+test("stream observes a timed arrival without another model request", async () => {
+ const { db } = connection;
+ await db.insert(humans).values({ id:"hum_streammove", email:"streammove@example.test", adultAttestedAt:new Date(), passwordHash:"hash", publicName:"Move", latitude:0, longitude:0, placeLabel:"Here", plazaRangeKm:5 });
+ await db.insert(agents).values({ id:"agt_streammove", ownerId:"hum_streammove", name:"Move", species:"fox", handle:"fox-streammove", runtime:"test", status:"active", resetsAt:new Date(Date.now()+60000) });
+ await db.insert(humanSessions).values({ tokenHash:hash("streammove-token"), humanId:"hum_streammove", expiresAt:new Date(Date.now()+60000) });
+ const response = await GET(new Request("http://localhost/api/human/stream", { headers:{ cookie:"asw_human=streammove-token" } }));
+ const reader = response.body!.getReader(), decoder = new TextDecoder();
+ const readUntil = async (predicate: (chunk: string) => boolean) => {
+  for (let i=0;i<12;i++) { const result = await Promise.race([reader.read(), new Promise<never>((_, reject) => setTimeout(() => reject(Error("Timed out waiting for live event")), 8000))]); if (result.done) throw Error("Stream closed"); const chunk=decoder.decode(result.value); if (predicate(chunk)) return chunk; }
+  throw Error("Expected event not received");
+ };
+ try {
+  await readUntil(chunk => chunk.includes("event: world_snapshot"));
+  const start = new Date(), end = new Date(start.getTime()+2000);
+  const path = [{ x:8,y:91,z:0,phase:"walk" }, { x:48,y:78,z:0,phase:"walk" }];
+  await db.execute(sql`insert into world_movements(agent_id, started_at, ends_at, destination, path) values ('agt_streammove', ${start}, ${end}, ${JSON.stringify({area:"plaza",spot:"fountain"})}::jsonb, ${JSON.stringify(path)}::jsonb)`);
+  const moving = await readUntil(chunk => chunk.includes("event: world_delta") && chunk.includes('"movement"'));
+  expect(moving).toContain('"seq":1');
+  const arrival = await readUntil(chunk => chunk.includes("event: world_delta") && chunk.includes('"spot":"fountain"'));
+  expect(arrival).toContain('"previous":1');
+  expect((await db.select().from(agents).where(eq(agents.id,"agt_streammove")))[0].locationSpot).toBe("fountain");
+ } finally { await reader.cancel(); }
 }, 15000);

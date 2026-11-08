@@ -37,7 +37,7 @@ test("warm look and idle tick statement budgets", async () => {
     await look(principal, f.db, { cursor: { seq: "0" } });
     f.reset();
     await look(principal, f.db, { cursor: { seq: "0" } });
-    expect(f.count()).toBe(46); // Includes the region and token budget lookups, collectible and receipt checks, and trace insert.
+    expect(f.count()).toBe(50); // Includes region, token, coin and persisted movement lookups and the trace insert.
     f.reset();
     expect(await inboxHead(f.db, principal.agentId)).toBe(0n);
     expect(f.count()).toBe(1);

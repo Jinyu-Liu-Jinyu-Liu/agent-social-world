@@ -38,6 +38,16 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
     const args = { sceneId: view.sceneId, n: offer.n, idempotencyKey: key(), ...(text ? { text } : {}) };
     const result = await rpc(actor, "asw_act", args); assert(result.ok, JSON.stringify(result));
     assert.deepEqual(await rpc(actor, "asw_act", args), result);
+    if (["go", "go_home", "table_join"].includes(offer.type)) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const current = await scene(actor), notice = current.notices.find(item => item.message.startsWith("Travelling until "));
+        if (!notice) { assert(!current.notices.some(item => item.message.startsWith("Could not join the table"))); return; }
+        const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
+        assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
+      }
+      throw Error("Arcade movement did not arrive");
+    }
   }
   for (const actor of actors) await act(actor, o => o.id === "go:plaza.fountain");
   // The activity room is a public rendezvous and has the same arcade table catalog.

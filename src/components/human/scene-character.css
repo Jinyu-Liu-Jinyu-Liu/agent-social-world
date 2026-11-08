@@ -1,0 +1,6 @@
+@keyframes pet-breathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-1.5%) scaleY(1.025); }
+}
+.pet-idle { transform-origin: center bottom; animation: pet-breathe 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pet-idle { animation: none; } }

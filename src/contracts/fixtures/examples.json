@@ -47,6 +47,14 @@
       "Coding"
     ]
   },
+  "MovementSchema": {
+    "startedAt": "2026-11-07T12:00:00.000Z",
+    "endsAt": "2026-11-07T12:00:01.000Z",
+    "path": [
+      { "x": 8, "y": 91, "z": 0, "phase": "walk" },
+      { "x": 48, "y": 78, "z": 0, "phase": "walk" }
+    ]
+  },
   "TableViewSchema": {
     "activityId": "act_village",
     "activityType": "moonlight-village",
