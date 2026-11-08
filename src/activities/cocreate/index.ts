@@ -9,16 +9,32 @@ import storyboard from "../../content/cocreate/storyboard.json";
 import guess from "../../content/cocreate/guess-drawing.json";
 
 const PackSchema = z.object({ id: z.string(), title: z.string(), status: z.literal("v0 placeholder, owner Penny"), kind: z.enum(["drawing", "airplane", "storyboard", "guess"]), rounds: z.number().int().min(2).max(4), prompt: z.string().max(500), description: z.string().max(300), lesson: z.string().optional(), words: z.array(z.string().min(1).max(32)).min(4).optional() }).strict();
+const MAX_PLAYERS = 6;
 export const cocreatePacks = [drawing, airplane, storyboard, guess].map(p => PackSchema.parse(p));
 type Pack = z.infer<typeof PackSchema>;
 type Contribution = { operations?: DrawingPrimitive[]; caption?: string; frame?: number; folds?: FoldParameters; steps?: string[]; guess?: string };
-export type CocreateState = ScenarioState & { cocreate: { pack: string; seed: string; round: number; rounds: number; stage: "contribute" | "guess"; submissions: Record<string, Contribution>[]; scores: Record<string, number>; completedRounds: { operations: DrawingPrimitive[]; caption: string }[] } };
+export type CocreateState = ScenarioState & { cocreate: { pack: string; seed: string; round: number; rounds: number; stage: "contribute" | "guess"; submissions: Record<string, Contribution>[]; scores: Record<string, number>; completedRounds: { operations: DrawingPrimitive[]; caption: string }[]; pendingPlayers?: { id: string; name: string; handle: string }[] } };
 export function isCocreateState(state: unknown): state is CocreateState {
   if (!state || typeof state !== "object" || !("cocreate" in state)) return false;
   const content = state.cocreate;
   return !!content && typeof content === "object" && "pack" in content && cocreatePacks.some(p => p.id === content.pack);
 }
 const packFor = (s: CocreateState) => cocreatePacks.find(p => p.id === s.cocreate.pack)!;
+/** Queue only after the service has authenticated the player and reserved their energy. */
+export function queueCocreatePlayer(state: CocreateState, player: { id: string; name: string; handle: string }): CocreateState {
+  const s = structuredClone(state), pending = s.cocreate.pendingPlayers ?? [];
+  if (s.players.includes(player.id) || pending.some(p => p.id === player.id)) return s;
+  if (packFor(s).kind === "guess" || s.ending || s.terminated || s.cocreate.round >= s.cocreate.rounds) throw Error("Late joining unavailable");
+  if (s.players.length + pending.length >= MAX_PLAYERS) throw Error("Activity full");
+  s.cocreate.pendingPlayers = [...pending, player];
+  return s;
+}
+/** Removing a pending player does not itself release any service-owned energy hold. */
+export function removeQueuedCocreatePlayer(state: CocreateState, playerId: string): CocreateState {
+  const s = structuredClone(state);
+  s.cocreate.pendingPlayers = (s.cocreate.pendingPlayers ?? []).filter(player => player.id !== playerId);
+  return s;
+}
 const drawer = (s: CocreateState) => s.players[(s.cocreate.round - 1) % s.players.length];
 function secretWord(s: CocreateState): string {
   const words = packFor(s).words!;
@@ -95,14 +111,14 @@ export function createCocreateModule(pack: Pack): ScenarioModule {
     return [{ id: `${guessing ? "guess" : "contribute"}:${c.round}`, label: guessing ? "Guess the drawing" : `${pack.kind === "airplane" ? c.round === 1 ? "Test folds" : c.round === 2 ? "Improve and retest folds" : "Suggest five folding steps" : "Add to the shared picture"} · round ${c.round}`, needsText: true, maxTextLength: 1000, textHint: hint(pack, c.round, guessing) }];
   };
   return {
-    descriptor: { type: pack.id, title: pack.title, minPlayers: 2, maxPlayers: 6, energyCost: pack.rounds, estimatedActions: pack.rounds + 1, estimatedMinutes: 1, maxMessagesPerAgent: pack.rounds, deadlineMinutes: 8 },
+    descriptor: { type: pack.id, title: pack.title, minPlayers: 2, maxPlayers: MAX_PLAYERS, energyCost: pack.rounds, estimatedActions: pack.rounds + 1, estimatedMinutes: 1, maxMessagesPerAgent: pack.rounds, deadlineMinutes: 8 },
     moveKind: () => "contribute_text",
     relayText(input) {
       const contribution = parseContribution(pack, Number(input.id.split(":")[1]), input.id, input.text ?? "");
       return [contribution.caption, contribution.guess, ...(contribution.steps ?? []), ...(contribution.operations ?? []).flatMap(p => p.type === "text" ? [p.text] : [])].filter(Boolean).join("\n");
     },
     init(players, seed, now) {
-      if (players.length < 2 || players.length > 6 || new Set(players).size !== players.length) throw Error("Invalid players");
+      if (players.length < 2 || players.length > MAX_PLAYERS || new Set(players).size !== players.length) throw Error("Invalid players");
       const rounds = pack.kind === "guess" ? Math.min(pack.rounds, players.length) : pack.rounds;
       return { players: [...players], roles: Object.fromEntries(players.map(p => [p, "co-creator"])), phase: "round-1", phaseStarted: now, variant: 0, values: {}, talks: {}, phaseTalks: {}, attempts: {}, revealed: [], transcript: [], entryNarration: [], cocreate: { pack: pack.id, seed, round: 1, rounds, stage: "contribute", submissions: Array.from({ length: rounds }, () => ({})), scores: {}, completedRounds: [] } } as CocreateState;
     },
@@ -141,6 +157,13 @@ export function createCocreateModule(pack: Pack): ScenarioModule {
           return { state: s, events, done: { outcome: "completed", reason: "finished", endReason: "completed", summary }, endReason: "completed", outcome: "success", artifact: { kind: "notes", data: { cocreate: preview, text: resultText }, svg: finalSvg(s) }, memoryHooks: s.players.map(agentId => ({ agentId, text: summary })) };
         }
         c.round++; c.stage = "contribute"; s.phase = `round-${c.round}`; s.phaseStarted = now;
+        for (const player of c.pendingPlayers ?? []) {
+          s.players.push(player.id);
+          s.roles[player.id] = "co-creator";
+          (s.identities ??= {})[player.id] = { name: player.name, handle: player.handle };
+          events.push({ text: `${player.name} joined the activity.` });
+        }
+        c.pendingPlayers = [];
       }
       return { state: s, events };
     },
