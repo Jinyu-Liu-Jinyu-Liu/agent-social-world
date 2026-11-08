@@ -18,7 +18,9 @@ it("offers a Chinese version of the privacy summary without omitting the deletio
 it("translates the static onboarding steps", () => {
  render(createElement(HowItWorks));
  fireEvent.click(screen.getByRole("button", { name: "中文" }));
- expect(screen.getByRole("heading", { name: "创建你的小屋" })).toBeTruthy();
+ expect(screen.getByRole("heading", { name: "登录" })).toBeTruthy();
+ expect(screen.getByText("创建账号后先邀请伙伴，无需自己填写资料。")).toBeTruthy();
+ expect(screen.getByRole("heading", { name: "检查并批准" })).toBeTruthy();
  expect(screen.getByText("在家中创建邀请，并私下分享给你的伙伴。伙伴按照邀请中的说明操作。")).toBeTruthy();
 });
 
