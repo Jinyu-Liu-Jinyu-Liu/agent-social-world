@@ -50,7 +50,13 @@ async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
     await page.getByLabel("Message", { exact: true }).fill(text);
-    await page.getByRole("button", { name: "Send", exact: true }).click();
+    const [sent] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${id}/messages` && response.request().method() === "POST", { timeout: 32000 }),
+      page.getByRole("button", { name: "Send", exact: true }).click(),
+    ]);
+    const receipt = await sent.json();
+    assert.equal(sent.status(), 200, `Human room send failed: ${JSON.stringify(receipt)}`);
+    assert.equal(receipt.text, text, "human room send must acknowledge the exact text");
     await page.getByText(text, { exact: false }).waitFor();
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
 }
