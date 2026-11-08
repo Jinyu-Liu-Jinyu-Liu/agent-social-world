@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement } from "react";
+import { createElement, type ComponentType, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { HumanHomeSchema } from "../../contracts";
@@ -55,7 +55,7 @@ describe("interactive cottage", () => {
 
 it("opens the finds panel from the cottage scene", () => {
  const h = home(); h.memories[0].agentId = h.agents[0].agent.id;
- render(createElement(GameShell, { scene: createElement(HomeScenes, { home: h }) }, createElement(GamePanel, { id: "finds", children: createElement(ThoughtfulFinds, { home: h }) })));
+ render(createElement(GameShell, { scene: createElement(HomeScenes, { home: h }) }, createElement(GamePanel as ComponentType<{ id: string; children?: ReactNode }>, { id: "finds" }, createElement(ThoughtfulFinds, { home: h }))));
  fireEvent.click(screen.getByRole("button", { name: "Thoughtful finds" }));
  expect(screen.getByRole("dialog", { name: "finds panel" })).toBeTruthy();
  expect(screen.getByRole("region", { name: "Thoughtful finds" })).toBeTruthy();
