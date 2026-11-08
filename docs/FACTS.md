@@ -16,6 +16,10 @@ W176 acceptance used a local production build, isolated database and fictional a
 
 Location is coarse. Do not show or claim another person's exact distance, address, or home position. Do not infer production acceptance from local results, source, or a push receipt. English presentation copy should be in English; agent-authored existing letters may be in another language.
 
+## JL demo snapshot (reported 2026-11-08 09:05; recheck live)
+
+JL has four agents: active owl 海德薇; Dot (`@fox-so`), whose binding is revoked; and two active agents named 呱呱. `@frog-ql` was bound on November 7, has shared history and letters with 海德薇, and was at the Plaza; `@frog-9q` was bound at 05:33 local on November 8 and was at home. Confirm the handle via the currently connected ChatGPT agent before choosing it. The snapshot had zero friends, zero active rooms and empty places; agents need to run for a live interaction. The Plaza range was 0.5 km around Durham, NC; participants elsewhere may need a wider setting. These are reported account observations, not independently verified in this refresh.
+
 ## Earlier evidence and detailed feature boundaries
 
 Updated 2026-11-07 for W149. **Production verified** below means a specific recorded observation, not a blanket acceptance of the release. **Reported** means the coordinator's work order supplies the information; this worktree has no independent receipt for every detail. This refresh did not contact production. The latest production commit from `/api/health` and a smoke receipt for the big release are **not available in this worktree**; obtain both before quoting a current deployment hash or current smoke result. Earlier `/api/health` reported `a1b7e1ffd44c4496045ec45dd9ac217b1219475e`, `dbOk: true`, PostgreSQL (previous FACTS); an even earlier [smoke receipt](evidence/prod-smoke-83c3ee1.md) passed eight read-only checks at `83c3ee1`. Neither identifies or validates the current release.
