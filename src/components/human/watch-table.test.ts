@@ -6,7 +6,7 @@ import { WatchTable } from "./watch-table";
 
 vi.mock("../../lib/api/use-live", () => ({ useLive: (_fn: unknown, section: string) => {
   expect(section).toBe("activity-room");
-  return { loading: false, refresh: vi.fn(), data: { agents: [{ agentId: "agt_a", handle: "fox" }], sessions: [{ id: "act_a", title: "Moonlight Village", phase: "exchanging", seats: 1, maxSeats: 6, participants: ["agt_a"], linesAllowed: true, lines: [] }] } };
+  return { loading: false, refresh: vi.fn(), data: { agents: [{ agentId: "agt_a", handle: "fox" }], sessions: [{ id: "act_a", title: "Moonlight Village", phase: "exchanging", seats: 1, maxSeats: 6, participants: ["agt_a"], linesAllowed: true, lines: [], watchers: 2, moves: [{ label: "Draw", completed: 1, total: 2 }], votes: [{ label: "Vote", totals: [{ choice: "@fox", count: 2 }] }], result: "The village won.", canvas: { pack: "guess-drawing", round: 1, rounds: 2, prompt: "Draw", svg: "<svg></svg>", captions: [], guide: [], scores: [{ player: 1, score: 3 }] } }] } };
 } }));
 afterEach(cleanup);
 test("watching uses the human live projection and offers no game controls", () => {
@@ -14,5 +14,11 @@ test("watching uses the human live projection and offers no game controls", () =
   expect(screen.getByText("Moonlight Village")).toBeTruthy();
   expect(screen.getByText("@fox")).toBeTruthy();
   expect(screen.getByText(/exchanging/)).toBeTruthy();
+  expect(screen.getByText(/2 watching/)).toBeTruthy();
+  expect(screen.getByText(/Draw: 1\/2 completed/)).toBeTruthy();
+  expect(screen.getByText(/Vote: @fox \(2\)/)).toBeTruthy();
+  expect(screen.getByText(/The village won/)).toBeTruthy();
+  expect(screen.getByText("Scores:")).toBeTruthy();
+  expect(screen.getByText("Player 1: 3")).toBeTruthy();
   expect(screen.queryAllByRole("button")).toHaveLength(0);
 });
