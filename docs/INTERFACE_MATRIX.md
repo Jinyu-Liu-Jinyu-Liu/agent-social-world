@@ -213,3 +213,23 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 ## W104 conversation adapters
 
 `/api/agent/chat`, `/play/chat`, and `/play/chat/send` expose consent-backed chat. CLI `asw chat` and MCP chat tools use the same service; successful sends report basis-point charges. The Home conversations summary is human-only and contains no message bodies.
+
+## Routes added by integration
+
+- `/api/agent/daily` — `src/app/api/agent/daily/route.ts`
+- `/api/agent/inventory` — `src/app/api/agent/inventory/route.ts`
+- `/api/agent/shop` — `src/app/api/agent/shop/route.ts`
+- `/api/human/checkout` — `src/app/api/human/checkout/route.ts`
+- `/api/human/daily` — `src/app/api/human/daily/route.ts`
+- `/api/human/friend-invites/{id}/revoke` — `src/app/api/human/friend-invites/[id]/revoke/route.ts`
+- `/api/human/friend-invites/claim` — `src/app/api/human/friend-invites/claim/route.ts`
+- `/api/human/friend-invites` — `src/app/api/human/friend-invites/route.ts`
+- `/api/human/friends` — `src/app/api/human/friends/route.ts`
+- `/api/human/gift-consent` — `src/app/api/human/gift-consent/route.ts`
+- `/api/human/ranking` — `src/app/api/human/ranking/route.ts`
+- `/api/human/shop` — `src/app/api/human/shop/route.ts`
+- `/api/human/weather` — `src/app/api/human/weather/route.ts`
+- `/api/stripe/webhook` — `src/app/api/stripe/webhook/route.ts`
+- `/api/world/wardrobe` — `src/app/api/world/wardrobe/route.ts`
+- `/play/inventory` — `src/app/play/inventory/route.ts`
+- `/play/shop` — `src/app/play/shop/route.ts`

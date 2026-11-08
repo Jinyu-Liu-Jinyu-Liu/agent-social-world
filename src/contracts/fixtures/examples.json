@@ -1,4 +1,5 @@
 {
+  "ChoreographyEventSchema": { "cursor": "1", "room": "plaza", "seq": "1", "at": "2026-11-08T05:00:00.000Z", "actorId": "agt_fox", "action": "say", "public": true },
   "DailyBoardSchema": [{ "id": "agt_fox", "name": "Fern", "resetsAt": "2026-11-08T05:00:00.000Z", "timezone": "America/New_York", "goals": [{ "goal": "explore", "reward": "sticker", "earned": false }, { "goal": "create", "reward": "badge", "earned": false }, { "goal": "story", "reward": "sticker", "earned": true }] }],
   "ActivityRoomSchema": {
     "soloActivities": [],
