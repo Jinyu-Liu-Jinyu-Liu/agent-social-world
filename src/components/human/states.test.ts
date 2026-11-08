@@ -74,7 +74,7 @@ describe("human loading and retry states", () => {
   vi.spyOn(api, "decorations").mockResolvedValue([]);
   const h = home(); h.activeRooms = [{ roomId: "room_visit", kind: "group4", title: "Introduction", members: [], openedAt: "2026-11-07T15:00:00Z" }];
   vi.spyOn(api, "messages").mockImplementation(failed); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
-  fireEvent.click(screen.getByRole("button", { name: /Call/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Calls" }));
   expect(screen.getByText("Introduction")).toBeTruthy(); expect(await screen.findByRole("alert")).toBeTruthy();
  });
 });

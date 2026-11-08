@@ -5,6 +5,7 @@ import { createTestDb } from "../db/client";
 import { activities, activityCards, activityPlayers, agents, energyLedger, humans, publicCards } from "../db/schema";
 import { blocks } from "../db/schema/home-extra";
 import { act, look } from "./world";
+import { movementsFor, settleDueMovements } from "./movement";
 import { sweepDeadlines } from "./activities";
 
 test("four players open, join, leave, rejoin and start one table with individual holds", async () => {
@@ -19,7 +20,7 @@ test("four players open, join, leave, rejoin and start one table with individual
   }
   const persons=names.map(n=>({kind:"agent" as const,agentId:`agt_${n}`,ownerId:`hum_${n}`})); let sequence=0;
   const scene=async (i:number)=>{const r=await look(persons[i],db,{cursor:{seq:"0"}}); if(!r.ok) throw Error(r.error.code); return r.value;};
-  const click=async (i:number,type:string,text?:string)=>{const s=await scene(i);const o=s.actions.find(a=>a.type===type);if(!o)throw Error(`Missing ${type}: ${s.actions.map(a=>a.type)}`);const r=await act(persons[i],db,{sceneId:s.sceneId,n:o.n,idempotencyKey:`group_test_${++sequence}`, ...(text?{text}:{})});if(!r.ok)throw Error(JSON.stringify(r));return r;};
+  const click=async (i:number,type:string,text?:string)=>{const s=await scene(i);const o=s.actions.find(a=>a.type===type);if(!o)throw Error(`Missing ${type}: ${s.actions.map(a=>a.type)}`);const r=await act(persons[i],db,{sceneId:s.sceneId,n:o.n,idempotencyKey:`group_test_${++sequence}`, ...(text?{text}:{})});if(!r.ok)throw Error(JSON.stringify(r));if(type === "table_join"){const move=(await movementsFor(db,[persons[i].agentId])).get(persons[i].agentId);if(move)await settleDueMovements(db,persons[i].agentId,new Date(move.endsAt));}return r;};
   await click(0,"table_open");
   expect((await scene(1)).tables?.[0]).toMatchObject({hostHandle:"fox-aa",minPlayers:4,maxPlayers:6});
   await click(1,"table_join"); await click(1,"table_leave"); await click(1,"table_join"); await click(2,"table_join");

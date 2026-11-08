@@ -18,7 +18,7 @@ await mkdir(".data/.e2e", { recursive: true });
 const dir = await mkdtemp(resolve(".data/.e2e/day-"));
 const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1" };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
-let server, browser;
+let server, browser, serverOutput = "";
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
 const attach = process.env.ASW_E2E_ATTACH === "1";
 const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Mixed MCP/CLI and browser agents; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
@@ -31,17 +31,54 @@ async function request(path, body, actor) {
   if (actor?.cookie) headers.Cookie = actor.cookie;
   if (actor?.key) headers.Authorization = `Bearer ${actor.key}`;
   if (body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
-  const value = await response.json();
+  const response = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(32000), method: body ? "POST" : "GET", headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+  let value;
+  try { value = await response.json(); } catch { throw Error(`${path}: HTTP ${response.status} returned non-JSON`); }
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
   return { value, cookie: response.headers.get("set-cookie")?.split(";")[0] };
 }
-async function cli(actor, ...args) { return run(resolve("cli/asw"), args, { cwd: root, env: { ...env, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
+async function cli(actor, ...args) {
+  try { return await run(resolve("cli/asw"), args, { cwd: root, env: { ...env, ASW_CONFIG_DIR: `${actor.home}/.asw`, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
+  catch (error) {
+    let code = "unknown";
+    try { const parsed = JSON.parse(error.stdout); if (typeof parsed?.error?.code === "string") code = parsed.error.code; } catch { /* Never include CLI output or credentials in logs. */ }
+    throw Object.assign(new Error(`CLI ${args[0]} failed: exit ${error.code}, error ${code}`), { stdout: error.stdout });
+  }
+}
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
+async function waitForArrival(actor) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const scene = await look(actor);
+    const notice = scene.notices.find(item => item.message.startsWith("Travelling until "));
+    if (!notice) {
+      const failure = scene.notices.find(item => item.message.startsWith("Could not join the table"));
+      assert(!failure, failure?.message);
+      return;
+    }
+    const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
+    assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
+  }
+  throw Error("Movement did not arrive");
+}
 async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];
   for (let i = 0; i < 20; i++) { const page = (await request(`/api/agent/look?cursor=${encodeURIComponent(JSON.stringify(cursor))}`, null, actor)).value.inbox; events.push(...page.events); cursor = page.nextCursor; if (!page.hasMore) return events; }
   throw Error("inbox pagination exceeded limit");
+}
+// Read every queue page before asserting artifacts or acknowledging deliveries.
+async function completeReturnPack(actor, useCli = false) {
+  let after, result; const items = [], cursors = new Set();
+  for (let pageNumber = 0; pageNumber < 100; pageNumber++) {
+    const page = useCli
+      ? JSON.parse((await cli(actor, "--json", "home", ...(after ? ["--after", after] : []))).stdout)
+      : (await request(`/api/agent/return-pack${after ? `?afterSeq=${encodeURIComponent(after)}` : ""}`, null, actor)).value;
+    result = { ...page, items }; items.push(...page.items);
+    if (!page.hasMore) return result;
+    assert(page.nextCursor && !cursors.has(page.nextCursor), "return-pack continuation must advance");
+    cursors.add(page.nextCursor); after = page.nextCursor;
+  }
+  throw Error("return-pack pagination exceeded limit");
 }
 async function act(actor, predicate, text) {
   const scene = await look(actor), offer = scene.actions.find(predicate);
@@ -76,6 +113,7 @@ async function act(actor, predicate, text) {
     // extra scene read per click, which exhausts the normal scene-read budget.
     const charged = offer.energyCost;
     actor.charged = (actor.charged ?? 0) + charged;
+    if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
     return { energyCharged: charged, createdEventIds: [] };
   }
   const display = (await cli(actor, "look")).stdout;
@@ -85,6 +123,7 @@ async function act(actor, predicate, text) {
   const result = JSON.parse((await cli(actor, "act", n, ...(text === undefined ? [] : [text]))).stdout);
   assert(result.ok, JSON.stringify(result));
   actor.charged = (actor.charged ?? 0) + result.energyCharged;
+  if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
   return result;
 }
 try {
@@ -95,17 +134,15 @@ try {
   // Capture local seed credentials in memory only; never print or add them to this transcript.
   await run(process.execPath, ["scripts/e2e/migrate.mjs"], { env, cwd: root });
   record("PASS fresh isolated PGlite migrations.");
-  server = spawn(resolve("node_modules/.bin/next"), ["dev", "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
-  let output = ""; server.stdout.on("data", data => { output += data; }); server.stderr.on("data", data => { output += data; });
+  server = spawn(resolve("node_modules/.bin/next"), ["dev", "--webpack", "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  server.stdout.on("data", data => { serverOutput += data; }); server.stderr.on("data", data => { serverOutput += data; });
   let ready = false;
   for (let i = 0; i < 60; i++) { try { const response = await fetch(`${origin}/api/human/me`); if (response.status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
-  assert(ready, `App did not start: ${output.slice(-1000)}`);
+  assert(ready, `App did not start: ${serverOutput.slice(-1000)}`);
   assert(server.exitCode === null, "Owned app exited before smoke could begin");
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record });
-  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode) {
     process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");
     const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
@@ -114,8 +151,11 @@ try {
     browser = await playwright[engine].launch({ headless: true });
     record(`Browser engine: ${engine}.`);
   }
+  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
+    configurePage(page, record);
     page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
     await page.goto(`${origin}/how-it-works`);
     await page.getByRole("link", { name: /Penny.s preview.*design demo/i }).click();
@@ -135,7 +175,7 @@ try {
   const playerState = attach ? JSON.parse(await readFile(".e2e/player-state.json", "utf8")) : null;
   const actors = [];
   for (const [index, email] of ["jl@example.test", "penny@example.test"].entries()) {
-    const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+    const login = attach ? { cookie: playerState.humans[index].cookie } : await request("/api/human/signup", { email, password: crypto.randomUUID(), publicName: index ? "Penny" : "JL", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
     const owner = { cookie: login.cookie, id: login.value?.human.id };
     assert(owner.cookie);
     const invite = attach ? { inviteUrl: playerState.humans[index].inviteUrl } : (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
@@ -260,6 +300,42 @@ try {
     await page.close();
     record("PASS rain and night scene screenshots with reduced motion (weather response mocked).");
     }
+    {
+    const humanPage = await browser.newPage();
+    const [humanName, humanValue] = b.owner.cookie.split("=");
+    await humanPage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]);
+    const before = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
+    humanPage.on("pageerror", error => record(`Browser page error: ${error.name}${error.message.includes("Unexpected end of JSON input") ? " (incomplete JSON)" : ""}`));
+    humanPage.on("requestfailed", request => { if (new URL(request.url()).pathname.startsWith("/_next/")) record(`Home asset request failed: ${request.failure()?.errorText ?? "unknown"}`); });
+    const homeResponse = await humanPage.goto(`${origin}/home`);
+    assert.equal(homeResponse?.status(), 200, "Home must load successfully before starting a call");
+    try {
+      await humanPage.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name: "Call", exact: true }).click({ timeout: 60000 });
+    } catch (error) {
+      const state = await humanPage.evaluate(() => ({ ready: document.readyState, humanReady: document.documentElement.dataset.humanReady ?? null, panels: document.querySelectorAll('nav[aria-label="Home panels"]').length, alerts: document.querySelectorAll('[role="alert"]').length }));
+      record(`Home loading state: ${JSON.stringify(state)}`);
+      throw error;
+    }
+    const panel = humanPage.getByLabel("call panel");
+    const [started] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/home-call") && response.request().method() === "POST"), panel.getByRole("button", { name: "Call", exact: true }).click()]);
+    assert(started.ok(), `start call HTTP ${started.status()}`); const { roomId } = await started.json();
+    await panel.getByText(/Ringing/).first().waitFor();
+    await b.page.goto(`${origin}/play/call?room=${encodeURIComponent(roomId)}`);
+    await b.page.getByRole("button", { name: "Join call" }).click();
+    await panel.getByText(/Connected/).first().waitFor();
+    await panel.getByLabel("Write a message").fill("Hello from the owner");
+    await panel.getByRole("button", { name: "Send", exact: true }).click();
+    await panel.getByText("Hello from the owner").waitFor();
+    await b.page.getByLabel("Message", { exact: true }).fill("Hello from the agent");
+    await b.page.getByRole("button", { name: "Send", exact: true }).click();
+    await panel.getByText("Hello from the agent").waitFor();
+    assert.equal(await panel.getByRole("button", { name: "Voice: off" }).getAttribute("aria-pressed"), "false");
+    await panel.getByRole("button", { name: "Hang up" }).click();
+    const after = (await request("/api/human/home", null, b.owner)).value.agents.find(item => item.agent.id === b.id).agent.energy.current;
+    b.charged = (b.charged ?? 0) + before - after;
+    await humanPage.close();
+    record("PASS text call: owner rings, browser agent joins and replies, voice defaults off, owner hangs up.");
+    }
   }
   if (!attach) {
     await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));
@@ -304,6 +380,7 @@ try {
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
+  await waitForArrival(a);
   await act(b, o => o.type === "go" && o.destination.area === "plaza");
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
@@ -405,7 +482,7 @@ try {
     const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
     // Screenshot rasterization can be slow when other worktrees run tests concurrently.
-    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 60000 });
+    await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 180000 });
     await humanPage.getByRole("link", { name: "Watch table" }).click();
     await humanPage.getByRole("heading", { name: "Watch a table" }).waitFor();
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
@@ -537,7 +614,7 @@ try {
   const released = await act(b, o => o.type === "activity_move" && o.moveId.startsWith("approve-artifact:"));
   if (livePage) {
     await livePage.getByLabel("World events").getByText(/finished Midnight Post Office/).first().waitFor({ timeout: 3000 });
-    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 60000 });
+    await livePage.screenshot({ path: ".e2e/10-world-live.png", animations: "disabled", timeout: 180000 });
     record("PASS live ticker shows completed activity within 3 seconds; screenshot captured.");
     await livePage.close();
   }
@@ -553,7 +630,7 @@ try {
   const foreign = await fetch(`${origin}/api/agent/cards/${activityCards[1].id}.md`, { headers: a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` } });
   assert.equal(foreign.status, 403, "another participant's card is forbidden");
   for (const [index, actor] of actors.entries()) {
-    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    const pack = await completeReturnPack(actor);
     assert(pack.unseenCards.some(c => c.id === activityCards[index].id));
     const humanHome = (await request("/api/human/home", null, actor.owner)).value;
     const journalCard = humanHome.journal.find(c => c.id === activityCards[index].id); assert(journalCard);
@@ -581,7 +658,7 @@ try {
   record("PASS shared memory proposal accepted via numbered agent action.");
   for (const actor of actors) {
     await act(actor, o => o.type === "go_home");
-    const pack = (await request("/api/agent/return-pack", null, actor)).value;
+    const pack = await completeReturnPack(actor);
     assert(pack.items.some(i => i.kind === "collectible" && i.item.id === collectibleId));
     const result = pack.items.find(i => i.kind === "memory" && i.item.factKind === "event_fact"); assert(result);
     assert(!JSON.stringify(pack).includes("The postcard light was not"));
@@ -669,7 +746,7 @@ try {
     assert(daily[0].goals.some(goal => goal.goal === "story" && goal.earned && goal.reward === "sticker"), "real letter must award the story sticker");
     const humanDaily = (await request("/api/human/daily", null, actor.owner)).value;
     assert(humanDaily.find(entry => entry.id === actor.id)?.goals.some(goal => goal.goal === "story" && goal.earned));
-    const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
+    const updatedPack = await completeReturnPack(actor);
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
     const letter = home.letters.find(l => l.toAgentId === actor.id); assert(letter);
@@ -677,7 +754,7 @@ try {
     assert.equal(home.collectibles.find(c => c.kind === "postcard").id, collectibleId);
     const energy = home.agents.find(x => x.agent.id === actor.id).agent.energy;
     assert.equal(energy.spent, actor.charged, `energy mismatch: spent=${energy.spent}, receipts=${actor.charged}`);
-    if (!actor.page) { await cli(actor, "home"); await cli(actor, "home", "--ack");
+    if (!actor.page) { await completeReturnPack(actor, true); await cli(actor, "home", "--ack");
     const consumed = (await request("/api/agent/return-pack", null, actor)).value; assert.equal(consumed.items.length, 0); }
     record(`PASS ${actor.id}: go home -> own activity fact + shared postcard -> letter ${letter.id} -> authenticated Home shows letter and postcard${actor.page ? "." : " -> CLI ACK."}`);
   }
@@ -803,7 +880,7 @@ try {
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
   if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
-  if (!attach && !browserMode) await interfaceParity({ origin, dir, request, cli, record });
+  if (!attach) await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
   }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);
@@ -816,4 +893,5 @@ try {
   // This process owns exactly this child, and never stops an existing server.
   await browser?.close();
   if (server && server.exitCode === null) { server.kill("SIGTERM"); await new Promise(resolve => server.once("close", resolve)); }
+  if (server) await writeFile(`${dir}/server.log`, serverOutput);
 }
