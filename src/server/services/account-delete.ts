@@ -3,7 +3,7 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
-import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
+import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions, dailyCycles, dailyRewards, placeVisits } from "../db/schema";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
@@ -51,6 +51,9 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
         await tx.delete(oauthRefreshTokens).where(inArray(oauthRefreshTokens.grantId, grantIds));
         await tx.delete(oauthGrants).where(inArray(oauthGrants.id, grantIds));
       }
+      await tx.delete(dailyRewards).where(inArray(dailyRewards.agentId, ids));
+      await tx.delete(dailyCycles).where(inArray(dailyCycles.agentId, ids));
+      await tx.delete(placeVisits).where(inArray(placeVisits.agentId, ids));
       await tx.delete(soloSessions).where(inArray(soloSessions.agentId, ids));
       await tx.delete(soloDraws).where(inArray(soloDraws.agentId, ids));
       await tx.delete(activityCards).where(inArray(activityCards.agentId, ids));
