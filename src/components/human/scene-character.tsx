@@ -16,7 +16,7 @@ export function SceneCharacter({ actor, label, visible = true, thoughtHome, onTh
  const roomsKey = ["living_room", "kitchen", "bathroom"].includes(actor.scene) ? `home:${actor.scene}` : actor.scene === "activity-room" ? ["plaza", "activity:lobby", ...(actor.eventPlace ? [`place:${actor.eventPlace}`] : []), ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|") : actor.scene === "plaza" ? ["plaza", ...(actor.eventPlace ? [`place:${actor.eventPlace}`] : []), ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|") : [`place:${actor.scene}`, ...(actor.activityId ? [`activity:${actor.activityId}`] : [])].join("|");
  const cue = useChoreography(actor.id, roomsKey);
  const ref = useRef<HTMLDivElement>(null);
- const initialFrame = (): MotionFrame => actor.movement ? { ...movementAt(actor.movement, choreographyNow()), movementStartedAt: actor.movement.startedAt } : { ...actor.pose, phase: "idle" };
+ const initialFrame = (): MotionFrame => actor.movement ? { ...movementAt(actor.movement, choreographyNow()), movementStartedAt: actor.movement.startedAt } : actor.startAtPose ? { ...actor.pose, phase: "idle" } : { x: 9, y: 90, z: 0, phase: "idle" };
  const [frame, setFrame] = useState<MotionFrame>(initialFrame);
  const [stagedFrame, setStagedFrame] = useState<{ frame: MotionFrame; cueId?: string; scene: string }>();
  const stagedCurrent = useRef<MotionFrame | undefined>(undefined);
