@@ -1,11 +1,14 @@
 "use client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+
 import { z } from "zod";
 import catalog from "../../content/shop/penny-grid.catalog.json";
 import { useGamePanels } from "./game-shell";
 import { useLanguage } from "./language";
 import styles from "./shop-grid.module.css";
+
 
 const schema = z.object({ balance: z.number().int().nonnegative(), items: z.array(z.object({ id: z.string(), name: z.string(), price: z.number().int().positive() })) });
 type Data = z.infer<typeof schema>;
@@ -41,4 +44,5 @@ export function ShopPanel({ agentId, onPurchased }: { agentId: string; onPurchas
   <header className={styles.header}><h2 id="shop-title">{t("Little Shop")} <span>₳</span></h2><span>{data ? `₳${data.balance}` : ""}</span><button className={styles.close} aria-label={t("Close")} onClick={() => open(null)}>×</button></header>
   {operation ? <><div className={styles.confirmation}><img src={operation.item.image} alt=""/><h3>{t(operation.item.name)}</h3><strong>₳{operation.item.price}</strong><p>{t("Confirm purchase?")}</p>{error && <p role="alert">{error}</p>}</div><footer className={styles.footer}><button className={styles.secondary} disabled={busy || retryable} onClick={() => setOperation(null)}>{t("Back")}</button><button className={styles.primary} disabled={busy} onClick={() => void confirm(operation)}>{busy ? t("Processing…") : retryable ? t("Retry") : t("Confirm")}</button></footer></> : <><nav className={styles.categories} aria-label={t("Categories")}>{["All", "Hats", "Clothes", "Accessories", "Decor"].map(c => <button key={c} aria-pressed={category === c} onClick={() => { setCategory(c); if (viewport.current) viewport.current.scrollTop = 0; }}>{t(c)}</button>)}</nav><div className={styles.viewport} ref={viewport}>{error && <p role="alert">{error} <button onClick={() => void load().then(() => setError("")).catch(e => setError(e.message))}>{t("Retry")}</button></p>}{success && <p role="status">{success}</p>}{!data && !error && <p>{t("Loading shop…")}</p>}<ul className={styles.grid}>{products.filter(p => category === "All" || p.category === category).map(p => <li key={p.id}><button className={styles.card} aria-pressed={selected === p.definitionId} aria-label={`${t(p.name)} ₳${p.price}`} onClick={() => setSelected(p.definitionId)}><img src={p.image} alt=""/><span>{t(p.name)}</span><strong>₳{p.price}</strong><b aria-hidden="true">✓</b></button></li>)}</ul></div><footer className={styles.footer}><span>{choice ? t(choice.name) : t("Select an item")}</span><button className={styles.primary} disabled={!choice || busy} onClick={() => void preview()}>{choice ? `${t("Buy for")} ₳${choice.price}` : t("Buy")}</button></footer></>}
  </div></dialog>, document.body);
+
 }

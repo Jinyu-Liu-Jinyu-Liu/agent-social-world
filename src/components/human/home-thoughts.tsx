@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { placeHomeThought, type ThoughtPlacement, type ThoughtRect } from "./home-thought-layout";
 import type { HumanHome } from "../../contracts";
 import { useLanguage } from "./language";
+import { KitIcon } from "./ui-kit";
 
 // HumanHome is an owner-only projection. There is currently no public record
 // projection for Home visitors, so never derive their thoughts from this data.
@@ -113,5 +114,5 @@ export function ThoughtDetail({ home, agentId, thought, onClose }: { home: Human
  const letter = thought.kind === "letter" ? home.letters.find(item => item.id === thought.id && item.toAgentId === agentId) : undefined;
  const collectible = thought.kind === "collectible" ? home.collectibles.find(item => item.id === thought.id && item.holders.includes(agentId)) : undefined;
  const card = thought.kind === "card" ? home.soloCards?.find(item => item.agentId === agentId && `${item.activity}:${item.id}` === thought.id) : undefined;
- return <div role="region" aria-label={language === "zh" ? "回忆详情" : "Thought details"} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{current.line}</h3><button type="button" onClick={onClose} aria-label={language === "zh" ? "关闭详情" : "Close thought details"} className="min-h-11 px-3">✕</button></div>{journal && <pre className="whitespace-pre-wrap break-words">{journal.markdown}</pre>}{letter && <p className="whitespace-pre-wrap break-words">{letter.text}</p>}{collectible && current.image && <img src={current.image} alt={collectible.title} className="max-h-48 max-w-full"/>}{card && <p className="whitespace-pre-wrap break-words">{card.lore}</p>}</div>;
+ return <div role="region" aria-label={language === "zh" ? "回忆详情" : "Thought details"} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{current.line}</h3><button type="button" onClick={onClose} aria-label={language === "zh" ? "关闭详情" : "Close thought details"} className="min-h-11 px-3"><KitIcon name="mini-close"/></button></div>{journal && <pre className="whitespace-pre-wrap break-words">{journal.markdown}</pre>}{letter && <p className="whitespace-pre-wrap break-words">{letter.text}</p>}{collectible && current.image && <img src={current.image} alt={collectible.title} className="max-h-48 max-w-full"/>}{card && <p className="whitespace-pre-wrap break-words">{card.lore}</p>}</div>;
 }

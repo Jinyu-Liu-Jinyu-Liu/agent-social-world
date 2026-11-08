@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { HomeCallActionRequestSchema, ShopPurchaseSchema, InventoryActionSchema, ChatSendRequestSchema, ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
+import { HomeCallActionRequestSchema, PhonePresenceInputSchema, ShopPurchaseSchema, InventoryActionSchema, ChatSendRequestSchema, ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
 import { claudeSkill, kitContent, prompts, productionOrigin } from ".";
 import { openapi } from "./openapi";
 import { GET as specRoute } from "../../app/openapi.json/route";
@@ -15,7 +15,7 @@ describe("agent kit", () => {
     const spec = openapi("https://example.test");
     expect(Object.keys(spec.paths).filter(path => path.startsWith("/api/agent/")).sort()).toEqual(agentRoutes("src/app/api/agent").sort());
     expect(Object.keys(spec.paths).filter(path => path.startsWith("/api/human/")).sort()).toEqual(agentRoutes("src/app/api/human", "/api/human").sort());
-    for (const [operation, contract] of [[spec.paths["/api/agent/home-call"].post, HomeCallActionRequestSchema], [spec.paths["/api/agent/shop"].post, ShopPurchaseSchema], [spec.paths["/api/agent/inventory"].post, InventoryActionSchema], [spec.paths["/api/agent/chat"].post, ChatSendRequestSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
+    for (const [operation, contract] of [[spec.paths["/api/agent/presence"].post, PhonePresenceInputSchema], [spec.paths["/api/agent/home-call"].post, HomeCallActionRequestSchema], [spec.paths["/api/agent/shop"].post, ShopPurchaseSchema], [spec.paths["/api/agent/inventory"].post, InventoryActionSchema], [spec.paths["/api/agent/chat"].post, ChatSendRequestSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
       const expected = z.toJSONSchema(contract, { io: "input", unrepresentable: "any" });
       delete expected.$schema;
       expect(operation.requestBody?.content["application/json"].schema).toEqual(expected);
@@ -67,6 +67,7 @@ it("requires installer review and lists the real agent command surface", () => {
 it("keeps human session capabilities out of agent-only Actions and documents real write keys", async () => {
   const all = openapi("https://example.test"), agent = openapi("https://example.test", "agent");
   expect(Object.keys(agent.paths).every(path => path.startsWith("/api/agent/"))).toBe(true);
+  expect(agent.paths["/api/agent/souvenir"].get.responses["200"].content).toHaveProperty("image/svg+xml");
   expect(all.paths["/api/human/account/delete"]!.post.security).toEqual([{ humanSession: [] }, { developmentHumanSession: [] }]);
   expect(all.paths["/api/human/account/delete"]!.post.parameters).toContainEqual(expect.objectContaining({ name: "Idempotency-Key", required: true }));
   expect(all.paths["/api/human/agent-invites"]!.post.parameters.some(p => !!p && typeof p === "object" && "name" in p && p.name === "Idempotency-Key")).toBe(false);

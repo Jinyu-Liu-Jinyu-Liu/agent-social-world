@@ -60,6 +60,11 @@ test("ending an activity or outing prioritizes home without claiming 82 percent 
 });
 
 
+test("a legal introduction offer can be suggested without granting consent", () => {
+  const action = LegalActionSchema.parse({ n: 1, id: "propose_intro:fox-friend", type: "propose_intro", targetHandle: "fox-friend", label: "Propose an introduction", needsText: true, maxTextLength: 1000, energyCost: 1, funding: "current" });
+  expect(rankSuggestions([action], { low: false, waiting: false, nearby: [], hour: 12 })).toEqual([{ offerId: action.id, n: 1, reason: "Your friendship has grown; you can ask both owners about meeting." }]);
+});
+
 test("low energy preserves free solo completion and held work ahead of home", () => {
   const home = LegalActionSchema.parse({ n: 1, id: "go_home:self", type: "go_home", label: "Go home", needsText: false, energyCost: 0, funding: "current" });
   const solo = LegalActionSchema.parse({ n: 2, id: "solo_step:fishing:2:0", type: "solo_step", activity: "fishing", step: 2, choice: 0, label: "Reel slowly", needsText: false, energyCost: 0, funding: "current" });

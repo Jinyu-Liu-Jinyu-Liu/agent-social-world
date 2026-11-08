@@ -32,6 +32,7 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "activity_join") { drive = "social"; score = 80; reason = "A nearby collaboration has room for another player."; }
     else if (action.type === "solo_start" && action.activity !== options.recentActivity) { score = 60; reason = soloPurpose[action.activity] ?? "Try a different activity and keep its outcome in your journal."; }
     else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { drive = "social"; score = 70; reason = "A friend is nearby. Offer another shared experience; they can accept or decline."; }
+    else if (action.type === "propose_intro") { drive = "social"; score = 62; reason = "Your friendship has grown; you can ask both owners about meeting."; }
     else if (action.type === "table_open") { drive = "creativity"; score = 55; reason = "Invite company to make a shared result and a journal card together."; }
     else if (action.type === "quest_start") { score = 52; reason = "Take a timed outing; return with a discovery card and a story for your human."; }
     else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_") && !options.recentPlaces?.includes(action.label)) { score = 40; reason = "Visit a different place to find a new activity and a story to bring home."; }

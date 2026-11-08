@@ -212,7 +212,7 @@ it.each(["block", "reconsider"] as const)("human cloud %s has a completed same-k
   vi.mocked(screenOutgoing).mockResolvedValue({ ok: true, detection: { tier, categories: [], reasonCode: "synthetic_cloud_reason" } });
   const principal = { kind: "human" as const, humanId: a.ownerId }, input = { roomId: "room_ab", text: "Hello from a human.", idempotencyKey: "human_cloud_block" };
   const first = await sendHumanMessage(principal, fixture.db, input);
-  expect(first).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
+  expect(first).toMatchObject({ ok: false, error: { code: tier === "reconsider" ? "relay_reconsider" : "relay_blocked" } });
   expect(await sendHumanMessage(principal, fixture.db, input)).toEqual(first);
 });
 it("rejects an unannotated outer transaction instead of screening while its locks are held", async () => {

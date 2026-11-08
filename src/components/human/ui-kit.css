@@ -1,0 +1,75 @@
+/* Pixel UI kit drawn for Agent Social World in Penny's style.
+   One art pixel is two CSS pixels on every piece, so frames and icons share one grid.
+   border-image width is twice the slice; border-width only sets how far content sits in. */
+.uk-panel, .uk-scroll, .uk-card, .uk-note, .uk-chip, .uk-inset, .uk-field, .uk-btn, .uk-tab, .uk-rail, .uk-sign, .uk-nameplate, .uk-count, .uk-phone, .uk-bubble-agent, .uk-bubble-human, .uk-energy, .uk-icon { image-rendering: pixelated; }
+.uk-panel, .uk-scroll, .uk-card, .uk-note, .uk-chip, .uk-inset, .uk-field, .uk-btn, .uk-tab, .uk-rail, .uk-sign, .uk-nameplate, .uk-count, .uk-phone, .uk-bubble-agent, .uk-bubble-human, .uk-energy { border-style: solid; border-color: transparent; border-radius: 0; background: none; box-shadow: none; }
+
+.uk-icon { display: inline-block; flex: none; width: 32px; height: 32px; vertical-align: middle; user-select: none; }
+.uk-icon[src*="/mini-"] { width: 18px; height: 18px; }
+
+.uk-panel { border-width: 22px 18px 16px; border-image: url("/assets/ui-kit/panel-wood.png") 12 fill / 24px repeat; filter: drop-shadow(0 6px 0 rgb(51 36 32 / 0.3)); }
+.uk-scroll { border-width: 32px 24px 34px; border-image: url("/assets/ui-kit/scroll-parchment.png") 19 12 fill / 38px 24px repeat; filter: drop-shadow(0 6px 0 rgb(51 36 32 / 0.3)); }
+.uk-card { border-width: 10px; border-image: url("/assets/ui-kit/card-parchment.png") 10 fill / 20px repeat; }
+.uk-note { border-width: 6px; border-image: url("/assets/ui-kit/panel-cream.png") 8 fill / 16px repeat; filter: drop-shadow(0 3px 0 rgb(51 36 32 / 0.25)); }
+.uk-chip { border-width: 7px; border-image: url("/assets/ui-kit/chip-hud.png") 6 fill / 12px repeat; filter: drop-shadow(0 3px 0 rgb(51 36 32 / 0.25)); }
+.uk-inset { border-width: 6px; border-image: url("/assets/ui-kit/panel-inset.png") 6 fill / 12px repeat; }
+.uk-field { border-width: 4px; border-image: url("/assets/ui-kit/input-field.png") 5 fill / 10px repeat; color: #4d3b30; }
+.uk-sign { border-width: 6px 8px; border-image: url("/assets/ui-kit/label-sign.png") 6 fill / 12px repeat; color: #fbf6f0; }
+.uk-nameplate { border-width: 3px; border-image: url("/assets/ui-kit/nameplate.png") 3 fill / 6px repeat; }
+.uk-count { display: inline-block; min-width: 24px; height: 24px; padding: 0; border-width: 5px 6px; border-image: url("/assets/ui-kit/badge-count.png") 5 fill / 10px repeat; color: #fff; font-size: 11px; font-weight: 700; line-height: 14px; text-align: center; }
+
+.uk-btn { border-width: 6px; border-image: url("/assets/ui-kit/button-normal.png") 6 fill / 12px repeat; color: #5c4130; cursor: pointer; }
+.uk-btn:hover:not(:disabled) { border-image-source: url("/assets/ui-kit/button-hover.png"); }
+.uk-btn:active:not(:disabled) { border-image-source: url("/assets/ui-kit/button-pressed.png"); border-top-width: 8px; border-bottom-width: 4px; }
+.uk-btn:disabled { border-image-source: url("/assets/ui-kit/button-disabled.png"); color: #725b49; cursor: not-allowed; }
+.uk-btn-primary { border-image-source: url("/assets/ui-kit/button-primary-normal.png"); color: #fbf6f0; }
+.uk-btn-primary:hover:not(:disabled) { border-image-source: url("/assets/ui-kit/button-primary-hover.png"); }
+.uk-btn-primary:active:not(:disabled) { border-image-source: url("/assets/ui-kit/button-primary-pressed.png"); }
+.uk-btn-primary:disabled { border-image-source: url("/assets/ui-kit/button-primary-disabled.png"); color: #fbf6f0; }
+
+.uk-rail { border-width: 3px 8px 3px 4px; border-image: url("/assets/ui-kit/rail-normal.png") 7 7 7 3 fill / 14px 14px 14px 6px repeat; color: #5c4130; cursor: pointer; }
+.uk-rail:hover { border-image-source: url("/assets/ui-kit/rail-hover.png"); }
+.uk-rail:active { border-image-source: url("/assets/ui-kit/rail-pressed.png"); }
+.uk-rail[aria-pressed="true"] { border-image-source: url("/assets/ui-kit/rail-active.png"); }
+
+.uk-tab { border-width: 6px 8px 2px; border-image: url("/assets/ui-kit/tab-normal.png") 6 6 4 6 fill / 12px 12px 8px repeat; color: #5c4130; cursor: pointer; }
+.uk-tab:hover { border-image-source: url("/assets/ui-kit/tab-hover.png"); }
+.uk-tab[aria-pressed="true"] { border-image-source: url("/assets/ui-kit/tab-active.png"); color: #4d3b30; font-weight: 600; }
+
+.uk-close { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: url("/assets/ui-kit/close-normal.png") center / 36px 36px no-repeat; image-rendering: pixelated; cursor: pointer; }
+.uk-close:hover { background-image: url("/assets/ui-kit/close-hover.png"); }
+.uk-close:active { background-image: url("/assets/ui-kit/close-pressed.png"); }
+.uk-close:focus-visible { outline-offset: -2px; }
+
+.uk-bubble-agent, .uk-bubble-human { border-width: 7px 8px 12px; }
+.uk-bubble-agent { border-image: url("/assets/ui-kit/bubble-agent.png") 7 8 11 fill / 14px 16px 22px repeat; }
+.uk-bubble-human { border-image: url("/assets/ui-kit/bubble-human.png") 7 8 11 fill / 14px 16px 22px repeat; }
+
+.uk-phone { position: relative; max-width: 24rem; margin-inline: auto; border-width: 14px; border-image: url("/assets/ui-kit/phone-frame.png") 10 fill / 20px repeat; padding: 0.5rem; }
+.uk-phone::before, .uk-phone::after { content: ""; position: absolute; left: 50%; height: 6px; background: left top / 100% 100% no-repeat; image-rendering: pixelated; }
+.uk-phone::before { top: -10px; width: 40px; margin-left: -20px; background-image: url("/assets/ui-kit/phone-speaker.png"); }
+.uk-phone::after { bottom: -10px; width: 14px; margin-left: -7px; background-image: url("/assets/ui-kit/phone-button.png"); }
+
+/* Decorative meter; the exact numbers stay in the adjacent text or aria-label. */
+.uk-energy { display: flex; overflow: hidden; height: 16px; border-width: 2px; border-image: url("/assets/ui-kit/energy-frame.png") 3 fill / 6px repeat; }
+.uk-energy-fill, .uk-energy-held { display: block; height: 12px; background: left top / 8px 12px repeat-x; image-rendering: pixelated; }
+.uk-energy-fill { background-image: url("/assets/ui-kit/energy-fill.png"); }
+.uk-energy-fill[data-low="true"] { background-image: url("/assets/ui-kit/energy-fill-low.png"); }
+.uk-energy-held { background-image: url("/assets/ui-kit/energy-fill-held.png"); }
+
+.uk-with-icon { display: inline-flex; align-items: center; gap: 0.25rem; }
+.uk-goals { display: grid; gap: 0.15rem; }
+.uk-goals > li { display: flex; align-items: center; gap: 0.35rem; }
+
+/* Unclassed controls inside game panels pick up the kit without changing their markup. */
+.game-panel button:not([class]) { border-style: solid; border-color: transparent; border-width: 6px; border-image: url("/assets/ui-kit/button-normal.png") 6 fill / 12px repeat; image-rendering: pixelated; color: #5c4130; padding: 0 0.35rem; cursor: pointer; }
+.game-panel button:not([class]):hover:not(:disabled) { border-image-source: url("/assets/ui-kit/button-hover.png"); }
+.game-panel button:not([class]):active:not(:disabled) { border-image-source: url("/assets/ui-kit/button-pressed.png"); border-top-width: 8px; border-bottom-width: 4px; }
+.game-panel button:not([class]):disabled { border-image-source: url("/assets/ui-kit/button-disabled.png"); color: #725b49; }
+.game-panel :is(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) { border-style: solid; border-color: transparent; border-width: 4px; border-radius: 0; border-image: url("/assets/ui-kit/input-field.png") 5 fill / 10px repeat; background: none; image-rendering: pixelated; padding: 0.3rem 0.45rem; }
+/* The shared select arrow is a background image, so this frame leaves the centre unfilled. */
+.game-panel select:not([multiple]):not([size]) { border-style: solid; border-color: transparent; border-width: 4px; border-radius: 0; border-image: url("/assets/ui-kit/input-field.png") 5 / 10px repeat; background-color: #fbf6f0; background-clip: padding-box; image-rendering: pixelated; }
+.game-panel { scrollbar-color: #a25e3b #f6e8c4; scrollbar-width: thin; }
+
+/* Warm the state sprites so the first hover does not flash an empty frame. */
+.world-shell::after { content: url("/assets/ui-kit/button-hover.png") url("/assets/ui-kit/button-pressed.png") url("/assets/ui-kit/button-primary-hover.png") url("/assets/ui-kit/button-primary-pressed.png") url("/assets/ui-kit/rail-hover.png") url("/assets/ui-kit/rail-pressed.png") url("/assets/ui-kit/rail-active.png") url("/assets/ui-kit/close-hover.png") url("/assets/ui-kit/close-pressed.png"); position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }

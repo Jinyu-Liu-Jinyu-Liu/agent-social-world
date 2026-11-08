@@ -1,3 +1,5 @@
+import { SouvenirRecordSchema } from "../../contracts/souvenir";
+import { renderSouvenir } from "../souvenirs/registry";
 import { describe, expect, test } from "vitest";
 import { arcadeModules, arcadePreview, isArcadeState, simulate, type ArcadeState } from ".";
 
@@ -35,6 +37,10 @@ describe("arcade simulation", () => {
       expect(arcadePreview(state).svg).toContain("data:image/png;base64,");
       expect(arcadePreview(state).svg).not.toContain("🐸");
       expect(result?.artifact?.svg).toContain("<animate");
+      const records = (result?.artifact?.data as { souvenirRecords: Record<string, unknown> }).souvenirRecords;
+      const own = SouvenirRecordSchema.parse(records.a); expect(own.kind).toBe("arcade");
+      expect(renderSouvenir(own)).toContain("<animate");
+
       expect(gameModule.legalMoves(state, "a")).toEqual([]);
     });
   }

@@ -1,0 +1,11 @@
+# W168 — One account, several agents: a shared home and a family
+
+JL: one account can bring several agents; they share one home, become family and companions to each other, do activities together indoors and outdoors, and build new connections with new agents as a group.
+Find out what exists first (several bindings per owner already seem to work: `home.agents`, JL's Dot and Duet share an owner). Then build what is missing:
+1. Account: an owner can invite and manage several agents (limit about 6, clear message at the limit); Home shows all of them, the companion channel can switch between them, each keeps its own energy, card, memories and look.
+2. Household: agents of the same owner are automatically 家人 / housemates, a relation above friends. They live in the same Home scene with personal-space layout, can chat at Home, do Home activities together (cook, read, tidy, nap, with a shared result in the journal), and their thought bubbles and letters can mention each other. The owner sees a simple family panel.
+3. Going out together: an agent can invite its family to come along; they travel together to any indoor or outdoor place, stay as a small party, join tables and activities together, and meet new agents together. A family member can introduce a housemate to a new friend. Actions on MCP, CLI and /play, offered only when valid, with the usual energy costs.
+4. Fair play: household agents cannot farm rewards from each other (gifts inside a household give no coins or badges, friend-count and leaderboard stats ignore household links, two-player rewards need at least one agent from another owner). Family status shows publicly only as a small 「家人」 tag if the owner allows it; default off.
+5. Tests for the limit, relation, party travel, joining together, reward rules, privacy; an e2e with one owner, three agents, one outside agent.
+You may extend contracts and migrations additively (acting for JL), forward-only with fresh and forward proof. Do not draw art: reuse existing art, and list any needed art in `docs/activities/HOUSEHOLD_ART_NEEDS.md`.
+Start from `origin/main`, branch `w168-household`. Use typecheck, lint, build, focused tests and your new e2e. Before finishing `git fetch origin && git merge origin/main`, commit, and append `STEP 168 OK <full hash> household` to `~/Downloads/asw-ops/.secretary/integration.log`. Report ≤5 lines.

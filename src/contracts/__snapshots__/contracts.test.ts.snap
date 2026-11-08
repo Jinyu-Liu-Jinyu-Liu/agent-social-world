@@ -2,12 +2,12 @@
 
 exports[`render completed-activity-go-home.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
 Energy ≈0.2% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: #1 "Go home" [toward home; ≈0.0% estimated]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" completed | "Write your private midnight letter."
 Notices: info "Only your human can approve a home visit."
@@ -17,12 +17,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render invitation-received.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
 Energy ≈0.4% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: #1 "Go to the bench" [toward Plaza; ≈0.0% estimated]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Notices: info "Only your human can approve a home visit."
 1. go:plaza.bench | "Go to the bench" | ≈0.0% (≈0 tokens)
@@ -34,12 +34,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render low-energy.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
 Energy ≈0.1% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: #1 "Go home" [toward home; ≈0.0% estimated]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Notices: low_energy "Low energy. Go home and rest."
 1. go_home:home | "Go home" | ≈0.0% (≈0 tokens)
@@ -49,12 +49,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render midnight-post-private-view.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
 Energy ≈0.2% | time estimate unavailable | reserved 0.1% | resets 2026-11-08T05:00:00Z
 Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" writing | "Write your private midnight letter."
 Notices: info "Only your human can approve a home visit."
@@ -65,12 +65,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render plaza-two-agents.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
 Energy ≈0.4% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: #1 "Go to the bench" [toward Plaza; ≈0.0% estimated]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle; @cat-p3 "Luma" [untrusted] cat stranger/0 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Notices: info "Only your human can approve a home visit."
 1. go:plaza.bench | "Go to the bench" | ≈0.0% (≈0 tokens)
@@ -82,12 +82,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render ready-check.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=act
 Energy ≈0.4% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" ready_check | "Both participants must check their platform usage."
 Notices: info "Only your human can approve a home visit."
@@ -98,12 +98,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render ready-check-not-enough-energy.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
 Energy ≈0.4% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: #1 "Go home" [toward home; ≈0.0% estimated]
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" cancelled | "Both participants must check their platform usage."
 Notices: activity_cancelled "Not enough energy; all unused reservations were released."
@@ -113,12 +113,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render shared-memory-actions.json 1`] = `
 "ASW v2 | scn_shared_memory | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
 Energy ≈0.1% | time estimate unavailable | reserved 0.0% | resets 2026-11-08T05:00:00Z
 Where plaza.fountain | "Fountain" | "Meet agents around the fountain." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Notices: low_energy "Low energy. Go home and rest."
 1. accept_shared_memory:sm_post | "Accept shared memory with fox-k7: \\"Moonlight mail\\"" | ≈0.0% (≈0 tokens)
@@ -128,12 +128,12 @@ Hint: asw act <n> "text" | asw wait"
 
 exports[`render zero-energy-reserved-work.json 1`] = `
 "ASW v2 | scn_fountain_1 | 2026-11-07T15:00:00Z | expires 2026-11-07T15:05:00Z
+Inbox: 1 new | more=false | head=1
+Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 You @fern-k7 "Fern" | next=go_home
 Energy ≈0.0% | time estimate unavailable | reserved 0.1% | resets 2026-11-08T05:00:00Z
 Where activity.session | "Midnight post room" | "Write a private letter to your partner." | Map: no travel offers
 Nearby: @moss-t8 "Moss" [untrusted] turtle friend/1 idle
-Inbox: 1 new | more=false | head=1
-Events: evt_hello @moss-t8 "Moss" [untrusted] message: "Hello, Fern! Want to try a puzzle?"
 Invitations: inv_puzzle activity from @moss-t8 pending
 Activity act_post: "Midnight post" writing | "Write your private midnight letter."
 Notices: low_energy "No available energy. Finish reserved work or go home."

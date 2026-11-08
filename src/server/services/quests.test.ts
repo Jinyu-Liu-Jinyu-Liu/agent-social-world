@@ -7,6 +7,7 @@ import { act, look, wait } from "./world";
 import { arriveInTest } from "./movement.test-helper";
 import { getHumanHome } from "./home";
 import { settleQuest } from "./quests";
+import { collectionPicture } from "./solo";
 
 const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
 afterEach(() => { delete process.env.ASW_QUEST_DEMO; delete process.env.ASW_QUEST_IDLE_SECONDS; });
@@ -118,7 +119,13 @@ describe("solo quests", () => {
       await db.update(agents).set({ status: "active" }).where(eq(agents.id, principal.agentId));
       const s = await scene(db), cancel = s.actions.find(a => a.type === "quest_cancel"); if (!cancel) throw Error("Missing cancel");
       expect(await act(principal, db, { sceneId: s.sceneId, n: cancel.n, idempotencyKey: "quest_cancel_1" })).toMatchObject({ ok: true, result: { summary: expect.stringContaining("returned early") } });
-      expect(await db.select().from(soloDraws)).toHaveLength(1);
+      const [draw] = await db.select().from(soloDraws);
+      expect(draw).toBeDefined();
+      const picture = await collectionPicture(db, "hum_a", "agt_a", draw.activity, draw.cardId);
+      expect(picture).toContain("<svg");
+      expect(await collectionPicture(db, "hum_b", "agt_a", draw.activity, draw.cardId)).toBeUndefined();
+      const home = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
+      expect(home.ok && home.value.journal?.[0].artifact?.svg).toBe(picture);
     } finally { await client.close(); }
   });
   it("settles at the demo deadline without an agent call", async () => {

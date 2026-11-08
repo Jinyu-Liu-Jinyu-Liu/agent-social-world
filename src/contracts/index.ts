@@ -17,6 +17,7 @@ export * from "./errors";
 export * from "./routes";
 export * from "./render";
 export * from "./solo";
+export * from "./souvenir";
 
 export * from "./cocreate";
 export * from "./inventory";
@@ -26,6 +27,7 @@ export * from "./output-pages";
 export * from "./human-api";
 export * from "./chat";
 
+export * from "./phone";
 export * from "./appearance";
 export * from "./daily";
 export * from "./shop";

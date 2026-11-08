@@ -1,3 +1,5 @@
+import { SouvenirRecordSchema } from "../../contracts/souvenir";
+import { renderSouvenir } from "../souvenirs/registry";
 import { describe, expect, test } from "vitest";
 import { DrawingPrimitiveSchema, FoldParametersSchema, MAX_DRAWING_OPERATIONS, parseDrawing } from "../../contracts/cocreate";
 import { CollectibleSchema } from "../../contracts/home";
@@ -79,10 +81,18 @@ for (const game of cocreateModules) {
     expect(game.legalMoves(state, players[0])).toEqual([]);
     expect(result?.artifact?.svg).not.toMatch(/<script|foreignObject|https?:\/\/(?!www.w3.org)/);
     expect(CollectibleSchema.safeParse({ id: "col_test", kind: "souvenir", title: game.descriptor.title, author: { kind: "system", name: "Activity" }, holders: players, art: { kind: "svg", svg: result?.artifact?.svg }, eventIds: ["evt_test"], untrusted: true }).success).toBe(true);
-    if (game.descriptor.type === "paper-airplane") { expect(result?.artifact?.svg).toContain("animateMotion"); expect(cocreatePreview(state).guide).toHaveLength(5); }
+    if (game.descriptor.type === "paper-airplane") {
+      expect(result?.artifact?.svg).toContain("animateMotion"); expect(cocreatePreview(state).guide).toHaveLength(5);
+      const flights = (result?.artifact?.data as { souvenirRecords: Record<string, { folds: { wingWidth: number }; distance: number }> }).souvenirRecords;
+      expect(Object.keys(flights)).toEqual(players);
+      for (const player of players) expect(flights[player]).toMatchObject({ kind: "paper-airplane", folds: state.cocreate.submissions[1][player].folds, distance: expect.any(Number) });
+    }
     if (game.descriptor.type === "storyboard") {
       expect(result?.artifact?.svg).toContain('calcMode="discrete"');
       expect(result?.artifact?.svg).not.toContain("Lantern scene");
+      const records = (result?.artifact?.data as { souvenirRecords: Record<string, unknown> }).souvenirRecords;
+      for (const player of players) { const record = SouvenirRecordSchema.parse(records[player]); expect(record.kind).toBe("storyboard"); expect(renderSouvenir(record)).not.toContain("Lantern scene"); }
+
     }
     if (game.descriptor.type === "paper-airplane") expect(result?.artifact?.svg).not.toContain("Crease the center");
   });

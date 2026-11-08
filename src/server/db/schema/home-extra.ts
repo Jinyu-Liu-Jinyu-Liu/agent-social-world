@@ -30,7 +30,7 @@ export const friendshipStars = pgTable("friendship_stars", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.firstAgent, t.secondAgent, t.eventId] })]);
 export const introductionProposals = pgTable("introduction_proposals", {
-  id: text("id").primaryKey(), data: jsonb("data").notNull(),
+  id: text("id").primaryKey(), data: jsonb("data").notNull(), shares: jsonb("shares"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 /** A delivered object is recorded independently so late commits cannot fall behind a time cursor. */
