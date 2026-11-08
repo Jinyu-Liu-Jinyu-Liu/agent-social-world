@@ -2,6 +2,10 @@
 
 Local, synthetic PGlite data on macOS; Node 26.7.0 was used despite the repository requiring Node 24. Browser binaries are the bundled Playwright builds, not branded Safari, Chrome, or a real mobile device. All scripted e2e app servers used port 9800; see the later integration update for unit-test listeners. Results do not establish production deployment or real platform compatibility.
 
+## Polished-art integration update — 2026-11-08
+
+The final artwork polish was merged at `759a568`; earlier captures do not reflect its final pixels. Shell-only screenshot runs on that integration produced 37 Chromium captures through 1280×800 place preview, and five Firefox and five WebKit captures through the 375×812 Chinese questionnaire. Chromium then timed out waiting for tables on the place page, while Firefox and WebKit had Plaza navigation interrupted; WebKit reported navigation back to Home. A further WebKit diagnostic observed repeated Home navigations, no failed API status, and pending Home and event-stream requests (`.e2e/w121-polished-webkit-diagnostic.log`). Their cause has not been established. The folder also retains older captures and is not a complete current matrix. Logs: `.e2e/w121-polished-chromium-shell.log`, `.e2e/w121-polished-firefox-shell.log`, `.e2e/w121-polished-webkit-shell.log`. No full browser flow passed on this integration.
+
 ## Place-art integration update — 2026-11-08
 
 Upstream place and activity artwork was merged at `7454461`, retaining localized scene descriptions, door clearance, and the upstream station placement. Type checking and 58 focused tests passed on this merge (`.e2e/w121-art-merge-typecheck.log`, `.e2e/w121-art-focused.log`). No complete three-engine matrix has passed against this art integration.

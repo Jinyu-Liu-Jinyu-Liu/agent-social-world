@@ -19,9 +19,12 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
         await context.addCookies([{ name: owner.cookie.slice(0, split), value: owner.cookie.slice(split + 1), url: origin }]);
         const page = await context.newPage();
         const pendingApi = new Map();
+        const navigationPaths = [], apiFailures = [];
         page.on("request", request => { const path = new URL(request.url()).pathname; if (path.startsWith("/api/")) pendingApi.set(request, `${request.method()} ${path}`); });
         page.on("requestfinished", request => pendingApi.delete(request));
         page.on("requestfailed", request => pendingApi.delete(request));
+        page.on("framenavigated", frame => { if (frame === page.mainFrame()) navigationPaths.push(new URL(frame.url()).pathname); });
+        page.on("response", response => { const path = new URL(response.url()).pathname; if (path.startsWith("/api/") && response.status() >= 400) apiFailures.push(`${response.status()} ${path}`); });
         const save = async label => {
           // A sprite may change src while decode() is pending. Wait for the
           // currently visible images to settle before sampling their dimensions.
@@ -105,12 +108,12 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
           await page.getByLabel("菜单", { exact: true }).click();
           await page.getByRole("button", { name: "EN", exact: true }).click();
           await page.waitForFunction(() => document.documentElement.lang === "en");
-          await page.goto(`${origin}/plaza`);
-          try { await page.getByLabel("Live Plaza scene").waitFor(); }
+          try { await page.goto(`${origin}/plaza`); await page.getByLabel("Live Plaza scene").waitFor(); }
           catch (error) {
-            await page.screenshot({ path: `${root}/${width}x${height}-plaza-failure.png`, fullPage: true });
+            await page.screenshot({ path: `${root}/${width}x${height}-plaza-failure.png`, fullPage: true }).catch(() => {});
             console.error(`Plaza load diagnostic: ${JSON.stringify(await page.evaluate(() => ({ language: document.documentElement.lang, scenes: document.querySelectorAll('[data-plaza-scene]').length, alerts: document.querySelectorAll('[role="alert"]').length })))}`);
             console.error(`Pending API paths: ${JSON.stringify([...pendingApi.values()])}`);
+            console.error(`Navigation paths: ${JSON.stringify(navigationPaths)}; failed API paths: ${JSON.stringify(apiFailures)}`);
             throw error;
           }
           await save("plaza");
