@@ -6,9 +6,9 @@ import { onboardingInvitation } from "../../lib/onboarding-consent";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { button } from "./common";
+import { useLanguage } from "./language";
 import { SharingSummary } from "./sharing-summary";
 import { CityPicker } from "./city-picker";
-import { useLanguage } from "./language";
 import type { CityChoice } from "../../server/services/cities";
 
 export function OnboardingEntry({ home, refresh }: { home: HumanHome; refresh: () => void }) {
