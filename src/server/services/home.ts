@@ -27,6 +27,7 @@ import { energyView, lockEnergyOwners, sleepingAtHome } from "./energy";
 import { budgetTokens, plannedOutingHoursRemaining } from "../../lib/energy/token-estimates";
 import { QuotaReportInputSchema } from "../../contracts/energy";
 import { appendEvent } from "./inbox";
+import { homecomingSuggestions } from "./homecoming";
 import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./disclosure";
 import { canVisit, expireHomeVisits } from "./visits";
 import { isBlocked } from "./safety";
@@ -363,7 +364,7 @@ export async function returnPack(principal: Principal, db: Db, query: Partial<Re
     if (entry.kind === "memory") {
       const fact = facts.find(f => `mem_${f.id.slice(4)}` === entry.itemId);
       if (fact) {
-        const item = MemorySchema.parse({ id: entry.itemId, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: fact.actor.kind === "human" ? "owner_provided" : "event_fact", sourceRefs: [fact.id], untrusted: true });
+        const item = MemorySchema.parse({ id: entry.itemId, agentId: agent.id, author: fact.actor, text: fact.text, at: fact.at, eventIds: [fact.id], factKind: fact.actor.kind === "human" ? "owner_provided" : (fact.data as { factKind?: string } | undefined)?.factKind === "fiction" ? "fiction" : "event_fact", sourceRefs: [fact.id], untrusted: true });
         items.push({ kind: "memory", seq: entry.seq.toString(), item, eventIds: item.eventIds });
       }
     } else if (entry.kind === "letter") {
@@ -377,7 +378,7 @@ export async function returnPack(principal: Principal, db: Db, query: Partial<Re
   let unseen;
   try { unseen = await activityCardPage(tx, agent.id, { limit: pageQuery.limit, cursor: pageQuery.cardsCursor }, true); }
   catch (error) { if (error instanceof Error && error.message === "Invalid page cursor") return { ok: false, error: apiError("invalid_action") }; throw error; }
-  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: [], tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
+  return { ok: true, value: ReturnPackSchema.parse({ guide: HOME_EXPRESSION_GUIDE, unseenCards: unseen.items, ...(unseen.nextCursor ? { unseenCardsNextCursor: unseen.nextCursor } : {}), ...(consumed < entries.length ? { nextCursor: upToSeq.toString() } : {}), agentId: agent.id, generatedAt: new Date().toISOString(), upToSeq: upToSeq.toString(), hasMore: consumed < entries.length, items, suggestions: homecomingSuggestions(facts), tellYourHuman: "Share source-grounded stories; label suggestions; ask your human for approvals." }) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 

@@ -7,7 +7,7 @@ const offer = (n: number, activity: "fishing" | "music") => LegalActionSchema.pa
 test("suggestions reference legal offers and avoid the latest solo activity", () => {
   const actions = [offer(1, "fishing"), offer(2, "music")];
   const options = { low: false, waiting: false, nearby: [], hour: 12, recentActivity: "fishing" };
-  expect(rankSuggestions(actions, options)).toEqual([{ offerId: actions[1].id, n: 2, reason: "Try an activity different from your last one." }]);
+  expect(rankSuggestions(actions, options)).toEqual([{ offerId: actions[1].id, n: 2, reason: "Listen to a melody and keep an illustrated journal card." }]);
   expect(rankSuggestions(actions, { ...options, waiting: true })).toEqual([]);
   expect(rankSuggestions(actions, { ...options, low: true })).toEqual([]);
 });
@@ -57,4 +57,30 @@ test("ending an activity or outing prioritizes home without claiming 82 percent 
     expect(suggestion.reason).not.toContain("energy is low");
   }
   expect(rankSuggestions([home], { low: true, waiting: false, nearby: [], hour: 12 })[0].reason).toContain("energy is low");
+});
+
+
+test("low energy preserves free solo completion and held work ahead of home", () => {
+  const home = LegalActionSchema.parse({ n: 1, id: "go_home:self", type: "go_home", label: "Go home", needsText: false, energyCost: 0, funding: "current" });
+  const solo = LegalActionSchema.parse({ n: 2, id: "solo_step:fishing:2:0", type: "solo_step", activity: "fishing", step: 2, choice: 0, label: "Reel slowly", needsText: false, energyCost: 0, funding: "current" });
+  const held = LegalActionSchema.parse({ n: 3, id: "activity_move:act_test:fold", type: "activity_move", activityId: "act_test", moveId: "fold", label: "Fold", needsText: true, maxTextLength: 1000, energyCost: 40, funding: "reservation" });
+  const actions = [home, solo, held, offer(4, "fishing")];
+  const suggestions = rankSuggestions(actions, { low: true, waiting: false, nearby: [], hour: 23 });
+  expect(suggestions.map(s => s.offerId).slice(0, 2).sort()).toEqual([held.id, solo.id].sort());
+  expect(suggestions[2].offerId).toBe(home.id);
+  expect(suggestions.find(s => s.offerId === solo.id)?.reason).toContain("no extra energy");
+});
+
+test("a new home journal card invites a letter without repeatedly prompting after it is written", () => {
+  const letter = LegalActionSchema.parse({ n: 1, id: "write_letter:self", type: "write_letter", targetHandle: "fox-aa", label: "Write home", needsText: true, maxTextLength: 4000, energyCost: 100, funding: "current" });
+  const options = { low: false, waiting: false, nearby: [], hour: 18 };
+  expect(rankSuggestions([letter, offer(2, "music")], { ...options, hasStoryToTell: true })[0]).toMatchObject({ offerId: letter.id, reason: expect.stringContaining("journal card") });
+  expect(rankSuggestions([letter], { ...options, hasStoryToTell: false })).toEqual([]);
+  expect(rankSuggestions([letter], { ...options, hasStoryToTell: true, low: true })).toEqual([]);
+});
+
+test("rain does not restart the most recent activity and travel suppresses recommendations", () => {
+  const options = { low: false, waiting: false, nearby: [], hour: 18, weather: "drizzle" as const, recentActivity: "fishing" };
+  expect(rankSuggestions([offer(1, "fishing"), offer(2, "music")], options).map(s => s.offerId)).toEqual(["solo_start:music"]);
+  expect(rankSuggestions([offer(1, "music")], { ...options, waiting: true })).toEqual([]);
 });
