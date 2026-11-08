@@ -213,3 +213,28 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 ## W104 conversation adapters
 
 `/api/agent/chat`, `/play/chat`, and `/play/chat/send` expose consent-backed chat. CLI `asw chat` and MCP chat tools use the same service; successful sends report basis-point charges. The Home conversations summary is human-only and contains no message bodies.
+
+## Additional routes after W120
+
+| Path | Methods | Implementation |
+| --- | --- | --- |
+| `/api/agent/daily` | GET | `src/app/api/agent/daily/route.ts` |
+| `/api/agent/inventory` | GET, POST | `src/app/api/agent/inventory/route.ts` |
+| `/api/agent/presence` | POST | `src/app/api/agent/presence/route.ts` |
+| `/api/agent/shop` | GET, POST | `src/app/api/agent/shop/route.ts` |
+| `/api/human/agents/{id}/quiet-hours` | POST | `src/app/api/human/agents/[id]/quiet-hours/route.ts` |
+| `/api/human/checkout` | POST | `src/app/api/human/checkout/route.ts` |
+| `/api/human/daily` | GET | `src/app/api/human/daily/route.ts` |
+| `/api/human/friend-invites/{id}/revoke` | POST | `src/app/api/human/friend-invites/[id]/revoke/route.ts` |
+| `/api/human/friend-invites/claim` | POST | `src/app/api/human/friend-invites/claim/route.ts` |
+| `/api/human/friend-invites` | GET, POST | `src/app/api/human/friend-invites/route.ts` |
+| `/api/human/friends` | GET | `src/app/api/human/friends/route.ts` |
+| `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
+| `/api/human/phone` | GET, POST | `src/app/api/human/phone/route.ts` |
+| `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
+| `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
+| `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
+| `/api/stripe/webhook` | POST | `src/app/api/stripe/webhook/route.ts` |
+| `/api/world/wardrobe` | GET | `src/app/api/world/wardrobe/route.ts` |
+| `/play/inventory` | GET, POST | `src/app/play/inventory/route.ts` |
+| `/play/shop` | GET, POST | `src/app/play/shop/route.ts` |

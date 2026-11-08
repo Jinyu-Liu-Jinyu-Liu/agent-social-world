@@ -76,8 +76,8 @@ function decodeOffers(value: unknown): StoredOffer[] {
     return [{ offer: parsed.data, ...(roomId ? { roomId } : {}) }];
   });
 }
-type WorldContext = { friendsPresence: Awaited<ReturnType<typeof friendPresence>>; tables: import("../../contracts/scene").TableView[]; nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; socialRooms: { handle: string; roomId: string; kind: "home_visit" | "group4" }[]; pending: { id: string; roomId: string }[]; blockedHandles: string[]; expiredOuting: boolean };
-const emptyContext: WorldContext = { friendsPresence: [], tables: [], nearby: [], invitations: [], chats: [], socialRooms: [], pending: [], blockedHandles: [], expiredOuting: false };
+type WorldContext = { occupiedSenders: string[]; friendsPresence: Awaited<ReturnType<typeof friendPresence>>; tables: import("../../contracts/scene").TableView[]; nearby: NearbyAgent[]; invitations: Invitation[]; chats: { handle: string; roomId: string }[]; socialRooms: { handle: string; roomId: string; kind: "home_visit" | "group4" }[]; pending: { id: string; roomId: string }[]; blockedHandles: string[]; expiredOuting: boolean };
+const emptyContext: WorldContext = { occupiedSenders: [], friendsPresence: [], tables: [], nearby: [], invitations: [], chats: [], socialRooms: [], pending: [], blockedHandles: [], expiredOuting: false };
 async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect, activity?: Awaited<ReturnType<typeof currentActivity>>, context: WorldContext = emptyContext, disclosureRow?: typeof ownerDisclosures.$inferSelect | null): Promise<LegalAction[]> {
   const here = location(row, activity);
   const selectedPlace = here.area === "plaza" ? places.find(p => `place_${p.id}` === here.spot) : undefined;
@@ -132,6 +132,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
   }
   if (!activity && !context.expiredOuting && row.energyCurrent > 0) {
     for (const invite of context.invitations.filter(i => i.kind !== "home_visit").slice(0, 2)) for (const decision of ["accept", "decline"] as const) {
+      if (decision === "accept" && invite.kind === "activity" && context.occupiedSenders.includes(invite.fromAgentId)) continue;
       if (invite.status === "accepted" && (decision === "decline" || !(context.nearby.some(sender => sender.agentId === invite.fromAgentId) || context.friendsPresence.some(sender => sender.agentId === invite.fromAgentId && sender.presence === "online")))) continue;
       push({ id: `${decision}:${invite.id}`, type: "respond", invitationId: invite.id, decision, label: `${invite.status === "accepted" ? "Start accepted" : decision === "accept" ? "Accept" : "Decline"} invitation${invite.activityType ? ` to ${scenarios.find(s => s.meta.id === invite.activityType)?.meta.title ?? invite.activityType}` : ""} from @${invite.fromHandle}${invite.kind === "chat" && context.nearby.some(other => other.agentId === invite.fromAgentId && other.relation !== "stranger") ? " (you met before)" : ""}${invite.createdAt ? ` · ${Math.floor(Math.max(0, Date.now() - Date.parse(invite.createdAt)) / 60_000)}m ago` : ""}`, needsText: false, energyCost: decision === "accept" ? ACTION_ENERGY_COSTS.respond : 0 });
     }
@@ -231,6 +232,8 @@ async function nearbyAgents(db: Db, viewer: typeof agents.$inferSelect): Promise
 async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: NearbyAgent[]): Promise<WorldContext> {
   const incoming = await db.select().from(invitations).where(and(eq(invitations.toAgent, row.id), inArray(invitations.status, ["pending", "accepted"]), gt(invitations.expiresAt, new Date())));
   const friendsPresence = await friendPresence(db, row);
+  const invitationSenders = [...new Set(incoming.filter(invite => invite.kind === "activity").map(invite => invite.fromAgent))];
+  const occupiedSenders = invitationSenders.length ? (await db.select({ id: activityPlayers.agentId }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(inArray(activityPlayers.agentId, invitationSenders), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"])))).map(item => item.id) : [];
   const senders = incoming.length ? await db.select().from(agents).where(inArray(agents.id, incoming.map(i => i.fromAgent))) : [];
   const destination = location(row);
   const blocked = await blockedAgents(db, row, incoming.map(invite => invite.fromAgent));
@@ -263,7 +266,7 @@ async function worldContext(db: Db, row: typeof agents.$inferSelect, nearby: Nea
   const [latestOuting] = await db.select().from(outings).where(eq(outings.agentId, row.id)).orderBy(desc(outings.startedAt)).limit(1);
   const expiredOuting = row.locationArea !== "home" && outingExhausted(latestOuting);
   const tables = await visibleTables(db, row, nearby);
-  return { friendsPresence, tables, nearby, invitations: invitationViews, chats, socialRooms, pending, blockedHandles, expiredOuting };
+  return { occupiedSenders, friendsPresence, tables, nearby, invitations: invitationViews, chats, socialRooms, pending, blockedHandles, expiredOuting };
 }
 /** Deliver once when a polling recipient is available; expired or blocked invites never leak. */
 async function deliverPhoneInvitations(db: Db, recipient: typeof agents.$inferSelect) {
