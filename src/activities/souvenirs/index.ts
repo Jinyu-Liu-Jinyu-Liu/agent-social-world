@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 /** Only recorded card identity is interpreted; participant prose is never rendered. */
 export type SoloSouvenir = {
-  activity: "stargazing" | "fishing" | "seed-garden" | "library-corner" | "short-story" | "kitchen" | "music" | "bath";
+  activity: "stargazing" | "fishing" | "seed-garden" | "library-corner" | "short-story" | "kitchen" | "music" | "bath" | "cinema" | "story-corner" | "mountain-trail" | "night-sky-walk" | "museum";
   seed: string;
   card?: { id: string; name: string; rarity: string; story?: string };
   events?: readonly { id: string; text: string }[];
@@ -25,7 +25,7 @@ export function renderSoloSouvenir(input: SoloSouvenir): string {
   const hash = createHash('sha256').update(input.seed).digest();
   const id = input.card?.id ?? '';
   let background = '#e9e3c9', art = '';
-  if (input.activity === 'stargazing') {
+  if (input.activity === 'stargazing' || input.activity === 'night-sky-walk') {
     background = '#273a42';
     // Stars are background texture, not a generated observation or named constellation.
     art = Array.from({ length: 18 }, (_, i) => `<rect x="${4 + hash[i] % 90}" y="${4 + hash[i + 8] % 49}" width="1" height="1" fill="#e6c588"/>`).join('');
@@ -41,8 +41,14 @@ export function renderSoloSouvenir(input: SoloSouvenir): string {
     // A seed remains a seed; a named sprout or plant is drawn above the soil.
     if (!id.includes('sprout')) art += '<rect x="48" y="67" width="5" height="3" fill="#e6c588"/>';
     else art += pixels(sprout, 32, 36, 4);
-  } else if (input.activity === 'library-corner' || input.activity === 'short-story') {
+  } else if (input.activity === 'library-corner' || input.activity === 'short-story' || input.activity === 'story-corner') {
     background = '#e2d1b8'; art = pixels(book, 14, 20, 6);
+  } else if (input.activity === 'mountain-trail') {
+    background = '#cee0d5'; art = '<path d="M0 82h9V70h9V58h9V46h9V34h9v12h9v12h9v12h9v12h28v18H0z" fill="#526b61"/><path d="M28 58h9V46h9v12h9v10H28z" fill="#fffbed"/>';
+  } else if (input.activity === 'cinema') {
+    background = '#e2d1b8'; art = '<path d="M16 22h68v48H16z" fill="#604331"/><path d="M22 28h56v36H22z" fill="#fffbed"/><path d="M30 78h40v5H30z" fill="#604331"/>';
+  } else if (input.activity === 'museum') {
+    background = '#e9e3c9'; art = '<path d="M15 28h70v6H15zM20 34h8v42h-8zM46 34h8v42h-8zM72 34h8v42h-8zM15 76h70v7H15z" fill="#604331"/>';
   } else if (input.activity === 'kitchen') {
     background = '#e8d9c4'; art = '<path d="M16 68h68v8H16z" fill="#604331"/><path d="M20 60h60v12H20z" fill="#fffbed"/><path d="M29 48h42v15H29z" fill="#d7a663"/><path d="M34 44h32v4H34z" fill="#604331"/>';
   } else if (input.activity === 'music') {

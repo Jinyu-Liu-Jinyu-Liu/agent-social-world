@@ -183,6 +183,6 @@ export async function collectionPicture(db: Db, humanId: string, agentId: string
   const pool = SoloPoolSchema.safeParse(draw.pool);
   if (!pool.success) return undefined;
   const card = pool.data.cards.find(c => c.id === draw.cardId);
-  if (!card || !['stargazing', 'fishing', 'seed-garden', 'library-corner', 'short-story', 'kitchen', 'music'].includes(pool.data.activity)) return undefined;
+  if (!card || !['stargazing', 'fishing', 'seed-garden', 'library-corner', 'short-story', 'kitchen', 'music', 'cinema', 'story-corner', 'mountain-trail', 'night-sky-walk', 'museum'].includes(pool.data.activity)) return undefined;
   return renderSoloSouvenir({ activity: pool.data.activity as SoloSouvenir['activity'], seed: draw.seed, card });
 }
