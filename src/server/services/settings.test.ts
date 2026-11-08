@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { agents, humans } from "../db/schema";
+import { actionRequests, agents, humans } from "../db/schema";
 import { updateHomeSettings } from "./settings";
 
 test("settings enforce ownership and preserve held energy", async () => {
@@ -30,6 +30,10 @@ test("legacy coordinates are coarsened for reads without rewriting stored coordi
     await db.insert(humans).values({ id: "hum_old", email: "old@example.test", passwordHash: "unused", publicName: "Owner", latitude: 36.04, longitude: -78.94, placeLabel: "Old, Testland", timezone: "UTC", plazaRangeKm: 5 });
     const result = await updateHomeSettings({ kind: "human", humanId: "hum_old" }, db, { location: { lat: 36, lng: -78.9, label: "Old, Testland", country: "Testland", timezone: "UTC" }, idempotencyKey: "preserve_legacy" });
     expect(result.ok && result.value.location).toMatchObject({ lat: 36, lng: -78.9 });
+    if (!result.ok) throw Error("settings failed");
+    await db.update(actionRequests).set({ receipt: { ...result, value: { ...result.value, location: { ...result.value.location, lat: 36.04, lng: -78.94 } } } });
+    const replay = await updateHomeSettings({ kind: "human", humanId: "hum_old" }, db, { location: { lat: 36, lng: -78.9, label: "Old, Testland", country: "Testland", timezone: "UTC" }, idempotencyKey: "preserve_legacy" });
+    expect(replay.ok && replay.value.location).toMatchObject({ lat: 36, lng: -78.9 });
     const [row] = await db.select().from(humans);
     expect(row.latitude).toBeCloseTo(36.04, 2); expect(row.longitude).toBeCloseTo(-78.94, 2);
   } finally { await client.close(); }

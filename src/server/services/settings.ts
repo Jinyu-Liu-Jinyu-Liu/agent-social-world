@@ -22,7 +22,13 @@ async function updateHomeSettingsAttempt(principal: Principal, db: Db, input: z.
     const [claim] = await tx.insert(actionRequests).values({ actorKind: "human", actorId: human.id, idempotencyKey, requestHash: hash, status: "pending" }).onConflictDoNothing().returning();
     if (!claim) {
       const [previous] = await tx.select().from(actionRequests).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, human.id), eq(actionRequests.idempotencyKey, idempotencyKey)));
-      return previous && previous.requestHash === hash && previous.status === "completed" ? previous.receipt as ServiceResult<Human> : { ok: false, error: apiError("conflict") };
+      if (!previous || previous.requestHash !== hash || previous.status !== "completed" || !previous.receipt) return { ok: false, error: apiError("conflict") };
+      const receipt = previous.receipt as ServiceResult<Human>;
+      if (!receipt.ok) return receipt;
+      const location = receipt.value?.location;
+      if (!location || !Number.isFinite(location.lat) || !Number.isFinite(location.lng)) return { ok: false, error: apiError("temporarily_unavailable") };
+      const sanitized = HumanSchema.safeParse({ ...receipt.value, location: { ...location, lat: Math.round(location.lat * 10) / 10, lng: Math.round(location.lng * 10) / 10 } });
+      return sanitized.success ? { ok: true, value: sanitized.data } : { ok: false, error: apiError("temporarily_unavailable") };
     }
     let result: ServiceResult<Human>;
     const data = { ...parsed.data, timezone: parsed.data.location?.timezone ?? parsed.data.timezone };
