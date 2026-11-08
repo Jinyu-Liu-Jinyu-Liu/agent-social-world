@@ -191,6 +191,16 @@ try {
       assert.equal(forbiddenHome.status, 403);
       await humanPage.getByRole("button", { name: "Publish this card" }).click();
       await humanPage.getByText(`${actor.name}: public card approved version 1`).waitFor();
+      if (index === 0) {
+        await humanPage.getByRole("button", { name: /Phone/ }).click();
+        const phone = humanPage.getByLabel("phone panel");
+        await phone.getByText(actor.name, { exact: true }).waitFor();
+        await phone.getByLabel("Auto-reply language").selectOption("zh");
+        const [saved] = await Promise.all([humanPage.waitForResponse(response => response.url().endsWith("/api/human/phone") && response.request().method() === "POST"), phone.getByRole("button", { name: "Save", exact: true }).click()]);
+        assert(saved.ok(), "phone reply setting must save");
+        await humanPage.screenshot({ path: ".e2e/w131-phone.png", animations: "disabled" });
+        record("PASS game-shell phone panel shows metadata and saves the reply template.");
+      }
       await humanPage.close();
     } else {
       await request(`/api/human/agent-bindings/${binding.id}/approve`, { idempotencyKey: key() }, owner);
