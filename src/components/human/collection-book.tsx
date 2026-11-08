@@ -1,7 +1,7 @@
 "use client";
 import { collectionCatalog } from "../../content/solo/catalog";
 import type { HumanHome } from "../../contracts";
-import { useLanguage } from "./language";
+import { useLanguage, UI as StaticUI } from "./language";
 import { Card } from "./common";
 
 /** Derive only from the already-authorized Home projection, not private peer records. */
@@ -24,8 +24,8 @@ export function CollectionBook({ home }: { home: HumanHome }) {
  const { language } = useLanguage(); const p = collectionProgress(home); const zh = language === "zh";
  const achievements = [[zh ? "第一位朋友" : "First friend", p.friend], [zh ? "第一次共创" : "First co-creation", p.creation], [zh ? "第一张稀有卡" : "First rare card", p.rare]] as const;
  return <Card title={zh ? "收藏册" : "Collection book"}>
-  <p>{zh ? "从你可以查看的收藏中计算；重复卡片按一种计算。" : "Calculated from your visible collection; duplicate cards count once."}</p>
-  <h3 className="mt-3 font-semibold">{zh ? "成就" : "Achievements"}</h3><ul>{achievements.map(([label, earned]) => <li key={label}>{earned ? "✓" : "○"} {label} — {earned ? (zh ? "已获得" : "earned") : (zh ? "尚未获得" : "not yet")}</li>)}</ul>
-  <h3 className="mt-3 font-semibold">{zh ? "卡片类别" : "Card categories"}</h3>{p.categories.map(category => <details key={category.activity}><summary>{category.activity}: {category.count} / {category.total}</summary><ul>{category.cards.map(card => <li key={card.id}>{card.owned ? "✓" : "○"} {card.name}</li>)}</ul></details>)}
+  <p>{zh ? "从你可以查看的收藏中计算；重复卡片按一种计算。" : <StaticUI>{"Calculated from your visible collection; duplicate cards count once."}</StaticUI>}</p>
+  <h3 className="mt-3 font-semibold">{zh ? "成就" : <StaticUI>{"Achievements"}</StaticUI>}</h3><ul>{achievements.map(([label, earned]) => <li key={label}>{earned ? "✓" : "○"} {label} — {earned ? (zh ? "已获得" : "earned") : (zh ? "尚未获得" : "not yet")}</li>)}</ul>
+  <h3 className="mt-3 font-semibold">{zh ? "卡片类别" : <StaticUI>{"Card categories"}</StaticUI>}</h3>{p.categories.map(category => <details key={category.activity}><summary>{category.activity}: {category.count} / {category.total}</summary><ul>{category.cards.map(card => <li key={card.id}>{card.owned ? "✓" : "○"} {card.name}</li>)}</ul></details>)}
  </Card>;
 }
