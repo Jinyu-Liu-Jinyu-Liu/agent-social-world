@@ -18,6 +18,11 @@ export function configurePage(page, record) {
     if (elapsed >= 5000) record(`Slow browser request: ${response.request().method()} ${new URL(response.url()).pathname} HTTP ${response.status()} in ${elapsed}ms.`);
   });
 }
+export async function openHomePanel(page, name) {
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  if (await menu.getAttribute("aria-expanded") !== "true") await menu.click();
+  await page.getByRole("navigation", { name: "Home panels" }).getByRole("button", { name, exact: true }).click();
+}
 async function humanPage(browser, origin, owner) {
   if (!browser) return null;
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -33,6 +38,7 @@ async function approve(ctx, actor, kind, page, companion = false) {
   const approval = home.approvals.find(item => item.kind === kind); assert(approval, `missing ${kind} approval`);
   if (page) {
     await page.reload();
+    await openHomePanel(page, "Approvals");
     await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
     if (companion) {
       await page.getByRole("button", { name: /Companion/ }).click();
@@ -64,7 +70,7 @@ async function room(ctx, owner, kind) {
 async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
-    await page.getByRole("button", { name: "Calls", exact: true }).click();
+    await openHomePanel(page, "Calls");
     await page.getByRole("textbox", { name: "Message", exact: true }).fill(text);
     const [sent] = await Promise.all([
       page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${id}/messages` && response.request().method() === "POST", { timeout: 32000 }),
@@ -121,7 +127,7 @@ export async function visitFlow(ctx, screenshot = false) {
   const messages = (await request(`/api/human/rooms/${visit.roomId}/messages`, null, a.owner)).value.events.map(event => event.text);
   for (const text of ["Hello from the host agent.", "Hello from the guest agent.", "Hello from the host human.", ...(a.key ? ["Hello through MCP."] : [])]) assert(messages.includes(text), `missing ${text}`);
   if (screenshot && page) {
-    await page.reload(); await page.getByRole("button", { name: "Calls", exact: true }).click(); await page.getByText("Hello from the guest agent.").waitFor();
+    await page.reload(); await openHomePanel(page, "Calls"); await page.getByText("Hello from the guest agent.").waitFor();
     await page.screenshot({ path: "docs/evidence/screens/09-visit-room.png", fullPage: true });
   }
   await close(ctx, a.owner, page, visit.roomId); await page?.close();
