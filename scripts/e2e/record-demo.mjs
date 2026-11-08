@@ -96,7 +96,7 @@ try {
   await human.getByText('Fern: public card approved version 1').waitFor(); await pause();
   const cookie = (await agentContext.cookies()).find(c => c.name === 'asw_agent'); assert(cookie);
   const a = { name: 'Fern', page, cookie: `${cookie.name}=${cookie.value}` };
-  const login = await request('/api/human/signup', { email: 'penny@example.test', password: crypto.randomUUID(), publicName: 'Penny', location: { lat: 36, lng: -78.9, label: 'Durham' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+  const login = await request('/api/human/signup', { email: 'penny@example.test', password: crypto.randomUUID(), publicName: 'Penny', location: { lat: 36, lng: -78.9, label: 'Durham, United States', country: 'United States', timezone: 'America/New_York' }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
   const owner = { cookie: login.cookie }, inviteB = (await request('/api/human/agent-invites', { idempotencyKey: key() }, owner)).value;
   const home = `${dir}/home-b`; await mkdir(home); const b = { name: 'Fox', species: 'fox', home };
   const claimed = JSON.parse((await cli(b, 'join', new URL(inviteB.inviteUrl).pathname.split('/').at(-1), '--runtime', 'codex')).stdout);

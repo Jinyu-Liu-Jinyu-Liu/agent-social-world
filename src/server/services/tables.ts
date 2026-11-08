@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
-import type { LegalAction, NearbyAgent, TableView } from "../../contracts";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { SpeciesSchema, WorldLocationSchema, type LegalAction, type NearbyAgent, type TableView } from "../../contracts";
 import { activityModules } from "../../activities/modules";
 import { activities, activityPlayers, agents, rooms, roomMembers } from "../db/schema";
 import { isBlocked } from "./safety";
+import { beginMovement } from "./movement";
 import type { Db } from "./types";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -54,8 +55,10 @@ export async function applyTable(tx: Tx, actor: typeof agents.$inferSelect, offe
  const seated = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, table.id)).orderBy(asc(activityPlayers.agentId));
  const member = seated.some(p => p.agentId === actor.id);
  if (offer.type === "table_join") {
-  if (member || existing.length || seated.length >= spec.descriptor.maxPlayers || seated.some(p => !lockedIds.includes(p.agentId)) || (await Promise.all(seated.map(p => isBlocked(tx, actor.id, p.agentId)))).some(Boolean)) return false;
-  await tx.insert(activityPlayers).values({ activityId: table.id, agentId: actor.id });
+  const reservations = await tx.execute<{ agent_id: string }>(sql`select agent_id from world_movements where table_id = ${table.id} and join_requested`);
+  if (member || existing.length || seated.length + reservations.rows.length >= spec.descriptor.maxPlayers || seated.some(p => !lockedIds.includes(p.agentId)) || (await Promise.all(seated.map(p => isBlocked(tx, actor.id, p.agentId)))).some(Boolean)) return false;
+  const source = WorldLocationSchema.parse({ area: actor.locationArea, spot: actor.locationSpot });
+  await beginMovement(tx, actor.id, SpeciesSchema.parse(actor.species), source, source, new Date(), table.id);
   await tx.update(activities).set({ version: table.version + 1 }).where(eq(activities.id, table.id));
   return true;
  }
@@ -65,6 +68,8 @@ export async function applyTable(tx: Tx, actor: typeof agents.$inferSelect, offe
   else { await tx.delete(activityPlayers).where(and(eq(activityPlayers.activityId, table.id), eq(activityPlayers.agentId, actor.id))); await tx.update(activities).set({ version: table.version + 1 }).where(eq(activities.id, table.id)); }
   return true;
  }
+ const pending = await tx.execute(sql`select 1 from world_movements where table_id = ${table.id} and join_requested limit 1`);
+ if (pending.rows.length) return false;
  if (data.table.hostId !== actor.id || seated.length < spec.descriptor.minPlayers || seated.length > spec.descriptor.maxPlayers || seated.some(p => !lockedIds.includes(p.agentId))) return false;
  const ids = seated.map(p => p.agentId), members = await tx.select().from(agents).where(inArray(agents.id, ids)).orderBy(asc(agents.id));
  if (members.length !== ids.length || members.some(p => p.status !== "active" || p.locationArea !== actor.locationArea || p.locationSpot !== actor.locationSpot)) return false;

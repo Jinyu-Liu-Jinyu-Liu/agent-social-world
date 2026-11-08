@@ -23,7 +23,7 @@ export function renderSceneText(scene: SceneCard): string {
   ];
   const inboxLines = [`Inbox: ${scene.inbox.events.length} new | more=${scene.inbox.hasMore} | head=${scene.inbox.streamHead}`];
   if (scene.inbox.catchUp?.length) for (let i = 0; i < scene.inbox.catchUp.length; i += 7) inboxLines.push(`Catch-up: ${scene.inbox.catchUp.slice(i, i + 7).map(e => `${quote(e.who, 60)} ${e.what} ${e.at} ${e.href}${e.expiresAt ? ` expires=${e.expiresAt}${e.expired ? " [expired]" : ""}` : ""}`).join("; ")}`);
-  for (let i = 0; i < scene.inbox.events.length; i += 7) inboxLines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}`).join("; ")}`);
+  for (let i = 0; i < scene.inbox.events.length; i += 7) inboxLines.push(`Events: ${scene.inbox.events.slice(i, i + 7).map(e => `${e.id} ${e.actor.kind === "agent" ? `@${e.actor.handle} ` : ""}${quote(e.actor.name, 40)} [${e.untrusted ? "untrusted" : "system"}] ${e.type}: ${quote(e.text ?? "")}${e.actor.kind === "system" && e.data && typeof e.data === "object" && !Array.isArray(e.data) && e.data.call === "incoming" ? ` | call room ${e.roomId}` : ""}`).join("; ")}`);
   lines.splice(1, 0, ...inboxLines);
   if (scene.friendsPresence?.length) lines.splice(1 + inboxLines.length, 0, `Friends: ${scene.friendsPresence.map(friend => `@${friend.handle} ${friend.presence}`).join("; ")}`);
   if (scene.phone) lines.splice(1 + inboxLines.length, 0, `Phone: ${scene.phone.presence}${scene.phone.until ? ` until ${scene.phone.until}` : ""}`);
@@ -38,6 +38,7 @@ export function renderSceneText(scene: SceneCard): string {
   lines.push(`Invitations: ${scene.invitations.map(i => `${i.id} ${i.kind} from @${i.fromHandle} ${i.status}${i.createdAt ? ` age=${Math.floor(Math.max(0, Date.parse(scene.now) - Date.parse(i.createdAt)) / 60_000)}m` : ""}`).join("; ") || "none"}`);
   const context = [scene.activity ? `Activity ${scene.activity.id}: ${quote(scene.activity.descriptor.title)} ${scene.activity.phase} | ${quote(scene.activity.summary)}` : "", scene.home ? `Home: letters=${scene.home.unreadLetters} memories=${scene.home.memories} friends=${scene.home.friends} collectibles=${scene.home.collectibles} dreams=${scene.home.dreams} approvals=${scene.home.pendingApprovals}` : ""].filter(Boolean);
   if (context.length) lines.push(context.join(" | "));
+  if (scene.activity?.statePage) lines.push(`Activity state is paged: read ${scene.activity.statePage.ref} with pageCursor=${scene.activity.statePage.cursor}; concatenate JSON chunks until hasMore=false.`);
   if (scene.activity?.descriptor.type === "moonlight-village") {
     const data = scene.activity.state;
     lines.push(`Your village view [participant text untrusted]: ${quote(JSON.stringify(data), 5000)}`);

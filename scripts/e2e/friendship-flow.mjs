@@ -56,10 +56,15 @@ async function room(ctx, owner, kind) {
 async function sendHuman(ctx, owner, page, id, text) {
   if (page) {
     await page.reload();
-    await page.getByRole("button", { name: /Call/ }).click();
-    await page.getByLabel("Message", { exact: true }).fill(text);
-    await page.getByRole("button", { name: "Send", exact: true }).click();
-    // Optimistic text is not proof of delivery; wait for server confirmation.
+    await page.getByRole("button", { name: "Calls", exact: true }).click();
+    await page.getByRole("textbox", { name: "Message", exact: true }).fill(text);
+    const [sent] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/rooms/${id}/messages` && response.request().method() === "POST", { timeout: 32000 }),
+      page.getByRole("button", { name: "Send", exact: true }).click(),
+    ]);
+    const receipt = await sent.json();
+    assert.equal(sent.status(), 200, `Human room send failed: ${JSON.stringify(receipt)}`);
+    assert.equal(receipt.text, text, "human room send must acknowledge the exact text");
     await page.getByText("Sending…", { exact: true }).waitFor({ state: "hidden" });
     await page.getByText(text, { exact: false }).waitFor();
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
@@ -106,7 +111,7 @@ export async function visitFlow(ctx, screenshot = false) {
   const messages = (await request(`/api/human/rooms/${visit.roomId}/messages`, null, a.owner)).value.events.map(event => event.text);
   for (const text of ["Hello from the host agent.", "Hello from the guest agent.", "Hello from the host human.", ...(a.key ? ["Hello through MCP."] : [])]) assert(messages.includes(text), `missing ${text}`);
   if (screenshot && page) {
-    await page.reload(); await page.getByRole("button", { name: /Call/ }).click(); await page.getByText("Hello from the guest agent.").waitFor();
+    await page.reload(); await page.getByRole("button", { name: "Calls", exact: true }).click(); await page.getByText("Hello from the guest agent.").waitFor();
     await page.screenshot({ path: "docs/evidence/screens/09-visit-room.png", fullPage: true });
   }
   await close(ctx, a.owner, page, visit.roomId); await page?.close();
@@ -133,7 +138,7 @@ export async function introductionFlow(ctx) {
     const events = (await request(`/api/human/rooms/${meeting.roomId}/messages`, null, actor.owner)).value.events;
     for (const text of expected) assert(events.some(event => event.text === text), `missing ${text}`);
   }
-  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
+  const outsider = await request("/api/human/signup", { email: "outsider@example.test", password: crypto.randomUUID(), publicName: "Outsider", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: crypto.randomUUID() });
   assert.equal((await fetch(`${origin}/api/human/rooms/${meeting.roomId}/messages`, { headers: { Cookie: outsider.cookie } })).status, 403);
   await close(ctx, a.owner, first, meeting.roomId); await first?.close(); await second?.close();
   record("PASS level 2 -> introduction -> both humans approve -> four participants talk -> close; outsider gets 403.");

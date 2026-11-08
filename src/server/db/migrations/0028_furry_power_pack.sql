@@ -1,1 +1,0 @@
-ALTER TABLE "agent_phones" ADD COLUMN "read_receipts_allowed" boolean DEFAULT false NOT NULL;

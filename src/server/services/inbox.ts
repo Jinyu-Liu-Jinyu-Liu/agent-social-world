@@ -19,7 +19,7 @@ export function visibleEvent(event: EventEnvelope, viewerId: string, now = new D
   const safe = safeEventIdentity(event);
   const data = safe.data && typeof safe.data === "object" && !Array.isArray(safe.data) ? safe.data : undefined;
   const expiry = data && typeof data.expiresAt === "string" ? Date.parse(data.expiresAt) : NaN;
-  if (data?.phoneQueued === true && !data.phoneDeliveredAt && Number.isFinite(expiry) && expiry <= now.getTime() && safe.actor.kind === "agent" && safe.actor.id !== viewerId) return { ...safe, text: "[Message expired]", data: { ...data, expired: true } };
+  if (data?.phoneQueued === true && !data.phoneDeliveredAt && Number.isFinite(expiry) && expiry <= now.getTime() && safe.actor.kind !== "system" && safe.actor.id !== viewerId) return { ...safe, text: "[Message expired]", data: { ...data, expired: true } };
   return safe;
 }
 
@@ -52,10 +52,11 @@ export async function appendEvent(tx: Executor, event: EventEnvelope, recipients
       .where(eq(agentStreams.agentId, agentId)).returning();
     await tx.insert(returnPackEntries).values({ agentId, kind: "memory", itemId: `mem_${envelope.id.slice(4)}` }).onConflictDoNothing();
     const recipient = presence.find(item => item.agent.id === agentId);
-    const queued = envelope.actor.kind === "agent" && envelope.actor.id !== agentId && recipient && effectivePresence(recipient.phone ?? undefined, recipient.agent.lastSeenAt) === "offline";
-    const copy = queued ? { ...envelope, data: { ...data, phoneQueued: true } } : envelope;
+    const queued = envelope.actor.kind !== "system" && envelope.actor.id !== agentId && recipient && effectivePresence(recipient.phone ?? undefined, recipient.agent.lastSeenAt) === "offline";
+    const copy = queued ? { ...envelope, data: { ...data, expiresAt: data?.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60_000).toISOString(), phoneQueued: true } } : envelope;
     await tx.insert(agentEvents).values({ agentId, seq: stream.nextSeq - 1n, eventId: envelope.id, roomId: envelope.roomId, event: copy, ...(deliveryAt ? { createdAt: deliveryAt } : {}) });
-    if (envelope.type === "message" && envelope.actor.kind === "agent" && envelope.actor.id !== agentId) await enqueueWake(tx, agentId, "chat_message", envelope.id);
+    if (envelope.type === "message" && envelope.actor.kind !== "system" && envelope.actor.id !== agentId) await enqueueWake(tx, agentId, "chat_message", envelope.id);
+    if (envelope.type === "system" && data?.call === "incoming") await enqueueWake(tx, agentId, "partner_acted", envelope.id);
   }
 }
 

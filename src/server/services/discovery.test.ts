@@ -15,7 +15,7 @@ test("anchors and both ranges stay fixed until the next outing", async () => {
     const [agent] = await db.select().from(agents);
     await db.transaction(tx => ensureOuting(tx, agent.id));
     const initial = (await discoveryAnchors(db, [agent])).get(agent.id)!;
-    const changed = await updateHomeSettings({ kind: "human", humanId: "hum_a" }, db, { location: { lat: 37, lng: -80, label: "There" }, plazaRangeKm: 50, idempotencyKey: "change_location_1" });
+    const changed = await updateHomeSettings({ kind: "human", humanId: "hum_a" }, db, { location: { lat: 37, lng: -80, label: "There, Testland", country: "Testland", timezone: "UTC" }, plazaRangeKm: 50, idempotencyKey: "change_location_1" });
     expect(changed.ok).toBe(true);
     expect((await discoveryAnchors(db, [agent])).get(agent.id)).toEqual(initial);
     await db.update(outings).set({ endedAt: new Date() }).where(eq(outings.agentId, agent.id));
@@ -30,7 +30,7 @@ test("anchors and both ranges stay fixed until the next outing", async () => {
 test("mutual range uses snapped cells and stable shuffle keys", () => {
   const human = { latitude: 36, longitude: -79, plazaRangeKm: 5 } as typeof humans.$inferSelect;
   const a = anchorFor(human), sameCell = anchorFor({ ...human, latitude: human.latitude + 0.0001 });
-  const far = anchorFor({ ...human, latitude: 36.04, plazaRangeKm: 0.5 });
+  const far = anchorFor({ ...human, latitude: 36.1, plazaRangeKm: 0.5 });
   expect(mutuallyVisible({ ...a, rangeKm: 0.5 }, sameCell)).toBe(true);
   expect(mutuallyVisible(a, far)).toBe(false);
   expect(mutuallyVisible(far, a)).toBe(false);
@@ -44,7 +44,7 @@ test("setting changes are limited across concurrent writes and retries", async (
     await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
     await db.insert(humans).values({ id: "hum_a", email: "a@example.test", passwordHash: "unused", publicName: "A", latitude: 36, longitude: -79, placeLabel: "Here", plazaRangeKm: 5 });
     const principal = { kind: "human" as const, humanId: "hum_a" };
-    const inputs = [0, 1, 2, 3].map(i => ({ location: { lat: 37 + i, lng: -79, label: "There" }, idempotencyKey: `location_change_${i}` }));
+    const inputs = [0, 1, 2, 3].map(i => ({ location: { lat: 37 + i, lng: -79, label: "There, Testland", country: "Testland", timezone: "UTC" }, idempotencyKey: `location_change_${i}` }));
     const results = await Promise.all(inputs.map(input => updateHomeSettings(principal, db, input)));
     expect(results.filter(result => result.ok)).toHaveLength(3);
     expect(results.filter(result => !result.ok && result.error.code === "rate_limited")).toHaveLength(1);

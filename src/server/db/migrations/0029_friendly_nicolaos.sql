@@ -5,6 +5,7 @@ CREATE TABLE "agent_phones" (
 	"reason" text,
 	"reply_language" text DEFAULT 'en' NOT NULL,
 	"reply_style" text DEFAULT 'friendly' NOT NULL,
+	"read_receipts_allowed" boolean DEFAULT false NOT NULL,
 	"quiet_start" text,
 	"quiet_end" text,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL

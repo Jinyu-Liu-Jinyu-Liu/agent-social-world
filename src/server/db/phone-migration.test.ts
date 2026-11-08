@@ -5,15 +5,15 @@ import { sql } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { createTestDb } from "./client";
 
-test("main migration 0026 upgrades once to the phone schema without changing existing data", async () => {
+test("main migration 0028 upgrades once to the phone schema without changing existing data", async () => {
  await mkdir(".data", { recursive: true });
  const folder = await mkdtemp(resolve(".data/w131-forward-"));
  const { db, client } = createTestDb();
  try {
   await mkdir(`${folder}/meta`);
   const journal = JSON.parse(await readFile("src/server/db/migrations/meta/_journal.json", "utf8"));
-  const baseline = journal.entries.filter((entry: { idx: number }) => entry.idx <= 26);
-  expect(baseline.at(-1).tag).toBe("0026_massive_the_executioner");
+  const baseline = journal.entries.filter((entry: { idx: number }) => entry.idx <= 28);
+  expect(baseline.at(-1).tag).toBe("0028_ordinary_apocalypse");
   for (const entry of baseline) await cp(`src/server/db/migrations/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: baseline }));
   await migrate(db, { migrationsFolder: folder });

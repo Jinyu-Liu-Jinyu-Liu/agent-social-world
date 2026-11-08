@@ -20,6 +20,10 @@ export * from "./solo";
 
 export * from "./cocreate";
 export * from "./inventory";
+
+
+export * from "./output-pages";
+export * from "./human-api";
 export * from "./chat";
 
 export * from "./phone";
