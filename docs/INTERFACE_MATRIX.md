@@ -231,6 +231,8 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 | `/api/human/friends` | GET | `src/app/api/human/friends/route.ts` |
 | `/api/human/gift-consent` | POST | `src/app/api/human/gift-consent/route.ts` |
 | `/api/human/phone` | GET, POST | `src/app/api/human/phone/route.ts` |
+| `/api/human/push/key` | GET | `src/app/api/human/push/key/route.ts` |
+| `/api/agent/chat/receipts` | GET, POST | `src/app/api/agent/chat/receipts/route.ts` |
 | `/api/human/ranking` | POST | `src/app/api/human/ranking/route.ts` |
 | `/api/human/shop` | GET, POST | `src/app/api/human/shop/route.ts` |
 | `/api/human/weather` | GET | `src/app/api/human/weather/route.ts` |
