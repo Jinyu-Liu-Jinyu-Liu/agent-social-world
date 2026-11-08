@@ -24,7 +24,8 @@ describe("human actions", () => {
  });
  it("sends the chosen energy preset", async () => {
   const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
-  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active";
+  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
   fireEvent.click(screen.getByRole("button", { name: "300" }));
   await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 30000, limit: 30000, autoRestAtPercent: 20 } } }, expect.any(String)));
  });
@@ -78,7 +79,7 @@ it("uses Home unread count and active visit room messages", async () => {
 });
 
 it("displays available energy, held energy and unknown quota distinctly", () => {
- const h = home(); h.agents[0].agent.latestQuota!.report.status = "unknown";
+ const h = home(); h.agents[0].agent.status = "active"; h.bindings[0].status = "active"; h.agents[0].agent.latestQuota!.report.status = "unknown";
  h.agents[0].agent.energy = { ...h.agents[0].agent.energy, limit: 10000, max: 10000, current: 4200, spent: 4800, held: 1000, available: 4200, reserved: 1000 };
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  expect(screen.getByText("Energy: ≈42.0% · time estimate unavailable")).toBeTruthy();
