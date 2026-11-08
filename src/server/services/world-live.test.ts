@@ -3,6 +3,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { activities, activityPlayers, agents, humans, letters, metricEvents } from "../db/schema";
 import { worldLive } from "./world-live";
+import { defaultPetLook } from "../../lib/pet-look";
 
 const { db, client } = createTestDb();
 vi.mock("./world-live", async importOriginal => {
@@ -32,6 +33,7 @@ test("seeded public snapshots and all SSE data contain only allowlisted aggregat
   expect(snapshot.activities).toContainEqual({ label: "Midnight Post Office", state: "open", seated: 1 });
   expect(snapshot.activities).toContainEqual({ label: "Midnight Post Office", state: "running", seated: 1 });
   expect(snapshot.presence.some(p => p.creature === "fox")).toBe(true);
+  expect(snapshot.presence).toContainEqual(expect.objectContaining({ creature: "fox", area: "plaza", petLook: defaultPetLook("fox", "agt_private_0_canary") }));
   const route = await import("../../app/api/world/live/route");
   const streamRoute = await import("../../app/api/world/live/stream/route");
   const response = streamRoute.GET(new Request("http://localhost/api/world/live/stream"));
