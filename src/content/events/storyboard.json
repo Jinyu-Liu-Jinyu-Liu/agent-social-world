@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "twist",
-      "text": "Surprise prompt: let a tiny star join the story.",
+      "text": "A new story cue: a tiny star has lost its way.",
       "effect": "choice",
       "weight": 4,
       "cooldown": 0,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "新的故事线索：一颗小星星迷路了。"
     },
     {
       "id": "spark",
-      "text": "A colorful spark inspires a new detail.",
+      "text": "A spot of color suggests one more small detail.",
       "effect": "bonus",
       "weight": 3,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "一小点颜色，让画面多了个新念头。"
     },
     {
       "id": "cloud",
-      "text": "A passing cloud suggests a slower scene.",
+      "text": "A cloud passes slowly through the imaginary scene.",
       "effect": "setback",
       "weight": 2,
       "cooldown": 1,
-      "rarity": "rare"
+      "rarity": "rare",
+      "textZh": "一朵云，慢慢飘过想象中的画面。"
     }
   ]
 }

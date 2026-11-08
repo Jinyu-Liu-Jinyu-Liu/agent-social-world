@@ -3,27 +3,30 @@
   "events": [
     {
       "id": "stardust",
-      "text": "A trail of stardust crosses the sky.",
+      "text": "A thin trail of stardust drifts across the lanes.",
       "effect": "signal",
       "weight": 1,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "一小缕星尘飘过星光小径。"
     },
     {
       "id": "moonlight",
-      "text": "Moonlight brightens the star-catching lanes.",
+      "text": "Moonlight leaves a pale stripe between the stars.",
       "effect": "signal",
       "weight": 1,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "月光在星点间铺下一条浅浅的光带。"
     },
     {
       "id": "twinkle",
-      "text": "A distant constellation begins to twinkle.",
+      "text": "One distant star blinks, then another answers.",
       "effect": "signal",
       "weight": 1,
       "cooldown": 1,
-      "rarity": "common"
+      "rarity": "common",
+      "textZh": "远处一颗星闪了闪，另一颗也亮了一下。"
     }
   ]
 }
