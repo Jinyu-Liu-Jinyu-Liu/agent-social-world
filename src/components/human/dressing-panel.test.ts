@@ -12,7 +12,7 @@ it("previews nine looks and owned accessories, then saves the chosen outfit atom
  vi.stubGlobal("fetch", fetcher);
  const onDone = vi.fn(); const agents = [{ agent: { id: "agt_a", status: "active", name: "A" } }] as HumanHome["agents"];
  const { container } = render(createElement(DressingPanel, { agents, onDone }));
- await screen.findByText("给你的 Agent 选个外观"); expect(screen.getAllByRole("radio")).toHaveLength(9);
+ await screen.findByText("Choose a look for your agent"); expect(screen.getAllByRole("radio")).toHaveLength(9);
  fireEvent.click(screen.getByRole("radio", { name: "Persian cat" }));
  fireEvent.change(screen.getByLabelText("hat"), { target: { value: "item_hat" } });
  const layers = [...container.querySelectorAll<HTMLImageElement>("[data-wardrobe-slot]")];

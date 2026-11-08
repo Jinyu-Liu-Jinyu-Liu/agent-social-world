@@ -17,7 +17,7 @@ export function OnboardingEntry({ home, refresh }: { home: HumanHome; refresh: (
  const [url, setUrl] = useState(""); const [copyStatus, setCopyStatus] = useState("");
  const action = useAction(refresh);
  const pairing = home.approvals.find(item => item.kind === "approve_binding");
- const entry = home.agents.find(item => item.agent.status === "active");
+ const entry = home.agents.find(item => item.agent.status === "active" && item.disclosure && home.approvals.some(approval => approval.kind === "approve_card" && approval.agentId === item.agent.id)) ?? home.agents.find(item => item.agent.status === "active");
  const draft = entry && home.approvals.find(item => item.kind === "approve_card" && item.agentId === entry.agent.id);
  const [editing, setEditing] = useState(false);
  const [cardOverride, setCard] = useState<PublicCard>();
