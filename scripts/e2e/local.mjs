@@ -600,7 +600,34 @@ try {
       // thought at its natural cadence and verify that it opens its source.
       const thought = humanPage.getByRole("button", { name: /^Open thought:/ });
       await thought.waitFor({ timeout: 60000 });
-      await humanPage.locator("#cottage-scene").screenshot({ path: ".e2e/w152-home-thought.png", timeout: 60000 });
+      // Wait through the three discrete pop-in frames before comparing layouts.
+      await humanPage.waitForTimeout(1100);
+      const assertThoughtLayout = async () => {
+        const state = await humanPage.evaluate(() => {
+          const scene = document.querySelector("#cottage-scene");
+          const panel = scene?.querySelector(".home-thought-bubble");
+          const puffs = [...(scene?.querySelectorAll(".home-thought-puff") ?? [])];
+          if (!scene || !panel) return null;
+          const rect = element => { const r = element.getBoundingClientRect(); return { left:r.left, top:r.top, right:r.right, bottom:r.bottom }; };
+          const overlaps = (a,b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          const parts = [panel, ...puffs].map(rect);
+          const actors = [...scene.querySelectorAll("[data-agent-id], [data-thought-name]")].filter(element => getComputedStyle(element).visibility !== "hidden").map(rect);
+          const bounds = rect(scene);
+          return { puffs:puffs.length, animation:getComputedStyle(panel).animationName, collisions:parts.some(part => actors.some(actor => overlaps(part,actor))), fits:parts.every(part => part.left >= bounds.left && part.right <= bounds.right && part.top >= bounds.top && part.bottom <= bounds.bottom) };
+        });
+        assert(state && state.puffs === 3 && state.animation === "thought-pop" && !state.collisions && state.fits, `Thought layout: ${JSON.stringify(state)}`);
+      };
+      const thoughtShots = process.env.ASW_THOUGHT_SHOT_PREFIX ?? "w152-after";
+      await assertThoughtLayout();
+      await humanPage.screenshot({ path: `.e2e/${thoughtShots}-desktop.png`, timeout: 60000 });
+      await humanPage.setViewportSize({ width: 390, height: 844 });
+      await humanPage.waitForTimeout(150);
+      await assertThoughtLayout();
+      await humanPage.screenshot({ path: `.e2e/${thoughtShots}-phone.png`, timeout: 60000 });
+      await humanPage.emulateMedia({ reducedMotion:"reduce" });
+      assert.equal(await thought.evaluate(element => getComputedStyle(element).animationName), "none", "Reduced motion must keep the bubble still");
+      await humanPage.emulateMedia({ reducedMotion:"no-preference" });
+      await humanPage.setViewportSize({ width: 1280, height: 720 });
       await thought.click();
       await humanPage.getByRole("region", { name: "Thought details" }).waitFor();
       record("PASS owner Home thought screenshot and source click-through.");

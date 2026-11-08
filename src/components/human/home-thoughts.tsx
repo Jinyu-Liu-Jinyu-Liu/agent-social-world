@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { placeHomeThought, type ThoughtPlacement, type ThoughtRect } from "./home-thought-layout";
 import type { HumanHome } from "../../contracts";
 import { useLanguage } from "./language";
 
@@ -15,12 +17,40 @@ export function selectHomeThoughts(home: HumanHome, agentId: string, audience: "
  return [...journal, ...collectibles, ...letters, ...cards].filter(thought => thought.line.trim().length > 0);
 }
 export const thoughtDelay = (random: number) => 20_000 + Math.floor(Math.max(0, Math.min(1, random)) * 20_000);
-const icons = { journal: "✈", letter: "✉", collectible: "✦", card: "✧" } as const;
-export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility }: { home: HumanHome; agentId: string; enabled: boolean; onOpen: (thought: Thought) => void; onVisibility: (visible: boolean) => void }) {
+function PixelIcon({ kind }: { kind: Thought["kind"] }) {
+ const shapes = {
+  journal: <><path fill="#b9c6a4" d="M2 3h5v10H2zM9 3h5v10H9z"/><path fill="#6d513f" d="M1 2h6v1H2v9h5v2H1zm8 0h6v12H9v-2h5V3H9zM7 3h2v10H7z"/><path fill="#8d7660" d="M3 5h3v1H3zm7 0h3v1h-3zM3 8h3v1H3zm7 0h3v1h-3z"/></>,
+  letter: <><path fill="#f7e6c5" d="M2 4h12v8H2z"/><path fill="#6d513f" d="M1 3h14v10H1zm1 1v1l6 4 6-4V4l-6 4zM2 6v6h12V6l-6 4z"/></>,
+  collectible: <><path fill="#d8ad60" d="M7 1h2v4h2v2h4v2h-4v2H9v4H7v-4H5V9H1V7h4V5h2z"/><path fill="#6d513f" d="M7 0h2v1H7zM7 15h2v1H7zM0 7h1v2H0zm15 0h1v2h-1z"/></>,
+  card: <><path fill="#e7d5b5" d="M3 1h10v14H3z"/><path fill="#6d513f" d="M2 0h12v16H2zm1 1v14h10V1z"/><path fill="#91a9a4" d="M5 4h6v4H5z"/><path fill="#a78b6e" d="M5 10h6v1H5zm0 2h4v1H5z"/></>,
+ };
+ return <svg aria-hidden="true" viewBox="0 0 16 16" width="24" height="24" shapeRendering="crispEdges">{shapes[kind]}</svg>;
+}
+const bubbleCss = `
+.home-thought-layer{position:absolute;inset:0;z-index:140;pointer-events:none}
+.home-thought-bubble{position:absolute;pointer-events:auto;width:min(212px,calc(100vw - 86px));height:50px;padding:2px;border:0;background:#694b39;color:#574333;box-shadow:none;--bubble-shape:polygon(8px 0,calc(100% - 8px) 0,calc(100% - 8px) 2px,calc(100% - 4px) 2px,calc(100% - 4px) 4px,calc(100% - 2px) 4px,calc(100% - 2px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 2px) calc(100% - 8px),calc(100% - 2px) calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) calc(100% - 2px),calc(100% - 8px) calc(100% - 2px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 2px),4px calc(100% - 2px),4px calc(100% - 4px),2px calc(100% - 4px),2px calc(100% - 8px),0 calc(100% - 8px),0 8px,2px 8px,2px 4px,4px 4px,4px 2px,8px 2px);clip-path:var(--bubble-shape);animation:thought-pop 7s steps(1,end) both}
+.home-thought-bubble:focus-visible{outline:none;background:#ad754a}
+.home-thought-inner{height:100%;display:flex;align-items:center;gap:8px;padding:5px 8px;background:#fffbed;clip-path:polygon(6px 0,calc(100% - 6px) 0,calc(100% - 6px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 2px) calc(100% - 6px),calc(100% - 2px) calc(100% - 2px),calc(100% - 6px) calc(100% - 2px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 6px),0 calc(100% - 6px),0 6px,2px 6px,2px 2px,6px 2px)}
+.home-thought-thumb{width:34px;height:34px;flex:none;display:grid;place-items:center;border:2px solid #92765a;background:#f1ead6;image-rendering:pixelated}
+.home-thought-thumb img{width:100%;height:100%;object-fit:contain!important;image-rendering:pixelated}
+.home-thought-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12px/1.25 ui-rounded,'PingFang SC','Helvetica Neue',sans-serif;letter-spacing:.01em}
+.home-thought-puff{position:absolute;pointer-events:none;background:#fffbed;box-shadow:inset 0 0 0 1px #694b39;clip-path:polygon(2px 0,calc(100% - 2px) 0,calc(100% - 2px) 2px,100% 2px,100% calc(100% - 2px),calc(100% - 2px) calc(100% - 2px),calc(100% - 2px) 100%,2px 100%,2px calc(100% - 2px),0 calc(100% - 2px),0 2px,2px 2px);animation:thought-puff 7s steps(1,end) both}
+.home-thought-puff[data-puff="2"]{clip-path:none}.home-thought-puff[data-puff="0"]{animation-name:thought-puff-large}.home-thought-puff[data-puff="1"]{animation-name:thought-puff-medium}
+@keyframes thought-pop{0%,6%{opacity:0;clip-path:inset(42% 43%)}8%{opacity:1;clip-path:inset(25% 28%)}10%{opacity:1;clip-path:inset(10% 12%)}12%,91%{opacity:1;clip-path:var(--bubble-shape)}94%{opacity:.7;clip-path:var(--bubble-shape)}97%{opacity:.35;clip-path:var(--bubble-shape)}100%{opacity:0;clip-path:var(--bubble-shape)}}
+@keyframes thought-puff{0%{opacity:0}2%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
+@keyframes thought-puff-medium{0%,2%{opacity:0}4%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
+@keyframes thought-puff-large{0%,4%{opacity:0}6%,91%{opacity:1}94%{opacity:.7}97%{opacity:.35}100%{opacity:0}}
+@media(prefers-reduced-motion: reduce){.home-thought-bubble,.home-thought-puff{animation:none}.home-thought-image{display:none}.home-thought-image-fallback{display:grid!important}}
+`;
+export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility, anchorRef }: { home: HumanHome; agentId: string; enabled: boolean; onOpen: (thought: Thought) => void; onVisibility: (visible: boolean) => void; anchorRef?: RefObject<HTMLDivElement | null> }) {
  const { language } = useLanguage();
  const serialized = JSON.stringify(selectHomeThoughts(home, agentId, "owner"));
  const thoughts = useMemo(() => JSON.parse(serialized) as Thought[], [serialized]);
  const [thought, setThought] = useState<Thought | null>(null);
+ const [scene, setScene] = useState<HTMLElement | null>(null);
+ const [placement, setPlacement] = useState<ThoughtPlacement | null>(null);
+ const panel = useRef<HTMLButtonElement>(null);
+ useEffect(() => { setScene(anchorRef?.current?.closest<HTMLElement>("#cottage-scene") ?? null); }, [anchorRef]);
  useEffect(() => {
   if (!enabled || !thoughts.length) return;
   let timer: ReturnType<typeof setTimeout>; let index = Math.floor(Math.random() * thoughts.length);
@@ -33,13 +63,38 @@ export function HomeThoughtBubble({ home, agentId, enabled, onOpen, onVisibility
   return () => { clearTimeout(timer); setThought(null); };
  }, [enabled, thoughts]);
  const current = thought && thoughts.find(item => item.kind === thought.kind && item.id === thought.id && item.line === thought.line && item.image === thought.image);
- useEffect(() => { onVisibility(!!current && enabled); return () => onVisibility(false); }, [current, enabled, onVisibility]);
+ useEffect(() => {
+  if (!scene || !current || !enabled) return;
+  let handle = 0;
+  const update = () => {
+   const actor = anchorRef?.current, button = panel.current;
+   if (actor && button) {
+    const origin = scene.getBoundingClientRect();
+    const rect = (element: Element): ThoughtRect => { const r = element.getBoundingClientRect(); return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }; };
+    const tag = actor.querySelector("[data-thought-name]");
+    const obstacles = Array.from(scene.querySelectorAll("[data-agent-id], [data-thought-name], .home-thought-bubble, .home-thought-puff"))
+     .filter(element => element.closest("[data-thought-owner]")?.getAttribute("data-thought-owner") !== agentId && getComputedStyle(element).visibility !== "hidden")
+     .map(rect);
+    const area = { left: 0, top: 0, right: origin.width, bottom: origin.height };
+    const next = tag ? placeHomeThought(area, rect(actor), rect(tag), button.offsetWidth, button.offsetHeight, obstacles) : null;
+    setPlacement(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+   }
+   handle = requestAnimationFrame(update);
+  };
+  update(); return () => cancelAnimationFrame(handle);
+ }, [scene, current, enabled, anchorRef, agentId]);
+ useEffect(() => { onVisibility(!!current && enabled && (!scene || !!placement)); return () => onVisibility(false); }, [current, enabled, scene, placement, onVisibility]);
  if (!enabled || !thought || !current) return null;
  const line = thought.line.replace(/\s+/g, " ").trim();
- return <button type="button" onClick={() => { setThought(null); onOpen(thought); }} aria-label={language === "zh" ? `打开回忆：${line}` : `Open thought: ${line}`} className="home-thought-bubble pointer-events-auto absolute bottom-full left-1/2 z-10 mb-4 flex w-max max-w-48 -translate-x-1/2 items-center gap-2 rounded-2xl border border-[#bcae8c] bg-[#fffbed] px-3 py-2 text-left text-xs text-[#594d3b] shadow-md">
-  <style>{`@keyframes home-thought-frames { 0%, 100% { transform: translateY(0) rotate(-5deg); } 33% { transform: translateY(-2px) rotate(0deg); } 66% { transform: translateY(0) rotate(5deg); } } .home-thought-picture { animation: home-thought-frames 1.5s steps(1,end) infinite; } @media (prefers-reduced-motion: reduce) { .home-thought-picture { animation: none; } }`}</style>
-  <span aria-hidden="true" className="home-thought-picture flex h-8 w-8 shrink-0 items-center justify-center text-xl">{thought.image ? <><img src={thought.image} alt="" className="h-full w-full object-contain motion-reduce:hidden"/><span className="hidden motion-reduce:inline">{icons[thought.kind]}</span></> : icons[thought.kind]}</span><span className="line-clamp-2 break-words">{line}</span>
- </button>;
+ const placed = !scene || !!placement;
+ const content = <div data-thought-owner={agentId} className="home-thought-layer" style={scene ? undefined : { position: "absolute", inset: "auto", bottom: "calc(100% + 30px)", left: "50%" }}>
+  <style>{bubbleCss}</style>
+  {scene && placement?.puffs.map((puff, index) => <span key={index} data-puff={index} aria-hidden="true" className="home-thought-puff" style={{ left: puff.left, top: puff.top, width: puff.size, height: puff.size }}/>) }
+  <button ref={panel} type="button" onClick={() => { setThought(null); onOpen(thought); }} aria-label={language === "zh" ? `打开回忆：${line}` : `Open thought: ${line}`} className="home-thought-bubble" style={{ left: placement?.left ?? 0, top: placement?.top ?? 0, visibility: placed ? "visible" : "hidden" }}>
+   <span className="home-thought-inner"><span aria-hidden="true" className="home-thought-thumb">{thought.image ? <><img src={thought.image} alt="" className="home-thought-image"/><span className="home-thought-image-fallback" style={{display:"none"}}><PixelIcon kind={thought.kind}/></span></> : <PixelIcon kind={thought.kind}/>}</span><span className="home-thought-text">{line}</span></span>
+  </button>
+ </div>;
+ return scene ? createPortal(content, scene) : content;
 }
 export function ThoughtDetail({ home, agentId, thought, onClose }: { home: HumanHome; agentId: string; thought: Thought; onClose: () => void }) {
  const { language } = useLanguage();
