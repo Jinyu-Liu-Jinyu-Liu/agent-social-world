@@ -114,7 +114,8 @@
         "W119"
       ],
       "steps": [
-        40
+        40,
+        45
       ],
       "override": null
     },
@@ -126,9 +127,10 @@
         "W127"
       ],
       "steps": [
-        41
+        41,
+        45
       ],
-      "override": "🧪 已测好、等合并上线"
+      "override": null
     },
     {
       "id": "item-12",
@@ -159,7 +161,9 @@
       "workers": [
         "W122"
       ],
-      "steps": [],
+      "steps": [
+        45
+      ],
       "override": null,
       "mergedIds": [
         "item-22"
@@ -173,7 +177,8 @@
         "W113"
       ],
       "steps": [
-        37
+        37,
+        47
       ],
       "override": null
     },
@@ -187,7 +192,8 @@
       ],
       "steps": [
         38,
-        39
+        39,
+        45
       ],
       "override": null
     },
@@ -199,7 +205,8 @@
         "W124"
       ],
       "steps": [
-        44
+        44,
+        45
       ],
       "override": null
     },
@@ -211,7 +218,8 @@
         "W129"
       ],
       "steps": [
-        43
+        43,
+        45
       ],
       "override": null
     },
@@ -223,7 +231,8 @@
         "W125"
       ],
       "steps": [
-        42
+        42,
+        45
       ],
       "override": null
     },
@@ -294,8 +303,10 @@
       "workers": [
         "W130"
       ],
-      "steps": [],
-      "override": null
+      "steps": [
+        47
+      ],
+      "override": "🧪 已测好、等合并上线"
     },
     {
       "id": "item-25",
@@ -415,7 +426,9 @@
       "workers": [
         "W136"
       ],
-      "steps": [],
+      "steps": [
+        45
+      ],
       "override": null
     },
     {
@@ -443,7 +456,9 @@
       "workers": [
         "W138"
       ],
-      "steps": [],
+      "steps": [
+        47
+      ],
       "override": null
     },
     {
@@ -472,6 +487,79 @@
       "section": "⏳ 已排队",
       "workers": [
         "W139"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "penny-skills",
+      "title": "Penny 的 Agent 技能（归家表达）上线：网站可下载、MCP 自动带上规则、邀请里提示安装；她的广场物理演示和资料文档一起合入",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W142"
+      ],
+      "steps": [
+        47
+      ],
+      "override": null
+    },
+    {
+      "id": "win-offload",
+      "title": "Windows 笔记本分担测试：装 Node 24 + pnpm，测试同步过去跑（32 核）",
+      "section": "🔄 在做",
+      "workers": [
+        "W132",
+        "W132B"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "dressing-room",
+      "title": "换装屋：地图上能去的地方，选 9 种外观、穿戴配饰；默认外观按物种分散，不再全是同一只猫头鹰",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W143"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "onboarding-v2",
+      "title": "新手流程 v2：登录后先邀请 Agent；授权前说清分享什么、用来做什么；回到 Agent 那里由它问问卷、起草两张名片，人只需批准",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W145"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "immersive",
+      "title": "沉浸式游戏：进入后全屏，只留浮层和菜单",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W147"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "presence-fix",
+      "title": "修：不同人看到的 Agent 数量不一致、有时看不到对方",
+      "section": "🔄 在做",
+      "workers": [
+        "W146"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "companion",
+      "title": "游戏内和自己的 Agent 对话、回答它的问题（伙伴频道）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W110"
       ],
       "steps": [],
       "override": null
