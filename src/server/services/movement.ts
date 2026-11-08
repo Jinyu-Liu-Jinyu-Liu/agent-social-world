@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { MovementSchema, WorldLocationSchema, type Movement, type Species, type WorldLocation } from "../../contracts";
 import { locationPoint, motionFrames, tablePointForId, type Pose } from "../../components/human/world-scene";
 import { movementAt } from "../../lib/realtime/movement";
@@ -89,6 +90,8 @@ export async function movementFailure(db: Executor, id: string): Promise<string 
 export async function scheduleMovementSettlement(db: Db, id: string) {
  const movement = (await movementsFor(db, [id])).get(id);
  if (!movement) return;
+ // Next keeps this post-response task alive within the route duration on supported hosts.
+ try { after(async () => { await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(movement.endsAt) - Date.now()))); await settleDueMovements(db, id); }); } catch { /* Direct service calls have no Next request context. */ }
  const timers = scheduled.get(db) ?? new Map<string, ReturnType<typeof setTimeout>>();
  scheduled.set(db, timers);
  const previous = timers.get(id); if (previous) clearTimeout(previous);
