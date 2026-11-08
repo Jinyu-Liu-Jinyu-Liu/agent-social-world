@@ -23,6 +23,8 @@ export function spriteSkin(species: Species, id: string) { return defaultPetLook
 export function homeActors(home: HumanHome): SceneActor[] {
  const occupied = new Set<string>();
  const standing = new Map<HomeRoom, number>();
+ const inRooms = home.agents.filter(({ agent, presence }) => isActive(home, agent.id) && presence.location.area === "home" && presence.location.homeOf === home.human.id);
+ const roomPositions = new Map<HomeRoom, Point[]>();
  return home.agents.flatMap(({ agent, presence }) => {
   if (!isActive(home, agent.id)) return [];
   const location = presence.location;
@@ -32,8 +34,21 @@ export function homeActors(home: HumanHome): SceneActor[] {
   // Seating is presentation within the reported room, never a simulated action or reward.
   const index = standing.get(location.spot) ?? 0;
   if (!seat) standing.set(location.spot,index+1);
-  const pose = seat ? supportedPose(seat) : { ...nearestFloor(location.spot,{ x: 12 + index * 12, y: location.spot === "kitchen" ? 100 : 85 }), z: 0 };
-  return [{ id: agent.id, name: agent.name, species: agent.species, look: agent.petLook, sleeping: presence.sleeping, scene: location.spot, pose, idle: presence.driverState === "idle" }];
+  const count = inRooms.filter(entry => entry.presence.location.area === "home" && entry.presence.location.spot === location.spot).length;
+  const prior = roomPositions.get(location.spot) ?? [];
+  let floor = nearestFloor(location.spot,{ x: 12 + index * 12, y: location.spot === "kitchen" ? 100 : 85 });
+  if (!seat && count > 2) {
+   const choices: Point[] = [];
+   for (let x = 6; x <= 94; x += 2) for (let y = 54; y <= (location.spot === "kitchen" ? 100 : 96); y += 2) if (walkable(location.spot, x, y)) choices.push({ x, y });
+   const separation = (point: Point) => Math.min(...prior.map(other => (point.x - other.x) ** 2 + ((point.y - other.y) * 1.5) ** 2));
+   if (prior.length) floor = choices.reduce((best, point) => separation(point) > separation(best) ? point : best, choices[0]);
+  }
+  const pose = seat ? supportedPose(seat) : { ...floor, z: 0 };
+  prior.push(pose); roomPositions.set(location.spot, prior);
+  // Fit the existing sprite width into the room's central 80% as the household grows.
+  const spriteWidth = location.spot === "kitchen" ? 25.6 : location.spot === "bathroom" ? 17.6 : 16.8;
+  const scale = Math.min(1, 80 / (count * spriteWidth));
+  return [{ id: agent.id, name: agent.name, species: agent.species, look: agent.petLook, sleeping: presence.sleeping, scene: location.spot, pose, scale, idle: presence.driverState === "idle" }];
  });
 }
 export function placePoint(id: string): Point | undefined {
