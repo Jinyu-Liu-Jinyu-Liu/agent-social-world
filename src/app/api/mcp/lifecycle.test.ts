@@ -86,3 +86,12 @@ test("batch SSE waits for every response and times out only the unfinished calls
   expect(logs[0]).toMatchObject({ method: "batch", methods: ["ping", "tools/call"], tools: ["asw_wait"] });
   expect(JSON.stringify(logs)).not.toContain(text);
 });
+
+test("an already disconnected client still gets exactly one start/end log and starts no handler", async () => {
+  const controller = new AbortController(); controller.abort();
+  const logs: Record<string, unknown>[] = []; let invoked = false;
+  const response = await watchMcpRequest(new Request("https://example.test/api/mcp", { signal: controller.signal }), async () => { invoked = true; return Response.json({}); }, { timeoutMs: 50, log: line => logs.push(line) });
+  expect(response.status).toBe(499); expect(invoked).toBe(false);
+  expect(logs.map(line => line.event)).toEqual(["mcp_request_start", "mcp_request_end"]);
+  expect(logs[1].outcome).toBe("aborted");
+});

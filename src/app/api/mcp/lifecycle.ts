@@ -78,7 +78,7 @@ export async function watchMcpRequest(request: Request, handler: (context: { set
   const meta: Metadata = { method: null, tool: null, clientName: null, clientVersion: null, sessionId: null, sessionIdHash: null, agentHash: null, responseMode: "pending", requestIds: [], batch: false, methods: [], tools: [] };
   const log = options.log ?? (value => console.info(JSON.stringify(value)));
   const fields = () => ({ httpMethod: request.method, method: meta.method, tool: meta.tool, methods: meta.methods, tools: meta.tools, clientName: meta.clientName, clientVersion: meta.clientVersion, sessionId: meta.sessionId, sessionIdHash: meta.sessionIdHash, agentHash: meta.agentHash, responseMode: meta.responseMode });
-  await inspect(request, meta);
+  try { await inspect(request, meta); } catch { /* Disconnected or malformed request: retain safe partial metadata. */ }
   log({ event: "mcp_request_start", ...fields(), durationMs: 0, outcome: "started" });
   const pendingIds = new Set(meta.requestIds);
   const errorBody = () => meta.batch && pendingIds.size
@@ -97,7 +97,7 @@ export async function watchMcpRequest(request: Request, handler: (context: { set
   const timer = setTimeout(() => { expired = true; resolveTimeout(null); onTimeout?.(); }, Math.max(0, started + timeoutMs - Date.now()));
   const onAbort = () => { expired = true; resolveTimeout(null); onTimeout?.(); finish("aborted"); };
   request.signal.addEventListener("abort", onAbort, { once: true });
-  if (request.signal.aborted) onAbort();
+  if (request.signal.aborted) { onAbort(); return new Response(null, { status: 499 }); }
   const pending = Promise.resolve().then(() => handler({ setAgentId: id => { meta.agentHash = hash(id); }, signal: handlerAbort.signal, cancel: () => handlerAbort.abort() }));
   // If a handler resolves after the deadline, do not leave its response stream open.
   void pending.then(response => { if (expired) void response.body?.cancel().catch(() => {}); }, () => {});
