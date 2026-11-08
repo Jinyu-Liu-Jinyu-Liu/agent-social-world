@@ -97,14 +97,6 @@ function updateScene(){
  renderFurnitureFronts();$('#windDay').style.clipPath=leaves;$('#windNight').style.clipPath=leaves;fitPlane();updateLight();
 }
 function bindExplore(el,label){el.dataset.name=label;el.addEventListener('pointerenter',e=>{$('#hoverName').textContent=el.dataset.name;$('#hoverName').style.left=Math.min(innerWidth-175,e.clientX+16)+'px';$('#hoverName').style.top=Math.max(8,e.clientY-27)+'px';$('#hoverName').style.opacity=1;});el.addEventListener('pointerleave',()=>$('#hoverName').style.opacity=0);el.addEventListener('focus',()=>{const r=el.getBoundingClientRect();$('#hoverName').textContent=el.dataset.name;$('#hoverName').style.left=Math.min(innerWidth-180,r.right+8)+'px';$('#hoverName').style.top=Math.max(10,r.top-15)+'px';$('#hoverName').style.opacity=1;});el.addEventListener('blur',()=>$('#hoverName').style.opacity=0);}
-// Warm only skins present in the current scene; additional skins load on entry.
-const warmedSkins=new Set();
-function warmPetFrames(skin){
- if(warmedSkins.has(skin))return;
- warmedSkins.add(skin);
- const frames=['idle','sleep',...Array.from({length:4},(_,i)=>'walk-'+i),...(skin<6?Array.from({length:4},(_,i)=>'board-'+i):['fly-0','fly-1','fly-2'])];
- for(const frame of frames){const img=new Image();img.src='assets/animation/pet-'+skin+'-'+frame+'.png';}
-}
 function petFrame(a){
  const base='assets/animation/pet-'+a.skin;
  if(a.transition&&!a.transition.boarding&&a.transition.phase==='turning')return base+'-idle.png';
@@ -141,7 +133,6 @@ function renderActors(){
  if(actorScene!==world.state.view){for(const entry of actorNodes.values())for(const node of [entry.visual,entry.hit,entry.shadow])node.remove();actorNodes.clear();actorScene=world.state.view;}
  const seen=new Set();
  for(const a of world.visibleAgents().filter(a=>a.scene===world.state.view)){
-  warmPetFrames(a.skin);
   seen.add(a.id);let entry=actorNodes.get(a.id);
   if(!entry){
    const visual=actor(a),shadow=document.createElement('i'),hit=document.createElement('button');shadow.className='contact-shadow';hit.className='actor-hit';hit.dataset.agentId=a.id;
