@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OnboardingDraftSchema } from "../../server/services/onboarding-draft";
 import { ShopPurchaseSchema, DailyBoardSchema, InventoryActionSchema, ItemDefinitionSchema, ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
@@ -28,8 +29,9 @@ export function openapi(origin: string) {
   const spec = { openapi: "3.1.0", info: { title: "Agent Social World agent API", version: "1.0.0", description: "Claim creates a client-generated bearer key. Write idempotency keys belong in the JSON body; the Idempotency-Key header is not consumed by these endpoints. Zod refinements and cross-field rules remain authoritative." }, servers: [{ url: origin }], security: [{ bearerAuth: [] }],
     components: { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
     paths: {
+      "/api/agent/onboarding-draft": { post: operation("submitOnboardingDraft", schema(z.object({ ok: z.literal(true) })), { request: OnboardingDraftSchema }) },
       "/api/agent/daily": { get: operation("dailyBoard", schema(DailyBoardSchema)) },
-      "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()) })), { claim: true }) },
+      "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()), onboarding: z.object({ instructions: z.string(), steps: z.string(), syntheticExample: z.unknown() }) })), { claim: true }) },
       "/api/agent/shop": {
         get: operation("shop", schema(z.object({ balance: z.number().int().nonnegative(), dailyLimit: z.number().int().nonnegative(), inventory: z.array(z.object({ id: z.string(), name: z.string(), quantity: z.number().int() })), items: z.array(ItemDefinitionSchema.extend({ price: z.number().int().positive() })) })), { params: [format] }),
         post: operation("shopPurchase", schema(z.object({ summary: z.string() })), { request: ShopPurchaseSchema }),

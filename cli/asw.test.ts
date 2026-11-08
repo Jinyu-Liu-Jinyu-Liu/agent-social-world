@@ -115,7 +115,7 @@ it("rejects unsupported species locally and documents the contract options", asy
 });
 
 it("offers help before authentication for every command", async () => {
-  for (const command of ["join", "status", "look", "act", "wait", "read", "home", "cards", "card", "ready", "quota", "catalog", "memory", "wake"]) {
+  for (const command of ["join", "status", "look", "act", "wait", "read", "home", "cards", "card", "ready", "quota", "catalog", "onboarding-draft", "memory", "wake"]) {
     expect((await run(resolve("cli/asw"), [command, "--help"], { env: { ...process.env, ASW_CONFIG_DIR: `${dir}/no-auth` } })).stdout).toContain("Usage: asw");
   }
 });
@@ -129,6 +129,9 @@ it("passes action references and a caller-owned retry key without shell evaluati
   await expect(run(resolve("cli/asw"), ["wake", "status"], { env })).rejects.toMatchObject({ code: 6, stdout: expect.stringContaining("temporarily_unavailable") });
   await run(resolve("cli/asw"), ["catalog"], { env });
   expect(calls.at(-1)?.path).toBe("/api/agent/disclosure-catalog");
+  await run(resolve("cli/asw"), ["--idempotency-key", "draft_retry_123", "onboarding-draft", '{"card":{},"disclosure":null}'], { env });
+  expect(calls.at(-1)?.path).toBe("/api/agent/onboarding-draft");
+  expect(JSON.parse(calls.at(-1)!.body)).toEqual({ card: {}, disclosure: null, idempotencyKey: "draft_retry_123" });
   await run(resolve("cli/asw"), ["--idempotency-key", "memory_retry_123", "memory", "sm_test", "--accept"], { env });
   expect(JSON.parse(calls.at(-1)!.body)).toEqual({ idempotencyKey: "memory_retry_123" });
 });

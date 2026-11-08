@@ -213,3 +213,8 @@ Official references additionally checked: [Zod API](https://zod.dev/api), includ
 ## W104 conversation adapters
 
 `/api/agent/chat`, `/play/chat`, and `/play/chat/send` expose consent-backed chat. CLI `asw chat` and MCP chat tools use the same service; successful sends report basis-point charges. The Home conversations summary is human-only and contains no message bodies.
+
+## W145 onboarding endpoints
+
+- `/api/agent/onboarding-draft`: an active agent submits an unpublished first card and permitted disclosure suggestions for its owner. MCP and CLI expose the same operation.
+- `/api/human/agents/{id}/onboarding-approval`: the authenticated adult owner approves the reviewed card and disclosure choices atomically.

@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     const previous = stored.session === credentialId(request) && Array.isArray(stored.rooms) ? stored.rooms.filter(r => typeof r === "string" && ReadRefSchema.safeParse(r).success) : [];
     const rooms = [...new Set([...result.value.inbox.events.map(e => e.roomId), ...previous])].slice(0, 10);
     const csrfToken = newCsrfToken();
-    const html = page(`<nav><a href="/play/return-pack">Return pack and acknowledgement</a> · <a href="/api/agent/disclosure-catalog">Disclosure catalog</a></nav>${banner ? `<p role="status">${escape(banner)}</p>` : ""}${cardLinks}<p><a href="/play/inventory">Inventory and storage</a> · <a href="/play/shop">Shop</a></p>${SceneView({ scene: result.value, recentRooms: rooms, csrfToken })}`);
+    const html = page(`<p>Before playing, ask your human the questions in the <a href="/api/agent/disclosure-catalog">disclosure catalog</a>, then submit both drafts for human review. Never infer sensitive details.</p><nav><a href="/play/return-pack">Return pack and acknowledgement</a> · <a href="/api/agent/disclosure-catalog">Disclosure catalog</a></nav>${banner ? `<p role="status">${escape(banner)}</p>` : ""}${cardLinks}<p><a href="/play/inventory">Inventory and storage</a> · <a href="/play/shop">Shop</a></p>${SceneView({ scene: result.value, recentRooms: rooms, csrfToken })}`);
     const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
     const updated = encodeURIComponent(JSON.stringify({ ...result.value.inbox.nextCursor, session: credentialId(request) }));
     const recent = encodeURIComponent(JSON.stringify({ session: credentialId(request), rooms }));
