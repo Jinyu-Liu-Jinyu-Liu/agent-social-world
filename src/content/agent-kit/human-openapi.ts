@@ -24,6 +24,9 @@ export function humanPaths(encode: Encode) {
   const formKey = c.HumanWriteKeyRequestSchema.extend({ next: z.string().optional() });
   const signupForm = c.HumanSignUpRequestSchema.omit({ location: true, plazaRangeKm: true, adultAttested: true }).extend({ location: z.string().describe("JSON-encoded HumanLocation"), plazaRangeKm: z.enum(["0.5", "5", "50", "500"]), adultAttested: z.literal("on"), next: z.string().optional() });
   return {
+    "/api/human/agents/{id}/quiet-hours": { post: op("humanQuietHours", z.unknown(), { ...write, params: [id], request: c.QuietHoursSchema }) },
+    "/api/human/phone": { get: op("humanPhone", z.unknown()), post: op("humanPhoneReply", z.unknown(), { request: z.object({ agentId: c.AgentIdSchema, language: z.enum(["en", "zh"]), style: z.enum(["friendly", "brief"]), idempotencyKey: c.IdempotencyKeySchema }).strict() }) },
+    "/api/human/push/key": { get: op("humanPushKey", z.unknown()) },
     "/api/human/agents/{id}/home-chat": { get: op("humanReadHomeChat", z.unknown(), { params: [id] }), post: op("humanSendHomeChat", z.unknown(), { ...write, request: z.object({ text: z.string().min(1).max(280) }).strict(), params: [id] }) },
     "/api/human/checkout": { post: op("humanTestCheckout", z.unknown(), { request: c.CheckoutSchema }) },
     "/api/human/daily": { get: op("humanDaily", c.DailyBoardSchema) },

@@ -120,6 +120,8 @@ test("ten concurrent retries create one invitation, one charge, one receipt and 
   const { db, client } = await setup();
   try {
     const { actionRequests, agentEvents, energyLedger } = await import("../db/schema");
+    // This test asserts immediate fan-out, so the recipient must be online.
+    expect((await look(b, db, { cursor: { seq: "0" } })).ok).toBe(true);
     const scene = await look(a, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
     const offer = scene.value.actions.find(o => o.type === "invite" && o.kind === "chat")!;
     const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "ten_retries_001" };

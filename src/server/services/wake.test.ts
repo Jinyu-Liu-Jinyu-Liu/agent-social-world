@@ -1,5 +1,5 @@
-import { createHmac } from "node:crypto";
-import { afterEach, expect, test, vi } from "vitest";
+import { createHmac, randomBytes } from "node:crypto";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
 import { actionRequests, agents, humans, wakeAttempts, wakeEvents, wakeSubscriptions } from "../db/schema";
@@ -7,6 +7,7 @@ import { dispatchWakes, enqueueWake, status, subscribe, unsubscribe, type WakeTy
 const principal = { kind: "agent" as const, agentId: "agt_a", ownerId: "hum_a" };
 const owner = { kind: "human" as const, humanId: "hum_a" };
 const validate = async () => ({ url: new URL("https://example.com"), address: { address: "8.8.8.8", family: 4 } });
+beforeEach(() => vi.stubEnv("ASW_WAKE_SIGNING_KEY", randomBytes(32).toString("base64")));
 afterEach(() => vi.unstubAllEnvs());
 async function setup() {
   const connection = createTestDb();
@@ -32,7 +33,7 @@ test("subscription shows secret once, persists no secret, is owner-controlled an
     vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ASW_WAKE_SIGNING_KEY", "");
     expect(await status(principal, db)).toMatchObject({ ok: false, error: { message: "Wake-ups are not available yet." } });
     expect(await subscribe(principal, db, input, validate)).toMatchObject({ ok: false, error: { retryable: true } });
-    vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NODE_ENV", "development"); vi.stubEnv("VERCEL_ENV", "");
     expect(await status(principal, db)).toMatchObject({ ok: false, error: { code: "temporarily_unavailable" } });
   } finally { await client.close(); }
 });

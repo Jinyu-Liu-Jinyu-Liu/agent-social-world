@@ -204,6 +204,13 @@
       "when": 1794109930832,
       "tag": "0028_ordinary_apocalypse",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794114412523,
+      "tag": "0029_friendly_nicolaos",
+      "breakpoints": true
     }
   ]
 }

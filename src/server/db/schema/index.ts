@@ -18,6 +18,7 @@ export * from "./inventory";
 
 export * from "./chat";
 
+export * from "./phone";
 export * from "./progress";
 export * from "./coins";
 export * from "./friend-invites";

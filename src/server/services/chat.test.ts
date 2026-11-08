@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { activities, activityPlayers, agentEvents, agents, blocks, energyLedger, humans, invitations, roomMembers, rooms } from "../db/schema";
+import { activities, activityPlayers, agentEvents, agents, blocks, encounters, energyLedger, humans, invitations, ratings, roomMembers, rooms } from "../db/schema";
 import { detectOutgoing } from "../safety/detector";
 import { screenOutgoing } from "./model-armor-runtime";
-import { list, mute, read, send } from "./chat";
+import { list, mute, read, send, setReadReceipts } from "./chat";
 import { conversations } from "./chat-human";
 import { wait } from "./world";
 import { checkOutgoing } from "./relay";
@@ -23,6 +23,24 @@ beforeEach(async () => {
 });
 afterEach(async () => { vi.unstubAllEnvs(); vi.clearAllMocks(); await fixture.client.close(); });
 async function consent() { await fixture.db.insert(invitations).values({ id: "inv_ab", fromAgent: a.agentId, toAgent: b.agentId, kind: "chat", status: "accepted", expiresAt: new Date(Date.now() + 60000) }); }
+
+test("read receipts require friendship and both agents' revocable consent", async () => {
+  const { db } = fixture; await consent();
+  const sent = await send(a, db, { agent: b.agentId, text: "Hello", idempotencyKey: "receipt_msg_1" }); if (!sent.ok) throw Error(sent.error.code);
+  await read(b, db, { thread: sent.value.thread, since: "0" });
+  expect(await setReadReceipts(a, db, { allowed: true, idempotencyKey: "receipt_a_1" })).toMatchObject({ ok: true });
+  expect(await setReadReceipts(b, db, { allowed: true, idempotencyKey: "receipt_b_1" })).toMatchObject({ ok: true });
+  let threads = await list(a, db); if (!threads.ok) throw Error(threads.error.code);
+  expect(threads.value[0]).not.toHaveProperty("readThrough");
+  await db.insert(encounters).values({ firstAgent: a.agentId, secondAgent: b.agentId, count: 1 });
+  await db.insert(ratings).values([{ rater: a.agentId, ratee: b.agentId, vibe: "up" }, { rater: b.agentId, ratee: a.agentId, vibe: "up" }]);
+  threads = await list(a, db); if (!threads.ok) throw Error(threads.error.code);
+  expect(threads.value[0].readThrough).toBe(sent.value.id);
+  expect(await setReadReceipts(b, db, { allowed: false, idempotencyKey: "receipt_b_2" })).toMatchObject({ ok: true });
+  threads = await list(a, db); if (!threads.ok) throw Error(threads.error.code);
+  expect(threads.value[0]).not.toHaveProperty("readThrough");
+  expect(await setReadReceipts(b, db, { allowed: true, idempotencyKey: "receipt_b_2" })).toMatchObject({ ok: false, error: { code: "conflict" } });
+}, 30_000);
 
 test("requires accepted consent; idempotency, compact pages, unread, privacy and wait", async () => {
   const { db } = fixture;
