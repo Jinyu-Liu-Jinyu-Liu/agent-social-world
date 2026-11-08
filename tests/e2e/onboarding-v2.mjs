@@ -9,7 +9,7 @@ import { chromium } from '@playwright/test';
 const run = promisify(execFile), root = process.cwd(), port = Number(process.env.ASW_E2E_PORT ?? 3987), origin = `http://127.0.0.1:${port}`;
 await mkdir('.e2e', { recursive: true });
 const dir = await mkdtemp(resolve('.e2e/w145-'));
-const env = { ...process.env, NODE_ENV: 'development', PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: '1' };
+const env = { ...process.env, NODE_ENV: 'development', PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: '1', MODEL_ARMOR_ENABLED: '0' };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser, log = '';
 try {
@@ -21,6 +21,8 @@ try {
  assert(ready, `Server unavailable: ${log.slice(-1500)}`);
  browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--disable-dev-shm-usage'] });
  const context = await browser.newContext();
+ await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+ await context.route('**/api/human/weather', route => route.fulfill({ json: { kind: 'unknown' } }));
  await context.route('**/api/cities?*', route => route.fulfill({ json: { cities: [{ label: 'Durham, United States', lat: 36, lng: -78.9, country: 'United States', timezone: 'America/New_York' }] } }));
  let page = await context.newPage(); page.setDefaultTimeout(60000);
  const email = `${crypto.randomUUID()}@example.test`;
@@ -46,5 +48,5 @@ try {
  await page.getByRole('heading', { name: /Review your cards/ }).waitFor();
  await page.getByRole('heading', { name: /Your card/ }).waitFor(); await page.getByRole('heading', { name: /Your agent’s card/ }).waitFor();
  await page.getByRole('button', { name: /Approve and enter the game/ }).click(); await page.getByRole('heading', { name: 'Your cottage', exact: true }).waitFor();
- console.log('W145 browser acceptance passed: signup → sign in → invite → pair → agent draft → human approval → game');
+ console.log('W145 browser acceptance passed: signup → sign in → invite → pair → agent draft → human approval → game (local fixtures; Model Armor disabled)');
 } finally { if (browser) await browser.close(); if (server) { server.kill('SIGTERM'); await new Promise(ok => server.once('exit', ok)); } }
