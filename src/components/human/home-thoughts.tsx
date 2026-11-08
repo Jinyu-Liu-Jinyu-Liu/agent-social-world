@@ -12,11 +12,10 @@ export type Thought = { kind: "journal" | "letter" | "collectible" | "card" | "m
 export function selectHomeThoughts(home: HumanHome, agentId: string, audience: "owner" | "visitor" | "spectator"): Thought[] {
  if (audience !== "owner" || !home.agents.some(entry => entry.agent.id === agentId)) return [];
  const journal: Thought[] = home.agents.length === 1 ? (home.journal ?? []).map(card => ({ kind: "journal", id: card.id, line: card.title })) : [];
- const letters: Thought[] = home.letters.filter(letter => letter.toAgentId === agentId && letter.factKind !== "fiction" && !letter.factKinds?.includes("fiction")).map(letter => ({ kind: "letter", id: letter.id, line: letter.text }));
  const collectibles: Thought[] = home.collectibles.filter(item => item.holders.includes(agentId)).map(item => ({ kind: "collectible", id: item.id, line: item.title, ...(item.art.kind === "svg" ? { image: `data:image/svg+xml,${encodeURIComponent(item.art.svg)}` } : {}) }));
  const cards: Thought[] = (home.soloCards ?? []).filter(card => card.agentId === agentId).map(card => ({ kind: "card", id: `${card.activity}:${card.id}`, line: card.name }));
- const memories: Thought[] = home.memories.filter(memory => memory.agentId === agentId && memory.factKind !== "fiction").map(memory => ({ kind: "memory", id: memory.id, line: memory.text }));
- return [...journal, ...collectibles, ...letters, ...cards, ...memories].filter(thought => thought.line.trim().length > 0);
+ const memories: Thought[] = home.memories.filter(memory => memory.agentId === agentId && memory.factKind === "event_fact").map(memory => ({ kind: "memory", id: memory.id, line: memory.text }));
+ return [...journal, ...collectibles, ...cards, ...memories].filter(thought => thought.line.trim().length > 0);
 }
 export const thoughtDelay = (random: number) => 20_000 + Math.floor(Math.max(0, Math.min(1, random)) * 20_000);
 function PixelIcon({ kind }: { kind: Thought["kind"] }) {
