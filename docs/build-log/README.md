@@ -27,6 +27,7 @@
 - [SHIP_w161-core-loop: Ship this branch to production now (no queue; other branches are shipping in parallel)](orders/SHIP_w161-core-loop.md)
 - [SHIP_w162-mcp-500: Ship this branch to production now (no queue; other branches are shipping in parallel)](orders/SHIP_w162-mcp-500.md)
 - [SHIP_w164-e2e-prod: Ship this branch to production now (no queue; other branches are shipping in parallel)](orders/SHIP_w164-e2e-prod.md)
+- [SHIP_w177-ui-qa: Ship this branch to production now (no queue; other branches are shipping in parallel)](orders/SHIP_w177-ui-qa.md)
 - [TEMPLATE_story_to_scenario: TEMPLATE — Turn Penny's story into a playable scenario (Terra; fire as soon as a story arrives)](orders/TEMPLATE_story_to_scenario.md)
 - [W0a_scaffold: W0a — Repo scaffold, toolchain and AI-friendly code management (no product logic yet)](orders/W0a_scaffold.md)
 - [W0b_contracts: W0b — Contracts, agent action protocol and service interfaces (the frozen seams)](orders/W0b_contracts.md)
