@@ -1,33 +1,43 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import type { ActivityRoom } from "../../contracts/activity-room";
-import { ActivityBroadcast, broadcastSetting, momentKey } from "./activity-broadcast";
+import { ActivityBroadcast } from "./activity-broadcast";
+import { actionMoment, backgroundPath, effectPath, familyFor, momentKey, snapshotMoment, type PublicAction } from "./broadcast-mechanics";
 import { stillSvg } from "./broadcast-motion";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const session: ActivityRoom["sessions"][number] = { id: "a", type: "paper-airplane", title: "Airplanes", station: "classroom", phase: "exchanging", seats: 1, maxSeats: 2, participants: ["one"], linesAllowed: false, lines: ["SECRET"], watchers: 2, moves: [], votes: [] };
 const agents: ActivityRoom["agents"] = [{ agentId: "one", handle: "penny", species: "cat", petLook: 4, own: true, x: 0, y: 0 }];
-test("renders public participants and only replays observed state changes", () => {
+test("replays observed public snapshots and clears replay on privacy changes", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   const { rerender, container } = render(createElement(ActivityBroadcast, { table: session, agents }));
-  expect(screen.getByText("@penny")).toBeTruthy();
-  expect(screen.getByText(/2 watching/)).toBeTruthy();
-  expect(container.textContent).not.toContain("SECRET");
-  expect((screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement).disabled).toBe(true);
-  rerender(createElement(ActivityBroadcast, { table: { ...session, watchers: 3 }, agents }));
-  expect((screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement).disabled).toBe(true);
-  rerender(createElement(ActivityBroadcast, { table: { ...session, moves: [{ label: "Round 1", completed: 1, total: 2 }] }, agents }));
-  expect(container.querySelector(".broadcast-caption")?.textContent).toContain("1/2");
-  const replay = screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement;
-  expect(replay.disabled).toBe(false); fireEvent.click(replay);
-  expect(container.querySelector(".broadcast-cut")).toBeTruthy();
+  expect(screen.getByText("@penny")).toBeTruthy(); expect(container.textContent).not.toContain("SECRET");
+  const button = screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  rerender(createElement(ActivityBroadcast, { table: { ...session, watchers: 3 }, agents })); expect(button.disabled).toBe(true);
+  const updated = { ...session, moves: [{ label: "Round 1", completed: 1, total: 2 }] };
+  rerender(createElement(ActivityBroadcast, { table: updated, agents })); expect(button.disabled).toBe(false);
+  fireEvent.click(button); expect(container.querySelector(".broadcast-camera")?.getAttribute("data-replay-frame")).toBe("before");
+  act(() => vi.advanceTimersByTime(700)); expect(container.querySelector(".broadcast-caption")?.textContent).toContain("1/2");
+  rerender(createElement(ActivityBroadcast, { table: { ...updated, linesAllowed: true }, agents }));
+  expect(container.querySelector(".broadcast-camera")?.getAttribute("data-replay-frame")).toBe("live"); expect(button.disabled).toBe(true);
 });
-test("scene families have distinct places and moments ignore private text", () => {
-  expect(broadcastSetting("midnight-post").art).toBe("post_office");
-  expect(broadcastSetting("fishing").art).toBe("willow_lake");
-  expect(broadcastSetting("arcade-race").art).toBe("arcade");
+test("only actual public state changes produce generic moments, never inferred actors or wins", () => {
   expect(momentKey(session)).toBe(momentKey({ ...session, lines: ["different"], watchers: 20 }));
+  const progress = { ...session, moves: [{ label: "Draw", completed: 1, total: 2 }] };
+  expect(snapshotMoment(session, progress)).toMatchObject({ frame: "wide", effect: "focus-lines" });
+  expect(snapshotMoment(session, { ...progress, linesAllowed: true })).toBeUndefined();
+  expect(snapshotMoment(session, { ...session, phase: "completed" })).toMatchObject({ title: "Activity completed", effect: "title-card" });
+});
+test("explicit public actions select effects and validate the activity and actor", () => {
+  const effects: Record<PublicAction["kind"], string> = { launch: "speed-lines", dash: "speed-lines", hit: "impact", catch: "impact", decisive: "focus-lines", sweat: "sweat", surprise: "exclamation", question: "question", sparkles: "sparkles", hearts: "hearts", storm: "storm-cloud", jump: "squash-stretch", win: "title-card" };
+  for (const [kind, effect] of Object.entries(effects)) expect(actionMoment({ id: kind, activityId: "a", actorId: "one", kind: kind as PublicAction["kind"] }, session)).toMatchObject({ frame: "actor", actorId: "one", effect });
+  expect(actionMoment({ id: "x", activityId: "other", kind: "win" }, session)).toBeUndefined();
+  expect(actionMoment({ id: "x", activityId: "a", actorId: "outsider", kind: "jump" }, session)).toBeUndefined();
+  expect(backgroundPath("midnight-post")).toContain("/midnight-post.png"); expect(effectPath("impact")).toContain("/impact.png"); expect(familyFor("unknown")).toBe("generic");
 });
 test("reduced motion removes embedded SVG animations", () => {
   expect(stillSvg('<svg><animate attributeName="x"/><animateMotion path="M0 0"/><animateTransform>foo</animateTransform><path d="M0 0"/></svg>')).toBe('<svg><path d="M0 0"/></svg>');
