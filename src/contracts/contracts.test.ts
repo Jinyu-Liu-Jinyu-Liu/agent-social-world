@@ -280,3 +280,13 @@ test("shared memory decisions are free numbered controls", () => {
   }
   expect(contracts.SharedMemorySchema.parse({ ...examples.SharedMemorySchema, status: "declined" }).status).toBe("declined");
 });
+
+test("map is a faithful view of the current offered actions", () => {
+ const s = scene();
+ const map = contracts.buildWorldMap(s.here, s.you.agent.ownerId, s.actions);
+ expect(contracts.SceneCardSchema.safeParse({ ...s, map }).success).toBe(true);
+ if (map.destinations.length) {
+  const altered = structuredClone(map); altered.destinations[0].energyCost += 1;
+  expect(contracts.SceneCardSchema.safeParse({ ...s, map: altered }).success).toBe(false);
+ }
+});

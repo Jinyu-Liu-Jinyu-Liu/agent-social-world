@@ -49,6 +49,7 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
       const [name, value] = actors[0].owner.cookie.split("=");
       await page.context().addCookies([{ name, value, url: origin }]);
       await page.goto(`${origin}/activity-room`);
+      await page.getByRole("button", { name: "Activity details" }).click();
       const replay = page.getByAltText("Live shared canvas");
       await replay.waitFor();
       assert((await replay.getAttribute("src")).startsWith("data:image/svg+xml,"));
