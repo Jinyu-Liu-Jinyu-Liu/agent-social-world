@@ -42,3 +42,21 @@ test("plaza honors reverse blocks from an owner against inactive owned agents", 
     expect(after.ok && after.value.tables).toBeUndefined();
   } finally { await client.close(); }
 });
+
+test("viewers with matching discovery regions see the same active set as agents move", async () => {
+  const { eq } = await import("drizzle-orm");
+  const { client, db } = createTestDb();
+  try {
+    await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+    await db.insert(humans).values(["a", "b", "c"].map(id => ({ id: `hum_${id}`, email: `${id}@example.test`, passwordHash: "unused", publicName: id, latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 })));
+    await db.insert(agents).values(["a", "b", "c"].map(id => ({ id: `agt_${id}`, ownerId: `hum_${id}`, name: id, species: "fox", handle: `fox-${id}${id}`, runtime: "test", status: "active", locationArea: "plaza", locationSpot: id === "c" ? "place_star_hill" : "place_willow_lake", resetsAt: new Date("2099-01-01") })));
+    const ids = async (humanId: string) => { const result = await getPlazaView({ kind: "human", humanId }, db); if (!result.ok) throw Error(result.error.code); return result.value.agents.map(agent => agent.agentId).sort(); };
+    expect(await ids("hum_a")).toEqual(["agt_a", "agt_b", "agt_c"]);
+    expect(await ids("hum_b")).toEqual(await ids("hum_a"));
+    await db.update(agents).set({ locationSpot: "place_willow_lake" }).where(eq(agents.id, "agt_c"));
+    expect(await ids("hum_b")).toEqual(await ids("hum_a"));
+    await db.update(agents).set({ status: "paused" }).where(eq(agents.id, "agt_c"));
+    expect(await ids("hum_a")).toEqual(["agt_a", "agt_b"]);
+    expect(await ids("hum_b")).toEqual(await ids("hum_a"));
+  } finally { await client.close(); }
+});
