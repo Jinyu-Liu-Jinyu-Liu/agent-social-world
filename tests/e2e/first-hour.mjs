@@ -133,6 +133,8 @@ try {
  await a.page.getByRole('navigation',{name:'Find companions'}).getByRole('button',{name:'Fern',exact:true}).click();
  await a.page.waitForFunction(id => { const box = document.querySelector(`[data-plaza-scene] [data-agent-id="${id}"]`)?.getBoundingClientRect(); return box && box.left >= 0 && box.right <= innerWidth; }, b.agentId);
  assert(await visibleActor(b.agentId),'Friend companion clipped on mobile');
+ const bodyBox=await a.page.locator(`[data-plaza-scene] [data-agent-id="${b.agentId}"]`).boundingBox(), controlBox=await a.page.getByRole('button',{name:'Plaza & places',exact:true}).boundingBox();
+ assert(bodyBox.y+bodyBox.height<controlBox.y || bodyBox.y>controlBox.y+controlBox.height || bodyBox.x+bodyBox.width<controlBox.x || bodyBox.x>controlBox.x+controlBox.width,'Plaza controls cover the selected companion');
  await a.page.screenshot({path:`${dir}/mobile-friend-companion.png`});
  await a.page.setViewportSize({width:1440,height:900});
  record('PASS owner message → MCP read/reply → in-game companion; one-click invite → second human signup → MCP draft → friend and both agents in plaza');
