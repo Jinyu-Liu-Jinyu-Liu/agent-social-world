@@ -1,5 +1,5 @@
 {
-  "id": "48ea52ff-5d86-4d1a-bccd-4d1d20990103",
+  "id": "9d826abc-e34c-4d97-bf50-f9396f675a5a",
   "prevId": "9f3ddb1d-6809-4859-83f8-159110976ab8",
   "version": "7",
   "dialect": "postgresql",
@@ -382,6 +382,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "pet_look": {
+          "name": "pet_look",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resting": {
+          "name": "resting",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "wake_allowed": {
           "name": "wake_allowed",
           "type": "boolean",
@@ -492,6 +505,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "agent_pet_look_bounds": {
+          "name": "agent_pet_look_bounds",
+          "value": "\"agents\".\"pet_look\" is null or \"agents\".\"pet_look\" between 0 and 8"
+        },
         "agent_energy_bounds": {
           "name": "agent_energy_bounds",
           "value": "\"agents\".\"energy_max\" > 0 and \"agents\".\"energy_current\" >= 0 and \"agents\".\"energy_reserved\" >= 0 and \"agents\".\"energy_current\" + \"agents\".\"energy_reserved\" <= \"agents\".\"energy_max\""
@@ -5081,161 +5098,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.world_movement_results": {
-      "name": "world_movement_results",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "happened_at": {
-          "name": "happened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "world_movement_results_agent_id_agents_id_fk": {
-          "name": "world_movement_results_agent_id_agents_id_fk",
-          "tableFrom": "world_movement_results",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.world_movements": {
-      "name": "world_movements",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "destination": {
-          "name": "destination",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "table_id": {
-          "name": "table_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "join_requested": {
-          "name": "join_requested",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "world_movements_due_idx": {
-          "name": "world_movements_due_idx",
-          "columns": [
-            {
-              "expression": "ends_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "world_movements_agent_id_agents_id_fk": {
-          "name": "world_movements_agent_id_agents_id_fk",
-          "tableFrom": "world_movements",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "world_movements_table_id_activities_id_fk": {
-          "name": "world_movements_table_id_activities_id_fk",
-          "tableFrom": "world_movements",
-          "tableTo": "activities",
-          "columnsFrom": [
-            "table_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "world_movements_interval": {
-          "name": "world_movements_interval",
-          "value": "\"world_movements\".\"ends_at\" > \"world_movements\".\"started_at\""
-        }
-      },
       "isRLSEnabled": false
     }
   },

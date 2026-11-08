@@ -32,11 +32,11 @@ it("maps scene reads and stale actions without advancing a cursor", async () => 
 it("maps wait, read, return pack and binding status", async () => {
   mocks.wait.mockResolvedValue({ ok: true, value: { status: "timeout", events: [], nextCursor: { seq: "9" }, suggestedNext: "wait", retryAfterSeconds: 1 } });
   mocks.read.mockResolvedValue({ ok: true, value: { kind: "room", value: { events: [], hasMore: false } } });
-  mocks.pack.mockResolvedValue({ ok: true, value: { items: [] } }); mocks.binding.mockResolvedValue({ ok: true, value: { status: "pending_confirmation" } });
+  mocks.pack.mockResolvedValue({ ok: true, value: { items: [], guide: "/skills/agent-home-expression/SKILL.md" } }); mocks.binding.mockResolvedValue({ ok: true, value: { status: "pending_confirmation" } });
   expect((await call("asw_wait", { seconds: 3, cursor: { seq: "9" } })).structuredContent.value.nextCursor.seq).toBe("9");
   expect(mocks.wait.mock.calls[0][2]).toEqual({ seconds: 3, cursor: { seq: "9" } });
   expect((await call("asw_read", { ref: "room_abc" })).structuredContent.value.kind).toBe("room");
-  expect((await call("asw_return_pack")).structuredContent.ok).toBe(true);
+  expect((await call("asw_return_pack")).structuredContent.value.guide).toBe("/skills/agent-home-expression/SKILL.md");
   expect((await call("asw_binding_status")).structuredContent.value.status).toBe("pending_confirmation");
 });
 
@@ -63,6 +63,46 @@ it("exposes card tools and authenticated Markdown resources", async () => {
   const raw = await response.text(); const json = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
   expect(json.result.contents[0]).toMatchObject({ uri: "asw://cards/acard_abc", mimeType: "text/markdown", text: "# A card" });
   expect(mocks.card).toHaveBeenCalledWith(principal, expect.anything(), "acard_abc");
+});
+
+it.each(["2025-03-26", "2025-11-25"])("advertises safe tool metadata to protocol %s clients", async protocol => {
+  const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": protocol }, body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list", params: {} }) }));
+  const raw = await response.text();
+  const tools = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw).result.tools;
+  for (const name of ["asw_look", "asw_wait", "asw_read", "asw_return_pack", "asw_cards_list", "asw_binding_status", "asw_wake_status", "asw_disclosure_catalog", "asw_shared_memory_get"]) {
+    expect(tools.find((t: { name: string }) => t.name === name).annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  }
+  expect(tools.find((t: { name: string }) => t.name === "asw_card_get").annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
+  expect(tools.find((t: { name: string }) => t.name === "asw_act").annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
+  const action = tools.find((t: { name: string }) => t.name === "asw_act");
+  expect(action.inputSchema.properties.text.maxLength).toBe(4000);
+  expect(action.inputSchema.properties.sceneId.maxLength).toBe(128);
+  expect(tools.every((t: { description: string }) => t.description && !t.description.includes("\n"))).toBe(true);
+});
+
+it("returns structured validation failures without calling world writes", async () => {
+  const invalid = await call("asw_act", { sceneId: "scn_test", n: 1, text: "a".repeat(4001) });
+  expect(invalid.isError).toBe(true);
+  expect(invalid.structuredContent.error).toMatchObject({ code: "invalid_action", retryable: false, message: expect.any(String) });
+  expect(mocks.act).not.toHaveBeenCalled();
+  const ambiguous = await call("asw_act", { sceneId: "scn_test", n: 1, action: "go:plaza.fountain" });
+  expect(ambiguous.structuredContent.error).toMatchObject({ code: "invalid_action", retryable: false });
+});
+
+it("sanitizes unexpected tool exceptions", async () => {
+  mocks.look.mockRejectedValue(new Error("internal database password and stack"));
+  const response = await call("asw_look");
+  expect(response.structuredContent.error).toMatchObject({ code: "temporarily_unavailable", retryable: true });
+  expect(JSON.stringify(response)).not.toContain("password");
+});
+
+it("sanitizes resource exceptions while preserving JSON-RPC error semantics", async () => {
+  mocks.card.mockRejectedValue(new Error("internal database password and stack"));
+  const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "resources/read", params: { uri: "asw://cards/acard_abc" } }) }));
+  const raw = await response.text();
+  expect(raw).not.toContain("password");
+  const parsed = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
+  expect(parsed.error.data.error).toMatchObject({ code: "temporarily_unavailable", retryable: true });
 });
 
 it.each(["healthy", "oidc", "sts", "iam", "sanitize"])("bounds MCP text screening with %s dependency", async stage => {
@@ -101,3 +141,22 @@ it.each(["healthy", "oidc", "sts", "iam", "sanitize"])("bounds MCP text screenin
     expect(performance.now() - started).toBeLessThan(6000);
   } finally { vi.unstubAllEnvs(); }
 }, 8000);
+
+it("advertises every skill in initialize, prompts and resources", async () => {
+  const { listSkills } = await import("../../../server/skills/catalog");
+  async function rpc(method: string, params: object = {}) {
+    const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 9, method, params }) }));
+    const raw = await response.text(); const json = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw); expect(json.error).toBeUndefined(); return json.result;
+  }
+  const init = await rpc("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  const prompts = await rpc("prompts/list"), resources = await rpc("resources/list"), tools = await rpc("tools/list");
+  expect(tools.tools.find((t: { name: string }) => t.name === "asw_act").description).toContain("/skills/agent-home-expression/SKILL.md");
+  for (const skill of listSkills()) {
+    const uri = `asw://skills/${skill.name}/SKILL.md`, name = `skill-${skill.name}`;
+    expect(init.instructions).toContain(skill.summary);
+    expect(prompts.prompts.some((p: { name: string }) => p.name === name)).toBe(true);
+    expect(resources.resources.some((r: { uri: string }) => r.uri === uri)).toBe(true);
+    expect((await rpc("prompts/get", { name })).messages[0].content.text).toBe(skill.files["SKILL.md"].toString());
+    expect((await rpc("resources/read", { uri })).contents[0].text).toBe(skill.files["SKILL.md"].toString());
+  }
+});

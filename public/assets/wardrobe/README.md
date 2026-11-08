@@ -1,0 +1,3 @@
+# Wardrobe layers
+
+Each transparent PNG is a 128 × 96 full-frame overlay aligned to `public/assets/penny-demo/assets/animation/pet-0-idle.png`. Name shared art `<itemId>.png`; an optional `<itemId>--pet-<n>.png` (n = 0–8) takes precedence. Use the item IDs in `src/content/items/catalog.ts` as the manifest. Images use the same box and mirroring as the pet, with pixelated rendering; only shared fallback art receives the manifest's per-look pixel offsets. Layer order is pet, bag, outfit, scarf, glasses, hat. One static overlay is used for idle, walk, board and fly; all accessories are hidden on sleep frames because those sprites curl away from the upright reference. Missing art is invisible in world scenes and shown as an outline only in the wardrobe panel.

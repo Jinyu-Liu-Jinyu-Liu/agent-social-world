@@ -27,8 +27,8 @@ test("seeded Home and Plaza projections retain their JSON and query budgets", as
     expect(JSON.stringify(home.value)).toMatchSnapshot();
     expect(JSON.stringify(plaza.value)).toMatchSnapshot();
     const warmHome = await measure(() => getHumanHome(principal, db));
-    expect(home.statements).toBe(36);
-    expect(warmHome.statements).toBe(33);
+    expect(home.statements).toBe(39);
+    expect(warmHome.statements).toBe(36);
     expect(plaza.statements).toBe(16); // Includes due-movement recovery and authorized movement projection.
     if (process.env.PROJECTION_BENCH) {
       for (const [name, call] of [["home", () => getHumanHome(principal, db)], ["plaza", () => getPlazaView(principal, db)]] as [string, () => Promise<unknown>][] ) {

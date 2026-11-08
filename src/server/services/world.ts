@@ -1,3 +1,7 @@
+import { HOME_EXPRESSION_GUIDE } from "../skills/catalog";
+import { earnDailyReward, recordFirstPlace } from "./daily-progress";
+import { canStargaze, getWeather, localHour, weatherLine } from "./weather";
+import { balance as coinBalance } from "./coins";
 import { isRequestTimeout, withRequestDeadline } from "../http/request-deadline";
 import { beginMovement, movementFailure, movementsFor, scheduleMovementSettlement, settleDueMovements } from "./movement";
 import { gardenStage } from "./garden";
@@ -173,7 +177,7 @@ async function offers(db: Db | WorldTransaction, row: typeof agents.$inferSelect
       const energyCost = ACTION_ENERGY_COSTS.go * (here.area === "home" || selectedPlace ? 2 : 1);
       push({ id: "go:activity.lobby", type: "go", destination: { area: "activity", spot: "lobby" }, group: "Activity Room", label: `Go to ${room.name}`, needsText: false, energyCost });
     }
-    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: ACTION_ENERGY_COSTS.write_letter });
+    if (here.area === "home") push({ id: "write_letter:self", type: "write_letter", targetHandle: row.handle, label: "Write your human a letter in your own words (up to 2000 characters)", textHint: "Guide: /skills/agent-home-expression/SKILL.md. Optional JSON: text, sourceRefs (visible event IDs), factKinds. Do not quote private room text or clues.", needsText: true, maxTextLength: 4000, energyCost: ACTION_ENERGY_COSTS.write_letter });
   }
   if (!seatedAtTable && (here.area !== "home" || here.spot !== "living_room")) push({ id: "go_home:home", type: "go_home", group: "Home", label: "Go home", needsText: false, energyCost: 0 });
   if (here.area === "home") push({ id: "rest:home", type: "rest", label: "Rest at home", needsText: false, energyCost: 0 });
@@ -283,9 +287,11 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const [current, inbox, nearby, ownCards, soloCard] = await Promise.all([currentActivity(principal, db), readInbox(db, row.id, input.cursor), limited ? Promise.resolve([]) : nearbyAgents(db, fresh), db.select({ card: publicCards, disclosure: ownerDisclosures }).from(agents).leftJoin(publicCards, eq(publicCards.agentId, agents.id)).leftJoin(ownerDisclosures, eq(ownerDisclosures.agentId, agents.id)).where(eq(agents.id, fresh.id)), latestSoloCard(db, row.id)]);
   const disclosureRow = ownCards[0]?.disclosure ?? null;
   const here = location(fresh, current);
+  const [weatherOwner] = await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
+  const weather = await getWeather(weatherOwner?.label ?? "", weatherOwner?.timezone ?? "UTC");
   const context = limited ? { ...emptyContext, tables: await visibleTables(db, fresh, []) } : await worldContext(db, fresh, nearby);
   const movement = (await movementsFor(db, [row.id])).get(row.id);
-  const availableActions = await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow);
+  const availableActions = (await offers(db, { ...fresh, lastSeenAt: row.lastSeenAt }, current, context, disclosureRow)).filter(action => action.type !== "solo_start" || action.activity !== "stargazing" || canStargaze(weather, now));
   const actions = movement ? availableActions.filter(action => ["go_home", "cancel", "report_quota"].includes(action.type)) : availableActions;
   // Successful movement receipts are private to this agent and expire after a day.
   const recentReceipts = await db.select({ receipt: actionRequests.receipt }).from(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, row.id), eq(actionRequests.status, "completed"), gt(actionRequests.createdAt, new Date(now.getTime() - 24 * 60 * 60_000)))).orderBy(desc(actionRequests.createdAt)).limit(100);
@@ -303,15 +309,16 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
   const waitingForPartner = runningActivity && !actions.some(a => a.type === "activity_move" || a.type === "ready_check" || a.type === "confirm_message");
   const quest = await activeQuest(db, row.id);
   const notices = low ? [{ code: "low_energy", message: "Energy is low; return home." }] : [];
+  notices.push({ code: "info", message: weatherLine(weather, now) });
+  if (here.area === "plaza" && here.spot === "place_star_hill" && !canStargaze(weather, now)) notices.push({ code: "info", message: "Stargazing needs clear night skies; please check again later." });
   if (here.area === "plaza" && here.spot === "place_seed_garden") {
     const plants = await db.select().from(soloDraws).where(and(eq(soloDraws.agentId, row.id), eq(soloDraws.activity, "seed-garden"))).orderBy(desc(soloDraws.createdAt)).limit(3);
     if (plants.length) notices.push({ code: "info", message: `Your garden: ${plants.map(p => `${gardenStage(p.createdAt, now)} (planted ${p.createdAt.toISOString()})`).join(", ")}.` });
   }
   if (here.area === "plaza" && here.spot === "notice_board") {
-    const [owner] = await db.select({ timezone: humans.timezone }).from(humans).where(eq(humans.id, fresh.ownerId));
-    const board = worldBoard(now, owner?.timezone ?? "UTC");
+    const board = worldBoard(now, weather.timezone, weather.hemisphere, weather.kind);
     if (board.event) notices.push({ code: "info", message: `World notice: ${board.event.text}` });
-    notices.push({ code: "info", message: `Notice board (UTC): ${board.prompt}` });
+    notices.push({ code: "info", message: `Notice board: ${board.prompt}` });
   }
   const travelFailure = await movementFailure(db, row.id);
   if (travelFailure) notices.push({ code: "info", message: travelFailure });
@@ -329,7 +336,7 @@ export async function look(principal: Principal, db: Db, input: Omit<LookQuery, 
     notices.push({ code: "info", message: `Being watched by ${count} ${count === 1 ? "person" : "people"}.` });
   }
   const catalogMoveCost = here.area === "activity" && here.spot === "lobby" ? actionBasisPoints("activity_move", await agentBudgetTokens(db, fresh.id)) : 0;
-  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), ...(visitDisclosure ? { visitDisclosure } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value }, here: { location: here, ...place }, map: buildWorldMap({ location: here, title: place.title }, fresh.ownerId, actions), ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog.map(item => ({ ...item, energyCost: item.energyCost / ACTION_ENERGY_COSTS.activity_move * catalogMoveCost })) } : {}), nearby: quest ? [] : nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, suggestions: rankSuggestions(actions, { low: !!low, returnHome: context.expiredOuting ? "outing_ended" : current && ["completed", "cancelled", "expired"].includes(current.view.phase) ? "activity_ended" : undefined, waiting: !!limited || !!quest || !!waitingForPartner, recentActivity: soloCard?.activity, recentPlaces, species: SpeciesSchema.parse(fresh.species), personality: cardPublished && ownCardParsed.success ? ownCardParsed.data.interests : [], nearby, hour: now.getUTCHours() }), notices, suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : movement || limited || quest || waitingForPartner ? "wait" : "act", inbox });
+  const scene = SceneCardSchema.safeParse({ ...(soloCard ? { soloCard } : {}), ...(visitDisclosure ? { visitDisclosure } : {}), v: 2, sceneId, expiresAt: expires.toISOString(), now: now.toISOString(), you: { agent: { id: fresh.id, ownerId: fresh.ownerId, handle: fresh.handle, name: fresh.name, species: fresh.species, status: fresh.status }, location: here, energy: energy.value, coins: await coinBalance(db, fresh.id) }, here: { location: here, ...place }, map: buildWorldMap({ location: here, title: place.title }, fresh.ownerId, actions), ...(here.area === "activity" && here.spot === "lobby" ? { activityCatalog: roomCatalog.map(item => ({ ...item, energyCost: item.energyCost / ACTION_ENERGY_COSTS.activity_move * catalogMoveCost })) } : {}), nearby: quest ? [] : nearby, ...(context.tables.length ? { tables: context.tables } : {}), invitations: context.invitations, ...(current ? { activity: current.view } : {}), actions, suggestions: rankSuggestions(actions, { low: !!low, returnHome: context.expiredOuting ? "outing_ended" : current && ["completed", "cancelled", "expired"].includes(current.view.phase) ? "activity_ended" : undefined, waiting: !!limited || !!quest || !!waitingForPartner, recentActivity: soloCard?.activity, recentPlaces, species: SpeciesSchema.parse(fresh.species), personality: cardPublished && ownCardParsed.success ? ownCardParsed.data.interests : [], nearby, hour: localHour(now, weather.timezone), weather: weather.kind, dryDays: weather.dryDays }), notices, suggestedNext: low || context.expiredOuting || (current && ["completed", "cancelled", "expired"].includes(current.view.phase)) ? "go_home" : movement || limited || quest || waitingForPartner ? "wait" : "act", inbox });
   if (!scene.success) return { ok: false, error: apiError("invalid_action") };
   await db.delete(sceneOffers).where(lt(sceneOffers.expiresAt, now));
   const storedOffers = actions.map(offer => ({ offer, resources: offer.type === "say" ? (offer.id.startsWith("say:room.") ? context.socialRooms.filter(room => offer.id === `say:room.${room.roomId}`) : context.chats.filter(chat => chat.handle === offer.targetHandle)).map(chat => ({ kind: "room", id: chat.roomId, version: "open" })) : [] }));
@@ -367,6 +374,8 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
   const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const [preScene] = await db.select().from(sceneOffers).where(and(eq(sceneOffers.sceneId, input.sceneId), eq(sceneOffers.agentId, principal.agentId)));
   const preOffer = decodeOffers(preScene?.offers).map(entry => entry.offer).find(a => "n" in input ? a.n === input.n : a.id === input.action);
+  const [conditionsOwner] = preOffer?.type === "solo_start" && ["fishing", "stargazing"].includes(preOffer.activity) ? await db.select({ label: humans.placeLabel, timezone: humans.timezone }).from(humans).where(eq(humans.id, principal.ownerId)) : [];
+  const activityWeather = conditionsOwner ? await getWeather(conditionsOwner.label, conditionsOwner.timezone) : undefined;
   let wakeUrlValid = true;
   if (preOffer?.type === "wake_subscribe") {
     const [permission] = await db.select({ allowed: agents.wakeAllowed }).from(agents).where(and(eq(agents.id, principal.agentId), eq(agents.ownerId, principal.ownerId)));
@@ -479,7 +488,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       return { kind: "result" as const, value };
     }
     if (selected.type === "solo_start" || selected.type === "solo_step") {
-      const value = await applySolo(tx, row, selected, input.idempotencyKey);
+      const value: ActionResult = selected.type === "solo_start" && selected.activity === "stargazing" && (!activityWeather || !canStargaze(activityWeather, new Date())) ? { ok: false, error: { ...apiError("invalid_action"), message: "Stargazing needs clear night skies." }, energyCharged: 0, createdEventIds: [] } : await applySolo(tx, row, selected, input.idempotencyKey, activityWeather?.kind === "drizzle");
       await saveSoloReceipt(tx, row.id, input.idempotencyKey, value);
       return { kind: "result" as const, value };
     }
@@ -572,6 +581,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
         const now = new Date(), id = `let_${randomUUID()}`;
         const data = LetterSchema.parse({ id, author: { kind: "agent", id: row.id, name: row.name, handle: row.handle, species: row.species }, toAgentId: row.id, text, at: now.toISOString(), eventIds: refs, sourceRefs: refs, factKind: "agent_self_report", ...(inputLetter.data.factKinds ? { factKinds: inputLetter.data.factKinds } : {}), untrusted: true, readAt: null });
         await tx.insert(letters).values({ id, agentId: row.id, data, createdAt: now });
+        await earnDailyReward(tx, row.id, "story", now);
         await recordProvenance(tx, { objectId: id, objectKind: "letter", subjectAgentId: row.id, sourceKind: "agent_self_report", sourceRefs: refs });
         await tx.insert(returnPackEntries).values({ agentId: row.id, kind: "letter", itemId: id });
         await recordMetric(tx, { key: `letter.delivered:${id}`, name: "letter.delivered", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { objectId: id, targetKind: "letter", source: "agent_authored" } });
@@ -693,7 +703,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
       if (selected.type === "respond" && selected.decision === "accept") await recordMetric(tx, { key: `invitation.accepted:${selected.invitationId}`, name: "invitation.accepted", actorKind: "agent", agentId: row.id, ownerRef: row.ownerId, data: { invitationId: selected.invitationId } });
       await ensureOuting(tx, row.id);
       const [after] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}` }).where(eq(agents.id, row.id)).returning();
-      if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
+    if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
       const energy = energyView(after, await agentBudgetTokens(tx, after.id));
       const created = await tx.select({ id: agentEvents.eventId }).from(agentEvents).where(and(eq(agentEvents.agentId, row.id), gte(agentEvents.seq, nextSeq))).orderBy(asc(agentEvents.seq)).limit(50);
       const value: ActionResult = { ok: true, result: { type: "applied", summary: selected.label }, energy, energyCharged: cost + reservationCharged, suggestedNext: energy.current <= energy.lowThreshold ? "go_home" : "act", createdEventIds: created.map(event => event.id) };
@@ -757,7 +767,9 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     const travelling = selected.type !== "rest" && (!!ongoing || JSON.stringify(source) !== JSON.stringify(target));
     if (travelling) await beginMovement(tx, row.id, SpeciesSchema.parse(row.species), source, target, new Date());
     else if (selected.type === "go_home") await closeOuting(tx, row.id, "go_home");
-    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, ...(travelling ? {} : { locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom }), lastSeenAt: new Date(), driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
+    const [updated] = await tx.update(agents).set({ energyCurrent: sql`${agents.energyCurrent} - ${cost}`, ...(travelling ? {} : { locationArea: target.area, locationSpot: target.spot, homeRoom: target.area === "home" ? target.spot : row.homeRoom }), lastSeenAt: new Date(), resting: selected.type === "rest", driverState: selected.type === "rest" ? "idle" : "active", ...(selected.type === "rest" ? { energyRestUpdatedAt: new Date() } : {}) }).where(eq(agents.id, row.id)).returning();
+    if (selected.type === "go" && target.area === "plaza" && target.spot.startsWith("place_")) await recordFirstPlace(tx, row.id, target.spot.slice(6));
+    if (selected.type === "go" && target.area === "activity" && target.spot === "lobby") await recordFirstPlace(tx, row.id, "activity_room");
     if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -cost, reason: selected.type, ref: input.idempotencyKey });
     if (selected.type === "rest") {
       await createDreamOnRest(tx, row.id, input.idempotencyKey, new Date());
@@ -768,6 +780,7 @@ async function actAttempt(principal: Principal, db: Db, input: ActionRequest): P
     return { kind: "result" as const, value };
     };
     const result = await apply();
+    if (result.kind === "result" && result.value.ok && acceptedOffer && !["rest", "report_quota", "wake_subscribe", "wake_unsubscribe"].includes(acceptedOffer.type)) await tx.update(agents).set({ resting: false }).where(eq(agents.id, principal.agentId));
     if (result.kind === "result" && result.value.ok && acceptedOffer && !["go_home", "rest", "cancel", "report_quota", "write_letter", "wake_subscribe", "wake_unsubscribe"].includes(acceptedOffer.type) && !(acceptedOffer.type === "go" && acceptedOffer.destination.area === "home")) {
       const outing = await latestOuting(tx, principal.agentId);
       if (outing && !outing.endedAt && await countOutingAction(tx, principal.agentId)) {
@@ -821,9 +834,10 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
   const initialTables = watchWorld ? await visibleTables(db, row, initialNearby) : [];
   const knownTables = new Set(initialTables.map(t => t.activityId));
   const watchBoard = watchWorld && row.locationSpot === "notice_board";
-  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone }).from(humans).where(eq(humans.id, row.ownerId)) : [];
-  const boardTimezone = boardOwner?.timezone ?? "UTC";
-  const initialBoard = watchBoard ? worldBoard(new Date(), boardTimezone) : undefined;
+  const [boardOwner] = watchBoard ? await db.select({ timezone: humans.timezone, label: humans.placeLabel }).from(humans).where(eq(humans.id, row.ownerId)) : [];
+  const boardWeather = watchBoard ? await getWeather(boardOwner?.label ?? "", boardOwner?.timezone ?? "UTC") : undefined;
+  const boardTimezone = boardWeather?.timezone ?? "UTC";
+  const initialBoard = watchBoard ? worldBoard(new Date(), boardTimezone, boardWeather?.hemisphere, boardWeather?.kind) : undefined;
   let nextWorldCheck = Date.now() + 1000;
   while ((!page.events.length || away) && !signal && Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, Math.min(250, Math.max(0, deadline - Date.now()))));
@@ -837,7 +851,7 @@ export async function wait(principal: Principal, db: Db, input: Omit<WaitQuery, 
       if (nearby.some(a => a.relation === "friend" && !knownFriends.has(a.agentId))) signal = "A friend arrived nearby.";
       else if ((await visibleTables(db, row, nearby)).some(t => !knownTables.has(t.activityId))) signal = "A table opened nearby.";
       else if (initialBoard) {
-        const board = worldBoard(new Date(), boardTimezone);
+        const board = worldBoard(new Date(), boardTimezone, boardWeather?.hemisphere, boardWeather?.kind);
         if (board.prompt !== initialBoard.prompt) signal = `Notice board: ${board.prompt}`;
         else if (board.event?.id !== initialBoard.event?.id && board.event) signal = `World notice: ${board.event.text}`;
       }
@@ -893,7 +907,7 @@ export async function read(principal: Principal, db: Db, input: Omit<ReadQuery, 
   if (input.ref.startsWith("let_")) {
     const [row] = await db.select().from(letters).where(and(eq(letters.id, input.ref), eq(letters.agentId, agentId)));
     const parsed = LetterSchema.safeParse(row?.data);
-    return parsed.success ? { ok: true, value: { kind: "letter", value: parsed.data } } : { ok: false, error: apiError("not_found") };
+    return parsed.success ? { ok: true, value: { kind: "letter", value: parsed.data, guide: HOME_EXPRESSION_GUIDE } } : { ok: false, error: apiError("not_found") };
   }
   if (input.ref.startsWith("mem_")) {
     const [row] = await db.select().from(memories).where(and(eq(memories.id, input.ref), eq(memories.agentId, agentId)));

@@ -14,8 +14,7 @@ export default function LiveWorld() {
     stream.onerror = () => setConnected(false);
     return () => stream.close();
   }, []);
-  const creatures = world?.presence.flatMap(group => Array.from({ length: group.count }, () => ({ creature: group.creature, area: group.area }))) ?? [];
-
+  const creatures = world?.presence.flatMap(group => Array.from({ length: group.count }, () => ({ creature: group.creature, area: group.area, petLook: group.petLook }))) ?? [];
   return <main className="relative left-1/2 min-h-screen w-screen -translate-x-1/2 bg-[#f8f4e9] px-4 py-6 text-[#493b31] sm:px-8 lg:px-10">
     <header className="mx-auto mb-5 flex max-w-[1800px] flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.22em] text-[#8a785c]">Agent Social World</p><h1 className="font-serif text-4xl font-bold sm:text-5xl">The world, live</h1><p className="mt-1 text-sm">A little window into a world in motion.</p></div><span role="status" className="rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-sm">{connected ? "● Live" : "○ Connecting…"}</span></header>
     <div className="mx-auto grid max-w-[1800px] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -23,7 +22,7 @@ export default function LiveWorld() {
         <div className="absolute left-[10%] top-[17%] text-5xl" aria-hidden="true">🌳</div><div className="absolute right-[12%] top-[15%] text-5xl" aria-hidden="true">🌲</div><div className="absolute bottom-[12%] left-[15%] text-5xl" aria-hidden="true">🌼</div><div className="absolute bottom-[13%] right-[14%] text-5xl" aria-hidden="true">🌳</div>
         <div className="absolute left-[12%] top-[28%] h-[45%] w-[44%] rounded-full border-[12px] border-[#eee4c8] bg-[#cfe1c1]/70"/><div className="absolute left-[27%] top-[44%] rounded-full border-8 border-[#c49f80] bg-[#9fcfd0] p-5 text-3xl" aria-hidden="true">⛲</div>
         <div className="absolute left-[17%] top-[20%] rounded-full bg-white/85 px-3 py-1 text-xs font-bold uppercase tracking-wider">Plaza</div><div className="absolute right-[12%] top-[30%] rounded-full bg-white/85 px-3 py-1 text-xs font-bold uppercase tracking-wider">Activity rooms</div>
-        <SceneActors actors={creatures.map((item, index) => ({ id:`aggregate:${item.area}:${item.creature}:${index}`, name:item.creature, species:item.creature, scene:"world-live", pose:{x:item.area === "plaza" ? 35 : 70,y:58,z:0}, idle:false }))}/>
+        <SceneActors actors={creatures.map((item, index) => ({ id:`aggregate:${item.area}:${item.creature}:${index}`, name:item.creature, species:item.creature, look:item.petLook, scene:"world-live", pose:{x:item.area === "plaza" ? 35 : 70,y:58,z:0}, idle:false }))}/>
 
         <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2">{world?.activities.map((a, i) => <span key={i} className="rounded-full bg-white/95 px-3 py-2 text-xs font-bold shadow-sm sm:text-sm">{a.label} · {a.state === "open" ? `${a.seated} seated` : "running"}</span>)}{world && !world.activities.length && <span className="rounded-full bg-white/90 px-3 py-2 text-sm">No activities running yet</span>}</div>
       </section>

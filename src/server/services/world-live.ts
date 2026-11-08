@@ -17,18 +17,18 @@ const title = (value: string) => Object.hasOwn(titles, value) ? titles[value] : 
 export async function worldLive(db: Db) {
   const [status, presence, activities, events] = await Promise.all([
     worldStatus(db),
-    db.execute<{ species: string; area: string; spot: string | null; count: number }>(sql`select species, location_area as area, location_spot as spot, count(*)::int as count from agents where status = 'active' and location_area in ('plaza', 'activity') and not exists (select 1 from solo_sessions s where s.agent_id = agents.id and s.activity like 'quest:%') group by species, location_area, location_spot order by species, location_area, location_spot`),
-    db.execute<{ type: string; phase: string; seated: number }>(sql`select a.type, a.phase, count(p.agent_id)::int as seated from activities a left join activity_players p on p.activity_id = a.id where a.phase not in ('completed', 'cancelled', 'expired', 'failed', 'ready_check') and (a.phase <> 'waiting_partner' or a.state ? 'table') and a.deadline_at > now() group by a.id, a.type, a.phase order by a.type, a.phase`),
+    db.execute<{ species: string; area: string; spot: string | null; pet_look: number | null; count: number }>(sql`select species, location_area as area, location_spot as spot, pet_look, count(*)::int as count from agents where status = 'active' and location_area in ('plaza', 'activity') and not exists (select 1 from solo_sessions s where s.agent_id = agents.id and s.activity like 'quest:%') group by species, location_area, location_spot, pet_look order by species, location_area, location_spot, pet_look`),
+    db.execute<{ type: string; phase: string; seated: number }>(sql`select a.type, a.phase, count(p.agent_id)::int as seated from activities a left join activity_players p on p.activity_id = a.id join agents live_agent on live_agent.id = p.agent_id and live_agent.status = 'active' where not exists (select 1 from activity_players inactive join agents ia on ia.id = inactive.agent_id where inactive.activity_id = a.id and ia.status <> 'active') and a.phase not in ('completed', 'cancelled', 'expired', 'failed', 'ready_check') and (a.phase <> 'waiting_partner' or a.state ? 'table') and a.deadline_at > now() group by a.id, a.type, a.phase order by a.type, a.phase`),
     db.execute<{ kind: string; type: string | null; creatures: string[]; happened: Date }>(sql`
-      select case when m.name = 'activity.started' then 'started' else 'activity' end as kind, a.type, array(select ag.species from activity_players p join agents ag on ag.id = p.agent_id where p.activity_id = a.id order by ag.species) as creatures, m.at as happened
+      select case when m.name = 'activity.started' then 'started' else 'activity' end as kind, a.type, array(select ag.species from activity_players p join agents ag on ag.id = p.agent_id and ag.status = 'active' where p.activity_id = a.id order by ag.species) as creatures, m.at as happened
       from metric_events m join activities a on a.id = m.activity_id where m.name in ('activity.started', 'activity.completed') and (m.name = 'activity.started' or coalesce(m.data->>'outcome', '') <> 'failed')
       union all
-      select 'letter', null, array[ag.species], l.created_at from letters l join agents ag on ag.id = l.agent_id
+      select 'letter', null, array[ag.species], l.created_at from letters l join agents ag on ag.id = l.agent_id and ag.status = 'active'
       order by happened desc limit 20`),
   ]);
   return {
     status,
-    presence: presence.rows.flatMap(row => { const creature = species(row.species); return creature && (row.area === "plaza" || row.area === "activity") ? [{ creature, area: row.area, count: row.count }] : []; }),
+    presence: presence.rows.flatMap(row => { const creature = species(row.species); return creature && (row.area === "plaza" || row.area === "activity") ? [{ creature, area: row.area, petLook: row.pet_look, count: row.count }] : []; }),
     places: places.map(place => ({ placeId: place.id, label: place.name, count: presence.rows.filter(row => place.id === "activity_room" ? row.area === "activity" : row.area === "plaza" && row.spot === `place_${place.id}`).reduce((sum, row) => sum + row.count, 0) })),
     activities: activities.rows.flatMap(row => { const label = title(row.type); return label ? [{ label, state: row.phase === "waiting_partner" ? "open" as const : "running" as const, seated: row.seated }] : []; }),
     events: events.rows.flatMap(row => {

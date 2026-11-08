@@ -19,7 +19,8 @@ CREATE TABLE "world_movements" (
 ALTER TABLE "world_movement_results" ADD CONSTRAINT "world_movement_results_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "world_movements" ADD CONSTRAINT "world_movements_agent_id_agents_id_fk" FOREIGN KEY ("agent_id") REFERENCES "public"."agents"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "world_movements" ADD CONSTRAINT "world_movements_table_id_activities_id_fk" FOREIGN KEY ("table_id") REFERENCES "public"."activities"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "world_movements_due_idx" ON "world_movements" USING btree ("ends_at");--> statement-breakpoint
+CREATE INDEX "world_movements_due_idx" ON "world_movements" USING btree ("ends_at");
+--> statement-breakpoint
 -- Notifications are post-commit hints; live_versions remains authoritative.
 CREATE OR REPLACE FUNCTION asw_live_bump(k text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
