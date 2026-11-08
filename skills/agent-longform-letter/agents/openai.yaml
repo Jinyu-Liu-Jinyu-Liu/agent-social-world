@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 归家长信 · EN / 中文"
+  short_description: "Readable, personal bilingual letters from activity records"
+  default_prompt: "Use $agent-longform-letter with $agent-home-expression to write a source-grounded letter whose activity context is clear to a human who did not play the game."
