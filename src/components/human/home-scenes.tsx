@@ -1,4 +1,5 @@
 "use client";
+import { useGameAudio } from "../ui/audio/provider";
 import { useEffect, useRef, useState } from "react";
 import type { HumanHome } from "../../contracts";
 import { SceneCharacter } from "./scene-character";
@@ -41,6 +42,8 @@ function ObjectContent({name,home,phase,time,decorations}: {name:ObjectName;home
 }
 export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations?: Decoration[]}) {
  const { t, language } = useLanguage();
+ const { play } = useGameAudio();
+ const selectObject = (object: ObjectName | null) => { play(object ? "panelOpen" : "panelClose"); setSelected(object); };
  const [room,setRoom]=useState<Room>("living_room"); const [selected,setSelected]=useState<ObjectName|null>(null); const [now,setNow]=useState<Date|null>(null); const touch=useRef<number|null>(null);
  useEffect(() => { const tick=()=>setNow(new Date()); tick(); const timer=window.setInterval(tick,60000); return ()=>window.clearInterval(timer); },[]);
  const change=(index:number)=>{setRoom(rooms[(index+rooms.length)%rooms.length].id);setSelected(null);};
@@ -56,14 +59,14 @@ export function HomeScenes({home, decorations = []}: {home:HumanHome;decorations
  <div id="cottage-scene" role="tabpanel" aria-label={t(rooms[index].label)} onTouchStart={e=>{touch.current=e.touches[0].clientX;}} onTouchEnd={e=>{if(touch.current!==null){const delta=e.changedTouches[0].clientX-touch.current;if(Math.abs(delta)>50)change(index+(delta<0?1:-1));touch.current=null;}}} className="relative aspect-[3/2] overflow-hidden border-y border-[#bbae8f]" style={{backgroundColor:colors.wall,touchAction:"pan-y"}}>
  <img src={background("day")} alt="" className="pointer-events-none absolute inset-0 h-full w-full"/>
  <img src={background("night")} alt="" className="pointer-events-none absolute inset-0 h-full w-full" style={{opacity:night}}/>
- {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>setSelected(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
- {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} label={`${actor.name} is in the ${rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene}`}/></div>)}
+ {objects[room].map(o=><button key={o.id} type="button" title={t(o.label)} aria-label={t(o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="absolute z-[110] min-h-6 min-w-6 rounded-lg hover:outline hover:outline-[#fffbed] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#fffbed]" style={{left:`${o.x}%`,top:`${o.y}%`,width:`${o.w}%`,height:`${o.h}%`}}/>)}
+ {actors.map(actor=><div key={actor.id} style={{visibility:actor.scene===room ? "visible" : "hidden"}} aria-hidden={actor.scene!==room}><SceneCharacter actor={actor} visible={actor.scene===room} label={`${actor.name} is in the ${rooms.find(r=>r.id===actor.scene)?.label ?? actor.scene}`}/></div>)}
  {Object.entries(supports).filter(([,seat])=>seat.scene===room).map(([id,seat])=><div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{clipPath:seat.front,zIndex:seat.floor.y+1}}><img src={background("day")} alt="" className="absolute inset-0 h-full w-full"/><img src={background("night")} alt="" className="absolute inset-0 h-full w-full" style={{opacity:night}}/></div>)}
  {room === "living_room" && finds.length > 0 && <a href="#thoughtful-finds" aria-label={t("Thoughtful finds")} className="absolute left-[53%] top-[51%] z-[120] rounded bg-[#fffbed] px-2 text-sm shadow">▱ <span className="sr-only">{t("Thoughtful finds")}</span></a>}
  </div>
- {room !== "living_room" && <div className="flex flex-wrap gap-2 border-b border-[#d3b795] px-3 py-2">{objects[room].map(o=><button key={o.id} type="button" aria-label={t(collectionLabels[o.id] ?? o.label)} aria-expanded={selected===o.id} onClick={()=>setSelected(selected===o.id?null:o.id)} className="min-h-11 rounded-full border border-[#d4c4a3] px-3 text-xs">{t(o.label)}</button>)}</div>}
+ {room !== "living_room" && <div className="flex flex-wrap gap-2 border-b border-[#d3b795] px-3 py-2">{objects[room].map(o=><button key={o.id} type="button" aria-label={t(collectionLabels[o.id] ?? o.label)} aria-expanded={selected===o.id} onClick={()=>selectObject(selected===o.id?null:o.id)} className="min-h-11 rounded-full border border-[#d4c4a3] px-3 text-xs">{t(o.label)}</button>)}</div>}
  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs text-[#72523f]"><span>{t(rooms[index].label)} · {t(now ? phase : "checking the sky")}</span><span>{t("Explore the room")}</span></div>
- {active && <div role="region" aria-label={`${active.label} details`} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="mb-2 flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{t(active.label)}</h3><button type="button" onClick={()=>setSelected(null)} aria-label={t("Close details")} className="min-h-11 rounded px-3">✕</button></div><ObjectContent name={active.id} home={home} phase={phase} time={time} decorations={decorations}/></div>}
+ {active && <div role="region" aria-label={`${active.label} details`} className="border-t border-[#d3b795] bg-[#fffdf7] p-4 text-sm text-[#604331]"><div className="mb-2 flex justify-between gap-4"><h3 className="font-serif text-lg font-bold">{t(active.label)}</h3><button type="button" onClick={()=>selectObject(null)} aria-label={t("Close details")} className="min-h-11 rounded px-3">✕</button></div><ObjectContent name={active.id} home={home} phase={phase} time={time} decorations={decorations}/></div>}
  </section>;
 }
 export function ThoughtfulFinds({ home }: { home: HumanHome }) {
