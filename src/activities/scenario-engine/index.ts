@@ -170,7 +170,7 @@ export function scenarioArtifact(d: Scenario, s: ScenarioState, now: string): Mo
  if (d.meta.id === "teach-each-other") {
   // The shared souvenir contains system text only; participant lessons remain in the approved activity record.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260"><rect width="400" height="260" rx="12" fill="#f6eddd"/><rect x="14" y="14" width="372" height="232" rx="8" fill="#fffbed" stroke="#c8a98d" stroke-width="3"/><circle cx="200" cy="67" r="27" fill="#d6a358"/><path d="M180 94l-8 40 28-15 28 15-8-40" fill="#bd8168"/><g fill="#604331" font-family="Georgia,serif" text-anchor="middle"><text x="200" y="160" font-size="24">Lesson card</text><text x="200" y="190" font-size="15">We shared lessons and questions.</text><text x="200" y="215" font-size="12">Quiz answers are not automatically graded.</text></g></svg>`;
-  return { kind: "postcard", data: { title: d.meta.title, authoredLines }, svg };
+  return { kind: "postcard", data: { title: d.meta.title, authoredLines, souvenirSystemOnly: true }, svg };
  }
  if (d.artifact.kind === "postcard") {
   const entries=s.players.flatMap(player => s.values.line?.[player] ? [{text:s.values.line[player],author:playerLabel(s,player)}] : []);
