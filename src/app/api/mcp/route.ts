@@ -1,3 +1,4 @@
+import { watchMcpRequest } from "./lifecycle";
 import { withRequestDeadline, MCP_DEADLINE_MS } from "../../../server/http/request-deadline";
 import { withRequestOidc } from "../../../server/safety/request-oidc";
 import { withArmorTiming } from "../../../server/safety/armor-timing";
@@ -24,11 +25,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function POST(request: Request) {
-  try { return await withRequestDeadline(() => withArmorTiming(() => handleRequest(request)), MCP_DEADLINE_MS); }
-  catch { return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry with the same idempotency key." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+export function POST(request: Request) {
+  return watchMcpRequest(request, async context => {
+    try { return await withRequestDeadline(() => withArmorTiming(() => handleRequest(new Request(request, { signal: context.signal }), context)), MCP_DEADLINE_MS); }
+    catch { context.cancel(); return Response.json({ code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry with the same idempotency key." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
+  });
 }
-async function handleRequest(request: Request) {
+async function handleRequest(request: Request, context: { setAgentId: (id: string) => void }) {
   scheduleWakeDelivery();
   try {
     const match = /^Bearer ((?:asw_at_)?[A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "");
@@ -42,6 +45,7 @@ async function handleRequest(request: Request) {
     };
     const actor = await authenticate("binding");
     if (!actor) return challenge(request, true);
+    context.setAgentId(actor.agentId);
     const worldActor = async () => {
       return authenticate("world");
     };
