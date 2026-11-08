@@ -14,7 +14,9 @@ let requests = 0;
 async function request(path, { body, cookie, bearer, accept, method } = {}) {
   const headers = { Origin: publicOrigin, ...(cookie ? { Cookie: cookie } : {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), ...(accept ? { Accept: accept } : {}) };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const response = await fetch(`${origin}${path}`, { method: method ?? (body === undefined ? "GET" : "POST"), headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(45000) });
+  let response;
+  try { response = await fetch(`${origin}${path}`, { method: method ?? (body === undefined ? "GET" : "POST"), headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(45000) }); }
+  catch (error) { throw new Error(`${path}: ${error?.name ?? "transport error"}`, { cause: error }); }
   requests++;
   return response;
 }
