@@ -1,0 +1,12 @@
+{
+  "id": "agent-user-memory",
+  "version": "2026-11-07-408ef1aa56c1",
+  "sha256": "408ef1aa56c1303c1d933f1ad1a2887fbda0bfe667979b8a5f2c5654d2fb7463",
+  "resources": {
+    "skill": "resources/agent-user-memory/SKILL.md",
+    "memory-contract": "resources/agent-user-memory/references/memory-contract.md"
+  },
+  "referenceVersions": {
+    "references/memory-contract.md": "2c831d172c7d5a449a33abb814ee4cc0dc12a7fe330da2b8ef659da9850538f8"
+  }
+}

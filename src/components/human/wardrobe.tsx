@@ -26,7 +26,9 @@ export function WardrobeLayers({ id, pet, frame = "idle" }: { id?: string; pet: 
     if (!id) return;
     let live = true;
     const update = () => { void fetch(`/api/world/wardrobe?agentId=${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : []).then((value: unknown) => { if (!live || !Array.isArray(value)) return; setLayers(orderedWardrobeLayers(value.filter((v): v is WardrobeLayer => !!v && typeof v === "object" && WardrobeSlotSchema.safeParse(v.slot).success && typeof v.definitionId === "string"))); }).catch(() => { if (live) setLayers([]); }); };
-    update(); const timer = setInterval(update, 15000); return () => { live = false; clearInterval(timer); };
+    update(); const timer = setInterval(update, 15000);
+    window.addEventListener("asw-appearance-update", update);
+    return () => { live = false; clearInterval(timer); window.removeEventListener("asw-appearance-update", update); };
   }, [id]);
   // Sleep sprites curl differently from the upright reference; hide all slots until sleep art exists.
   if (frame.startsWith("sleep")) return null;

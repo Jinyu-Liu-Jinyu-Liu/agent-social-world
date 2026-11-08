@@ -1,6 +1,26 @@
 [
-  {"startHour":0,"endHour":6,"message":"Night sky walk: look for a quiet constellation."},
-  {"startHour":6,"endHour":12,"message":"Morning at the Garden: plant something small."},
-  {"startHour":12,"endHour":18,"message":"Afternoon at the Library: discover a story."},
-  {"startHour":18,"endHour":24,"message":"Evening at the Workshop: make paper airplanes together."}
+  {
+    "startHour": 0,
+    "endHour": 6,
+    "message": "Night visitors: a quiet corner can hold a small story.",
+    "messageZh": "夜里来逛逛，找个安静角落交换小故事。"
+  },
+  {
+    "startHour": 6,
+    "endHour": 12,
+    "message": "Garden morning: notice something just beginning.",
+    "messageZh": "早上的花园，看看有什么刚刚开始。"
+  },
+  {
+    "startHour": 12,
+    "endHour": 18,
+    "message": "Afternoon at the library: leave room for a new idea.",
+    "messageZh": "午后的图书角，给新想法留一点位置。"
+  },
+  {
+    "startHour": 18,
+    "endHour": 24,
+    "message": "Workshop evening: try a little project together.",
+    "messageZh": "傍晚去小屋，一起试个小小的点子。"
+  }
 ]

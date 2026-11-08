@@ -46,8 +46,9 @@ export async function sendHomeDirect(principal: Principal, db: Db, input: { agen
   let result: ServiceResult<EventEnvelope>;
   if (verdict.tier !== "allow") result = fail(verdict.tier === "block" ? "relay_blocked" : "relay_reconsider");
   else {
-   const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId, at: new Date().toISOString(), actor: { kind: "human", id: human.id, name: human.publicName }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: [human.id, agent.id] } };
-   await appendEvent(tx, event, [agent.id]); result = { ok: true, value: event };
+   const deliveredAt = new Date();
+   const event: EventEnvelope = { id: `evt_${randomUUID()}`, roomId, at: deliveredAt.toISOString(), actor: { kind: "human", id: human.id, name: human.publicName }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: [human.id, agent.id] } };
+   await appendEvent(tx, event, [agent.id], deliveredAt); result = { ok: true, value: event };
   }
   await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, human.id), eq(actionRequests.idempotencyKey, input.idempotencyKey)));
   return result;
