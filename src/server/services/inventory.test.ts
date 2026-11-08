@@ -75,6 +75,9 @@ describe("inventory", () => {
       expect((await inventoryAction(a, db, { action: "equip", itemId: hat.id, idempotencyKey: "equip_hat" })).ok).toBe(true);
       expect((await inventoryAction(a, db, { action: "move", itemId: hat.id, location: "closet", idempotencyKey: "store_hat" })).ok).toBe(true);
       expect((await db.select().from(inventoryItems).where(eq(inventoryItems.id, hat.id)))[0]).toMatchObject({ location: "closet", equippedSlot: null });
+      const { choreographyEvents } = await import("../db/schema");
+      const cues = (await db.select().from(choreographyEvents).where(eq(choreographyEvents.viewerId, "hum_a"))).map(row => row.cue as { action?: string });
+      expect(cues.map(cue => cue.action)).toEqual(["equip", "inventory_move"]);
       await db.update(agents).set({ locationArea: "home", homeRoom: "kitchen" }).where(eq(agents.id, a.agentId));
       expect(await inventoryAction(a, db, { action: "craft", recipeId: "fish-supper", idempotencyKey: "missing_fish" })).toMatchObject({ ok: false, error: { code: "invalid_action" } });
       await db.insert(encounters).values({ firstAgent: "agt_a", secondAgent: "agt_b" });

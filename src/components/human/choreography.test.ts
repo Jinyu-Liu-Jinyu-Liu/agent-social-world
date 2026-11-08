@@ -4,7 +4,7 @@ import { choreography, ChoreographyQueue } from "./choreography";
 
 const base: ChoreographyEvent = { cursor: "1", seq: "1", room: "plaza", at: "2026-01-01T00:00:00.000Z", actorId: "agt_fox", action: "say", public: false };
 test("every legal action has a finite sequence returning to idle", () => {
- for (const action of [...ActionTypeSchema.options, "craft", "gift"] as const) {
+ for (const action of [...ActionTypeSchema.options, "craft", "gift", "inventory_move", "equip", "unequip", "use_item", "purchase"] as const) {
   const frames = choreography({ ...base, action });
   expect(frames.length).toBeGreaterThan(0);
   expect(frames.at(-1)?.phase).toBe("idle");

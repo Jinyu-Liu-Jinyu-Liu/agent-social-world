@@ -28,7 +28,7 @@ async function next(tx: Tx, key: string): Promise<string> {
 }
 
 /** Called once on successful, newly accepted action, in the action transaction. */
-export async function recordChoreography(tx: Tx, actorId: string, ownerId: string, action: LegalAction | { type: "craft" | "gift" }, actorArea: string, actorSpot: string | null, createdEventIds: string[] = []) {
+export async function recordChoreography(tx: Tx, actorId: string, ownerId: string, action: LegalAction | { type: "craft" | "gift" | "inventory_move" | "equip" | "unequip" | "use_item" | "purchase" }, actorArea: string, actorSpot: string | null, createdEventIds: string[] = []) {
  const activityId = "activityId" in action ? action.activityId : undefined;
  const room: Room = actorArea === "home" ? `home:${["living_room", "kitchen", "bathroom"].includes(actorSpot ?? "") ? actorSpot : "living_room"}` : activityId ? `activity:${activityId}` : actorArea === "activity" ? "activity:lobby" : actorSpot?.startsWith("place_") ? `place:${actorSpot.slice(6)}` : "plaza";
  let activity: ChoreographyEvent["activity"];

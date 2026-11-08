@@ -41,6 +41,8 @@ describe("coin economy", () => {
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "hat", idempotencyKey: "agent_buy_2" })).ok).toBe(false);
       await db.transaction(async tx => { await awardActivity(tx, agent.agentId, "act_1"); });
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "hat", idempotencyKey: "agent_buy_3" })).ok).toBe(true);
+      const { choreographyEvents } = await import("../db/schema");
+      expect((await db.select().from(choreographyEvents)).map(row => (row.cue as { action: string }).action)).toEqual(["purchase"]);
       expect((await purchase(agent, db, { agentId: agent.agentId, definitionId: "bookmark", idempotencyKey: "agent_buy_4" })).ok).toBe(false);
       expect(await balance(db, agent.agentId)).toBe(115);
     } finally { await client.close(); }

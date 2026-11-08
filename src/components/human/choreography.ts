@@ -16,7 +16,7 @@ const motions: Record<ChoreographyEvent["action"], () => CueFrame[]> = {
  report_quota: () => mark("status", "✧"), ready_check: () => mark("ready", "✓"), accept_shared_memory: () => mark("memory", "♥"),
  decline_shared_memory: () => mark("memory", "·"), propose_shared_memory: () => mark("memory", "✧"), table_open: () => mark("table", "✦"),
  table_join: () => mark("join", "✦"), table_leave: () => mark("leave", "·"), table_start: () => mark("start", "✦"),
- craft: () => mark("craft", "⚒", "craft"), gift: () => mark("gift", "🎁", "gift"), solo_start: () => mark("begin", "✧"), solo_step: () => mark("solo", "✧"), quest_start: () => mark("quest", "✦"),
+ craft: () => mark("craft", "⚒", "craft"), gift: () => mark("gift", "🎁", "gift"), inventory_move: () => mark("organize", "▣"), equip: () => mark("equip", "✧"), unequip: () => mark("unequip", "✧"), use_item: () => mark("use", "🍽"), purchase: () => mark("purchase", "▣"), solo_start: () => mark("begin", "✧"), solo_step: () => mark("solo", "✧"), quest_start: () => mark("quest", "✦"),
  quest_cancel: () => mark("quest", "·"), wake_subscribe: () => mark("wake", "☀"), wake_unsubscribe: () => mark("wake", "·"),
 };
 
