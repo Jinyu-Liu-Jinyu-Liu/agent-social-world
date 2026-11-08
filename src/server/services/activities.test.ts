@@ -183,6 +183,17 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const home = await look(a, db, { cursor: { seq: "0" } }); if (!home.ok) throw Error("home scene");
     const letter = home.value.actions.find(o => o.type === "write_letter"); if (!letter) throw Error("letter offer");
     expect(await act(a, db, { sceneId: home.value.sceneId, n: letter.n, text: `My partner's clue: ${partnerClue}`, idempotencyKey: "private_clue_001" })).toMatchObject({ ok: false, error: { code: "forbidden", message: expect.stringContaining("private") } });
+    const { listSouvenirs, readSouvenir } = await import("./souvenirs");
+    const [postcard] = await listSouvenirs(db, a.agentId);
+    expect(postcard?.imageUrl).toContain("/api/agent/souvenir?");
+    const [artwork] = await db.select().from(activityResults).where(eq(activityResults.activityId, activityId));
+    expect(await readSouvenir(db, a, postcard.cardId)).toBe(artwork.svg);
+    expect(await readSouvenir(db, { kind: "human", humanId: "hum_a" }, postcard.cardId)).toBe(artwork.svg);
+    expect(await readSouvenir(db, { kind: "human", humanId: "hum_b" }, postcard.cardId)).toBeUndefined();
+    expect((await act(a, db, { sceneId: home.value.sceneId, n: letter.n, text: "We made a postcard together.", idempotencyKey: "postcard_letter_001" })).ok).toBe(true);
+    const { returnPack: letterPack } = await import("./home");
+    const packedLetter = await letterPack(a, db, { limit: 50 });
+    expect(packedLetter.ok && packedLetter.value.items.some(item => item.kind === "letter" && item.item.attachment?.cardId === postcard.cardId)).toBe(true);
     for (const person of [a, b]) {
       for (const type of ["go_home", "rest", "go"] as const) {
         const scene = await look(person, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene missing");
