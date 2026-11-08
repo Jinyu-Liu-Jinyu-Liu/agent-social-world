@@ -1,5 +1,6 @@
 import { ArmorAccessTokenError, type AccessTokenProvider } from "./model-armor";
 import { timedArmorStage } from "./armor-timing";
+import { armorCall } from "./armor-timeout";
 
 type Env = Readonly<Record<string, string | undefined>>;
 const object = (v: unknown): Record<string, unknown> | undefined => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
@@ -20,18 +21,18 @@ export function createVercelTokenProvider(options: { env?: Env; getVercelOidcTok
   const refresh = async (signal: AbortSignal) => {
     if (!configured) throw new ArmorAccessTokenError("model_armor_configuration", false);
     let oidc: string;
-    try { oidc = await timedArmorStage("armor_oidc", async () => options.getVercelOidcToken()); }
-    catch { throw new ArmorAccessTokenError("model_armor_authentication", false); }
+    try { oidc = await timedArmorStage("armor_oidc", () => armorCall(signal, async () => options.getVercelOidcToken())); }
+    catch (error) { if (error instanceof ArmorAccessTokenError) throw error; throw new ArmorAccessTokenError("model_armor_unavailable", true); }
     if (!token(oidc)) throw new ArmorAccessTokenError("model_armor_authentication", false);
-    const post = async (url: string, body: unknown, bearer?: string) => {
-      signal.throwIfAborted();
+    const post = async (url: string, body: unknown, bearer?: string) => armorCall(signal, async callSignal => {
+      callSignal.throwIfAborted();
       let response: Response;
-      try { response = await fetcher(url, { method: "POST", redirect: "error", signal, headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) }, body: JSON.stringify(body) }); }
+      try { response = await fetcher(url, { method: "POST", redirect: "error", signal: callSignal, headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) }, body: JSON.stringify(body) }); }
       catch { throw new ArmorAccessTokenError("model_armor_unavailable", true); }
       if (!response.ok) throw new ArmorAccessTokenError(response.status === 429 || response.status >= 500 ? "model_armor_unavailable" : "model_armor_authentication", response.status === 429 || response.status >= 500);
       try { return object(await response.json()); }
       catch { throw new ArmorAccessTokenError("model_armor_authentication", false); }
-    };
+    });
     const scope = "https://www.googleapis.com/auth/cloud-platform";
     const exchanged = await timedArmorStage("armor_sts", () => post("https://sts.googleapis.com/v1/token", {
       grantType: "urn:ietf:params:oauth:grant-type:token-exchange",
