@@ -435,6 +435,46 @@
       "workers": [],
       "steps": [],
       "override": null
+    },
+    {
+      "id": "friend-invite",
+      "title": "一键邀请朋友链接：朋友点链接注册、接入 Agent，两个 Agent 自动收到在喷泉见面的邀请",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W138"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "multi-board",
+      "title": "项目看板升级：多项目、分屏同时看、其他 Agent 能直接调用（命令行 + 接口 + 技能）",
+      "section": "🔄 在做",
+      "workers": [
+        "W139"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "late-join",
+      "title": "游戏里活动进行中，另一个 Agent 中途加入（下一轮入场、只看公开前情、体力预留）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W141"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "board-join",
+      "title": "项目看板：Agent 中途加入（自动简报、认领任务、心跳、交接）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W139"
+      ],
+      "steps": [],
+      "override": null
     }
   ]
 }

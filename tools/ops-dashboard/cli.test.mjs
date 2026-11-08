@@ -9,7 +9,7 @@ test('add, link, set and auto update JSON and generated Markdown',()=>{
  const dir=fs.mkdtempSync(path.join(here,'.cli-test-'));
  try {
   for(const name of ['checklist.mjs','checklist-core.mjs']) fs.copyFileSync(path.join(here,name),path.join(dir,name));
-  fs.writeFileSync(path.join(dir,'config.example.json'),JSON.stringify({projectRoot:'.',runs:'runs',orders:'orders',integration:'integration.log',checklist:'generated.md',healthUrl:'http://127.0.0.1:1/health'}));
+  fs.writeFileSync(path.join(dir,'config.example.json'),JSON.stringify({projectRoot:'.',runs:'runs',orders:'orders',integration:'integration.log',checklist:'generated.md'}));
   fs.mkdirSync(path.join(dir,'dashboard')); const sections=['✅ 已上线','🧪 已测好、等合并上线','🔄 在做','⏳ 已排队','🧊 以后再做','需要人来做'];
   fs.writeFileSync(path.join(dir,'dashboard','checklist.json'),JSON.stringify({title:'Test',sections,items:[]}));
   const cli=(...args)=>{const r=spawnSync(process.execPath,[path.join(dir,'checklist.mjs'),...args],{encoding:'utf8',timeout:15000,env:{...process.env,ASW_OPS_DIR:dir}});assert.equal(r.status,0,r.stderr);};
