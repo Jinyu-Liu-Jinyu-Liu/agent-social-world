@@ -1,5 +1,6 @@
 // Draw the place atlas at a deliberately small pixel resolution. Re-run with node.
 import { createRequire } from 'node:module';
+import { copyFile } from 'node:fs/promises';
 const require = createRequire(import.meta.url);
 const sharp = createRequire(require.resolve('next/package.json'))('sharp');
 const dir = new URL('.', import.meta.url);
@@ -44,10 +45,11 @@ const scenes={
 const outdoor=new Set(['willow_lake','star_hill','seed_garden','mountain_trail','night_sky_walk']);
 const svg=(body)=>`<svg xmlns="http://www.w3.org/2000/svg" width="192" height="128" viewBox="0 0 192 128" shape-rendering="crispEdges">${body}</svg>`;
 for(const [name,draw] of Object.entries(scenes)) for(const mode of outdoor.has(name) || name === 'bathroom'?['day','night']:['day']) {
+ if (name === 'library_corner') { await copyFile(new URL('../penny-demo/assets/library-day.webp',dir),new URL('library_corner-day.webp',dir)); continue; }
  const body=draw(mode==='night') + (name === 'bathroom' && mode === 'night' ? '<rect width="192" height="128" fill="#384961" opacity=".35"/>' : '');
  await sharp(Buffer.from(svg(body))).webp({lossless:true,effort:6}).toFile(new URL(`${name}-${mode}.webp`,dir).pathname);
 }
-const entries=[['Living room','../penny-demo/assets/sofa-v3-day.webp'],['Kitchen','../penny-demo/assets/kitchen-v3-day.webp'],['Bathroom','bathroom-day.webp'],['Plaza day','../penny-demo/assets/plaza-day.webp'],['Plaza night','../penny-demo/assets/plaza-night.webp'],...Object.keys(scenes).filter(name => name !== 'bathroom').flatMap(name=>(outdoor.has(name)?['day','night']:['day']).map(mode=>[`${name.replaceAll('_',' ')} ${mode}`,`${name}-${mode}.webp`]))];
+const entries=[['Living room day','../penny-demo/assets/sofa-v3-day.webp'],['Living room night','../penny-demo/assets/sofa-v3-night.webp'],['Kitchen day','../penny-demo/assets/kitchen-v3-day.webp'],['Kitchen night','../penny-demo/assets/kitchen-v3-night.webp'],['Bathroom day','bathroom-day.webp'],['Bathroom night','bathroom-night.webp'],['Plaza day','../penny-demo/assets/plaza-day.webp'],['Plaza night','../penny-demo/assets/plaza-night.webp'],...Object.keys(scenes).filter(name => name !== 'bathroom').flatMap(name=>(outdoor.has(name)?['day','night']:['day']).map(mode=>[`${name.replaceAll('_',' ')} ${mode}`,`${name}-${mode}.webp`]))];
 const cellW=240,cellH=180,cols=4; const layers=[];
 for(let i=0;i<entries.length;i++){const [label,path]=entries[i]; const x=i%cols*cellW,y=Math.floor(i/cols)*cellH; layers.push({input:await sharp(new URL(path,dir).pathname).resize(224,149,{fit:'fill',kernel:'nearest'}).png().toBuffer(),left:x+8,top:y+4}); layers.push({input:Buffer.from(`<svg width="224" height="23"><text x="2" y="17" font-family="sans-serif" font-size="14" fill="#604331">${label}</text></svg>`),left:x+8,top:y+154});}
 await sharp({create:{width:cellW*cols,height:cellH*Math.ceil(entries.length/cols),channels:4,background:'#fff6e5'}}).composite(layers).png().toFile(new URL('contact-sheet.png',dir).pathname);
