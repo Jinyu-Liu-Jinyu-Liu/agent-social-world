@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActivityRoom } from "../../contracts/activity-room";
 import { SceneCharacter } from "./scene-character";
+import { choreographyNow, subscribeChoreography } from "../../lib/realtime/choreography-bus";
 import { personalSpace } from "./personal-space";
 import type { SceneActor } from "./world-scene";
-import { actionMoment, backgroundPath, effectPath, familyFor, momentKey, sameAudience, snapshotMoment, type BroadcastEffect, type Moment, type PublicAction, type Session } from "./broadcast-mechanics";
+import { actionMoment, choreographyMoment, backgroundPath, effectPath, familyFor, momentKey, sameAudience, snapshotMoment, type BroadcastEffect, type Moment, type PublicAction, type Session } from "./broadcast-mechanics";
 import { useReducedMotion, stillSvg } from "./broadcast-motion";
 import "./activity-broadcast.css";
 
@@ -26,12 +27,14 @@ function Effect({ effect, position }: { effect: BroadcastEffect; position?: { x:
   return <ArtAsset key={effect} path={effectPath(effect)} label={effect} effect sheet={effect !== "title-card"} position={position}/>;
 }
 
-/** `action` is reserved for a future privacy-filtered public event stream. */
+/** Viewer-scoped choreography drives actor cuts; detailed action cues are optional. */
 export function ActivityBroadcast({ table, agents, action }: { table: Session; agents: Agent[]; action?: PublicAction }) {
   const reduced = useReducedMotion();
   const signature = momentKey(table);
   const previous = useRef(table);
   const seenAction = useRef<string | undefined>(undefined);
+  const currentTable = useRef(table);
+  const seenCues = useRef(new Set<string>());
   const [last, setLast] = useState<Moment>();
   const [replay, setReplay] = useState<{ moment: Moment; frame: "before" | "after" }>();
   const [serial, setSerial] = useState(0);
@@ -45,6 +48,23 @@ export function ActivityBroadcast({ table, agents, action }: { table: Session; a
   // Only changes in public scene data or the audience are significant.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, table.id, table.linesAllowed, JSON.stringify(table.participants)]);
+  useEffect(() => { currentTable.current = table; }, [table]);
+  useEffect(() => {
+    seenCues.current.clear();
+    const stop = table.participants.map(id => subscribeChoreography(id, cue => {
+      const key = `${cue.room}:${cue.seq}`;
+      if (seenCues.current.has(key) || choreographyNow() - Date.parse(cue.at) > 5000) return;
+      const change = choreographyMoment(cue, currentTable.current);
+      if (!change) return;
+      seenCues.current.add(key);
+      // Keep the bounded page-local deduplication set from growing indefinitely.
+      if (seenCues.current.size > 100) seenCues.current.delete(seenCues.current.values().next().value!);
+      setLast(change); setReplay(undefined); setEffectVisible(true); setSerial(n => n + 1);
+    }));
+    return () => { for (const unsubscribe of stop) unsubscribe(); };
+    // Re-subscribe when the authorized table or its visible participants change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.id, JSON.stringify(table.participants)]);
   useEffect(() => {
     if (!action || seenAction.current === action.id) return;
     seenAction.current = action.id;

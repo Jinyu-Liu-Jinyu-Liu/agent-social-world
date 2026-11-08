@@ -65,3 +65,19 @@ test("effect sheets play six 80 ms frames, holding the last frame", () => {
   act(() => vi.advanceTimersByTime(400)); expect(container.querySelector(".broadcast-sheet")).toBeTruthy();
   act(() => vi.advanceTimersByTime(80)); expect(container.querySelector(".broadcast-sheet")).toBeNull();
 });
+
+test("viewer-scoped real activity cues focus only the matching table participant", async () => {
+  const { attachChoreography, publishChoreography } = await import("../../lib/realtime/choreography-bus");
+  const detach = attachChoreography();
+  const current = { ...session, id: "act_a", participants: ["agt_one"] };
+  const people = [{ ...agents[0], agentId: "agt_one" }];
+  const { container } = render(createElement(ActivityBroadcast, { table: current, agents: people }));
+  const cue = { cursor: "1", seq: "1", at: new Date().toISOString(), room: "activity:act_other", actorId: "agt_one", action: "activity_move" as const, activity: "cocreate" as const, public: true };
+  act(() => publishChoreography(cue));
+  expect(container.querySelector("[data-camera]")?.getAttribute("data-camera")).toBe("wide");
+  act(() => publishChoreography({ ...cue, cursor: "2", seq: "2", room: "activity:act_a" }));
+  expect(container.querySelector("[data-camera]")?.getAttribute("data-camera")).toBe("actor");
+  expect(container.querySelector('[data-art-path="/assets/activity-broadcast/effects/focus-lines.png"]')).toBeTruthy();
+  expect((screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement).disabled).toBe(false);
+  detach();
+});

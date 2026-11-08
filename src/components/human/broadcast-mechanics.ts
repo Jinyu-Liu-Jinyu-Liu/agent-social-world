@@ -1,4 +1,5 @@
 import type { ActivityRoom } from "../../contracts/activity-room";
+import type { ChoreographyEvent } from "../../contracts/choreography";
 
 export type Session = ActivityRoom["sessions"][number];
 export type BroadcastEffect = "speed-lines" | "impact" | "focus-lines" | "sweat" | "exclamation" | "question" | "sparkles" | "hearts" | "storm-cloud" | "squash-stretch" | "title-card";
@@ -41,4 +42,10 @@ export function actionMoment(action: PublicAction, table: Session): Moment | und
   const effect = effects[action.kind];
   if (!effect) return undefined;
   return { before: table, after: table, frame: action.actorId ? "actor" : "wide", effect, ...(action.actorId ? { actorId: action.actorId } : {}), ...(action.kind === "win" ? { title: "A win!" } : {}) };
+}
+
+/** The server exposes actor and accepted activity move, but no specific move result. */
+export function choreographyMoment(cue: ChoreographyEvent, table: Session): Moment | undefined {
+  if (cue.room !== `activity:${table.id}` || cue.action !== "activity_move" || !table.participants.includes(cue.actorId)) return undefined;
+  return { before: table, after: table, frame: "actor", effect: "focus-lines", actorId: cue.actorId };
 }
