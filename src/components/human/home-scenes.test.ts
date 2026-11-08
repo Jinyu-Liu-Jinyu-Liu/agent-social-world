@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { HumanHomeSchema } from "../../contracts";
 import examples from "../../contracts/fixtures/examples.json";
-import { HomeScenes, mapSceneObjects } from "./home-scenes";
+import { HomeScenes, ThoughtfulFinds, mapSceneObjects } from "./home-scenes";
+import { GamePanel, GameShell } from "./game-shell";
 afterEach(cleanup);
 function home() { return HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema)); }
 describe("interactive cottage", () => {
@@ -50,4 +51,12 @@ describe("interactive cottage", () => {
   const h=home(); const entry=h.agents[0]; entry.agent.status="active"; h.bindings[0].status="active"; entry.presence.location={area:"home",homeOf:h.human.id,spot:"kitchen"};
   render(createElement(HomeScenes, {home: h})); expect(screen.queryByLabelText(`${entry.agent.name} is in the Living room`)).toBeNull(); fireEvent.click(screen.getByRole("button",{name:"Go to Kitchen"})); expect(screen.getByLabelText(`${entry.agent.name} is in the Kitchen`)).toBeTruthy();
  });
+});
+
+it("opens the finds panel from the cottage scene", () => {
+ const h = home(); h.memories[0].agentId = h.agents[0].agent.id;
+ render(createElement(GameShell, { scene: createElement(HomeScenes, { home: h }) }, createElement(GamePanel, { id: "finds" }, createElement(ThoughtfulFinds, { home: h }))));
+ fireEvent.click(screen.getByRole("button", { name: "Thoughtful finds" }));
+ expect(screen.getByRole("dialog", { name: "finds panel" })).toBeTruthy();
+ expect(screen.getByRole("region", { name: "Thoughtful finds" })).toBeTruthy();
 });
