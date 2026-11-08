@@ -169,3 +169,20 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
 export async function saveSoloReceipt(tx: Tx, agentId: string, key: string, result: ActionResult) {
   await tx.update(actionRequests).set({ status: "completed", receipt: result, ...(result.ok && result.createdEventIds.length ? { expiresAt: null } : {}) }).where(and(eq(actionRequests.actorKind, "agent"), eq(actionRequests.actorId, agentId), eq(actionRequests.idempotencyKey, key)));
 }
+
+/** Return a deterministic picture only for a card currently owned by this human's agent. */
+export async function collectionPicture(db: Db, humanId: string, agentId: string, activity: string, cardId: string): Promise<string | undefined> {
+  const [owner] = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.id, agentId), eq(agents.ownerId, humanId)));
+  if (!owner) return undefined;
+  const draws = await db.select({ draw: soloDraws, claim: legacyCardOwners }).from(soloDraws)
+    .leftJoin(legacyCardOwners, eq(legacyCardOwners.drawId, soloDraws.id))
+    .where(and(eq(soloDraws.activity, activity), eq(soloDraws.cardId, cardId), or(eq(legacyCardOwners.ownerId, agentId), and(isNull(legacyCardOwners.drawId), eq(soloDraws.agentId, agentId)))))
+    .orderBy(asc(soloDraws.createdAt), asc(soloDraws.id)).limit(1);
+  const draw = draws[0]?.draw;
+  if (!draw) return undefined;
+  const pool = SoloPoolSchema.safeParse(draw.pool);
+  if (!pool.success) return undefined;
+  const card = pool.data.cards.find(c => c.id === draw.cardId);
+  if (!card || !['stargazing', 'fishing', 'seed-garden', 'library-corner', 'short-story', 'kitchen', 'music'].includes(pool.data.activity)) return undefined;
+  return renderSoloSouvenir({ activity: pool.data.activity as SoloSouvenir['activity'], seed: draw.seed, card });
+}

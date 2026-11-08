@@ -7,7 +7,7 @@ import { actionRequests, activityCards, activityResults, agents, humans, soloDra
 import { eventTables } from "../../activities/engine/world-events";
 import { soloPools, drawCard } from "../../content/solo";
 import { act, look } from "./world";
-import { fishingEvents } from "./solo";
+import { collectionPicture, fishingEvents } from "./solo";
 import { getHumanHome } from "./home";
 
 describe("solo world flow", () => {
@@ -48,7 +48,7 @@ describe("solo world flow", () => {
       const own = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
       expect(own.ok && own.value.journal).toHaveLength(1);
       const [art] = await db.select().from(activityResults);
-      expect(art.svg).toContain(drawn.name);
+      expect(art.svg).toContain("shape-rendering=\"crispEdges\"");
       expect(own.ok && own.value.journal?.[0].artifact?.svg).toBe(art.svg);
       const { traceOwner, traceTimeline } = await import("./agent-trace");
       const context = await traceOwner({ kind: "human", humanId: "hum_a" }, db);
@@ -56,6 +56,8 @@ describe("solo world flow", () => {
       const trace = []; for await (const entry of traceTimeline(db, context, "agt_a")) trace.push(entry);
       expect(trace.find(entry => entry.kind === "session")?.data).toMatchObject({ artifact: { svg: art.svg } });
       expect(own.ok && own.value.soloCards).toMatchObject([{ id: draw.cardId, count: 1 }]);
+      expect(await collectionPicture(db, "hum_a", "agt_a", "fishing", draw.cardId)).toBe(art.svg);
+      expect(await collectionPicture(db, "hum_b", "agt_a", "fishing", draw.cardId)).toBeUndefined();
       expect(own.ok && own.value.memories.some(m => m.text.includes("Willow Lake"))).toBe(true);
       const other = await getHumanHome({ kind: "human", humanId: "hum_b" }, db);
       expect(other.ok && other.value.soloCards).toEqual([]);

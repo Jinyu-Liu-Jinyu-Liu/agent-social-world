@@ -1,35 +1,55 @@
 import { createHash } from "node:crypto";
-import { escapeXml } from "../cocreate/render";
 
-/** Inputs are recorded game outcomes or bundled system text, never private messages. */
+/** Only recorded card identity is interpreted; participant prose is never rendered. */
 export type SoloSouvenir = {
   activity: "stargazing" | "fishing" | "seed-garden" | "library-corner" | "short-story" | "kitchen" | "music" | "bath";
   seed: string;
   card?: { id: string; name: string; rarity: string; story?: string };
   events?: readonly { id: string; text: string }[];
 };
-const label = (text: string, x: number, y: number, size = 18) => `<text x="${x}" y="${y}" font-size="${size}">${escapeXml(text)}</text>`;
+
+// Decorative glints only: card rarity is selected by the activity engine, never here.
+// In 256 equally likely hash values: common 0/256, rare 64/256,
+// epic 128/256, legendary 192/256. They do not represent real events.
+const glintThreshold: Record<string, number> = { common: 0, rare: 64, epic: 128, legendary: 192 };
+const colors: Record<string, string> = { '.': 'none', k: '#604331', w: '#fffbed', y: '#e6c588', g: '#526b61', b: '#80aaa4', p: '#bd8168', v: '#a491bd' };
+function pixels(rows: readonly string[], x: number, y: number, size: number, substitutions: Record<string, string> = {}): string {
+  return rows.flatMap((row, yy) => [...row].map((c, xx) => c === '.' ? '' : `<rect x="${x + xx * size}" y="${y + yy * size}" width="${size}" height="${size}" fill="${substitutions[c] ?? colors[c]}"/>`)).join('');
+}
+const fish = ['....kkkkkk....','..kkyyyyyykk..','.kyyyyyyyyyykk','kyyyyyyyywkykk','kyyyyyyyyyyykk','.kyyyyyyyyykk.','..kkyyyyyykk..','....kkkkkk....'];
+const moon = ['..kkk..','.kyyyk.','kyyyyyk','kyyyyyk','kyyyyyk','.kyyyk.','..kkk..'];
+const sprout = ['....g....','..gg.gg..','.ggggggg.','...ggg...','....g....','....g....'];
+const book = ['.kkkkkkkkkk.','kwwwwkkwwwwk','kwwwwkkwwwwk','kwgwwkkwwgwk','kwwwwkkwwwwk','kwgwwkkwwgwk','kwwwwkkwwwwk','.kkkkkkkkkk.'];
+
 export function renderSoloSouvenir(input: SoloSouvenir): string {
-  const hash = createHash("sha256").update(input.seed).digest();
-  const card = input.card, name = card?.name ?? "Warm bath";
-  const eventText = input.events?.map(e => e.text).join(" ") ?? "";
-  let art = "";
-  switch (input.activity) {
-    case "stargazing": {
-      const stars = Array.from({ length: 24 }, (_, i) => `<circle cx="${24 + hash[i] % 350}" cy="${22 + hash[(i + 8) % 32] % 145}" r="${i % 5 === 0 ? 2.5 : 1.2}"/>`).join("");
-      const moons = card?.id === "twin-moons" ? `<circle cx="302" cy="50" r="19" fill="#f3dfae"/><circle cx="345" cy="72" r="13" fill="#f3dfae"/>` : "";
-      const comet = card?.id === "quiet-comet" || card?.id === "falling-ember" ? `<path d="M280 50l-45 24" stroke="#f3dfae" stroke-width="3"/><circle cx="280" cy="50" r="4"/>` : "";
-      art = `<rect width="400" height="240" fill="#273a42"/><g fill="#f3dfae">${stars}${moons}${comet}</g><path d="M0 195Q70 115 150 189Q220 133 280 181Q350 125 400 185V240H0" fill="#526b61"/><path d="M146 184v-32h48v32m-53-32q29-45 58 0m-29-47v-10" fill="#e8d6bd" stroke="#604331" stroke-width="3"/>`; break;
-    }
-    case "fishing": art = `<rect width="400" height="240" fill="#cee0d5"/><path d="M0 154Q90 135 180 154T400 154V240H0" fill="#80aaa4"/><path d="M110 120q70-65 150 0q-80 65-150 0l-35 27v-54z" fill="#e6c588" stroke="#604331" stroke-width="4"/><circle cx="232" cy="115" r="4" fill="#604331"/><path d="M30 190q20-30 40 0m255 8q20-30 40 0" fill="none" stroke="#526b61" stroke-width="4"/>`; break;
-    case "seed-garden": art = `<rect width="400" height="240" fill="#e9e3c9"/><circle cx="320" cy="48" r="25" fill="#e6b66b"/><path d="M0 180q100-32 200 0t200 0v60H0" fill="#a3b992"/><path d="M130 155h140l-15 80H145z" fill="#bd8168"/><ellipse cx="200" cy="155" rx="70" ry="13" fill="#765a48"/><ellipse cx="200" cy="159" rx="7" ry="4" fill="#e6c588"/>`; break;
-    case "library-corner": case "short-story": art = `<rect width="400" height="240" fill="#e2d1b8"/><path d="M118 18h164v205l-82-28-82 28z" fill="#fffbed" stroke="#b99c7c" stroke-width="4"/><circle cx="200" cy="53" r="18" fill="#d6a358"/><path d="M151 85h98M151 99h98" stroke="#c9b49c" stroke-width="3"/>`; break;
-    case "kitchen": art = `<rect width="400" height="240" fill="#e8d9c4"/><ellipse cx="200" cy="177" rx="130" ry="43" fill="#fffbed"/><ellipse cx="200" cy="163" rx="82" ry="33" fill="#d7a663" stroke="#8c604b" stroke-width="4"/><path d="M150 162q50-30 100 0M165 175q35-20 70 0" fill="none" stroke="#f4e4c8" stroke-width="5"/>`; break;
-    case "music": art = `<rect width="400" height="240" fill="#e6d6be"/><rect x="70" y="20" width="260" height="200" rx="5" fill="#fffbed"/><path d="M100 80h200M100 95h200M100 110h200M100 125h200M100 140h200" stroke="#a88d76"/><path d="M170 126V70l52-10v55" fill="none" stroke="#604331" stroke-width="5"/><ellipse cx="161" cy="128" rx="12" ry="7" fill="#604331"/><ellipse cx="213" cy="118" rx="12" ry="7" fill="#604331"/>`; break;
-    case "bath": art = `<rect width="400" height="240" fill="#dce6dc"/><path d="M72 130h256q-10 80-60 80H132q-50 0-60-80" fill="#fffbed" stroke="#92aaa1" stroke-width="5"/><g fill="#f2ca6e"><circle cx="155" cy="120" r="16"/><ellipse cx="174" cy="132" rx="25" ry="14"/><circle cx="260" cy="116" r="12"/><ellipse cx="272" cy="126" rx="20" ry="11"/></g><g fill="none" stroke="#fffbed" stroke-width="3"><circle cx="110" cy="65" r="12"/><circle cx="300" cy="55" r="17"/></g>`; break;
+  const hash = createHash('sha256').update(input.seed).digest();
+  const id = input.card?.id ?? '';
+  let background = '#e9e3c9', art = '';
+  if (input.activity === 'stargazing') {
+    background = '#273a42';
+    // Stars are background texture, not a generated observation or named constellation.
+    art = Array.from({ length: 18 }, (_, i) => `<rect x="${4 + hash[i] % 90}" y="${4 + hash[i + 8] % 49}" width="1" height="1" fill="#e6c588"/>`).join('');
+    if (id === 'twin-moons') art += pixels(moon, 60, 10, 2) + pixels(moon, 78, 23, 1);
+    if (id === 'quiet-comet' || id === 'falling-ember') art += '<path d="M55 30h5v-2h5v-2h4v4h-4v2h-5v2h-5z" fill="#e6c588"/>';
+    if (id === 'swan-constellation') art += '<path d="M34 17v20M23 25h22M29 31h10" fill="none" stroke="#fffbed" stroke-width="1"/>';
+    art += '<path d="M0 68h10v-4h10v-4h10v4h10v4h10v-5h10v-4h10v4h10v5h10v-3h10v35H0z" fill="#526b61"/>';
+  } else if (input.activity === 'fishing') {
+    background = '#cee0d5';
+    art = '<path d="M0 70h100v30H0z" fill="#80aaa4"/>' + pixels(fish, 18, 23, 5, { y: ['#d8d4c4', '#bd8168', '#80aaa4', '#e6c588'][createHash('sha256').update(id).digest()[0] % 4] });
+  } else if (input.activity === 'seed-garden') {
+    art = '<path d="M0 80h100v20H0z" fill="#a3b992"/><path d="M27 68h46v8h-4v20H31V76h-4z" fill="#bd8168"/><path d="M27 68h46v5H27z" fill="#604331"/>';
+    // A seed remains a seed; a named sprout or plant is drawn above the soil.
+    if (!id.includes('sprout')) art += '<rect x="48" y="67" width="5" height="3" fill="#e6c588"/>';
+    else art += pixels(sprout, 32, 36, 4);
+  } else if (input.activity === 'library-corner' || input.activity === 'short-story') {
+    background = '#e2d1b8'; art = pixels(book, 14, 20, 6);
+  } else if (input.activity === 'kitchen') {
+    background = '#e8d9c4'; art = '<path d="M16 68h68v8H16z" fill="#604331"/><path d="M20 60h60v12H20z" fill="#fffbed"/><path d="M29 48h42v15H29z" fill="#d7a663"/><path d="M34 44h32v4H34z" fill="#604331"/>';
+  } else if (input.activity === 'music') {
+    background = '#e6d6be'; art = '<path d="M42 22h6v37h-6zM48 22h23v6H48zM65 22h6v28h-6zM31 55h17v9H31zM54 46h17v9H54z" fill="#604331"/>';
+  } else {
+    background = '#dce6dc'; art = '<path d="M18 51h64v8h-4v21h-5v5H27v-5h-5V59h-4z" fill="#604331"/><path d="M24 56h52v20h-4v4H28v-4h-4z" fill="#fffbed"/>';
   }
-  const story = card?.story?.split(/(?<=[.!?])\s/)[0]?.slice(0, 85);
-  const footer = input.activity === "seed-garden" ? "Seed · planted just now" : input.activity === "library-corner" || input.activity === "short-story" ? story : card?.rarity ? `${card.rarity} · ${eventText}` : "A warm bath";
-  const textColor = input.activity === "stargazing" ? "#fffbed" : "#604331";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img"><title>${escapeXml(name)}</title>${art}<rect y="240" width="400" height="60" fill="#fffbed"/><g font-family="Georgia,serif" fill="#604331">${label(name, 18, 262, 17)}${label((footer ?? "").slice(0, 80), 18, 283, 11)}</g><rect x="3" y="3" width="394" height="294" rx="8" fill="none" stroke="${textColor}" stroke-opacity=".5" stroke-width="3"/></svg>`;
+  if (hash[31] < (glintThreshold[input.card?.rarity ?? ''] ?? 0)) art += '<path d="M9 10h2v3h3v2h-3v3H9v-3H6v-2h3z" fill="#fffbed"/>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Activity souvenir" shape-rendering="crispEdges"><rect width="100" height="100" fill="${background}"/>${art}<rect x="1" y="1" width="98" height="98" fill="none" stroke="#604331" stroke-width="2"/></svg>`;
 }
