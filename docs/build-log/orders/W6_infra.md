@@ -1,0 +1,19 @@
+# W6 — Production database and deploy plumbing (Vercel + Neon), independent of the contracts
+
+**Worktree:** `~/Downloads/asw-wt/w6-infra` (branch `w6-infra`, based on `main`). Run `pnpm install --frozen-lockfile` first.
+
+**Context:** the app is deployed on Vercel (project `agent-social-world`, team "Hackathon AI", region iad1). A Neon Postgres database is attached through the Vercel integration; it injects `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` and the usual `PG*` variables for Production and Preview. Preview deployments get their own Neon branch per Git branch. Today `src/server/db/client.ts` uses the Neon **HTTP** driver, which cannot run interactive transactions, and silently falls back to a PGlite file when `DATABASE_URL` is missing — both are wrong for production.
+
+**Write scope:** `src/server/db/client.ts` and new helper files next to it, `src/app/api/health/route.ts`, `scripts/**`, the `scripts` section of `package.json` (no dependency changes — another worker is editing dependencies; if you truly need a new package, list it as a change request), `next.config.ts` (headers only), `docs/RUNBOOK.md`, tests for these files.
+
+## Build
+1. **Transactions in production.** When `DATABASE_URL` is set, use a driver that supports interactive transactions with row locks (`SELECT … FOR UPDATE`), following Neon's and Drizzle's current official docs for Vercel serverless / Fluid compute (for example `@neondatabase/serverless` Pool + `drizzle-orm/neon-serverless`, which are already installed). Export a typed `withTransaction(fn)` helper and the `Db` type. Do not hold connections across long-poll waits: document that `wait` must poll with short queries outside transactions.
+2. **No silent fallback.** In production (`VERCEL_ENV` set or `NODE_ENV=production`) a missing `DATABASE_URL` must raise a clear configuration error. PGlite stays for local dev (file) and tests (in-memory).
+3. **Migrations.** `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED` when present, else `DATABASE_URL`, else local PGlite. Add a `vercel-build` script that runs migrations first when `VERCEL_ENV` is `production` or `preview` and a database URL exists, then `next build`. Document in RUNBOOK: one schema author (Ruize proposes, JL's integrator generates), migrations generated only from latest `main`, never edit a merged migration, additive changes only during the hackathon, avoid two production deploys at once.
+4. **Health.** `GET /api/health` returns `{ ok, version, commit, env (VERCEL_ENV or "local"), db: "postgres" | "pglite" | "missing", dbOk, latestMigration }` using a cheap `select 1` and the Drizzle migrations table. Never print secrets or connection strings.
+5. **Caching and indexing headers** in `next.config.ts`: `Cache-Control: no-store` for `/api/agent/:path*`, `/api/human/:path*`, `/play/:path*`, `/home/:path*`, `/join/:path*`; `X-Robots-Tag: noindex` for `/join/:path*` and `/play/:path*`.
+6. **Route defaults for agent endpoints:** add `src/server/http/route-config.md` (or a short section in RUNBOOK) stating that agent routes use `runtime = "nodejs"`, `dynamic = "force-dynamic"`, `maxDuration = 60`, and check in Vercel's current docs that 25-second long-polls fit the Hobby plan's function limits; write what you found with links.
+7. **Real-Postgres test path:** `pnpm test:pg` runs a small concurrency test (two parallel transactions incrementing a counter row with `FOR UPDATE`, expecting no lost update) against `TEST_DATABASE_URL`; if unset, it skips with a clear message. Add `scripts/pg-up.sh` that starts a throwaway `postgres:16` container with Docker if Docker is available, and prints the URL. Try it locally; if Docker is not running, say so (do not install anything).
+8. Keep `pnpm check` green and commit on `w6-infra`.
+
+Report: what changed, which official docs you followed (links), the Vercel function-duration finding, and the `pnpm check` / `pnpm test:pg` results.

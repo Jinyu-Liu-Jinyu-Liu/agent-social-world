@@ -21,8 +21,7 @@ const originalFetch = globalThis.fetch;
 let nonce = "", challenge = "", mode = "ok", email = "new@example.test", subject = "new-subject";
 let server: Server;
 let providerSession = "", passwordSession = "", otherSession = "";
-const port = Number(process.env.ASW_OIDC_TEST_PORT ?? "6300");
-const base = `http://127.0.0.1:${port}`;
+let base: string;
 const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
 function jwt() {
   const now = Math.floor(Date.now() / 1000);
@@ -32,7 +31,6 @@ function jwt() {
 }
 beforeAll(async () => {
   vi.stubEnv("ASW_GOOGLE_CLIENT_ID", "fake-client"); vi.stubEnv("ASW_GOOGLE_CLIENT_SECRET", "fake-secret");
-  vi.stubEnv("ASW_PUBLIC_ORIGIN", `https://localhost:${port}`);
   vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     if (url.startsWith(base)) return originalFetch(input, init);
@@ -58,7 +56,11 @@ beforeAll(async () => {
       res.setHeader("set-cookie", response.headers.getSetCookie()); res.end(Buffer.from(await response.arrayBuffer()));
     } catch { res.statusCode = 500; res.end(); }
   });
-  server.listen(port, "127.0.0.1"); await once(server, "listening");
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw Error("OIDC test server has no TCP address");
+  base = `http://127.0.0.1:${address.port}`;
+  vi.stubEnv("ASW_PUBLIC_ORIGIN", `https://localhost:${address.port}`);
 });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); await getConnection().close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const cookieValue = (r: Response, name: string) => r.headers.getSetCookie().find(c => c.startsWith(`${name}=`))?.split(";")[0] ?? "";

@@ -3,7 +3,8 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
-import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
+import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions, dailyCycles, dailyRewards, placeVisits, coinLedger, coinAllowances } from "../db/schema";
+import { giftConsents, gifts, inventoryItems, legacyCardOwners } from "../db/schema/inventory";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
@@ -51,6 +52,21 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
         await tx.delete(oauthRefreshTokens).where(inArray(oauthRefreshTokens.grantId, grantIds));
         await tx.delete(oauthGrants).where(inArray(oauthGrants.id, grantIds));
       }
+      // Preserve tombstones for cards received from other owners, and remove projections of deleted source receipts.
+      await tx.update(legacyCardOwners).set({ ownerId: null }).where(inArray(legacyCardOwners.ownerId, ids));
+      const ownedDraws = await tx.select({ id: soloDraws.id }).from(soloDraws).where(inArray(soloDraws.agentId, ids));
+      if (ownedDraws.length) {
+        await tx.delete(inventoryItems).where(inArray(inventoryItems.source, ownedDraws.map(draw => `legacy:card:${draw.id}`)));
+        await tx.delete(legacyCardOwners).where(inArray(legacyCardOwners.drawId, ownedDraws.map(draw => draw.id)));
+      }
+      await tx.delete(inventoryItems).where(inArray(inventoryItems.agentId, ids));
+      await tx.delete(gifts).where(or(inArray(gifts.senderId, ids), inArray(gifts.recipientId, ids)));
+      await tx.delete(giftConsents).where(inArray(giftConsents.senderAgentId, ids));
+      await tx.delete(coinLedger).where(inArray(coinLedger.agentId, ids));
+      await tx.delete(coinAllowances).where(inArray(coinAllowances.agentId, ids));
+      await tx.delete(dailyRewards).where(inArray(dailyRewards.agentId, ids));
+      await tx.delete(dailyCycles).where(inArray(dailyCycles.agentId, ids));
+      await tx.delete(placeVisits).where(inArray(placeVisits.agentId, ids));
       await tx.delete(soloSessions).where(inArray(soloSessions.agentId, ids));
       await tx.delete(soloDraws).where(inArray(soloDraws.agentId, ids));
       await tx.delete(activityCards).where(inArray(activityCards.agentId, ids));
@@ -120,6 +136,7 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
       await tx.delete(actionRequests).where(and(eq(actionRequests.actorKind, "agent"), inArray(actionRequests.actorId, ids)));
       await tx.delete(auditLog).where(inArray(auditLog.actor, ids));
     }
+    await tx.delete(giftConsents).where(eq(giftConsents.ownerId, human.id));
     const memberships = await tx.select({ roomId: roomMembers.roomId }).from(roomMembers).where(ids.length ? or(and(eq(roomMembers.kind, "agent"), inArray(roomMembers.memberId, ids)), and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, human.id))) : and(eq(roomMembers.kind, "human"), eq(roomMembers.memberId, human.id)));
       const roomIds = [...new Set(memberships.map(row => row.roomId))];
       if (roomIds.length) {

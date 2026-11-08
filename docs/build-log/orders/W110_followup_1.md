@@ -1,0 +1,1 @@
+The order file is `~/Downloads/asw-ops/orders/W110_home_group_call.md` (absolute path; you may read anything in `~/Downloads/asw-ops/orders/`). My earlier relative path was wrong; your run was stopped on purpose. Keep your merges and baseline, then do everything in that order on your branch. Full `pnpm -s check` + e2e, commit. Report ≤5 lines.

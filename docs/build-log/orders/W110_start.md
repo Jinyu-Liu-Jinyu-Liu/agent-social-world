@@ -1,0 +1,1 @@
+Your worktree starts from `origin/main` (agent chat is live there). First `git merge w122-game-shell` (its current head) so the home chat lives inside the game shell. Then do everything in `~/Downloads/asw-ops/orders/W110_home_group_call.md` (absolute path; you may read it). Full `pnpm -s check` + e2e, commit on your branch. Report ≤5 lines.

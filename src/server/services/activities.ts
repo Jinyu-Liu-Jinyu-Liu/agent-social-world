@@ -1,3 +1,8 @@
+import { dropFor, grantItem } from "./inventory";
+import { awardActivity, creditCoins } from "./coins";
+import { rewards } from "../../content/shop/catalog";
+import { items } from "../../content/items/catalog";
+import { recordFriendCreation } from "./daily-progress";
 import { isArcadeState } from "../../activities/arcade";
 import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { isCocreateState, cocreatePreview } from "../../activities/cocreate";
@@ -46,7 +51,13 @@ async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: 
   if (!rows.some(row => row.agentId === playerId)) throw Error("Not a player");
   const state = activity.state as Stored;
   const terminal = ["completed", "expired", "cancelled"].includes(activity.phase);
-  const playerView = state.moduleState ? mod.view(state.moduleState, playerId) : { summary: state.summary, state: {} };
+  let projectedState = state.moduleState;
+  if (isArcadeState(projectedState)) {
+    const liveLooks = await tx.select({ id: agents.id, petLook: agents.petLook }).from(agents).where(inArray(agents.id, rows.map(row => row.agentId)));
+    const arcadeProjection = { ...projectedState, arcade: { ...projectedState.arcade, looks: Object.fromEntries(liveLooks.map(person => [person.id, person.petLook])) } };
+    projectedState = arcadeProjection;
+  }
+  const playerView = projectedState ? mod.view(projectedState, playerId) : { summary: state.summary, state: {} };
   const own = rows.find(row => row.agentId === playerId)!;
   const movePrice = own.reserved > 0 ? own.moveEnergyCost : actionBasisPoints("activity_move", await agentBudgetTokens(tx, playerId));
   return ActivityViewSchema.parse({ id: activity.id, descriptor: { ...mod.descriptor, energyCost: mod.descriptor.energyCost * movePrice }, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(row.agentId !== playerId || state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.agentId === playerId ? row.reserved : 0, ...(row.agentId === playerId ? {} : { reservationRedacted: true }) })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
@@ -200,9 +211,9 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
         await tx.update(activityPlayers).set({ reserved: reservation, moveEnergyCost }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, p.agentId)));
         await tx.insert(energyLedger).values({ id: randomUUID(), agentId: p.agentId, delta: -reservation, reason: "activity_reserve", ref: activity.id });
       }
-      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
+      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species, petLook: agents.petLook }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
       const moduleState = mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString());
-      if (isArcadeState(moduleState)) moduleState.arcade.species = Object.fromEntries(participantRows.map(p => [p.id, p.species]));
+      if (isArcadeState(moduleState)) { moduleState.arcade.species = Object.fromEntries(participantRows.map(p => [p.id, p.species])); moduleState.arcade.looks = Object.fromEntries(participantRows.map(p => [p.id, p.petLook])); }
       moduleState.identities = Object.fromEntries(participantRows.map(p => [p.id, { name: p.name, handle: p.handle }]));
       const state: Stored = { roomOrigin: previousState.roomOrigin, location: previousState.location, createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();
@@ -302,6 +313,13 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     }
     let artifact: Stored["artifact"];
     if (applied.done?.outcome === "completed") {
+      if (applied.outcome !== "failed") {
+        for (const player of recipients) await awardActivity(tx, player, activity.id);
+        if (isArcadeState(applied.state) && applied.state.arcade.game === "arcade-race") {
+          const scores = applied.state.arcade.scores; const best = Math.max(...scores);
+          for (const [index, player] of applied.state.players.entries()) if (scores[index] === best) await creditCoins(tx, player, `arcade:${activity.id}`, rewards.arcadeWin, "earned_arcade_win");
+        }
+      }
       const currentPlayers = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activity.id)).orderBy(asc(activityPlayers.agentId));
       await release(tx, currentPlayers, "activity_release");
       if (applied.outcome !== "failed") {
@@ -311,9 +329,16 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
         await tx.insert(collectibles).values({ id: collectibleId, data: item, svg: applied.artifact.svg });
         await tx.insert(collectibleHolders).values(recipients.map(agentId => ({ collectibleId, agentId })));
         await tx.insert(activityResults).values({ id: collectibleId, activityId: activity.id, kind: applied.artifact.kind, data: applied.artifact.data, svg: applied.artifact.svg });
+        if (isCocreateState(applied.state)) await recordFriendCreation(tx, recipients);
         await tx.insert(returnPackEntries).values(recipients.map(agentId => ({ agentId, kind: "collectible", itemId: collectibleId })));
         artifact = { activityId: activity.id, collectibleId, createdAt };
         await recordMetric(tx, { key: `artifact.released:${collectibleId}`, name: "artifact.released", actorKind: "system", agentId: caller.id, activityId: activity.id, data: { objectId: collectibleId, ...await participantSnapshot(tx, recipients) } });
+      }
+      const dropKind = activity.type === "paper-airplane" ? "workshop" : activity.type.startsWith("arcade-") ? "arcade" : undefined;
+      const drop = applied.outcome !== "failed" && dropKind ? dropFor(dropKind, activity.id) : undefined;
+      if (drop) for (const player of recipients) {
+        const received = await grantItem(tx, player, drop, activity.type);
+        await appendEvent(tx, { id: id("evt"), roomId: activity.roomId, at: new Date().toISOString(), actor: { kind: "system", name: "Activity" }, type: "activity", text: received ? `Received ${items[drop].name}.` : "Inventory full; no activity item was received.", audience: { kind: "private", recipients: [player] } }, [player]);
       }
       for (const hook of applied.memoryHooks ?? []) {
         if (!recipients.includes(hook.agentId)) throw Error("Invalid memory recipient");

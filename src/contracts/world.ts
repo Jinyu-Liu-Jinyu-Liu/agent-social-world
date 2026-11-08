@@ -13,7 +13,7 @@ export const WorldLocationSchema = z.discriminatedUnion("area", [
 ]);
 export type WorldLocation = z.infer<typeof WorldLocationSchema>;
 /** Location, home-room preference and driver state are independent of activity phase; never auto-kick slow agents. */
-export const PresenceSchema = z.object({ location: WorldLocationSchema, homeRoom: z.enum(["living_room", "kitchen", "bathroom"]).optional(), lastSeenAt: TimestampSchema, driverState: z.enum(["active", "idle"]) }).strict();
+export const PresenceSchema = z.object({ location: WorldLocationSchema, homeRoom: z.enum(["living_room", "kitchen", "bathroom"]).optional(), lastSeenAt: TimestampSchema, driverState: z.enum(["active", "idle"]), sleeping: z.boolean().optional() }).strict();
 export type Presence = z.infer<typeof PresenceSchema>;
 /** Canonical titles and descriptions shared by all shells. */
 export const PLACE_CATALOG = {

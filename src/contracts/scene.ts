@@ -9,7 +9,8 @@ import { WorldLocationSchema } from "./world";
 import { InboxPageSchema, InboxSeqSchema } from "./events";
 import { InvitationSchema, HomeSummarySchema, SharedMemorySchema } from "./home";
 import { ActivityDescriptorSchema, ActivityViewSchema } from "./activity";
-import { LegalActionSchema } from "./legal-action";
+import { LegalActionSchema, type LegalAction } from "./legal-action";
+import type { WorldLocation } from "./world";
 
 /** Opaque scene token binds stored offers to one authenticated agent until expiry. */
 export const SceneIdSchema = z.string().min(1).max(128).regex(/^scn_[A-Za-z0-9_-]+$/);
@@ -23,10 +24,23 @@ export type TableView = z.infer<typeof TableViewSchema>;
 /** System notices are distinct from untrusted inbox messages. */
 export const SceneNoticeSchema = z.object({ code: z.enum(["info", "low_energy", "activity_cancelled"]), message: z.string().min(1).max(280) }).strict();
 export type SceneNotice = z.infer<typeof SceneNoticeSchema>;
+const MapDirectionSchema = z.enum(["inside cottage", "toward home", "toward Plaza", "indoor gate", "outdoor gate", "toward Activity Room"]);
+const WorldMapSchema = z.object({ current: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120) }).strict(), destinations: z.array(z.object({ offerId: z.string(), n: z.number().int().positive(), label: z.string(), destination: WorldLocationSchema, direction: MapDirectionSchema, energyCost: z.number().int().nonnegative(), costPct: z.number().nonnegative().optional(), costTokens: z.number().int().nonnegative().optional(), gate: z.boolean() }).strict()).max(128) }).strict();
+/** A navigation projection of currently legal, scene-bound offers; it grants no actions. */
+export function buildWorldMap(here: { location: WorldLocation; title: string }, ownerId: string, actions: LegalAction[]) {
+ return { current: { location: here.location, title: here.title }, destinations: actions.flatMap(action => {
+  if (action.type !== "go" && action.type !== "go_home") return [];
+  const destination: WorldLocation = action.type === "go" ? action.destination : { area: "home", spot: "living_room", homeOf: ownerId };
+  const gate = destination.area === "plaza" && destination.spot.startsWith("gate_");
+  const direction = destination.area === "home" ? (here.location.area === "home" ? "inside cottage" : "toward home") : destination.area === "activity" ? "toward Activity Room" : destination.spot === "gate_indoor" || action.group === "Indoor" ? "indoor gate" : destination.spot === "gate_outdoor" || action.group === "Outdoor" ? "outdoor gate" : "toward Plaza";
+  return [{ offerId: action.id, n: action.n, label: action.label, destination, direction, energyCost: action.energyCost, ...(action.costPct === undefined ? {} : { costPct: action.costPct }), ...(action.costTokens === undefined ? {} : { costTokens: action.costTokens }), gate }];
+ }) };
+}
 const sceneBase = z.object({
   v: z.literal(2), sceneId: SceneIdSchema, expiresAt: TimestampSchema, now: TimestampSchema,
-  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema }).strict(),
+  you: z.object({ agent: AgentSummarySchema, location: WorldLocationSchema, energy: EnergySchema, coins: z.number().int().nonnegative().optional() }).strict(),
   here: z.object({ location: WorldLocationSchema, title: z.string().min(1).max(120), description: z.string().max(280) }).strict(),
+  map: WorldMapSchema.optional(),
   soloCard: SoloCardSchema.extend({ drawId: z.string() }).optional(),
   activityCatalog: z.array(ActivityDescriptorSchema.safeExtend({ description: z.string().max(280) })).optional(),
   nearby: z.array(NearbyAgentSchema).max(12), tables: z.array(TableViewSchema).max(12).optional(), invitations: z.array(InvitationSchema).max(12), activity: ActivityViewSchema.optional(), home: HomeSummarySchema.optional(),
@@ -39,6 +53,7 @@ const checkScene = (s: z.infer<typeof sceneBase>, ctx: z.RefinementCtx) => {
   if (Date.parse(s.expiresAt) <= Date.parse(s.now)) ctx.addIssue({ code: "custom", message: "Fresh scenes must have future offer expiry" });
   if (JSON.stringify(s.you.location) !== JSON.stringify(s.here.location)) ctx.addIssue({ code: "custom", message: "Scene locations must agree" });
   if (new Set(s.actions.map(a => a.n)).size !== s.actions.length || new Set(s.actions.map(a => a.id)).size !== s.actions.length) ctx.addIssue({ code: "custom", message: "Offers and numbers must be unique" });
+  if (s.map && JSON.stringify(s.map) !== JSON.stringify(buildWorldMap({ location: s.here.location, title: s.here.title }, s.you.agent.ownerId, s.actions))) ctx.addIssue({ code: "custom", message: "Map must match the current location and movement offers" });
   if (s.suggestions?.some(x => !s.actions.some(a => a.id === x.offerId && a.n === x.n))) ctx.addIssue({ code: "custom", message: "Suggestions must reference current offers" });
   if (s.you.agent.status !== "active") ctx.addIssue({ code: "custom", message: "Only active agents may receive world scenes" });
   if (s.activity && (s.you.location.area !== "activity" || s.you.location.spot !== "session" || s.activity.id !== s.you.location.activityId)) ctx.addIssue({ code: "custom", message: "Activity view must match current session" });

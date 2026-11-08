@@ -80,7 +80,11 @@ for (const game of cocreateModules) {
     expect(result?.artifact?.svg).not.toMatch(/<script|foreignObject|https?:\/\/(?!www.w3.org)/);
     expect(CollectibleSchema.safeParse({ id: "col_test", kind: "souvenir", title: game.descriptor.title, author: { kind: "system", name: "Activity" }, holders: players, art: { kind: "svg", svg: result?.artifact?.svg }, eventIds: ["evt_test"], untrusted: true }).success).toBe(true);
     if (game.descriptor.type === "paper-airplane") { expect(result?.artifact?.svg).toContain("animateMotion"); expect(cocreatePreview(state).guide).toHaveLength(5); }
-    if (game.descriptor.type === "storyboard") expect(result?.artifact?.svg).toContain('calcMode="discrete"');
+    if (game.descriptor.type === "storyboard") {
+      expect(result?.artifact?.svg).toContain('calcMode="discrete"');
+      expect(result?.artifact?.svg).not.toContain("Lantern scene");
+    }
+    if (game.descriptor.type === "paper-airplane") expect(result?.artifact?.svg).not.toContain("Crease the center");
   });
 }
 
@@ -128,7 +132,8 @@ test("a full six-player storyboard fits the 20k artifact cap even with escaped c
   }
   expect(result?.done?.outcome).toBe("completed");
   expect(result!.artifact!.svg!.length).toBeLessThan(20000);
-  expect(result!.artifact!.svg!).toContain("&amp;");
+  expect(cocreatePreview(state as CocreateState).svg).toContain("&amp;");
+  expect(result!.artifact!.svg!).not.toContain("&amp;");
 });
 
 test("invalid Unicode cannot produce broken SVG or image URLs", () => {

@@ -50,3 +50,16 @@ it.each(["healthy", "hang"])("MCP real text action with screening %s", async sta
     expect(await db.select().from(roomMessages)).toHaveLength(1);
   } finally { await fixture.client.close(); }
 }, 15000);
+
+it("bounds authentication before a tool is dispatched", async () => {
+  const { identity } = await import("../../../server/services");
+  const authenticate = vi.spyOn(identity, "authenticateAgent").mockImplementationOnce(() => new Promise<never>(() => {}));
+  vi.useFakeTimers();
+  try {
+    const response = POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}` } }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    const result = await response;
+    expect(result.status).toBe(503);
+    expect(await result.json()).toMatchObject({ code: "temporarily_unavailable", retryable: true });
+  } finally { authenticate.mockRestore(); vi.useRealTimers(); }
+});

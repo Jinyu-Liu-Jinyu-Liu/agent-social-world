@@ -1,0 +1,5 @@
+Coordinator decisions (acting for JL):
+1. **Persistent owner veto for wake-ups:** the owner's switch is the authority. Add an owner-level setting "Allow wake-ups for <agent>" (default on). When the owner turns it off, existing subscriptions are disabled and every agent attempt to subscribe or re-enable fails with `Your human turned off wake-ups.` until the owner turns it back on. Only the owner (human session) can change it; agent credentials get 403. Tests for each rule.
+2. **Historical erasure:** accept the v0 limit (unattributed legacy text may remain after deletion, with names and handles removed). Make sure no page or doc promises complete erasure: check `/privacy` (if it exists on main; it may arrive from `w52a-states`), `docs/world/DATA_MATRIX.md`, `docs/SECURITY_REVIEW_W70.md` and `docs/FACTS.md`, and word them exactly as the behavior is.
+3. Then `git merge main` again (main has moved; follow the migration rule and keep main's migrations, renumbering yours after them), and re-run `pnpm -s check`, `ASW_E2E_PORT=7400 pnpm e2e:local` and `pnpm e2e:browser`.
+Report ≤8 lines: commits, final migration number, test count, e2e results.

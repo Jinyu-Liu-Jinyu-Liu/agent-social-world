@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { ChatSendRequestSchema, ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
+import { ShopPurchaseSchema, InventoryActionSchema, ChatSendRequestSchema, ActionRequestSchema, AgentClaimRequestSchema, ReturnPackAckRequestSchema } from "../../contracts";
 import { claudeSkill, kitContent, prompts, productionOrigin } from ".";
 import { openapi } from "./openapi";
 import { GET as specRoute } from "../../app/openapi.json/route";
@@ -14,7 +14,7 @@ describe("agent kit", () => {
   it("covers all agent route paths and uses live Zod write schemas", () => {
     const spec = openapi("https://example.test");
     expect(Object.keys(spec.paths).sort()).toEqual(agentRoutes("src/app/api/agent").sort());
-    for (const [operation, contract] of [[spec.paths["/api/agent/chat"].post, ChatSendRequestSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
+    for (const [operation, contract] of [[spec.paths["/api/agent/shop"].post, ShopPurchaseSchema], [spec.paths["/api/agent/inventory"].post, InventoryActionSchema], [spec.paths["/api/agent/chat"].post, ChatSendRequestSchema], [spec.paths["/api/agent/claim"].post, AgentClaimRequestSchema], [spec.paths["/api/agent/act"].post, ActionRequestSchema], [spec.paths["/api/agent/return-pack/ack"].post, ReturnPackAckRequestSchema]] as const) {
       const expected = z.toJSONSchema(contract, { io: "input", unrepresentable: "any" });
       delete expected.$schema;
       expect(operation.requestBody?.content["application/json"].schema).toEqual(expected);
@@ -31,6 +31,8 @@ describe("agent kit", () => {
     }
     checkRefs(spec);
     expect(spec.security).toEqual([{ bearerAuth: [] }]);
+    const look = spec.paths["/api/agent/look"].get.responses["200"].content["application/json"].schema as { type?: string; properties?: Record<string, unknown> };
+    expect(look.type).toBe("object"); expect(look.properties).toHaveProperty("map"); expect(look.properties).toHaveProperty("actions");
   });
   it("serves configured origins, placeholders, and resolvable local links", async () => {
     vi.stubEnv("ASW_PUBLIC_ORIGIN", "https://public.example");
@@ -52,4 +54,11 @@ describe("agent kit", () => {
     expect(zip.includes(Buffer.from("agent-social-world/asw"))).toBe(true);
     expect(zip.includes(readFileSync("cli/asw"))).toBe(true);
   });
+});
+
+it("requires installer review and lists the real agent command surface", () => {
+  const content = JSON.stringify(kitContent("https://example.test"));
+  expect(content).not.toContain("install.sh | sh");
+  expect(content).toContain("Review first, then run");
+  for (const command of ["--json", "--idempotency-key", "asw_shared_memory_get", "home --ack", "wake status", "human session"]) expect(content).toContain(command);
 });

@@ -1,0 +1,1 @@
+Continue your W46 order from where you stopped. The coordinator paused you for about 10 minutes because the machine was overloaded; nothing in your worktree was changed by anyone else. Keep test parallelism low (VITEST_MAX_WORKERS=2 is set). Same limits and report format as the original order.

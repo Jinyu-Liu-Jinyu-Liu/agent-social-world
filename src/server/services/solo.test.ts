@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as weatherService from "./weather";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, activityCards, agents, humans, soloDraws } from "../db/schema";
+import { actionRequests, activityCards, activityResults, agents, humans, soloDraws } from "../db/schema";
 import { eventTables } from "../../activities/engine/world-events";
 import { soloPools, drawCard } from "../../content/solo";
 import { act, look } from "./world";
+import { fishingEvents } from "./solo";
 import { getHumanHome } from "./home";
 
 describe("solo world flow", () => {
@@ -45,6 +47,14 @@ describe("solo world flow", () => {
       expect(scene.ok && scene.value.soloCard?.id).toBe(draw.cardId);
       const own = await getHumanHome({ kind: "human", humanId: "hum_a" }, db);
       expect(own.ok && own.value.journal).toHaveLength(1);
+      const [art] = await db.select().from(activityResults);
+      expect(art.svg).toContain(drawn.name);
+      expect(own.ok && own.value.journal?.[0].artifact?.svg).toBe(art.svg);
+      const { traceOwner, traceTimeline } = await import("./agent-trace");
+      const context = await traceOwner({ kind: "human", humanId: "hum_a" }, db);
+      if (!context.ok) throw Error("trace owner failed");
+      const trace = []; for await (const entry of traceTimeline(db, context, "agt_a")) trace.push(entry);
+      expect(trace.find(entry => entry.kind === "session")?.data).toMatchObject({ artifact: { svg: art.svg } });
       expect(own.ok && own.value.soloCards).toMatchObject([{ id: draw.cardId, count: 1 }]);
       expect(own.ok && own.value.memories.some(m => m.text.includes("Willow Lake"))).toBe(true);
       const other = await getHumanHome({ kind: "human", humanId: "hum_b" }, db);
@@ -60,6 +70,11 @@ describe("solo world flow", () => {
     } finally { await client.close(); }
   });
   it("runs all four activities through their three numbered choices", async () => {
+    const now = new Date();
+    const hour = now.getUTCHours();
+    const sunrise = hour < 12 ? "12:00" : "00:00";
+    const sunset = hour < 12 ? "12:01" : "00:01";
+    const weather = vi.spyOn(weatherService, "getWeather").mockResolvedValue({ kind: "clear", temperature: 12, sunrise: `2026-01-01T${sunrise}`, sunset: `2026-01-01T${sunset}`, high: 15, low: 4, precipitation: 0, dryDays: 0, city: "Test city", timezone: "UTC", hemisphere: "north" });
     const { db, client } = createTestDb();
     try {
       await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
@@ -86,7 +101,7 @@ describe("solo world flow", () => {
       await db.update(agents).set({ energyCurrent: 1, locationSpot: "willow_lake" }).where(eq(agents.id, principal.agentId));
       const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.message);
       expect(scene.value.actions.some(a => a.type === "solo_start")).toBe(false);
-    } finally { await client.close(); }
+    } finally { weather.mockRestore(); await client.close(); }
   });
   it("rejects a start when the owner budget is exhausted", async () => {
     const { db, client } = createTestDb();
@@ -117,4 +132,9 @@ it("does not select a solo card receipt as the current group activity", async ()
     await db.insert(activityPlayers).values({ activityId: "draw_receipt", agentId: "agt_receipt" });
     expect(await currentActivity({ kind: "agent", agentId: "agt_receipt", ownerId: "hum_receipt" }, db)).toBeNull();
   } finally { await client.close(); }
+});
+
+it("adds a deterministic bite event only for light drizzle", () => {
+  expect(fishingEvents(false).some(event => event.id === "drizzle-bite")).toBe(false);
+  expect(fishingEvents(true).find(event => event.id === "drizzle-bite")?.weight).toBe(eventTables.fishing.find(event => event.id === "ripple")?.weight);
 });

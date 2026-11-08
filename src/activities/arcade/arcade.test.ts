@@ -32,7 +32,8 @@ describe("arcade simulation", () => {
       expect(result?.done?.outcome).toBe("completed");
       expect(state.arcade.replays).toHaveLength(2);
       if (game === "arcade-stars") expect(state.arcade.teamCatches).toBeGreaterThan(0);
-      expect(arcadePreview(state).svg).toContain("🐸");
+      expect(arcadePreview(state).svg).toContain("data:image/png;base64,");
+      expect(arcadePreview(state).svg).not.toContain("🐸");
       expect(result?.artifact?.svg).toContain("<animate");
       expect(gameModule.legalMoves(state, "a")).toEqual([]);
     });

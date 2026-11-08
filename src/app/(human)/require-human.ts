@@ -17,7 +17,7 @@ export async function currentHuman() {
  return result.value;
 }
 
-export async function requireHuman(path: "/home" | "/plaza" | "/activity-room" | "/settings") {
+export async function requireHuman(path: "/home" | "/plaza" | "/activity-room" | "/settings" | "/leaderboards") {
  const human = await currentHuman();
  if (!human) redirect(`/signin?next=${encodeURIComponent(path)}`);
  const [row] = await getConnection().db.select({ adultAttestedAt: humans.adultAttestedAt }).from(humans).where(eq(humans.id, human.humanId)).limit(1);

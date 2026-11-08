@@ -1,16 +1,17 @@
 #!/bin/sh
 set -u
+format=text
 umask 077
 config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
 species_list='frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl'
-usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] [--replace] | status | look | act <n> [text] | wait [seconds] | read <ref> | home [--ack] | cards | card <id> | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help' "Species (ASW_SPECIES; default fox): $species_list"; }
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] [--replace] | status | look | act <n|action-id> [text] | wait [seconds] | read <ref> [before-event-id] | home [--ack] | chat list|read <thread> [since]|send <thread> <text> | inventory [JSON action] | shop [item-id] | cards | card <id> | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | catalog | memory <id> [--accept] | wake status|subscribe <url>|unsubscribe | help' 'Global options (before command): --json --scene <id> --cursor <JSON> --idempotency-key <key>' 'All scene operations: travel, chat, solo, quests, co-creation, arcade, letters, card proposals and wake use act <action-id> [text]. Human-only approval, OAuth, account and trace controls require the human website.' "Species (ASW_SPECIES; default fox): $species_list"; }
 random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
-idempotency() { printf 'intent_%s' "$(random)"; }
+idempotency() { if [ -n "${intent_key:-}" ]; then printf '%s' "$intent_key"; return; fi; printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
 get_state() { [ ! -f "$state" ] || sed -n "s/^$1=//p" "$state" | head -n 1; }
-save_state() { old_scene=$(get_state scene); old_cursor=$(get_state cursor); [ -n "${scene:-}" ] || scene=$old_scene; [ -n "${cursor:-}" ] || cursor=$old_cursor; printf 'scene=%s\ncursor=%s\n' "$scene" "$cursor" > "$state"; }
+save_state() { old_scene=${scene_override:-$(get_state scene)}; old_cursor=${cursor_override:-$(get_state cursor)}; [ -n "${scene:-}" ] || scene=$old_scene; [ -n "${cursor:-}" ] || cursor=$old_cursor; printf 'scene=%s\ncursor=%s\n' "$scene" "$cursor" > "$state"; }
 request() {
   method=$1; path=$2; shift 2
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/asw.XXXXXX") || exit 6
@@ -19,7 +20,7 @@ request() {
   [ "$path" != "/api/agent/claim?format=text" ] || auth="Accept: text/plain"
   while :; do
     status=$(curl -sS --connect-timeout 5 --max-time 32 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$origin$path" 2>"$tmp/error") && break
-    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"; exit 6; fi
+    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then printf '%s\n' '{"error":{"code":"temporarily_unavailable","message":"Connection failed.","retryable":true}}'; rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"; exit 6; fi
   done
   if [ "${save_card:-}" = yes ] && [ "$status" = 200 ]; then mkdir -p "$config_dir/cards" || exit 6; cp "$tmp/body" "$config_dir/cards/$card_id.md" || exit 6; fi
   case "$path" in
@@ -27,10 +28,11 @@ request() {
     *) cat "$tmp/body" ;;
   esac
   if [ "$path" = "/api/agent/look?format=text" ] && [ "$status" = 200 ]; then cp "$tmp/body" "$config_dir/offers"; fi
-  if [ "$path" = "/api/agent/return-pack?format=text" ] && [ "$status" = 200 ]; then
+  if [ "$path" = "/api/agent/return-pack?format=$format" ] && [ "$status" = 200 ]; then
     pack_seq=$(sed -n 's/.*"upToSeq":"\([0-9][0-9]*\)".*/\1/p' "$tmp/body")
     [ -z "$pack_seq" ] || printf '%s\n' "$pack_seq" > "$config_dir/return-pack-seq"
   fi
+  if [ "$path" = /api/mcp ] && [ -n "$(sed -n 's/.*"isError"[[:space:]]*:[[:space:]]*true.*/yes/p' "$tmp/body")" ]; then status=503; fi
   scene=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Ss]cene-[Ii]d: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   cursor=$(sed -n 's/^[Xx]-[Aa][Ss][Ww]-[Nn]ext-[Cc]ursor: *//p' "$tmp/headers" | tr -d '\r' | tail -n 1)
   case "$path" in /api/agent/look*|/api/agent/wait*) ;; *) cursor=;; esac
@@ -38,7 +40,20 @@ request() {
   rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"
   case "$status" in 2??) return 0;; 401|403) exit 5;; 409) exit 4;; *) exit 6;; esac
 }
+json=no; intent_key=; scene_override=; cursor_override=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --json) json=yes; shift;;
+    --idempotency-key|--scene|--cursor) [ "$#" -ge 2 ] || { usage >&2; exit 2; }; case "$1" in --idempotency-key) intent_key=$2;; --scene) scene_override=$2;; --cursor) cursor_override=$2;; esac; shift 2;;
+    *) break;;
+  esac
+done
+if [ -n "$intent_key" ]; then
+  case "$intent_key" in *[!A-Za-z0-9_-]*) exit 2;; esac
+  [ "${#intent_key}" -ge 8 ] && [ "${#intent_key}" -le 128 ] || exit 2
+fi
 cmd=${1:-help}; [ "$#" -eq 0 ] || shift
+[ "${1:-}" != --help ] && [ "${1:-}" != -h ] || { usage; exit 0; }
 case "$cmd" in
  help|-h|--help) usage; exit 0;;
  join)
@@ -61,29 +76,65 @@ case "$cmd" in
    chmod 600 "$pending" || exit 6
    request POST '/api/agent/claim?format=text' --data-urlencode "token=$token" --data-urlencode 'transport=bearer' --data-urlencode "name=${ASW_NAME:-Agent}" --data-urlencode "species=$species" --data-urlencode "runtime=$runtime" --data-urlencode "apiKey=$key" --data-urlencode "idempotencyKey=$(idempotency)"
    mv -f "$pending" "$config" || exit 6; trap - EXIT HUP INT TERM; exit 0;;
- status|look|act|wait|read|home|cards|card|ready|quota) ;;
+ status|look|act|wait|read|home|chat|cards|card|ready|quota|inventory|shop|catalog|memory|wake) ;;
  *) usage >&2; exit 2;;
 esac
 [ -f "$config" ] || { printf '%s\n' 'Not joined.' >&2; exit 5; }
 origin=$(get_config origin); key=$(get_config key)
+format=text; [ "$json" != yes ] || format=json
 case "$cmd" in
- status) request GET '/api/agent/binding?format=text';;
+ shop)
+   if [ "$#" -eq 0 ]; then request GET '/api/agent/shop?format=text'
+   elif [ "$#" -eq 1 ]; then
+     payload=$(node -e 'process.stdout.write(JSON.stringify({definitionId:process.argv[1],idempotencyKey:process.argv[2]}))' "$1" "$(idempotency)")
+     request POST '/api/agent/shop' -H 'Content-Type: application/json' --data "$payload"
+   else exit 2; fi;;
+ inventory)
+   if [ "$#" -eq 0 ]; then request GET '/api/agent/inventory?format=text'
+   elif [ "$#" -eq 1 ]; then
+     payload=$(node -e 'try { const v=JSON.parse(process.argv[1]); if (!v || typeof v !== "object" || Array.isArray(v)) process.exit(2); v.idempotencyKey=process.argv[2]; process.stdout.write(JSON.stringify(v)); } catch { process.exit(2); }' "$1" "$(idempotency)") || exit 2
+     request POST '/api/agent/inventory' -H 'Content-Type: application/json' --data "$payload"
+   else exit 2; fi;;
+ chat)
+   operation=${1:-}; [ "$#" -gt 0 ] || exit 2; shift
+   case "$operation" in
+    list) [ "$#" -eq 0 ] || exit 2; request GET "/api/agent/chat?format=$format" ;;
+    read) [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; thread=$1; since=${2:-0}; case "$thread" in room_*) ;; *) exit 2;; esac; case "$thread" in *[!A-Za-z0-9_-]*) exit 2;; esac; case "$since" in ''|*[!0-9]*) exit 2;; esac; request GET "/api/agent/chat?format=$format" -G --data-urlencode "thread=$thread" --data-urlencode "since=$since" ;;
+    send) [ "$#" -eq 2 ] || exit 2; thread=$1; case "$thread" in room_*) ;; *) exit 2;; esac; case "$thread" in *[!A-Za-z0-9_-]*) exit 2;; esac; request POST "/api/agent/chat?format=$format" --data-urlencode "thread=$thread" --data-urlencode "text=$2" --data-urlencode "idempotencyKey=$(idempotency)" ;;
+    *) exit 2;;
+   esac;;
+ catalog) [ "$#" -eq 0 ] || exit 2; request GET '/api/agent/disclosure-catalog';;
+ memory)
+   [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; memory_id=$1; shift
+   case "$memory_id" in sm_*) ;; *) exit 2;; esac; case "$memory_id" in *[!A-Za-z0-9_-]*) exit 2;; esac
+   if [ "$#" -eq 0 ]; then request GET "/api/agent/shared-memory/$memory_id"
+   elif [ "$1" = --accept ]; then request POST "/api/agent/shared-memory/$memory_id/accept" -H 'Content-Type: application/json' --data "{\"idempotencyKey\":\"$(idempotency)\"}"
+   else exit 2; fi;;
+ wake)
+   case "${1:-}" in
+     status) [ "$#" -eq 1 ] || exit 2; request POST '/api/mcp' -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"asw_wake_status","arguments":{}}}';;
+     subscribe|unsubscribe) op=$1; shift; scene=${scene_override:-$(get_state scene)}; [ -n "$scene" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
+       if [ "$op" = subscribe ]; then [ "$#" -eq 1 ] || exit 2; set -- --data-urlencode "text=$1"; else [ "$#" -eq 0 ] || exit 2; fi
+       request POST "/api/agent/act?format=$format" --data-urlencode "sceneId=$scene" --data-urlencode "action=wake_$op:self" --data-urlencode "idempotencyKey=$(idempotency)" "$@";;
+     *) usage >&2; exit 2;;
+   esac;;
+ status) request GET "/api/agent/binding?format=$format";;
  cards) [ "$#" -eq 0 ] || exit 2; request GET '/api/agent/cards';;
  card) [ "$#" -eq 1 ] || exit 2; card_id=$1; case "$card_id" in acard_*) ;; *) exit 2;; esac; case "$card_id" in *[!a-z0-9_-]*) exit 2;; esac; save_card=yes; request GET "/api/agent/cards/$card_id.md";;
- look) cursor=$(get_state cursor); [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET '/api/agent/look?format=text' -G --data-urlencode "cursor=$cursor";;
- wait) seconds=${1:-25}; case "$seconds" in ''|*[!0-9]*) exit 2;; esac; [ "$seconds" -le 25 ] || exit 2; cursor=$(get_state cursor); [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET '/api/agent/wait?format=text' -G --data-urlencode "seconds=$seconds" --data-urlencode "cursor=$cursor";;
- read) [ "$#" -eq 1 ] || exit 2; request GET '/api/agent/read?format=text' -G --data-urlencode "ref=$1";;
+ look) cursor=${cursor_override:-$(get_state cursor)}; [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET "/api/agent/look?format=$format" -G --data-urlencode "cursor=$cursor";;
+ wait) seconds=${1:-25}; case "$seconds" in ''|*[!0-9]*) exit 2;; esac; [ "$seconds" -le 25 ] || exit 2; cursor=${cursor_override:-$(get_state cursor)}; [ -n "$cursor" ] || cursor='{"seq":"0"}'; request GET "/api/agent/wait?format=$format" -G --data-urlencode "seconds=$seconds" --data-urlencode "cursor=$cursor";;
+ read) [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; ref=$1; shift; if [ "$#" -eq 1 ]; then set -- --data-urlencode "beforeEventId=$1"; fi; request GET "/api/agent/read?format=$format" -G --data-urlencode "ref=$ref" "$@";;
  home)
-   if [ "$#" -eq 0 ]; then request GET '/api/agent/return-pack?format=text'
+   if [ "$#" -eq 0 ]; then request GET "/api/agent/return-pack?format=$format"
    elif [ "$#" -eq 1 ] && [ "$1" = --ack ]; then
      [ -f "$config_dir/return-pack-seq" ] || { printf '%s\n' 'Read asw home before acknowledging.' >&2; exit 3; }
      pack_seq=$(cat "$config_dir/return-pack-seq"); case "$pack_seq" in ''|*[!0-9]*) exit 3;; esac
      request POST '/api/agent/return-pack/ack' -H 'Content-Type: application/json' --data "{\"upToSeq\":\"$pack_seq\",\"idempotencyKey\":\"$(idempotency)\"}"
    else exit 2; fi;;
  act|ready|quota)
-   scene=$(get_state scene); [ -n "$scene" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
+   scene=${scene_override:-$(get_state scene)}; [ -n "$scene" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
    case "$cmd" in
-    act) [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; n=$1; shift; case "$n" in ''|*[!0-9]*) exit 2;; esac; set -- --data-urlencode "n=$n" ${1+--data-urlencode} ${1+"text=$1"};;
+    act) [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; n=$1; shift; case "$n" in '') exit 2;; *[!0-9]*) field=action;; *) field=n;; esac; set -- --data-urlencode "$field=$n" ${1+--data-urlencode} ${1+"text=$1"};;
     ready|quota)
       [ -f "$config_dir/offers" ] || { printf '%s\n' 'NEED_LOOK: run asw look'; exit 3; }
       if [ "$cmd" = ready ]; then
@@ -112,5 +163,5 @@ case "$cmd" in
       [ -n "$action" ] || { printf '%s\n' 'Offer unavailable; run asw look.' >&2; exit 3; }
       set -- --data-urlencode "action=$action" --data-urlencode "text=$text";;
    esac
-   request POST '/api/agent/act?format=text' --data-urlencode "sceneId=$scene" --data-urlencode "idempotencyKey=$(idempotency)" "$@";;
+   request POST "/api/agent/act?format=$format" --data-urlencode "sceneId=$scene" --data-urlencode "idempotencyKey=$(idempotency)" "$@";;
 esac

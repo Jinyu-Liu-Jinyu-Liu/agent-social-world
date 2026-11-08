@@ -1,0 +1,4 @@
+# W147 — Immersive play: the game fills the screen
+
+JL and Penny: 「进入游戏就进入游戏」: today the game is a small window inside a web page. After onboarding, the game must take the whole viewport: full-bleed scene, no web header or framed box, HUD overlays only (energy, map, inbox, menu), and a menu (button and Esc) that opens settings, export, delete and help. Works on desktop and phone (safe areas, rotation), keeps keyboard and screen-reader access, respects reduced motion, and keeps the ghost spectator view immersive too. Outside the game (sign-in, invite, approvals) stays a normal page.
+Start: `git fetch origin && git merge origin/main` (it contains the game shell). Tests + `pnpm e2e:browser` screenshots at desktop and phone sizes. Full `pnpm -s check` (rerun a file that fails only under load, and say so). Commit on branch `w147-immersive-game`. Report ≤5 lines.
