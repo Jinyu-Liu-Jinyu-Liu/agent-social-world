@@ -1,3 +1,4 @@
+import { movementsFor, settleDueMovements } from "./movement";
 import { disclosureView } from "./owner-disclosure";
 import { publicCardText } from "./cards";
 import { withMessageScreening, screenAtBarrier, screenPublicAtBarrier, isScreeningEnabled } from "./message-screening";
@@ -60,6 +61,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
   const human = await getHuman(principal, db);
   if (!human.ok) return human;
+  await settleDueMovements(db);
   await sweepForHome(db);
   await expireHomeVisits(db);
   const [rows, pending, roomRows, feedbackRows] = await Promise.all([
@@ -69,6 +71,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(ownerFeedback).where(eq(ownerFeedback.ownerId, principal.humanId)),
   ]);
   const ids = rows.map(row => row.id);
+  const movements = await movementsFor(db, ids);
   const bindings = ids.length ? await db.select({ binding: agentBindings, agent: agents }).from(agentBindings).innerJoin(agents, eq(agentBindings.agentId, agents.id)).where(inArray(agentBindings.agentId, ids)) : [];
   const [letterRows, memoryRows, dreamRows, collectibleRows, quotaRows, journal, soloCards, roomActivityRows] = ids.length ? await Promise.all([
     db.select().from(letters).where(inArray(letters.agentId, ids)),
@@ -119,7 +122,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
     const wake = wakes.find(w => w.agentId === row.id);
-    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
+    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, ...(movements.has(row.id) ? { movement: movements.get(row.id) } : {}), homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));

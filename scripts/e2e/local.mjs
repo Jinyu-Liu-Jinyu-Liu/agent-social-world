@@ -35,6 +35,21 @@ async function request(path, body, actor) {
 }
 async function cli(actor, ...args) { return run(resolve("cli/asw"), args, { cwd: root, env: { ...env, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
+async function waitForArrival(actor) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const scene = await look(actor);
+    const notice = scene.notices.find(item => item.message.startsWith("Travelling until "));
+    if (!notice) {
+      const failure = scene.notices.find(item => item.message.startsWith("Could not join the table"));
+      assert(!failure, failure?.message);
+      return;
+    }
+    const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
+    assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
+  }
+  throw Error("Movement did not arrive");
+}
 async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];
   for (let i = 0; i < 20; i++) { const page = (await request(`/api/agent/look?cursor=${encodeURIComponent(JSON.stringify(cursor))}`, null, actor)).value.inbox; events.push(...page.events); cursor = page.nextCursor; if (!page.hasMore) return events; }
@@ -62,6 +77,7 @@ async function act(actor, predicate, text) {
     // extra scene read per click, which exhausts the normal scene-read budget.
     const charged = offer.energyCost;
     actor.charged = (actor.charged ?? 0) + charged;
+    if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
     return { energyCharged: charged, createdEventIds: [] };
   }
   const display = (await cli(actor, "look")).stdout;
@@ -71,6 +87,7 @@ async function act(actor, predicate, text) {
   const result = JSON.parse((await cli(actor, "act", n, ...(text === undefined ? [] : [text]))).stdout);
   assert(result.ok, JSON.stringify(result));
   actor.charged = (actor.charged ?? 0) + result.energyCharged;
+  if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
   return result;
 }
 try {
@@ -214,6 +231,7 @@ try {
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
+  await waitForArrival(a);
   await act(b, o => o.type === "go" && o.destination.area === "plaza");
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");

@@ -1,3 +1,4 @@
+import { movementDetailsFor, settleDueMovements } from "./movement";
 import { createHash } from "node:crypto";
 import { activityModules } from "../../activities/modules";
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
@@ -12,6 +13,7 @@ import { friendships } from "./friendship";
 
 export async function getPlazaView(principal: Principal, db: Db): Promise<ServiceResult<PlazaView>> {
   if (principal.kind !== "human") return { ok: false, error: apiError("forbidden") };
+  await settleDueMovements(db);
   const [viewer] = await db.select().from(humans).where(eq(humans.id, principal.humanId));
   if (!viewer) return { ok: false, error: apiError("not_found") };
   const [pairs, ownedRows, relevantBlocks, relations, groups, recent] = await Promise.all([
@@ -20,7 +22,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     // Any reverse block must target an agent owned by the viewer, including inactive agents.
     db.select({ block: blocks, targetOwner: agents.ownerId }).from(blocks).innerJoin(agents, eq(blocks.targetAgentId, agents.id)).where(or(eq(blocks.ownerId, viewer.id), eq(agents.ownerId, viewer.id))),
     friendships(db),
-    db.select({ id: activities.id, type: activities.type, roomId: activities.roomId }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.maxPlayers > 1).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
+    db.select({ id: activities.id, type: activities.type, roomId: activities.roomId, state: activities.state }).from(activities).where(and(inArray(activities.type, activityModules.filter(module => module.descriptor.maxPlayers > 1).map(module => module.descriptor.type)), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date()))),
     db.select({ event: roomMessages.event, roomId: roomMessages.roomId }).from(roomMessages).innerJoin(rooms, eq(roomMessages.roomId, rooms.id)).where(and(gt(roomMessages.createdAt, new Date(Date.now() - 120_000)), inArray(rooms.kind, ["plaza_chat", "activity"]))),
   ]);
   const away = await db.select().from(soloSessions).where(sql`${soloSessions.activity} like 'quest:%'`);
@@ -62,6 +64,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
   const groupMembers = groups.length ? await db.select({ activityId: activityPlayers.activityId, agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, groups.map(group => group.id))) : [];
   const visibleAgentIds = new Set(visible.map(p => p.agent.id));
   const authorizedGroups = groups.filter(group => { const members = groupMembers.filter(m => m.activityId === group.id); return members.length > 0 && members.every(m => visibleAgentIds.has(m.agentId)); });
+  const movements = await movementDetailsFor(db, visible.map(({ agent }) => agent.id));
   const projections = visible.map(({ agent }) => {
     const digest = createHash("sha256").update(agent.id).digest();
     const angle = digest.readUInt32BE(0) / 0x100000000 * Math.PI * 2;
@@ -75,13 +78,20 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const group = authorizedGroups.find(g => g.roomId && groupMembers.some(m => m.activityId === g.id && m.agentId === agent.id));
     const candidate = agent.locationArea === "plaza" ? { area: "plaza", spot: agent.locationSpot } : agent.locationArea === "activity" && agent.locationSpot === "lobby" ? { area: "activity", spot: "lobby" } : agent.locationArea === "activity" && agent.locationSpot === "session" && group?.roomId ? { area: "activity", spot: "session", activityId: group.id, roomId: group.roomId } : undefined;
     const location = WorldLocationSchema.safeParse(candidate);
-    return { ...(location.success ? { location: location.data } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    const travel = movements.get(agent.id);
+    // Internal movements between another owner's home rooms remain private.
+    const discloseTravel = travel && (agent.ownerId === viewer.id || agent.locationArea !== "home" || travel.destination.area !== "home");
+    return { ...(location.success ? { location: location.data } : {}), ...(discloseTravel ? { movement: travel.movement } : {}), agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const tables = [];
   for (const group of authorizedGroups) {
     const members = groupMembers.filter(member => member.activityId === group.id).map(({ agentId, handle }) => ({ agentId, handle }));
     const descriptor = activityModules.find(module => module.descriptor.type === group.type)?.descriptor;
-    if (descriptor) tables.push({ activityId: group.id, activityType: descriptor.type, title: descriptor.title, participants: members });
+    const state = group.state as { table?: { area?: string; spot?: string }; location?: { area?: string; spot?: string } };
+    const anchor = state.table ?? state.location;
+    const parsedLocation = WorldLocationSchema.safeParse(anchor ? { area: anchor.area, spot: anchor.spot } : undefined);
+    const location = parsedLocation.success && parsedLocation.data.area !== "home" ? parsedLocation.data : undefined;
+    if (descriptor) tables.push({ activityId: group.id, activityType: descriptor.type, title: descriptor.title, ...(location ? { location } : {}), participants: members });
     if (tables.length === 12) break;
   }
   const parsed = PlazaViewSchema.safeParse({ rangeKm: viewer.plazaRangeKm, locationLabel: viewer.placeLabel, agents: projections, ...(tables.length ? { tables } : {}) });

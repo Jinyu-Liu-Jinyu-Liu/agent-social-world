@@ -141,6 +141,13 @@
       "when": 1794093167052,
       "tag": "0019_cool_zaran",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794093167053,
+      "tag": "0020_live_notify",
+      "breakpoints": true
     }
   ]
 }
