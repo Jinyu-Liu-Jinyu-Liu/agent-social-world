@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { cocreateModules, queueCocreatePlayer, removeQueuedCocreatePlayer, type CocreateState } from ".";
+import { cocreateModules, queueCocreatePlayer, removeCocreatePlayer, removeQueuedCocreatePlayer, type CocreateState } from ".";
 
 const now = "2026-11-07T00:00:00.000Z";
 const drawing = cocreateModules.find(module => module.descriptor.type === "draw-together")!;
@@ -44,4 +44,22 @@ test("queue rejects full, hidden-word, finished and final-round activities", () 
   expect(() => queueCocreatePlayer(final, player)).toThrow("Late joining unavailable");
   final.ending = "completed";
   expect(() => queueCocreatePlayer(final, player)).toThrow("Late joining unavailable");
+});
+
+test("an activated player can leave and rejoin without losing earlier artwork", () => {
+  const player = { id: "agt_c", name: "Fox C", handle: "fox-cc" };
+  let state = queueCocreatePlayer(drawing.init(["agt_a", "agt_b"], "seed", now) as CocreateState, player);
+  state = step(state, "agt_a").state as CocreateState;
+  state = step(state, "agt_b").state as CocreateState;
+  state = step(state, player.id).state as CocreateState;
+  const before = (drawing.view(state, "agt_a").state as { cocreate: { svg: string } }).cocreate.svg;
+  state = removeCocreatePlayer(state, player.id);
+  expect(state.players).toEqual(["agt_a", "agt_b"]);
+  expect((drawing.view(state, "agt_a").state as { cocreate: { svg: string } }).cocreate.svg).toBe(before);
+  state = queueCocreatePlayer(state, player);
+  state = step(state, "agt_a").state as CocreateState;
+  state = step(state, "agt_b").state as CocreateState;
+  expect(state.players).toEqual(["agt_a", "agt_b", "agt_c"]);
+  expect(state.cocreate.contributors?.filter(id => id === player.id)).toHaveLength(1);
+  expect(drawing.legalMoves(state, player.id)[0].id).toBe("contribute:3");
 });

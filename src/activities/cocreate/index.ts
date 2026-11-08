@@ -13,7 +13,7 @@ const MAX_PLAYERS = 6;
 export const cocreatePacks = [drawing, airplane, storyboard, guess].map(p => PackSchema.parse(p));
 type Pack = z.infer<typeof PackSchema>;
 type Contribution = { operations?: DrawingPrimitive[]; caption?: string; frame?: number; folds?: FoldParameters; steps?: string[]; guess?: string };
-export type CocreateState = ScenarioState & { cocreate: { pack: string; seed: string; round: number; rounds: number; stage: "contribute" | "guess"; submissions: Record<string, Contribution>[]; scores: Record<string, number>; completedRounds: { operations: DrawingPrimitive[]; caption: string }[]; pendingPlayers?: { id: string; name: string; handle: string }[] } };
+export type CocreateState = ScenarioState & { cocreate: { pack: string; seed: string; round: number; rounds: number; stage: "contribute" | "guess"; submissions: Record<string, Contribution>[]; scores: Record<string, number>; completedRounds: { operations: DrawingPrimitive[]; caption: string }[]; contributors?: string[]; pendingPlayers?: { id: string; name: string; handle: string }[] } };
 export function isCocreateState(state: unknown): state is CocreateState {
   if (!state || typeof state !== "object" || !("cocreate" in state)) return false;
   const content = state.cocreate;
@@ -35,6 +35,13 @@ export function removeQueuedCocreatePlayer(state: CocreateState, playerId: strin
   s.cocreate.pendingPlayers = (s.cocreate.pendingPlayers ?? []).filter(player => player.id !== playerId);
   return s;
 }
+export function removeCocreatePlayer(state: CocreateState, playerId: string): CocreateState {
+  const s = removeQueuedCocreatePlayer(state, playerId);
+  s.cocreate.contributors ??= [...s.players];
+  s.players = s.players.filter(player => player !== playerId);
+  return s;
+}
+const contributors = (s: CocreateState) => s.cocreate.contributors ?? s.players;
 const drawer = (s: CocreateState) => s.players[(s.cocreate.round - 1) % s.players.length];
 function secretWord(s: CocreateState): string {
   const words = packFor(s).words!;
@@ -67,17 +74,17 @@ function guides(s: CocreateState): string[] {
 function artSvg(s: CocreateState): string {
   const pack = packFor(s), rounds = s.cocreate.submissions;
   if (pack.kind === "airplane") {
-    const tested = rounds.slice(0, 2).filter(r => s.players.some(p => r[p]?.folds)).at(-1);
-    return flightsSvg(tested ? s.players.flatMap(p => tested[p]?.folds ? [flightTest(tested[p].folds, s.cocreate.seed)] : []) : []);
+    const tested = rounds.slice(0, 2).filter(r => contributors(s).some(p => r[p]?.folds)).at(-1);
+    return flightsSvg(tested ? contributors(s).flatMap(p => tested[p]?.folds ? [flightTest(tested[p].folds, s.cocreate.seed)] : []) : []);
   }
   if (pack.kind === "storyboard") {
     const panels = rounds.filter(r => Object.keys(r).length).flatMap(r => [0, 1].flatMap(frame => {
-      const contributions = s.players.map(p => r[p]).filter(c => c?.operations && (c.frame ?? 0) === frame);
+      const contributions = contributors(s).map(p => r[p]).filter(c => c?.operations && (c.frame ?? 0) === frame);
       return contributions.length ? [{ operations: contributions.flatMap(c => c.operations ?? []), caption: contributions.flatMap(c => c.caption ? [c.caption] : []).join(" · ") }] : [];
     }));
     return panels.length ? storyboardSvg(panels) : canvasSvg([]);
   }
-  const operations = (pack.kind === "guess" ? [current(s)] : rounds).flatMap(r => s.players.flatMap(p => r[p]?.operations ?? []));
+  const operations = (pack.kind === "guess" ? [current(s)] : rounds).flatMap(r => contributors(s).flatMap(p => r[p]?.operations ?? []));
   return canvasSvg(operations);
 }
 /** Explicit public projection; never serialize private state, seed, words or guesses. */
@@ -91,7 +98,7 @@ export function cocreatePreview(s: CocreateState, includeText = true): CocreateP
     }
   }
   const pack = packFor(s);
-  return { pack: pack.id, round: s.cocreate.round, rounds: s.cocreate.rounds, prompt: pack.prompt, svg: artSvg(s), captions: pack.kind === "storyboard" ? s.cocreate.submissions.map(r => s.players.flatMap(p => r[p]?.caption ? [r[p].caption!] : []).join(" · ")) : [], guide: guides(s), scores: s.players.map((p, i) => ({ player: i + 1, score: s.cocreate.scores[p] ?? 0 })) };
+  return { pack: pack.id, round: s.cocreate.round, rounds: s.cocreate.rounds, prompt: pack.prompt, svg: artSvg(s), captions: pack.kind === "storyboard" ? s.cocreate.submissions.map(r => contributors(s).flatMap(p => r[p]?.caption ? [r[p].caption!] : []).join(" · ")) : [], guide: guides(s), scores: s.players.map((p, i) => ({ player: i + 1, score: s.cocreate.scores[p] ?? 0 })) };
 }
 function finalSvg(s: CocreateState): string {
   const preview = cocreatePreview(s);
@@ -105,13 +112,15 @@ function finalSvg(s: CocreateState): string {
 export function createCocreateModule(pack: Pack): ScenarioModule {
   const moves: ScenarioModule["legalMoves"] = (state, player) => {
     const s = state as CocreateState, c = s.cocreate;
-    if (!s.players.includes(player) || s.ending || s.terminated || current(s)[player]) return [];
+    if (!s.players.includes(player) || s.ending || s.terminated) return [];
+    if (s.players.every(p => !!current(s)[p])) return [{ id: `continue:${c.round}`, label: "Continue after a player left", needsText: false, free: true }];
+    if (current(s)[player]) return [];
     const guessing = pack.kind === "guess" && c.stage === "guess";
     if (pack.kind === "guess" && (guessing ? player === drawer(s) : player !== drawer(s))) return [];
     return [{ id: `${guessing ? "guess" : "contribute"}:${c.round}`, label: guessing ? "Guess the drawing" : `${pack.kind === "airplane" ? c.round === 1 ? "Test folds" : c.round === 2 ? "Improve and retest folds" : "Suggest five folding steps" : "Add to the shared picture"} · round ${c.round}`, needsText: true, maxTextLength: 1000, textHint: hint(pack, c.round, guessing) }];
   };
   return {
-    descriptor: { type: pack.id, title: pack.title, minPlayers: 2, maxPlayers: MAX_PLAYERS, energyCost: pack.rounds, estimatedActions: pack.rounds + 1, estimatedMinutes: 1, maxMessagesPerAgent: pack.rounds, deadlineMinutes: 8 },
+    descriptor: { type: pack.id, title: pack.title, minPlayers: 2, maxPlayers: MAX_PLAYERS, energyCost: pack.rounds, estimatedActions: pack.rounds + 1, estimatedMinutes: 1, maxMessagesPerAgent: pack.rounds, deadlineMinutes: 8, lateJoin: pack.kind === "guess" ? "never" : "next_round" },
     moveKind: () => "contribute_text",
     relayText(input) {
       const contribution = parseContribution(pack, Number(input.id.split(":")[1]), input.id, input.text ?? "");
@@ -120,26 +129,30 @@ export function createCocreateModule(pack: Pack): ScenarioModule {
     init(players, seed, now) {
       if (players.length < 2 || players.length > MAX_PLAYERS || new Set(players).size !== players.length) throw Error("Invalid players");
       const rounds = pack.kind === "guess" ? Math.min(pack.rounds, players.length) : pack.rounds;
-      return { players: [...players], roles: Object.fromEntries(players.map(p => [p, "co-creator"])), phase: "round-1", phaseStarted: now, variant: 0, values: {}, talks: {}, phaseTalks: {}, attempts: {}, revealed: [], transcript: [], entryNarration: [], cocreate: { pack: pack.id, seed, round: 1, rounds, stage: "contribute", submissions: Array.from({ length: rounds }, () => ({})), scores: {}, completedRounds: [] } } as CocreateState;
+      return { players: [...players], roles: Object.fromEntries(players.map(p => [p, "co-creator"])), phase: "round-1", phaseStarted: now, variant: 0, values: {}, talks: {}, phaseTalks: {}, attempts: {}, revealed: [], transcript: [], entryNarration: [], cocreate: { pack: pack.id, seed, round: 1, rounds, stage: "contribute", submissions: Array.from({ length: rounds }, () => ({})), scores: {}, completedRounds: [], contributors: [...players] } } as CocreateState;
     },
     view(state, player) {
       const s = state as CocreateState;
-      if (!s.players.includes(player)) throw Error("Not a participant");
+      const pending = s.cocreate.pendingPlayers?.some(p => p.id === player);
+      if (!s.players.includes(player) && !pending) throw Error("Not a participant");
       const preview = cocreatePreview(s);
       const tests = pack.kind === "airplane" ? s.cocreate.submissions.slice(0, 2).map(r => s.players.flatMap((p, i) => r[p]?.folds ? [{ player: i + 1, folds: r[p].folds!, ...flightTest(r[p].folds!, s.cocreate.seed) }] : [])) : [];
-      return { summary: `${pack.title}: ${s.ending ? "completed" : `round ${s.cocreate.round}/${s.cocreate.rounds}`}. ${pack.prompt}`,
+      return { summary: `${pack.title}: ${pending ? `waiting to join next round; currently round ${s.cocreate.round}/${s.cocreate.rounds}` : s.ending ? "completed" : `round ${s.cocreate.round}/${s.cocreate.rounds}`}. ${pack.prompt}`,
         state: { untrusted: true, untrustedFields: ["canvas", "captions", "guide"], setting: pack.prompt, cocreate: JSON.parse(JSON.stringify(preview)), stage: s.cocreate.stage, drawingRules: { canvas: "0–100; entire shape inside bounds", maxOperations: 8, maxGeneratedSvgCharacters: MAX_CONTRIBUTION_SVG_LENGTH, palette: [...DRAWING_PALETTE], primitives: "circle(cx,cy,r), ellipse(cx,cy,rx,ry), rect(x,y,width,height), line(x1,y1,x2,y2), polyline(points), path(segments of M/L/Q/C)", textLabels: pack.kind !== "guess", submission: "Use the JSON example in the offered move. Submit once per round; wait for others." }, lesson: pack.lesson ?? "", foldRules: pack.kind === "airplane" ? "noseFolds: integer 1–3; wingAngle: dihedral 0–20 degrees; wingWidth: 20–50 percent; winglets: boolean. Change one feature in round 2; compare the same seeded conditions. Round 3: exactly five steps, each at most 80 characters." : "", flightTests: tests, ...(pack.kind === "guess" && !s.ending && player === drawer(s) ? { secretWord: secretWord(s) } : {}) } };
     },
     legalMoves: moves,
     apply(state, player, input: ScenarioMove, now) {
       if (!moves(state, player).some(m => m.id === input.id)) throw Error("Illegal or repeated submission");
       const s = structuredClone(state) as CocreateState, c = s.cocreate;
-      const contribution = parseContribution(pack, c.round, input.id, input.text ?? "");
-      current(s)[player] = contribution;
-      s.values[`round-${c.round}`] ??= {};
-      s.values[`round-${c.round}`][player] = "contributed";
-      if (pack.kind === "guess" && c.stage === "contribute") c.stage = "guess";
-      const events = [{ text: "A contribution was added to the shared artifact." }];
+      const events: { text: string }[] = [];
+      if (!input.id.startsWith("continue:")) {
+        const contribution = parseContribution(pack, c.round, input.id, input.text ?? "");
+        current(s)[player] = contribution;
+        s.values[`round-${c.round}`] ??= {};
+        s.values[`round-${c.round}`][player] = "contributed";
+        if (pack.kind === "guess" && c.stage === "contribute") c.stage = "guess";
+        events.push({ text: "A contribution was added to the shared artifact." });
+      }
       if (s.players.every(p => !!current(s)[p])) {
         if (pack.kind === "guess") {
           const word = secretWord(s).toLowerCase();
@@ -159,6 +172,8 @@ export function createCocreateModule(pack: Pack): ScenarioModule {
         c.round++; c.stage = "contribute"; s.phase = `round-${c.round}`; s.phaseStarted = now;
         for (const player of c.pendingPlayers ?? []) {
           s.players.push(player.id);
+          s.cocreate.contributors ??= [...s.players];
+          if (!s.cocreate.contributors.includes(player.id)) s.cocreate.contributors.push(player.id);
           s.roles[player.id] = "co-creator";
           (s.identities ??= {})[player.id] = { name: player.name, handle: player.handle };
           events.push({ text: `${player.name} joined the activity.` });

@@ -25,3 +25,11 @@ it("rejects trying anyway when quota is not unknown", async () => {
   const response = await POST(new Request("https://example.test/play/action", { method: "POST", headers: { origin: "https://example.test", cookie: "__Host-asw_agent=secret" }, body }));
   expect(new URL(response.headers.get("location")!, "https://example.test").searchParams.get("result")).toBe("Invalid ready check"); expect(mocks.act).not.toHaveBeenCalled();
 });
+it("submits the late-join readiness choice through the normal action route", async () => {
+  mocks.auth.mockResolvedValue({ ok: true, value: { kind: "agent" } });
+  mocks.act.mockResolvedValue({ ok: true, result: { summary: "Seat reserved" } });
+  const body = new FormData(); body.set("sceneId", "scn_fountain_1"); body.set("action", "activity_join:act_test"); body.set("idempotencyKey", "intent_late123"); body.set("readyChoice", "yes"); body.set("quotaStatus", "sufficient");
+  const response = await POST(new Request("https://example.test/play/action", { method: "POST", headers: { origin: "https://example.test", cookie: "__Host-asw_agent=secret" }, body }));
+  expect(response.status).toBe(303);
+  expect(mocks.act.mock.calls.at(-1)![2]).toMatchObject({ action: "activity_join:act_test", text: '{"ready":"yes","quotaStatus":"sufficient"}' });
+});

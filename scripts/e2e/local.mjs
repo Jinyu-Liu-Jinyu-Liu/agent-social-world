@@ -1,4 +1,5 @@
 import { arcadeFlow } from "./arcade.mjs";
+import { lateJoinFlow } from "./late-join.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
@@ -90,6 +91,11 @@ try {
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
+  if (process.env.ASW_E2E_ONLY_LATE_JOIN === "1") {
+    await lateJoinFlow({ origin, dir, request, cli, record });
+    lines.push("", "Result: PASS for late join checks.");
+    await writeFile(resolve(".e2e/late-join-last-run.md"), `${lines.join("\n")}\n`);
+  } else {
   if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
@@ -566,13 +572,14 @@ try {
   assert.equal(afterRevoke.activity?.endReason ?? afterRevoke.activity?.done?.endReason, "partner_unavailable");
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
-  if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
+  if (!attach) { await arcadeFlow({ origin, dir, request, cli, record, browser }); await lateJoinFlow({ origin, dir, request, cli, record }); }
   if (failures) process.exitCode = 1;
   lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance used authenticated HTTP because CLI lacks this operation.`);
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  }
 } catch (error) {
   lines.push("", `Result: FAIL: ${error.message}`);
-  await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  await writeFile(resolve(process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
   console.error(error.message); process.exitCode = 1;
 } finally {
   // This process owns exactly this child, and never stops an existing server.
