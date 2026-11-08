@@ -20,3 +20,5 @@ export * from "./solo";
 
 export * from "./cocreate";
 export * from "./chat";
+
+export * from "./daily";
