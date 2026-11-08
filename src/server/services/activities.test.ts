@@ -13,6 +13,7 @@ import { scenarios } from "../../activities/modules";
 import { createScenarioModule, type ScenarioState } from "../../activities/scenario-engine";
 import { midnightPost } from "../../activities/modules/scenarios/midnight-post";
 import { act, look } from "./world";
+import { arriveInTest } from "./movement.test-helper";
 import { renderSceneWithMemories } from "./scene-text";
 import { move, readyCheck, start, sweepDeadlines } from "./activities";
 
@@ -178,6 +179,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
     const leave = await look(a, db, { cursor: { seq: "0" } }); if (!leave.ok) throw Error("leave scene");
     const homeOffer = leave.value.actions.find(o => o.type === "go_home"); if (!homeOffer) throw Error("home offer");
     expect((await act(a, db, { sceneId: leave.value.sceneId, n: homeOffer.n, idempotencyKey: "leave_private_001" })).ok).toBe(true);
+    await arriveInTest(db, a.agentId);
     const home = await look(a, db, { cursor: { seq: "0" } }); if (!home.ok) throw Error("home scene");
     const letter = home.value.actions.find(o => o.type === "write_letter"); if (!letter) throw Error("letter offer");
     expect(await act(a, db, { sceneId: home.value.sceneId, n: letter.n, text: `My partner's clue: ${partnerClue}`, idempotencyKey: "private_clue_001" })).toMatchObject({ ok: false, error: { code: "forbidden", message: expect.stringContaining("private") } });
@@ -188,6 +190,7 @@ test("two agents reserve, complete the real Midnight Post module, and release un
         if (!offer && type === "go_home" && person.agentId === a.agentId) continue;
         if (!offer) throw Error(`missing ${type}`);
         expect((await act(person, db, { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `reunion_${person.agentId}_${type}` })).ok).toBe(true);
+        if (type !== "rest") await arriveInTest(db, person.agentId);
       }
     }
     for (const [person, partner] of [[a, b], [b, a]] as const) {

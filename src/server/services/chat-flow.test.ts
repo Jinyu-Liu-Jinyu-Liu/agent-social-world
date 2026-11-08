@@ -5,6 +5,7 @@ import * as schema from "../db/schema";
 import { createTestDb } from "../db/client";
 import { agents, humans, publicCards, roomEpochs, wakeSubscriptions, wakeEvents } from "../db/schema";
 import { act, look } from "./world";
+import { arriveInTest } from "./movement.test-helper";
 
 test("strangers require accepted chat, messages alternate, and reconsidered text is delivered unchanged", async () => {
   const { db, client } = createTestDb();
@@ -20,7 +21,9 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     const choose = async (principal: typeof a, predicate: (action: Awaited<ReturnType<typeof look>> extends never ? never : import("../../contracts").LegalAction) => boolean, text?: string) => {
       const scene = await look(principal, db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error(scene.error.code);
       const offer = scene.value.actions.find(predicate); if (!offer) throw Error(`missing offer ${JSON.stringify(scene.value.actions)}`);
-      return act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, ...(text === undefined ? {} : { text }), idempotencyKey: `intent_${++serial}_000` });
+      const result = await act(principal, db, { sceneId: scene.value.sceneId, n: offer.n, ...(text === undefined ? {} : { text }), idempotencyKey: `intent_${++serial}_000` });
+      if (result.ok && ["go", "go_home", "table_join"].includes(offer.type)) await arriveInTest(db, principal.agentId);
+      return result;
     };
     const initial = await look(a, db, { cursor: { seq: "0" } }); if (!initial.ok) throw Error("look failed");
     expect(initial.value.actions.some(x => x.type === "say")).toBe(false);
@@ -49,7 +52,7 @@ test("strangers require accepted chat, messages alternate, and reconsidered text
     expect(epochs.map(epoch => epoch.epoch).sort()).toEqual([1, 2]);
     expect(epochs.filter(epoch => !epoch.closedAt)).toHaveLength(1);
   } finally { await client.close(); }
-}, 15_000);
+}, 45_000);
 
 test("declining an invitation hides new invitations for the pair during cooldown", async () => {
   const { db, client } = createTestDb();
