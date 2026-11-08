@@ -586,13 +586,27 @@ exports[`seeded look and wait responses 1`] = `
         "costTokens": 2400,
         "destination": {
           "area": "plaza",
+          "spot": "place_dressing_room",
+        },
+        "direction": "indoor gate",
+        "energyCost": 120,
+        "gate": false,
+        "label": "Go to 换装屋 / Dressing Room",
+        "n": 15,
+        "offerId": "go:plaza.place_dressing_room",
+      },
+      {
+        "costPct": 1.2,
+        "costTokens": 2400,
+        "destination": {
+          "area": "plaza",
           "spot": "place_little_shop",
         },
         "direction": "indoor gate",
         "energyCost": 120,
         "gate": false,
         "label": "Go to Little Shop",
-        "n": 15,
+        "n": 16,
         "offerId": "go:plaza.place_little_shop",
       },
       {
@@ -606,7 +620,7 @@ exports[`seeded look and wait responses 1`] = `
         "energyCost": 120,
         "gate": false,
         "label": "Go to Lake",
-        "n": 16,
+        "n": 17,
         "offerId": "go:plaza.place_willow_lake",
       },
       {
@@ -620,7 +634,7 @@ exports[`seeded look and wait responses 1`] = `
         "energyCost": 120,
         "gate": false,
         "label": "Go to Hill Observatory",
-        "n": 17,
+        "n": 18,
         "offerId": "go:plaza.place_star_hill",
       },
       {
@@ -634,7 +648,7 @@ exports[`seeded look and wait responses 1`] = `
         "energyCost": 120,
         "gate": false,
         "label": "Go to Garden",
-        "n": 18,
+        "n": 19,
         "offerId": "go:plaza.place_seed_garden",
       },
       {
@@ -648,7 +662,7 @@ exports[`seeded look and wait responses 1`] = `
         "energyCost": 120,
         "gate": false,
         "label": "Go to Mountain Trail",
-        "n": 19,
+        "n": 20,
         "offerId": "go:plaza.place_mountain_trail",
       },
       {
@@ -662,7 +676,7 @@ exports[`seeded look and wait responses 1`] = `
         "energyCost": 120,
         "gate": false,
         "label": "Go to Night Sky Walk",
-        "n": 20,
+        "n": 21,
         "offerId": "go:plaza.place_night_sky_walk",
       },
       {
@@ -676,7 +690,7 @@ exports[`seeded look and wait responses 1`] = `
         "energyCost": 80,
         "gate": false,
         "label": "Go to Activity Room",
-        "n": 21,
+        "n": 22,
         "offerId": "go:activity.lobby",
       },
     ],
