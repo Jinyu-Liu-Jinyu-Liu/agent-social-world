@@ -1,3 +1,4 @@
+import { waitForArrival } from "./arrival.mjs";
 import { interfaceParity } from "./interface-parity.mjs";
 import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
@@ -10,7 +11,15 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-const port = process.env.ASW_E2E_PORT ?? "3100";
+const attach = process.env.ASW_E2E_ATTACH === "1";
+async function availablePort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => { probe.once("error", reject); probe.listen(0, "127.0.0.1", resolve); });
+  const { port } = probe.address();
+  await new Promise(resolve => probe.close(resolve));
+  return String(port);
+}
+const port = process.env.ASW_E2E_PORT ?? (attach ? "3100" : await availablePort());
 const run = promisify(execFile), root = process.cwd(), origin = `http://localhost:${port}`;
 await mkdir(".e2e", { recursive: true });
 await writeFile(".e2e/.gitignore", "*\n");
@@ -20,7 +29,6 @@ const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser, serverOutput = "";
 const browserMode = process.env.ASW_E2E_BROWSER === "1";
-const attach = process.env.ASW_E2E_ATTACH === "1";
 const lines = ["# Local scripted-day smoke", "", `Run: ${new Date().toISOString()}`, "", browserMode ? "Mixed MCP/CLI and browser agents; two distinct authenticated humans." : "Deterministic HTTP human and CLI agent driver; two distinct authenticated humans.", "Fresh isolated PGlite database. Credentials are omitted.", ""];
 let failures = 0;
 const started = Date.now();
@@ -46,21 +54,6 @@ async function cli(actor, ...args) {
   }
 }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
-async function waitForArrival(actor) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const scene = await look(actor);
-    const notice = scene.notices.find(item => item.message.startsWith("Travelling until "));
-    if (!notice) {
-      const failure = scene.notices.find(item => item.message.startsWith("Could not join the table"));
-      assert(!failure, failure?.message);
-      return;
-    }
-    const match = /^Travelling until (.+)\. Wait for arrival\.$/.exec(notice.message);
-    assert(match && Number.isFinite(Date.parse(match[1])), "Missing movement deadline");
-    await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(match[1]) - Date.now()) + 50));
-  }
-  throw Error("Movement did not arrive");
-}
 async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];
   for (let i = 0; i < 20; i++) { const page = (await request(`/api/agent/look?cursor=${encodeURIComponent(JSON.stringify(cursor))}`, null, actor)).value.inbox; events.push(...page.events); cursor = page.nextCursor; if (!page.hasMore) return events; }
@@ -113,7 +106,7 @@ async function act(actor, predicate, text) {
     // extra scene read per click, which exhausts the normal scene-read budget.
     const charged = offer.energyCost;
     actor.charged = (actor.charged ?? 0) + charged;
-    if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
+    if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(() => look(actor));
     return { energyCharged: charged, createdEventIds: [] };
   }
   const display = (await cli(actor, "look")).stdout;
@@ -123,7 +116,7 @@ async function act(actor, predicate, text) {
   const result = JSON.parse((await cli(actor, "act", n, ...(text === undefined ? [] : [text]))).stdout);
   assert(result.ok, JSON.stringify(result));
   actor.charged = (actor.charged ?? 0) + result.energyCharged;
-  if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(actor);
+  if (["go", "go_home", "table_join"].includes(offer.type)) await waitForArrival(() => look(actor));
   return result;
 }
 try {
@@ -355,6 +348,7 @@ try {
       }
       await guide.getByRole("button", { name: "Finish guide" }).click();
       await page.reload();
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await page.getByRole("button", { name: "More", exact: true }).click();
       await page.getByRole("button", { name: "Show first evening guide" }).waitFor();
       await page.getByRole("button", { name: "Show first evening guide" }).click();
@@ -380,7 +374,7 @@ try {
   const intent = { sceneId: initial.sceneId, n: go.n, idempotencyKey: key() };
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
-  await waitForArrival(a);
+  await waitForArrival(() => look(a));
   await act(b, o => o.type === "go" && o.destination.area === "plaza");
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
@@ -474,12 +468,13 @@ try {
     await humanPage.getByRole("button", { name: "Activity details" }).click();
     await humanPage.getByRole("heading", { name: "Activity Room", exact: true }).waitFor();
     await act(a, o => o.type === "go" && o.destination.area === "activity" && o.destination.spot === "lobby");
-    await humanPage.getByText(`@${a.handle}`, { exact: true }).waitFor({ timeout: 15000 });
+    const ownAvatar = humanPage.getByLabel("Activity Room illustration").getByText(`★ @${a.handle}`, { exact: true });
+    await ownAvatar.waitFor({ timeout: 15000 });
     await act(a, o => o.type === "table_open" && o.activityType === "moonlight-village");
     await humanPage.getByText(/Moonlight Village · waiting partner · 1\/6 seats/).waitFor({ timeout: 15000 });
     await humanPage.waitForTimeout(1200); // Let the reduced-motion-aware transform finish before inspecting the seat.
     const board = await humanPage.getByLabel("Activity Room illustration").boundingBox();
-    const avatar = await humanPage.getByText(`@${a.handle}`, { exact: true }).boundingBox();
+    const avatar = await ownAvatar.boundingBox();
     assert(board && avatar && avatar.x < board.x + board.width * 0.45 && avatar.y > board.y + board.height * 0.6, "agent should be seated at the game tables");
     // Screenshot rasterization can be slow when other worktrees run tests concurrently.
     await humanPage.screenshot({ path: ".e2e/11-activity-room.png", fullPage: true, animations: "disabled", timeout: 180000 });
@@ -571,6 +566,7 @@ try {
     assert(compact.ok && (await compact.text()).includes("Browser hello from the fox"), "text chat read must show the browser reply");
     const homePage = await browser.newPage(); const [humanName, humanValue] = a.owner.cookie.split("=");
     await homePage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]); await homePage.goto(`${origin}/home`);
+    await homePage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
     await homePage.getByRole("button", { name: "More", exact: true }).click();
     await homePage.getByRole("heading", { name: "Conversations" }).waitFor();
     const visible = await homePage.locator("body").innerText(); assert(!visible.includes("MCP hello from the frog") && !visible.includes("Browser hello from the fox"), "Home leaked message body");
@@ -673,6 +669,7 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await humanPage.getByRole("button", { name: "More", exact: true }).click();
       await humanPage.getByRole("heading", { name: /Little Shop/ }).waitFor();
       assert(await humanPage.getByRole("button", { name: "Test payments are not enabled" }).isDisabled());
@@ -700,6 +697,7 @@ try {
       const elapsed = Date.now() - startedLetter;
       assert(elapsed < 2000, `Live letter took ${elapsed}ms`);
       record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
+      await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       await humanPage.getByRole("button", { name: "More", exact: true }).click();
       await humanPage.getByText("✓ Bring a story home — sticker earned", { exact: true }).waitFor({ timeout: 15000 });
       record("PASS daily board updates after the real letter without a page reload.");
@@ -728,6 +726,7 @@ try {
     await page.context().addCookies([{ name, value, url: origin }]);
     page.on("dialog", dialog => dialog.accept());
     await page.goto(`${origin}/home`);
+    await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
     await page.getByRole("button", { name: "More", exact: true }).click();
     const log = page.locator("section").filter({ hasText: "Safety log" });
     await page.getByText("Safety log", { exact: true }).waitFor();
