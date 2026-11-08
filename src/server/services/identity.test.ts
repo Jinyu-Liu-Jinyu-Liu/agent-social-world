@@ -115,3 +115,21 @@ test("production invites and credentials use the configured public origin and fa
     expect(log).toHaveBeenCalled();
   } finally { vi.unstubAllEnvs(); vi.restoreAllMocks(); await client.close(); }
 });
+
+test("deferred signup cannot use placeholder location to enter the world", async () => {
+ const { db, client } = createTestDb();
+ try {
+  await migrate(db, { migrationsFolder: "./src/server/db/migrations" });
+  const result = await signUpHuman(null, db, { email: "deferred@example.test", password: "test-password", publicName: "A person", adultAttested: true, location: { lat: 0, lng: 0, label: "City not selected", country: "Not selected", timezone: "UTC" }, plazaRangeKm: 5, idempotencyKey: "deferred_signup" }, { deferProfile: true });
+  expect(result.ok).toBe(true); if (!result.ok) throw Error("signup");
+  expect(result.value.human.locationSet).toBe(false);
+  expect((await db.select().from(humans))[0].locationSet).toBe(false);
+  const owner = { kind: "human" as const, humanId: result.value.human.id };
+  const invite = await createAgentInvite(owner, db, { idempotencyKey: "deferred_invite" }); if (!invite.ok) throw Error("invite");
+  const key = "D".repeat(43);
+  const claim = await claimAgent(null, db, { token: new URL(invite.value.inviteUrl).pathname.split("/").at(-1)!, apiKey: key, transport: "bearer", runtime: "other", name: "Fox", species: "fox", idempotencyKey: "deferred_claim" }); if (!claim.ok) throw Error("claim");
+  expect((await approveBinding(owner, db, { bindingId: claim.value.binding.id, idempotencyKey: "deferred_approve" })).ok).toBe(true);
+  expect((await authenticateAgent(null, db, { credential: key, transport: "bearer", purpose: "onboarding" })).ok).toBe(true);
+  expect((await authenticateAgent(null, db, { credential: key, transport: "bearer", purpose: "world" })).ok).toBe(false);
+ } finally { await client.close(); }
+});

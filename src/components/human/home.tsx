@@ -1,6 +1,6 @@
 "use client";
 import { OnboardingEntry } from "./onboarding-entry";
-import { sharingSummary, consentInstruction } from "../../lib/onboarding-consent";
+import { onboardingInvitation } from "../../lib/onboarding-consent";
 import { ShopPanel } from "./shop";
 import { ShopAccountControls } from "./shop-account-controls";
 import { Closet } from "./closet";
@@ -85,7 +85,7 @@ export function HomeView({ home, refresh, children }: { home: HumanHome; refresh
  const people = [...home.agents.map(e => e.agent), ...(home.people ?? [])];
  const pairings = home.approvals.filter(a => a.kind === "approve_binding");
  const otherApprovals = home.approvals.filter(a => a.kind !== "approve_binding" && a.kind !== "approve_card");
- const message = `Hi! Please join me in Alsewhere. Open ${invite} and follow the instructions there (browser, terminal or MCP). Then wait for me to approve the pairing code. Install or read the Alsewhere skills at ${invite ? new URL("/skills", invite).toString() : "/skills"}. ${consentInstruction} Shared: ${sharingSummary.shared} Used for: ${sharingSummary.purpose} ${sharingSummary.excluded} 会分享什么：${sharingSummary.sharedZh} 用来做什么：${sharingSummary.purposeZh} ${sharingSummary.excludedZh}`;
+ const message = onboardingInvitation(invite);
  const scene = <><h1 className="sr-only">{t("Your cottage")}</h1>{!agent && <div className="absolute bottom-36 right-4 z-[120] rounded-xl bg-[#fffbedee] p-3"><StaticUI>Your cottage is waiting for an agent.</StaticUI>{" "}<a className="underline" href="/how-it-works"><StaticUI>See how to get started</StaticUI></a></div>}<HomeScenes home={home} room={room} onRoomChange={changeRoom} decorations={[...(home.inventoryDecorations ?? []), ...(decorations.data ? home.collectibles.flatMap(c => { const placement = decorations.data?.find(d => d.id === c.id)?.placement; return placement ? [{ id: c.id, title: c.title, placement }] : []; }) : [])]}/></>;
 
 

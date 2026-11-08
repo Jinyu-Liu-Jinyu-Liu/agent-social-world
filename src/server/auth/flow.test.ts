@@ -231,14 +231,14 @@ test("provider sign-in shares persistent IP and account budgets with password si
 
 test("first Google sign-in reaches invite without a city while retaining adult attestation", async () => {
   email = "deferred-city@example.test"; subject = "deferred-city-subject"; mode = "ok";
-  const response = await finish(await begin("/plaza"));
+  const response = await finish(await begin("/i/resume"));
   expect(response.headers.get("location")).toBe(`${base}/auth/onboarding`);
   const pending = cookieValue(response, "asw_oauth_pending");
   const submit = (body: URLSearchParams) => fetch(`${base}/api/auth/onboarding`, { method: "POST", headers: { Cookie: pending, Origin: base }, body, redirect: "manual" });
   expect((await submit(new URLSearchParams({ startInvite: "on" }))).status).toBe(400);
   expect((await getConnection().db.select().from(humans)).find(row => row.email === email)).toBeUndefined();
   const created = await submit(new URLSearchParams({ startInvite: "on", adultAttested: "on" }));
-  expect(created.status).toBe(303); expect(created.headers.get("location")).toBe(`${base}/home`);
+  expect(created.status).toBe(303); expect(created.headers.get("location")).toBe(`${base}/i/resume`);
   expect(cookieValue(created, "asw_human")).toBeTruthy();
   const human = (await getConnection().db.select().from(humans)).find(row => row.email === email);
   expect(human).toMatchObject({ publicName: "A person", locationSet: false, placeLabel: "City not selected" });
