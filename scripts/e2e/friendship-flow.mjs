@@ -25,6 +25,7 @@ async function humanPage(browser, origin, owner) {
   const index = owner.cookie.indexOf("=");
   await page.context().addCookies([{ name: owner.cookie.slice(0, index), value: owner.cookie.slice(index + 1), url: origin }]);
   await page.goto(`${origin}/home`);
+  await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
   return page;
 }
 async function approve(ctx, actor, kind, page) {
@@ -33,7 +34,12 @@ async function approve(ctx, actor, kind, page) {
   if (page) {
     await page.reload();
     await page.getByRole("button", { name: "Approvals", exact: true }).click();
-    await page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
+    const [response] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api/human/approvals/${approval.id}/decision` && response.request().method() === "POST"),
+      page.getByRole("button", { name: kind === "home_visit" ? /Allow visit from/ : "Agree to meet together" }).click(),
+    ]);
+    assert(response.ok(), `${kind} approval returned HTTP ${response.status()}`);
   } else {
     await ctx.request(`/api/human/approvals/${approval.id}/decision`, { decision: { decision: "accept", ...(kind === "introduction" ? { snapshotHash: approval.proposal.snapshotHash } : {}) } }, actor.owner);
   }
@@ -53,6 +59,8 @@ async function sendHuman(ctx, owner, page, id, text) {
     await page.getByRole("button", { name: /Call/ }).click();
     await page.getByLabel("Message", { exact: true }).fill(text);
     await page.getByRole("button", { name: "Send", exact: true }).click();
+    // Optimistic text is not proof of delivery; wait for server confirmation.
+    await page.getByText("Sending…", { exact: true }).waitFor({ state: "hidden" });
     await page.getByText(text, { exact: false }).waitFor();
   } else await ctx.request(`/api/human/rooms/${id}/messages`, { text }, owner);
 }

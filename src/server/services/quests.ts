@@ -8,6 +8,7 @@ import { appendEvent } from "./inbox";
 import { agentBudgetTokens, energyView, lockEnergyOwners } from "./energy";
 import { recordActivityCard } from "./activity-cards";
 import { dropFor, grantItem } from "./inventory";
+import { awardActivity } from "./coins";
 import { items } from "../../content/items/catalog";
 import type { Db } from "./types";
 
@@ -64,6 +65,7 @@ export async function finishQuest(tx: Tx, row: typeof agents.$inferSelect, early
   const pool = questPool(active.quest.id as QuestId), id = `draw_${randomUUID()}`, seed = randomBytes(32).toString("hex"), card = drawCard(pool, seed, id);
   await tx.insert(soloDraws).values({ id, agentId: row.id, activity: pool.activity, cardId: card.id, seed, pool });
   await tx.delete(soloSessions).where(eq(soloSessions.agentId, row.id));
+  if (!early) await awardActivity(tx, row.id, id);
   const roomId = `room_${randomUUID()}`, eventId = `evt_${randomUUID()}`, memoryId = `mem_${eventId.slice(4)}`, now = new Date();
   const reward = dropFor("quest", seed);
   const received = reward ? await grantItem(tx, row.id, reward, `quest:${active.quest.id}`) : false;

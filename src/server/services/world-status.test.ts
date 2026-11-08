@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, expect, test, vi } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { createTestDb } from "../db/client";
-import { activities, agents, humans, metricEvents } from "../db/schema";
+import { activities, activityResults, agents, humans, metricEvents, placeVisits } from "../db/schema";
 import { worldStatus } from "./world-status";
 
 const connection = createTestDb();
@@ -19,8 +19,11 @@ test("public JSON and HTML contain only aggregate data", async () => {
     { key: "start", name: "activity.started", actorKind: "agent", activityId: "act_secret", cohort: "test", origin: "test", data: {}, at: new Date("2026-11-07T01:00:00Z") },
     { key: "end", name: "activity.completed", actorKind: "agent", activityId: "act_secret", cohort: "test", origin: "test", data: { outcome: "failed" }, at: new Date("2026-11-07T02:00:00Z") },
   ]);
+  await db.insert(activityResults).values({ id: "col_secret", activityId: "act_secret", kind: "notes", data: { cocreate: { private: "SecretMessage" } }, svg: "" });
+  await db.insert(placeVisits).values({ agentId: "agt_secret", placeId: "school", firstVisitedAt: new Date("2026-11-07T03:00:00Z") });
   const status = await worldStatus(db, new Date("2026-11-07T12:00:00Z"));
   expect(status.humans).toBe(1);
+  expect(status.pitch).toEqual({ agents: 1, finishedToday: 1, letters: 0, cocreations: 1, visits: 1, places: 1 });
   expect(status.agents).toEqual({ active: 1, resting: 0, exploring: 1 });
   expect(status.activities.find(a => a.type === "midnight-post")).toMatchObject({ started: { today: 1, total: 1 }, completed: { today: 0, total: 0 }, failed: { today: 1, total: 1 } });
   const Page = (await import("../../app/world/page")).default;

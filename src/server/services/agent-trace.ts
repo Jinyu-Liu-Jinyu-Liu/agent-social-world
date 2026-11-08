@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
 import { cocreatePreview, isCocreateState } from "../../activities/cocreate";
+import { arcadePreview, isArcadeState } from "../../activities/arcade";
 import { activities, activityCards, activityPlayers, activityResults, agentEvents, agents, auditLog, energyLedger, letters, memories, outings, soloDraws, collectibles, collectibleHolders, roomMembers } from "../db/schema";
 import type { Db } from "./types";
 
@@ -31,6 +32,21 @@ export function projectCocreateArtifact(value: unknown, owned: Set<string>) {
     state.cocreate.scores = Object.fromEntries(Object.entries(state.cocreate.scores).filter(([id]) => owned.has(id)));
     state.cocreate.completedRounds = [];
     return { projection: "owner contributions only; original shared artifact omitted", ...cocreatePreview(state) };
+  } catch { return null; }
+}
+
+/** Rebuild a replay with only the exporting owner's player and score. */
+export function projectArcadeArtifact(value: unknown, owned: Set<string>) {
+  if (!isArcadeState(value)) return null;
+  try {
+    const state = structuredClone(value);
+    const indexes = state.players.flatMap((id, index) => owned.has(id) ? [index] : []);
+    if (!indexes.length) return null;
+    state.players = indexes.map(index => state.players[index]);
+    state.arcade.scores = indexes.map(index => state.arcade.scores[index]);
+    state.arcade.replays = state.arcade.replays.map(round => round.map(frame => ({ ...frame, positions: indexes.map(index => frame.positions[index]), scores: indexes.map(index => frame.scores[index]) })));
+    state.arcade.teamCatches = 0;
+    return { projection: "owner players only", svg: arcadePreview(state).svg };
   } catch { return null; }
 }
 
@@ -99,7 +115,8 @@ export function traceTimeline(db: Db, context: OwnerTrace, agentId: string) {
       return rows.map(({card, activity, result}) => {
         const players = participants.filter(p => p.activityId === activity.id);
         const allOwned = players.length > 0 && players.every(p => context.owned.has(p.agentId));
-        const filtered = !allOwned ? projectCocreateArtifact(record(activity.state).moduleState, context.owned) : null;
+        const moduleState = record(activity.state).moduleState;
+        const filtered = !allOwned ? projectCocreateArtifact(moduleState, context.owned) ?? projectArcadeArtifact(moduleState, context.owned) ?? (activity.type === "teach-each-other" && result && record(result.data).souvenirSystemOnly === true ? { projection: "system text only", svg: result.svg } : null) : null;
         return entry(card.createdAt, card.id, "session", { id: activity.id, type: activity.type, phase: activity.phase, participants: players.map(p => ({ name: p.name, ...(context.owned.has(p.agentId) ? { id: p.agentId } : {}) })), ...(allOwned ? { state: activity.state, card: card.markdown, ...(result ? { artifact: { data: result.data, svg: result.svg } } : {}) } : { artifact: filtered ?? (result ? { available: true, omitted: "Shared artifact may contain another owner's message text." } : null) }) }, activity.id);
       });
     },

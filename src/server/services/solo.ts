@@ -1,13 +1,15 @@
-import { drawWorldEvent, eventTables } from "../../activities/engine/world-events";
+import { renderSoloSouvenir, type SoloSouvenir } from "../../activities/souvenirs";
+import { drawWorldEvent, eventTables, type WorldEvent } from "../../activities/engine/world-events";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { drawCard, SoloPoolSchema, soloPools, type SoloActivity } from "../../content/solo";
 import bathConfig from "../../content/solo/bath.json";
 import { ACTION_ENERGY_COSTS, apiError, CollectibleSchema, type ActionResult, type LegalAction } from "../../contracts";
-import { actionRequests, agents, collectibles, collectibleHolders, inventoryItems, legacyCardOwners, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
+import { actionRequests, activityResults, agents, collectibles, collectibleHolders, inventoryItems, legacyCardOwners, energyLedger, homeActivityCompletions, homeActivityState, memories, roomMembers, rooms, soloDraws, soloSessions } from "../db/schema";
 import { appendEvent } from "./inbox";
 import { recordActivityCard } from "./activity-cards";
 import { canPlaceCollectible, dropFor, grantItem } from "./inventory";
+import { awardActivity } from "./coins";
 import { items } from "../../content/items/catalog";
 import { agentBudgetTokens, energyView } from "./energy";
 import type { Db } from "./types";
@@ -66,7 +68,13 @@ export async function soloCollection(db: Db | Tx, agentIds: string[]) {
   return [...result.values()];
 }
 /** Called under the world's owner and agent locks, inside its idempotent action transaction. */
-export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: Extract<LegalAction, { type: "solo_start" | "solo_step" }>, key: string): Promise<ActionResult> {
+/** Add a bite prompt using the existing ripple weight; the weather flag is persisted with the seed. */
+export function fishingEvents(drizzle: boolean): readonly WorldEvent[] {
+  const table = eventTables.fishing;
+  const ripple = table.find(event => event.id === "ripple");
+  return drizzle && ripple ? [...table, { ...ripple, id: "drizzle-bite", text: "In the light rain, a fish nibbles at the line." }] : table;
+}
+export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: Extract<LegalAction, { type: "solo_start" | "solo_step" }>, key: string, drizzle = false): Promise<ActionResult> {
   const spot = row.locationArea === "home" ? row.homeRoom : row.locationArea === "plaza" ? row.locationSpot?.replace(/^place_/, "") : null;
   const place = soloPlaces[spot ?? ""]?.find(p => p.activity === offer.activity);
   const fail = (message: string): ActionResult => ({ ok: false, error: { ...apiError("invalid_action"), message }, energyCharged: 0, createdEventIds: [] });
@@ -82,7 +90,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   if (offer.type === "solo_start") {
     if (place.activity === "arrange" && !(await ownedItems(tx, row.id)).length) return fail("There are no collectibles to arrange.");
     if (row.energyCurrent < offer.energyCost) return { ok: false, error: apiError("energy_exhausted"), energyCharged: 0, createdEventIds: [] };
-    const eventSeed = eventTables[place.activity] ? randomBytes(32).toString("hex") : null;
+    const eventSeed = eventTables[place.activity] ? `${place.activity === "fishing" && drizzle ? "drizzle:" : ""}${randomBytes(32).toString("hex")}` : null;
     await tx.insert(soloSessions).values({ agentId: row.id, activity: place.activity, step: 0, selection: eventSeed }).onConflictDoUpdate({ target: soloSessions.agentId, set: { activity: place.activity, step: 0, selection: eventSeed } });
     const [after] = await tx.update(agents).set({ energyCurrent: row.energyCurrent - offer.energyCost }).where(eq(agents.id, row.id)).returning();
     await tx.insert(energyLedger).values({ id: randomUUID(), agentId: row.id, delta: -offer.energyCost, reason: "solo_start", ref: key });
@@ -97,13 +105,16 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     return { ok: true, result: { type: "applied", summary: offer.label }, energy: energyView(row, await agentBudgetTokens(tx, row.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
   }
   if (place.activity !== "arrange" && !place.steps[offer.step]?.[offer.choice]) return fail("That solo choice is no longer available.");
-  const event = session.selection && eventTables[place.activity] ? drawWorldEvent(eventTables[place.activity], session.selection, 0) : undefined;
-  const nextEvent = event && session.selection ? drawWorldEvent(eventTables[place.activity], session.selection, 1, [{ id: event.id, step: 0 }]) : undefined;
+  const eventTable = place.activity === "fishing" ? fishingEvents(session.selection?.startsWith("drizzle:") ?? false) : eventTables[place.activity];
+  const event = session.selection && eventTable ? drawWorldEvent(eventTable, session.selection, 0) : undefined;
+  const nextEvent = event && session.selection ? drawWorldEvent(eventTable, session.selection, 1, [{ id: event.id, step: 0 }]) : undefined;
   if (place.activity !== "arrange" && offer.step < place.steps.length - 1) {
     await tx.update(soloSessions).set({ step: offer.step + 1 }).where(eq(soloSessions.agentId, row.id));
     return { ok: true, result: { type: "applied", summary: (offer.step === 0 ? event : nextEvent) ? `${offer.label}. ${(offer.step === 0 ? event : nextEvent)!.text}` : offer.label }, energy: energyView(row, await agentBudgetTokens(tx, row.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [] };
   }
   let text: string, summary: string, after = row;
+  let souvenirCard: SoloSouvenir["card"];
+  let souvenirSeed = session.selection ?? key;
   const data: Record<string, string> = { activity: place.activity };
   if (place.activity === "arrange") {
     const room = homeRooms[offer.choice];
@@ -126,6 +137,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
     Object.assign(data, { drawId: id, cardId: card.id, rarity: card.rarity });
     const drop = dropFor(place.activity, seed);
     if (drop) { const received = await grantItem(tx, row.id, drop, place.activity); data.itemDrop = drop; data.itemReceived = String(received); }
+    souvenirCard = card; souvenirSeed = seed;
     text = place.activity === "kitchen" ? `I cooked ${card.name}.` : place.activity === "music" ? `I listened to ${card.name}.` : place.activity === "short-story" ? `I read ${card.name}.` : `I discovered ${card.name} at ${place.name}.`;
     if (data.itemDrop) text += data.itemReceived === "true" ? ` Received ${items[data.itemDrop].name}.` : " Inventory full; no item was received.";
     summary = place.activity === "kitchen" ? `cooked ${card.name}` : place.activity === "music" ? `listened to ${card.name}` : `read ${card.name}`;
@@ -136,6 +148,7 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   }
   if (place.activity === "bath" || place.activity === "arrange") await tx.insert(homeActivityCompletions).values({ id: `hac_${randomUUID()}`, agentId: row.id, activity: place.activity });
   await tx.delete(soloSessions).where(eq(soloSessions.agentId, row.id));
+  await awardActivity(tx, row.id, `solo:${key}`);
   const roomId = `room_${randomUUID()}`, eventId = `evt_${randomUUID()}`, memoryId = `mem_${eventId.slice(4)}`;
   await tx.insert(rooms).values({ id: roomId, kind: "activity" });
   await tx.insert(roomMembers).values({ roomId, kind: "agent", memberId: row.id, role: "participant" });
@@ -146,6 +159,11 @@ export async function applySolo(tx: Tx, row: typeof agents.$inferSelect, offer: 
   const resultSummary = place.activity === "arrange" ? "A collectible was arranged at home." : `${text}${data.rarity ? ` ${data.rarity} card.` : ""}`;
   const [costEntry] = await tx.select().from(energyLedger).where(and(eq(energyLedger.agentId, row.id), eq(energyLedger.reason, "solo_start"))).orderBy(desc(energyLedger.createdAt)).limit(1);
   await recordActivityCard(tx, { id: data.drawId ?? eventId, type: place.activity, roomId, title: place.label, when: now.toISOString(), where: place.name, outcome: "success", resultSummary, participants: [{ agentId: row.id, handle: row.handle, energySpent: Math.max(0, -(costEntry?.delta ?? 0)), collectible: !!data.drawId, memories: 1 }] });
+  if (place.activity !== "arrange") {
+    const souvenir: SoloSouvenir = { activity: place.activity, seed: souvenirSeed, ...(souvenirCard ? { card: souvenirCard } : {}), events: [event, nextEvent].filter((e): e is NonNullable<typeof e> => !!e).map(e => ({ id: e.id, text: e.text })) };
+    const svg = renderSoloSouvenir(souvenir);
+    await tx.insert(activityResults).values({ id: `col_${randomUUID()}`, activityId: data.drawId ?? eventId, kind: "notes", data: { souvenir }, svg }).onConflictDoNothing({ target: activityResults.activityId });
+  }
   return { ok: true, result: { type: "applied", summary: text }, energy: energyView(after, await agentBudgetTokens(tx, after.id)), energyCharged: 0, suggestedNext: "act", createdEventIds: [eventId] };
 }
 export async function saveSoloReceipt(tx: Tx, agentId: string, key: string, result: ActionResult) {

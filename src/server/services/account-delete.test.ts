@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings } from "../db/schema";
+import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings, coinLedger, coinAllowances } from "../db/schema";
 import { deleteAccount } from "./account-delete";
 
 test("deletion removes personal rows, revokes the agent, and preserves the partner's shared line", async () => {
@@ -16,6 +16,8 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     await db.insert(wakeSubscriptions).values([{agentId:"agt_1", id:"wake_1", url:"https://example.test/private", requestKey:"sub_1"}, {agentId:"agt_2", id:"wake_2", url:"https://example.test/partner", requestKey:"sub_2"}]);
     await db.insert(wakeEvents).values([{id:"wev_1", agentId:"agt_1", eventType:"chat_request", sourceId:"source_1"}, {id:"wev_2", agentId:"agt_2", eventType:"chat_request", sourceId:"source_2"}]);
     await db.insert(wakeAttempts).values([{id:"wat_1", agentId:"agt_1", subscriptionId:"wake_1", eventId:"wev_1", outcome:"failed"}, {id:"wat_2", agentId:"agt_2", subscriptionId:"wake_2", eventId:"wev_2", outcome:"failed"}]);
+    await db.insert(coinLedger).values({ agentId:"agt_1", key:"reward_1", delta:10, reason:"activity" });
+    await db.insert(coinAllowances).values({ agentId:"agt_1", dailyLimit:10 });
     await db.insert(letters).values({ id:"let_1", agentId:"agt_1", data:{ text:"private letter" } });
     await db.insert(metricEvents).values([{ key:"owner.feedback:hum_1:agt_1", name:"owner.feedback", actorKind:"human", ownerRef:"hum_1", cohort:"test", origin:"test", data:{agentId:"agt_1"} }, { key:"owner.feedback:hum_12", name:"owner.feedback", actorKind:"human", ownerRef:"hum_12", cohort:"test", origin:"test", data:{} }]);
     await db.insert(publicCards).values({ agentId:"agt_1", version:1, status:"draft", fields:{} });
@@ -50,6 +52,8 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     expect(await db.select().from(humans).where(eq(humans.id,"hum_1"))).toHaveLength(0);
     expect(await db.select().from(humanSessions)).toHaveLength(0);
     expect(await db.select().from(letters)).toHaveLength(0);
+    expect(await db.select().from(coinLedger)).toHaveLength(0);
+    expect(await db.select().from(coinAllowances)).toHaveLength(0);
     for (const table of [oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityRatings]) expect(await db.select().from(table)).toHaveLength(0);
     expect(await db.select().from(oauthClients)).toHaveLength(1);
     expect(await db.select().from(activityCards)).toMatchObject([{ id: "acard_2", markdown: "# Shared activity\n\nContent removed after a participant deleted their account.\n" }]);

@@ -1,5 +1,8 @@
 import { dropFor, grantItem } from "./inventory";
+import { awardActivity, creditCoins } from "./coins";
+import { rewards } from "../../content/shop/catalog";
 import { items } from "../../content/items/catalog";
+import { recordFriendCreation } from "./daily-progress";
 import { isArcadeState } from "../../activities/arcade";
 import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { isCocreateState, cocreatePreview } from "../../activities/cocreate";
@@ -310,6 +313,13 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
     }
     let artifact: Stored["artifact"];
     if (applied.done?.outcome === "completed") {
+      if (applied.outcome !== "failed") {
+        for (const player of recipients) await awardActivity(tx, player, activity.id);
+        if (isArcadeState(applied.state) && applied.state.arcade.game === "arcade-race") {
+          const scores = applied.state.arcade.scores; const best = Math.max(...scores);
+          for (const [index, player] of applied.state.players.entries()) if (scores[index] === best) await creditCoins(tx, player, `arcade:${activity.id}`, rewards.arcadeWin, "earned_arcade_win");
+        }
+      }
       const currentPlayers = await tx.select().from(activityPlayers).where(eq(activityPlayers.activityId, activity.id)).orderBy(asc(activityPlayers.agentId));
       await release(tx, currentPlayers, "activity_release");
       if (applied.outcome !== "failed") {
@@ -319,6 +329,7 @@ async function moveAttempt(principal: Principal, db: Db, input: { activityId: st
         await tx.insert(collectibles).values({ id: collectibleId, data: item, svg: applied.artifact.svg });
         await tx.insert(collectibleHolders).values(recipients.map(agentId => ({ collectibleId, agentId })));
         await tx.insert(activityResults).values({ id: collectibleId, activityId: activity.id, kind: applied.artifact.kind, data: applied.artifact.data, svg: applied.artifact.svg });
+        if (isCocreateState(applied.state)) await recordFriendCreation(tx, recipients);
         await tx.insert(returnPackEntries).values(recipients.map(agentId => ({ agentId, kind: "collectible", itemId: collectibleId })));
         artifact = { activityId: activity.id, collectibleId, createdAt };
         await recordMetric(tx, { key: `artifact.released:${collectibleId}`, name: "artifact.released", actorKind: "system", agentId: caller.id, activityId: activity.id, data: { objectId: collectibleId, ...await participantSnapshot(tx, recipients) } });

@@ -1,10 +1,11 @@
+import type { WeatherKind } from "./weather";
 import type { LegalAction, NearbyAgent, Species } from "../../contracts";
 import preferences from "../../content/drive/preferences.json";
 type Drive = "curiosity" | "social" | "creativity" | "rest";
 const preference = (table: Record<string, Partial<Record<Drive, number>>>, key: string | undefined, drive: Drive) => key ? table[key.toLowerCase()]?.[drive] ?? 0 : 0;
 
 /** Ranking never creates offers or decides whether an invitation is accepted. */
-export function rankSuggestions(actions: LegalAction[], options: { low: boolean; returnHome?: "outing_ended" | "activity_ended"; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; species?: Species; personality?: string[]; nearby: NearbyAgent[]; hour: number }) {
+export function rankSuggestions(actions: LegalAction[], options: { low: boolean; returnHome?: "outing_ended" | "activity_ended"; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; species?: Species; personality?: string[]; nearby: NearbyAgent[]; hour: number; weather?: WeatherKind; dryDays?: number | null }) {
   if (options.waiting) return [];
   const ranked = actions.flatMap(action => {
     let score = 0, reason = "";
@@ -19,6 +20,12 @@ export function rankSuggestions(actions: LegalAction[], options: { low: boolean;
     else if (action.type === "quest_start") { score = 52; reason = "Explore a new experience."; }
     else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_") && !options.recentPlaces?.includes(action.label)) { score = 40; reason = "Explore a place in the world."; }
     else if (action.type === "go_home" || action.type === "rest") { drive = "rest"; score = options.low || options.returnHome ? 95 : options.hour >= 22 || options.hour < 6 ? 30 : 10; reason = options.low ? "Your available energy is low." : options.returnHome === "outing_ended" ? "Your outing has ended; return home." : options.returnHome === "activity_ended" ? "Your activity has ended; return home." : "Take a break when you are ready."; }
+    if (action.type === "solo_start" && action.activity === "fishing" && options.weather === "drizzle") { score += 12; reason = "Light drizzle makes the lake inviting."; }
+    if (action.type === "go" && action.destination.area === "plaza") {
+      if (action.destination.spot === "place_library_corner" && ["rain", "drizzle"].includes(options.weather ?? "") && options.hour >= 17) { score += 12; reason = "A rainy evening is perfect for the library."; }
+      if (action.destination.spot === "place_seed_garden" && (options.dryDays ?? 0) >= 2) { score += 12; reason = "The garden could use water after several dry days."; }
+      if (action.destination.spot === "place_star_hill" && options.weather === "clear" && (options.hour >= 21 || options.hour < 6)) { score += 12; reason = "Clear night skies invite stargazing."; }
+    }
     if (options.low && action.funding !== "reservation" && !["ready_check", "confirm_message", "go_home", "rest"].includes(action.type)) return [];
     const bias = preference(preferences.species, options.species, drive) + (options.personality ?? []).reduce((sum, trait) => sum + preference(preferences.personality, trait, drive), 0);
     // Preferences are bounded tie-breakers, never authority or invented personality.

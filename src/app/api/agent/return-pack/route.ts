@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function GET(request: Request) {
   const auth = await agentPrincipal(request, "world"); if (!auth.ok) return errorResponse(auth.error);
-  try { const result = await returnPack(auth.principal, getConnection().db); if (!result.ok) return errorResponse(result.error); return wantsText(request) ? new Response(JSON.stringify(result.value), { headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } }) : Response.json(result.value, { headers: { "Cache-Control": "no-store" } }); }
+  try { const result = await returnPack(auth.principal, getConnection().db); if (!result.ok) return errorResponse(result.error); const value = result.value; return wantsText(request) ? new Response(JSON.stringify(value), { headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } }) : Response.json(value, { headers: { "Cache-Control": "no-store" } }); }
   catch { return errorResponse(apiError("temporarily_unavailable")); }
 }

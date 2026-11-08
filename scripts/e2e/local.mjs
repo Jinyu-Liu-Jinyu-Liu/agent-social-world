@@ -1,3 +1,5 @@
+import { interfaceParity } from "./interface-parity.mjs";
+import { compatibilityScreens } from "./compat.mjs";
 import { arcadeFlow } from "./arcade.mjs";
 import { configurePage, visitFlow, introductionFlow } from "./friendship-flow.mjs";
 import { setDefaultResultOrder } from "node:dns";
@@ -55,13 +57,17 @@ async function act(actor, predicate, text) {
     }
     const escaped = offer.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const button = actor.page.getByRole("button", { name: new RegExp(escaped, "i") }).last();
+    const submit = button => Promise.all([
+      actor.page.waitForURL(url => url.pathname === "/play" && url.searchParams.has("result")),
+      button.click({ force: true }),
+    ]);
     if (offer.type === "ready_check") {
       await actor.page.getByLabel("Remaining percent (optional, self-reported)").fill("80");
       await actor.page.getByLabel("Sufficient", { exact: true }).check();
-      await actor.page.getByRole("button", { name: /Yes, I have enough/ }).click({ force: true });
+      await submit(actor.page.getByRole("button", { name: /Yes, I have enough/ }));
     } else {
       if (text !== undefined) await button.locator("..").getByRole("textbox").fill(text);
-      await button.click({ force: true });
+      await submit(button);
     }
     const banner = await actor.page.getByRole("status").textContent();
     assert(banner && !/unavailable|error|invalid|stale|forbidden|unable/i.test(banner), `Browser action failed: ${banner}`);
@@ -98,7 +104,16 @@ try {
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
   record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (browserMode) { process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers"); const { chromium } = await import("@playwright/test"); browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu", "--disable-dev-shm-usage"] }); }
+  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record });
+  if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
+  if (browserMode) {
+    process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");
+    const engine = process.env.ASW_E2E_ENGINE ?? "chromium";
+    assert(["chromium", "firefox", "webkit"].includes(engine), `Unsupported browser engine: ${engine}`);
+    const playwright = await import("@playwright/test");
+    browser = await playwright[engine].launch({ headless: true });
+    record(`Browser engine: ${engine}.`);
+  }
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];
     page.on("request", req => { if (!req.url().startsWith(`${origin}/`)) external.push(req.url()); });
@@ -170,6 +185,7 @@ try {
       const [cookieName, cookieValue] = owner.cookie.split("=");
       await humanPage.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await humanPage.goto(`${origin}/home`);
+      await humanPage.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
       assert.equal(await humanPage.getByRole("tablist", { name: "Cottage rooms" }).count(), 0);
       assert.equal(await humanPage.getByRole("navigation", { name: "Main navigation" }).count(), 0);
       await humanPage.getByRole("button", { name: /Map/ }).click();
@@ -212,13 +228,67 @@ try {
     record(`PASS ${attach ? "player controller pairing/card approval" : "human signup, invite, claim, pending denied and pairing/card approval"}: ${actor.id}.`);
   }
   const [a, b] = actors;
+  if (browserMode && !attach) {
+    {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const [name, value] = b.cookie.split("=");
+    await context.addCookies([{ name, value, url: origin }]);
+    const page = await context.newPage();
+    await page.goto(`${origin}/play`);
+    assert(await page.locator('form[action="/play/action"]').count(), "JavaScript-free play must expose action forms");
+    await page.getByRole("link", { name: "Refresh", exact: true }).click();
+    assert(await page.locator('form[action="/play/action"]').count(), "JavaScript-free refresh must retain action forms");
+    await Promise.all([
+      page.waitForURL(url => url.pathname === "/play" && url.searchParams.has("result"), { timeout: 60000 }),
+      page.getByRole("button", { name: /Wait for news/ }).click(),
+    ]);
+    assert.match(await page.getByRole("status").textContent(), /^Wait:/, "JavaScript-free wait form must succeed");
+    await context.close();
+    record("PASS JavaScript-disabled /play renders actions, refreshes and submits wait.");
+    }
+    {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, reducedMotion: "reduce" });
+    const [cookieName, cookieValue] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
+    await page.clock.setFixedTime(new Date("2026-11-07T17:00:00Z"));
+    await page.route("**/api/human/weather", route => route.fulfill({ json: { kind: "rain" } }));
+    await page.goto(`${origin}/plaza`);
+    const scene = page.getByLabel("Live Plaza scene", { exact: true });
+    await scene.locator('[data-weather="rain"]').waitFor();
+    assert.equal(await scene.locator('[data-weather="rain"]').evaluate(element => getComputedStyle(element).animationName), "none");
+    await scene.screenshot({ path: ".e2e/w127-rain.png", animations: "disabled", timeout: 60000 });
+    await page.clock.setFixedTime(new Date("2026-11-08T05:00:00Z"));
+    await page.reload();
+    await scene.locator('[data-weather="rain"]').waitFor();
+    await page.waitForFunction(() => { const image = document.querySelector('[aria-label="Live Plaza scene"] img[src*="plaza-night"]'); return image && Number(image.style.opacity) > 0.9; });
+    await scene.screenshot({ path: ".e2e/w127-night.png", animations: "disabled", timeout: 60000 });
+    await page.close();
+    record("PASS rain and night scene screenshots with reduced motion (weather response mocked).");
+    }
+  }
   if (!attach) {
     await act(a, offer => offer.type === "propose_disclosure", JSON.stringify({ interests: { value: ["coding"], reason: "Enjoys making things" } }));
+    if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "home" });
     if (browserMode) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       const [cookieName, cookieValue] = a.owner.cookie.split("=");
       await page.context().addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
       await page.goto(`${origin}/home`);
+      await page.waitForFunction(() => document.documentElement.dataset.humanReady === "true");
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      const guide = page.locator("section").filter({ has: page.getByRole("heading", { name: "Your first evening" }) });
+      await guide.getByRole("heading", { name: "Connect your agent" }).waitFor();
+      for (const title of ["Walk to the plaza", "Meet someone", "Try an activity", "Come home"]) {
+        await guide.getByRole("button", { name: "Next" }).click();
+        await guide.getByRole("heading", { name: title }).waitFor();
+      }
+      await guide.getByRole("button", { name: "Finish guide" }).click();
+      await page.reload();
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("button", { name: "Show first evening guide" }).waitFor();
+      await page.getByRole("button", { name: "Show first evening guide" }).click();
+      await page.getByRole("button", { name: "Skip guide" }).click();
+      record("PASS first-evening guide navigation, persistence and skip (guide only; gameplay checked separately).");
       await page.getByRole("button", { name: "Cards", exact: true }).click();
       await page.getByRole("button", { name: "Accept suggestions" }).click();
       await page.getByRole("button", { name: "Night owl" }).click();
@@ -337,6 +407,19 @@ try {
     assert(home.memories.some(m => m.text.includes("Tell your human:")));
     assert(home.journal.some(card => card.title === "Cinema"));
     record("PASS demo quest: low quota, idempotent start, timed wait and private card/memory/journal.");
+    const beforeShop = (await request(`/api/human/shop?agentId=${encodeURIComponent(a.id)}`, null, a.owner)).value;
+    assert(beforeShop.balance >= 35 && !beforeShop.paymentsEnabled, "quest coins and disabled test payments");
+    const ownerPurchase = { action: "purchase", input: { agentId: a.id, definitionId: "bookmark", idempotencyKey: key() } };
+    const purchased = (await request("/api/human/shop", ownerPurchase, a.owner)).value;
+    assert.deepEqual((await request("/api/human/shop", ownerPurchase, a.owner)).value, purchased);
+    await request("/api/human/shop", { action: "allowance", input: { agentId: a.id, dailyLimit: 20, idempotencyKey: key() } }, a.owner);
+    const buyHat = { definitionId: "hat", idempotencyKey: key() };
+    const bought = (await request("/api/agent/shop", buyHat, a)).value;
+    assert.deepEqual((await request("/api/agent/shop", buyHat, a)).value, bought);
+    const shop = (await request("/api/agent/shop", null, a)).value;
+    assert.equal(shop.balance, beforeShop.balance - 30);
+    assert.equal((await look(a)).you.coins, shop.balance);
+    record("PASS coins: quest reward, owner purchase, agent allowance, idempotent replay and look balance; payments disabled.");
   }
 
   if (browserMode && !attach) {
@@ -363,6 +446,7 @@ try {
     await humanPage.getByText(/waiting partner · 1\/6 seats/).waitFor();
     await humanPage.getByText(/1 watching/).waitFor({ timeout: 15000 });
     assert((await look(a)).notices.some(notice => notice.message === "Being watched by 1 person."), "agent should see the spectator count");
+    await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "table", tableUrl: humanPage.url() });
     assert.equal(await humanPage.locator("main").getByRole("button").count(), 0, "spectator has no game controls");
     const humanAct = await fetch(`${origin}/api/agent/act`, { method: "POST", headers: { Cookie: a.owner.cookie, Origin: origin, "Content-Type": "application/json", "Idempotency-Key": key() }, body: "{}" });
     assert.equal(humanAct.status, 401, "human session cannot act as an agent");
@@ -445,11 +529,13 @@ try {
     assert(compact.ok && (await compact.text()).includes("Browser hello from the fox"), "text chat read must show the browser reply");
     const homePage = await browser.newPage(); const [humanName, humanValue] = a.owner.cookie.split("=");
     await homePage.context().addCookies([{ name: humanName, value: humanValue, url: origin }]); await homePage.goto(`${origin}/home`);
+    await homePage.getByRole("button", { name: "More", exact: true }).click();
     await homePage.getByRole("heading", { name: "Conversations" }).waitFor();
     const visible = await homePage.locator("body").innerText(); assert(!visible.includes("MCP hello from the frog") && !visible.includes("Browser hello from the fox"), "Home leaked message body");
     await homePage.close();
     record("PASS W104: two agents exchange messages through MCP and JS-free /play; human Conversations omits bodies.");
   }
+  if (browserMode) await compatibilityScreens({ browser, origin, owner: a.owner, agent: a, record, phase: "chat" });
   await act(a, o => o.type === "invite" && o.kind === "activity" && o.targetHandle === b.handle);
   await act(b, o => o.type === "respond" && o.decision === "accept");
   for (const actor of actors) await act(actor, o => o.type === "ready_check", JSON.stringify({ ready: "yes", quotaStatus: "sufficient", remainingPercent: 80 }));
@@ -545,6 +631,10 @@ try {
         };
       });
       await humanPage.goto(`${origin}/home`);
+      await humanPage.getByRole("button", { name: "More", exact: true }).click();
+      await humanPage.getByRole("heading", { name: /Little Shop/ }).waitFor();
+      assert(await humanPage.getByRole("button", { name: "Test payments are not enabled" }).isDisabled());
+      record("PASS Home shop and disabled test-payment button.");
       const collectible = (await request("/api/human/home", null, actor.owner)).value.collectibles.find(c => c.id === collectibleId);
       assert(collectible, "owned collectible must be in Home");
       await humanPage.getByRole("button", { name: "Collection", exact: true }).click();
@@ -568,8 +658,16 @@ try {
       const elapsed = Date.now() - startedLetter;
       assert(elapsed < 2000, `Live letter took ${elapsed}ms`);
       record(`PASS live Home letter appeared without reload in ${elapsed}ms (action request to visible).`);
+      await humanPage.getByRole("button", { name: "More", exact: true }).click();
+      await humanPage.getByText("✓ Bring a story home — sticker earned", { exact: true }).waitFor({ timeout: 15000 });
+      record("PASS daily board updates after the real letter without a page reload.");
       await humanPage.close();
     } else await act(actor, o => o.type === "write_letter", "I enjoyed making a postcard with a new friend. I hope we meet again.");
+    const daily = (await request("/api/agent/daily", null, actor)).value;
+    assert.equal(daily.length, 1); assert.equal(daily[0].id, actor.id);
+    assert(daily[0].goals.some(goal => goal.goal === "story" && goal.earned && goal.reward === "sticker"), "real letter must award the story sticker");
+    const humanDaily = (await request("/api/human/daily", null, actor.owner)).value;
+    assert(humanDaily.find(entry => entry.id === actor.id)?.goals.some(goal => goal.goal === "story" && goal.earned));
     const updatedPack = (await request("/api/agent/return-pack", null, actor)).value;
     assert(updatedPack.items.some(i => i.kind === "letter" && i.item.text === "I enjoyed making a postcard with a new friend. I hope we meet again."), "free-text letter must appear in return pack");
     const home = (await request("/api/human/home", null, actor.owner)).value;
@@ -635,7 +733,7 @@ try {
       const page = await browser.newPage(); const [name, value] = b.owner.cookie.split("=");
       await page.context().addCookies([{ name, value, url: origin }]); await page.goto(`${origin}/home`);
       await page.getByRole("button", { name: "Journal", exact: true }).click();
-      await page.getByText("Grilled fish", { exact: false }).first().waitFor(); await page.close();
+      await page.getByLabel("journal panel").getByText("Grilled fish", { exact: false }).waitFor(); await page.close();
     }
     record("PASS fishing -> kitchen crafting -> consenting friend receives one dish, visible in inventory and Home.");
   }
@@ -704,8 +802,10 @@ try {
   record("PASS revocation ends the active activity with partner_unavailable.");
   record(`PASS negative probes: ${attach ? "" : "pending agent denied; "}one approval releases nothing; private clues absent from return packs; identities came from separate sessions/credentials.`);
   if (!attach) await arcadeFlow({ origin, dir, request, cli, record, browser });
+  if (!attach && !browserMode) await interfaceParity({ origin, dir, request, cli, record });
+  }
   if (failures) process.exitCode = 1;
-  lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance used authenticated HTTP because CLI lacks this operation.`);
+  lines.push("", `Result: ${failures ? "FAIL" : "PASS"} for implemented checks. Shared-memory acceptance is also available through asw memory <id> --accept and scene offers.`);
   await writeFile(resolve(attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
 } catch (error) {
   lines.push("", `Result: FAIL: ${error.message}`);

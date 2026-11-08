@@ -99,3 +99,16 @@ test("Markdown embeds SVG as fenced source and escapes fence delimiters", () => 
   const markdown = traceMarkdownEntry({ at: date.toISOString(), id: "one", kind: "session", sessionId: "act_1", data: { artifact: { svg: "<svg>~~~</svg>" } } });
   expect(markdown).toContain("~~~svg\n<svg>&#126;&#126;&#126;</svg>\n~~~");
 });
+
+
+test("projects arcade souvenirs without other players' scores", async () => {
+  const { arcadeModules } = await import("../../activities/arcade");
+  const { projectArcadeArtifact } = await import("./agent-trace");
+  const game = arcadeModules[0], at = "2026-11-07T12:00:00Z";
+  let state = game.init(["agt_1", "agt_2"], "trace-seed", at);
+  for (const player of ["agt_1", "agt_2"]) state = game.apply(state, player, { id: "strategy:1", text: JSON.stringify({ choice: player === "agt_1" ? 1 : 2, setting: 2 }) }, at).state;
+  const projected = projectArcadeArtifact(state, new Set(["agt_1"]));
+  expect(projected?.svg).toContain("P1:");
+  expect(projected?.svg).not.toContain("P2:");
+  expect(projectArcadeArtifact(state, new Set(["agt_other"]))).toBeNull();
+});

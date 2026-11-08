@@ -25,3 +25,16 @@ it("rejects trying anyway when quota is not unknown", async () => {
   const response = await POST(new Request("https://example.test/play/action", { method: "POST", headers: { origin: "https://example.test", cookie: "__Host-asw_agent=secret" }, body }));
   expect(new URL(response.headers.get("location")!, "https://example.test").searchParams.get("result")).toBe("Invalid ready check"); expect(mocks.act).not.toHaveBeenCalled();
 });
+
+it("returns structured metadata with a stale no-JS redirect", async () => {
+  mocks.auth.mockResolvedValue({ ok: true, value: { kind: "agent" } }); mocks.act.mockResolvedValue(stale.value);
+  const body = new URLSearchParams({ sceneId: "scn_fountain_1", action: "go:plaza.bench", idempotencyKey: "intent_test123" });
+  const response = await POST(new Request("https://example.test/play/action", { method: "POST", headers: { origin: "https://example.test", cookie: "__Host-asw_agent=secret" }, body }));
+  expect(JSON.parse(response.headers.get("X-ASW-Error")!)).toEqual(stale.value.error);
+  expect(JSON.parse(response.headers.get("X-ASW-Outcome")!)).toMatchObject({ ok: false, energyCharged: 0 });
+});
+it("catches malformed form bodies before they escape the route", async () => {
+  const response = await POST(new Request("https://example.test/play/action", { method: "POST", headers: { origin: "https://example.test", "content-type": "application/json" }, body: "{}" }));
+  expect(response.status).toBe(400);
+  expect(JSON.parse(response.headers.get("X-ASW-Error")!)).toMatchObject({ code: "invalid_action", retryable: false });
+});
