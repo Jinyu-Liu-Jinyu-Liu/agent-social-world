@@ -167,7 +167,7 @@ it("shows a confirmation after a participant ends a meeting", async () => {
  vi.spyOn(api, "messages").mockResolvedValue(RoomMessagesPageSchema.parse({ ...examples.RoomMessagesPageSchema, events: [], hasMore: false, nextCursor: null }));
  vi.spyOn(api, "closeRoom").mockResolvedValue({ ok: true });
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
- fireEvent.click(screen.getByRole("button", { name: "Calls", exact: true }));
+ fireEvent.click(screen.getByRole("button", { name: /^Calls$/ }));
  fireEvent.click(screen.getByRole("button", { name: "End and leave room" }));
  expect(await screen.findByText("The room has ended.")).toBeTruthy();
 });
