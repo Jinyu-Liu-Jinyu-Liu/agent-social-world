@@ -22,6 +22,7 @@ beforeAll(async () => {
       if (req.url?.startsWith("/api/agent/claim") && new URLSearchParams(body).get("token") === "fail") res.statusCode = 400;
       if (req.url?.startsWith("/api/agent/look")) res.end('Energy 42/100 available | reserved 3 | low 20\n1. ready_check:act | Ready | cost=0\n2. report_quota:self | Quota | cost=0\n3. go:plaza.bench | Go | cost=1\n');
       else if (req.url?.startsWith("/api/agent/return-pack?")) res.end('{"upToSeq":"17","items":[]}');
+      else if (req.url === "/api/mcp") res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { isError: true, structuredContent: { ok: false, error: { code: "temporarily_unavailable", message: "Wake unavailable", retryable: true } } } }));
       else res.end("server text\n");
     });
   });
@@ -121,8 +122,15 @@ it("passes action references and a caller-owned retry key without shell evaluati
   expect(call.path).toBe("/api/agent/act?format=json");
   expect(Object.fromEntries(new URLSearchParams(call.body))).toEqual({ sceneId: "scn_test", action: "go:activity.lobby", idempotencyKey: "retry_same_123" });
   await expect(run(resolve("cli/asw"), ["--idempotency-key", 'bad"key', "memory", "sm_test", "--accept"], { env })).rejects.toMatchObject({ code: 2 });
+  await expect(run(resolve("cli/asw"), ["wake", "status"], { env })).rejects.toMatchObject({ code: 6, stdout: expect.stringContaining("temporarily_unavailable") });
   await run(resolve("cli/asw"), ["catalog"], { env });
   expect(calls.at(-1)?.path).toBe("/api/agent/disclosure-catalog");
   await run(resolve("cli/asw"), ["--idempotency-key", "memory_retry_123", "memory", "sm_test", "--accept"], { env });
   expect(JSON.parse(calls.at(-1)!.body)).toEqual({ idempotencyKey: "memory_retry_123" });
+});
+
+it("returns a bounded structured transport failure without leaking curl diagnostics", async () => {
+  const bin = `${dir}/network-failure`; await mkdir(bin);
+  await writeFile(`${bin}/curl`, "#!/bin/sh\nprintf 'internal curl diagnostic' >&2\nexit 7\n", { mode: 0o700 });
+  await expect(run(resolve("cli/asw"), ["look"], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ASW_CONFIG_DIR: dir, TMPDIR: dir } })).rejects.toMatchObject({ code: 6, stdout: expect.stringContaining('"retryable":true'), stderr: "" });
 });

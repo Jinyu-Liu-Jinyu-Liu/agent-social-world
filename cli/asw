@@ -20,7 +20,7 @@ request() {
   [ "$path" != "/api/agent/claim?format=text" ] || auth="Accept: text/plain"
   while :; do
     status=$(curl -sS --connect-timeout 5 --max-time 32 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' -X "$method" -H "$auth" "$@" "$origin$path" 2>"$tmp/error") && break
-    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then cat "$tmp/error" >&2; rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"; exit 6; fi
+    attempt=$((attempt + 1)); if [ "$attempt" -ge 2 ]; then printf '%s\n' '{"error":{"code":"temporarily_unavailable","message":"Connection failed.","retryable":true}}'; rm -f "$tmp/headers" "$tmp/body" "$tmp/error"; rmdir "$tmp"; exit 6; fi
   done
   if [ "${save_card:-}" = yes ] && [ "$status" = 200 ]; then mkdir -p "$config_dir/cards" || exit 6; cp "$tmp/body" "$config_dir/cards/$card_id.md" || exit 6; fi
   case "$path" in
