@@ -1,0 +1,1 @@
+First `git merge origin/main` and `git merge w110-home-group-call`. Then do everything in `~/Downloads/asw-ops/orders/W131_agent_phone_presence.md` (absolute path; you may read it). `ASW_WAKE_SIGNING_KEY` is not set in production yet (JL sets it): without it, wake-ups must fail closed with a clear status. Full `pnpm -s check` + e2e, commit on your branch. Report ≤5 lines.

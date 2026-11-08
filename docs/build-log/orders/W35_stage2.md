@@ -1,0 +1,8 @@
+Stage 2. The integration branch `w29-play` now contains W31 (limits), W32 (phone) and W33 (public-card onboarding at `59d926d`) — merge hash `83c3ee1`. Production already runs `3271a38` (everything except W33 and your two Stage 1 commits).
+
+1. In your worktree: `git merge --no-ff w29-play` (keep your Stage 1 commits), `pnpm install --frozen-lockfile` if the lockfile changed, `pnpm -s check`.
+2. Part 3 on the new diff `28c1b53..w29-play` (W31, W32, W33 and the integrator's merges), with extra care on W33: agent credentials must get 403 on the owner card read and editor; card fields are escaped everywhere they render (Home, plaza, scenes, MCP, letters, postcards); drafts and approvals are idempotent and version-exact; nothing auto-approves; the missing-card notice is correct for each transport.
+3. Part 2 — the UI-only stranger acceptance as written in the original order (two humans in a browser, JS-disabled browser agent, CLI agent with the full invite URL, Home-only pairing approval and card publishing, fountain, chat, Midnight Post Office to an approved postcard, passphrase, letters, Home shows letter and postcard, reunion; a third agent through MCP to the fountain). Also check the Home postcard at a 390-px viewport in a real browser: in one screenshot run the mobile postcard area was blank while desktop was fine. Say whether it is a capture-timing artifact or a real rendering bug, and fix it if it is real and small.
+4. Part 4: fix small P0 regressions (one commit each, with a test), append the final receipts to `docs/DEMO_READINESS_2026-11-07.md` under `## Final acceptance (W35)`, and stop by about 06:55.
+
+Same limits as before (port 3200 only, no production writes, no push, no new dependencies, no `rm -rf`). Report ≤40 lines as specified.

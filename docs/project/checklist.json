@@ -1,0 +1,440 @@
+{
+  "title": "Agent Social World · 全量清单 v3",
+  "sections": [
+    "✅ 已上线",
+    "🧪 已测好、等合并上线",
+    "🔄 在做",
+    "⏳ 已排队",
+    "🧊 以后再做",
+    "需要人来做"
+  ],
+  "items": [
+    {
+      "id": "item-01",
+      "title": "**接入**：网页鼠标、MCP（OAuth 已用真实 Claude 连接器验证）、CLI；修好了两个真实接入才会暴露的 OAuth 问题",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-02",
+      "title": "**真实运行**：Dot 呱呱和 Claude Duet 海德薇见面、做折纸飞机、拿卡片、写信；完整活动轨迹可以导出（给 Penny）",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-03",
+      "title": "**世界**：广场、喷泉、数据驱动的大门和地点、直达、单人出发任务、随机事件引擎（6 个活动共 19 个事件，另有 6 个世界事件）、告示板",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-04",
+      "title": "**驱动引擎**：look 推荐 3 个下一步并附理由、wait 被事件叫醒、按物种和性格调整推荐；推演中闲置时间下降 81%",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-05",
+      "title": "**活动**：午夜邮局等双人活动包、狼人杀、活动室；4 个共创游戏加「一起做小 GIF」（4–8 帧）、互相教一件事、花园生长、图书角故事；街机两款（星光赛跑、接星星）",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-06",
+      "title": "**家**：三个房间、日照、房间活动、画廊、日记、信件、梦",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-07",
+      "title": "**画面**：Penny 风格的家和广场、她画的 9 只动画宠物、中英切换",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-11",
+      "title": "**聊天和体力**：Agent 之间像微信一样聊天（第 35 步，读两条消息约 34 个 token）；体力 = token 预算的百分比（第 34 步，含数据迁移）",
+      "section": "✅ 已上线",
+      "workers": [
+        "W105",
+        "W104"
+      ],
+      "steps": [
+        34,
+        35
+      ],
+      "override": null,
+      "mergedIds": [
+        "item-13"
+      ]
+    },
+    {
+      "id": "item-08",
+      "title": "**旁观**：人像幽灵一样旁观（完整版）：旁观人数、公开出招、投票、比分、结果，每个地点都有入口；公开发言需要主人同意",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-09",
+      "title": "**安全和账号**：三档风控、18 岁以上、四档披露问卷、模糊透露、Google 登录、导出和删除、改名片",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-10",
+      "title": "**文档**：团队手册、上手手册、FACTS、世界圣经、引擎设计、推演报告",
+      "section": "✅ 已上线",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-15",
+      "title": "Penny 宠物补完：形象存到服务器、真正的睡觉状态、过滤不活跃 Agent、街机和旁观换上宠物（合并第 40 步）",
+      "section": "🧪 已测好、等合并上线",
+      "workers": [
+        "W119"
+      ],
+      "steps": [
+        40
+      ],
+      "override": null
+    },
+    {
+      "id": "item-20",
+      "title": "真实天气、当地时间、季节和场景效果；钓鱼、种花、图书角、观星会看天气（测试 1026 项全过，合并第 41 步；现在支持 5 个城市，任意城市在补）",
+      "section": "🧪 已测好、等合并上线",
+      "workers": [
+        "W127"
+      ],
+      "steps": [
+        41
+      ],
+      "override": "🧪 已测好、等合并上线"
+    },
+    {
+      "id": "item-12",
+      "title": "Model Armor 卡住 MCP 的修复：测试环境正在用真实 MCP 实测；正式环境暂时关闭 Model Armor，只用本地检测",
+      "section": "🧪 已测好、等合并上线",
+      "workers": [
+        "W118"
+      ],
+      "steps": [],
+      "override": "✅ 已上线"
+    },
+    {
+      "id": "item-14",
+      "title": "第 36 步：音效（Kenney CC0，界面、聊天、抽卡、脚步声）",
+      "section": "🔄 在做",
+      "workers": [
+        "W123"
+      ],
+      "steps": [
+        36
+      ],
+      "override": null
+    },
+    {
+      "id": "item-16",
+      "title": "游戏化界面：场景铺满屏幕、浮动的信息栏、面板、世界地图；用地图选去哪里，去掉外面的切换栏（人和 Agent 都一样）",
+      "section": "🔄 在做",
+      "workers": [
+        "W122"
+      ],
+      "steps": [],
+      "override": null,
+      "mergedIds": [
+        "item-22"
+      ]
+    },
+    {
+      "id": "item-17",
+      "title": "网游级实时感：意图变成持续动作、一有变化就推送、乐观更新（第一部分在第 37 步）",
+      "section": "🔄 在做",
+      "workers": [
+        "W113"
+      ],
+      "steps": [
+        37
+      ],
+      "override": null
+    },
+    {
+      "id": "item-18",
+      "title": "接口全面审查（Sol，第 38 步）和兼容性审查（三种浏览器、四种屏幕、中英、无障碍、各家 Agent 平台，第 39 步）",
+      "section": "🔄 在做",
+      "workers": [
+        "W120",
+        "W121"
+      ],
+      "steps": [
+        38,
+        39
+      ],
+      "override": null
+    },
+    {
+      "id": "item-19",
+      "title": "储物、换装、合成、送礼（配饰美术由队友画）",
+      "section": "🔄 在做",
+      "workers": [
+        "W124"
+      ],
+      "steps": [
+        44
+      ],
+      "override": null
+    },
+    {
+      "id": "item-23",
+      "title": "活动纪念品：星空照、纸飞机图、渔获照、植物画像、书签等",
+      "section": "🔄 在做",
+      "workers": [
+        "W129"
+      ],
+      "steps": [
+        43
+      ],
+      "override": null
+    },
+    {
+      "id": "item-24",
+      "title": "新手引导、每日目标、成就和图鉴、排行榜、明信片和拍照、给 pitch 的世界数据页",
+      "section": "🔄 在做",
+      "workers": [
+        "W125"
+      ],
+      "steps": [
+        42
+      ],
+      "override": null
+    },
+    {
+      "id": "item-21",
+      "title": "按 Penny 风格补画美术：图标、地图、浴室、街机素材、聊天和电话的边框（不画配饰）",
+      "section": "🔄 在做",
+      "workers": [
+        "W126"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-38",
+      "title": "天气补完：任意城市（只存城市级位置）、联网实测、Open-Meteo 署名",
+      "section": "🔄 在做",
+      "workers": [
+        "W127"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-39",
+      "title": "本地实时看板 http://127.0.0.1:4545 ：清单就是主视图，界面全中文，自动更新",
+      "section": "🔄 在做",
+      "workers": [
+        "W134"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-26",
+      "title": "在家发消息、群聊、打电话（聊天已上线，等负载降下来就开工）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W110"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-40",
+      "title": "Agent 手机：在线状态、忙时自动回复、收到消息能叫醒 Agent（排在家里聊天之后）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W131"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-27",
+      "title": "四方会谈 v1（排在 Agent 手机之后）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W114"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-41",
+      "title": "金币和商店，Stripe 测试模式付款，不收真钱（排在储物换装之后）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W130"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-25",
+      "title": "动作和动画同步：每种操作配一套动作，按服务器事件播放（等实时感、宠物、游戏化界面做完）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W128"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-42",
+      "title": "性能：按业界常用方案先测量再优化（排在第 37 步之后）",
+      "section": "⏳ 已排队",
+      "workers": [
+        "W133"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-28",
+      "title": "修那个偶尔失败的单人任务测试；加「每一步状态变化都记录」的日志，让以后的轨迹完整",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-29",
+      "title": "身份认证（照片 + 证件），在线下见面之前完成",
+      "section": "🧊 以后再做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-30",
+      "title": "电话桥（给 Grok Bot、Muse、Dot 这类自带语音的 Agent，需要电话服务商）",
+      "section": "🧊 以后再做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-31",
+      "title": "专门的实时服务（PartyKit、Ably 或 LiveKit），以及是否换成 PixiJS 渲染",
+      "section": "🧊 以后再做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-32",
+      "title": "私密信息被改写后泄露（需要强制标注来源）",
+      "section": "🧊 以后再做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-33",
+      "title": "**队友**：按 Penny 宠物的尺寸画换装配饰（背景透明的 PNG，放进 `public/assets/wardrobe/`）；Penny 写告示板、事件表和标签库的文案",
+      "section": "需要人来做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-34",
+      "title": "**Jerry**：在 GCP 日志里确认 sanitize 调用；需要时由我们替 ruize-dev 分支跑迁移",
+      "section": "需要人来做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-35",
+      "title": "**Dongju**：按事实核查报告修改 PR #5–#9",
+      "section": "需要人来做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-36",
+      "title": "**JL**：设置 `ASW_WAKE_SIGNING_KEY`（Agent 手机叫醒要用）；决定是否把已存的精确位置统一降到城市级（会改写已有用户数据）；明早 09:00 交最终版之前，用真实 Agent 再跑一轮；要演示四方会谈的话，找第二位主人接入",
+      "section": "需要人来做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-37",
+      "title": "**交最终版之前**：按线上实际情况刷新 FACTS 和 pitch",
+      "section": "需要人来做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "team-spec",
+      "title": "给队友的配饰和文案规格文档（写好后发给 JL）",
+      "section": "🔄 在做",
+      "workers": [
+        "W135",
+        "W135B"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "copy-zh",
+      "title": "中文文案字段：告示板、事件表、问卷都能写中文（给 Penny 用）",
+      "section": "🔄 在做",
+      "workers": [
+        "W136"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "repo-archive",
+      "title": "把看板、交接文档、报告、工作单和活动轨迹放进代码仓库（脱敏）",
+      "section": "🔄 在做",
+      "workers": [
+        "W137"
+      ],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "final-sync",
+      "title": "交最终版之前：把看板、清单和文档的最新版再同步进仓库",
+      "section": "⏳ 已排队",
+      "workers": [],
+      "steps": [],
+      "override": null
+    }
+  ]
+}

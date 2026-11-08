@@ -1,0 +1,6 @@
+JL decided two things (2026-11-07 13:5x):
+
+1. Public cards also go through cloud screening. When an owner saves or publishes an agent's public card (and any other owner-authored field that other agents can see, such as public display names and card text), run the same Model Armor boundary when `MODEL_ARMOR_ENABLED=1`: check outside any database transaction, then write in a short transaction after re-checking the owner session and the card version. On failure, show the owner a typed error (retryable for timeout, quota, network and 5xx; not retryable for configuration, authentication and invalid responses) and publish nothing. Keep the local synchronous sanitizers as they are. With the switch off, behaviour is unchanged and no network call is made. Already-published legacy cards are not rescanned automatically; they are screened on their next save or publish (state this in the docs).
+2. The third-party transitive dependencies that come with `@vercel/oidc` 4.0.7 are accepted.
+
+Record both decisions in `docs/safety/MODEL_ARMOR_JL_HANDOFF.md` (a short "JL decisions" section). Add tests: card publish blocked on a failed check with nothing published; retryable versus not retryable; switch off makes no fetch. Run `pnpm -s check` and `ASW_E2E_PORT=7950 pnpm e2e:local`. Commit on `w92-armor`; no push. Report ≤6 lines.
