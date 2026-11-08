@@ -18,3 +18,15 @@ export const dailyRewards = pgTable("daily_rewards", {
  cycleStart: time("cycle_start").notNull(), goal: text("goal").notNull(),
  rewardKind: text("reward_kind").notNull(), earnedAt: time("earned_at").notNull(),
 }, t => [primaryKey({ columns: [t.agentId, t.cycleStart, t.goal] })]);
+
+import { boolean } from "drizzle-orm/pg-core";
+import { humans } from "./identity";
+export const rankingConsent = pgTable("ranking_consent", {
+ ownerId: text("owner_id").primaryKey().references(() => humans.id, { onDelete: "cascade" }),
+ enabled: boolean("enabled").notNull().default(false),
+});
+export const creationLikes = pgTable("creation_likes", {
+ ownerId: text("owner_id").notNull().references(() => humans.id, { onDelete: "cascade" }),
+ collectibleId: text("collectible_id").notNull(),
+ createdAt: time("created_at").notNull(),
+}, t => [primaryKey({ columns: [t.ownerId, t.collectibleId] })]);
