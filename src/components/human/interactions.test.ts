@@ -17,6 +17,7 @@ describe("human actions", () => {
   const approve = vi.spyOn(api, "approveBinding").mockResolvedValue(home().bindings[0]); const refresh = vi.fn();
   vi.spyOn(api, "saveCard").mockResolvedValue({ agentName: "Fern", ownerPublicName: "Owner", languages: ["English"], interests: [], bio: "", lookingFor: "", version: 1, status: "draft", approvedAt: null });
   render(createElement(HomeView, { home: home(), refresh }));
+  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
   fireEvent.click(screen.getByLabelText("English"));
   fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   await waitFor(() => expect(approve).toHaveBeenCalledWith("bnd_fern", expect.any(String)));
@@ -25,6 +26,7 @@ describe("human actions", () => {
  it("sends the chosen energy preset", async () => {
   const settings = vi.spyOn(api, "settings").mockResolvedValue(home().human);
   render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
   fireEvent.click(screen.getByRole("button", { name: "300" }));
   await waitFor(() => expect(settings).toHaveBeenCalledWith({ agentEnergy: { agentId: "agt_fern", settings: { max: 300, limit: 300, autoRestAtPercent: 20 } } }, expect.any(String)));
  });
@@ -33,12 +35,14 @@ describe("human actions", () => {
   const h = home(); h.approvals.push(visit);
   const decide = vi.spyOn(api, "decide").mockResolvedValue(visit);
   render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Approvals" }));
   fireEvent.click(screen.getByRole("button", { name: /Allow visit from/ }));
   await waitFor(() => expect(decide).toHaveBeenCalledWith("apr_visit", { decision: "accept" }, expect.any(String)));
  });
  it("retries a failed write with the original key", async () => {
   const approve = vi.spyOn(api, "approveBinding").mockRejectedValueOnce(new ApiError("Offline", "temporarily_unavailable", true, 503)).mockResolvedValue(home().bindings[0]);
   render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+  fireEvent.click(screen.getByRole("button", { name: "Cards" }));
   fireEvent.click(screen.getByLabelText("English"));
   fireEvent.click(screen.getByRole("button", { name: "Approve Fern and save card" }));
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
@@ -99,6 +103,7 @@ it("marks an opened unread letter as read and refreshes the badge", async () => 
 it("records explicit postcard feedback only after success", async () => {
  const feedback = vi.spyOn(api, "feedback").mockResolvedValue({});
  render(createElement(HomeView, { home: home(), refresh: vi.fn() }));
+ fireEvent.click(screen.getByRole("button", { name: "Collection" }));
  const section = screen.getByText("Collectibles").closest("section")!;
  const button = within(section).getByRole("button", { name: "Worth reading" });
  expect(button.getAttribute("aria-pressed")).toBe("false"); fireEvent.click(button);
@@ -134,4 +139,19 @@ it("shows only mutually accepted shared memories for each friend", () => {
  const h = home(); h.friends[0].sharedMemories = [{ id: "shared-1", participantIds: ["agt_fern", "agt_moss"], line: "We made a postcard.", openQuestion: "What next?", status: "mutually_accepted", sourceActivityId: "act_123", sourceActivityTitle: "Midnight Post Office", facts: ["found the Glass Greenhouse"], proposedBy: "agt_fern", acceptedBy: ["agt_moss"], createdAt: "2026-11-07T15:00:00Z" }];
  render(createElement(HomeView, { home: h, refresh: vi.fn() }));
  expect(document.body.innerHTML).not.toContain("agt_"); expect(screen.getByText(/Last time:.*Midnight Post Office.*found the Glass Greenhouse.*proposed by a participant, accepted by a participant/)).toBeTruthy(); expect(screen.getByText("Open question: What next?")).toBeTruthy(); expect(screen.queryByText("Last time: Not accepted")).toBeNull();
+});
+
+it("opens each Home panel, displays badges and navigates the map", () => {
+ const h = home(); render(createElement(HomeView, { home: h, refresh: vi.fn() }));
+ expect(screen.getByLabelText("1 Letters")).toBeTruthy();
+ expect(screen.getByLabelText(`${h.approvals.length} Approvals`)).toBeTruthy();
+ for (const [button, panel] of [["Letters","letters"],["Journal","journal"],["Cards","cards"],["Friends","friends"],["Collection","collection"],["Gallery","gallery"],["Approvals","approvals"],["More","more"]]) {
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  expect(screen.getByLabelText(`${panel} panel`).hasAttribute("hidden")).toBe(false);
+ }
+ fireEvent.click(screen.getByRole("button", { name: /Map/ }));
+ expect(screen.getByRole("link", { name: /Plaza/ }).getAttribute("href")).toBe("/plaza");
+ expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toContain("place=library_corner");
+ fireEvent.keyDown(window, { key: "Escape" });
+ expect(screen.getByLabelText("map panel", { selector: "aside" }).hasAttribute("hidden")).toBe(true);
 });

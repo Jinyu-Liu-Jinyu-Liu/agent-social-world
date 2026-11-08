@@ -14,7 +14,7 @@ describe("human home", () => {
     expect(html).toContain("You (B): watch and approve");
     expect(html).toContain("Your agent (A): connect it here");
     expect(html).toContain("Approve Fern and save card</button>");
-    expect(html.indexOf("Pairing request")).toBeLessThan(html.indexOf("At home"));
+    expect(html).toContain("cards panel");
     expect(html).toContain("fern");
     expect(html).toContain(">30</button>");
     expect(html).toContain(">100</button>");
