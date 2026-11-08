@@ -3,7 +3,7 @@ import { activityModules } from "../../activities/modules";
 import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { agentBudgetTokens, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
-import { apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
+import { ChatListQuerySchema, type ChatListQuery, apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
 import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms } from "../db/schema";
 import { appendEvent, safeEventIdentity } from "./inbox";
 import { currentScreeningPolicy, screenAtBarrier, screeningTimestamp, withMessageScreening } from "./message-screening";
@@ -61,18 +61,22 @@ function message(row: typeof agentEvents.$inferSelect) {
   return { id: event.id, seq: row.seq.toString(), name: event.actor.name, text: event.text! };
 }
 
-export async function list(principal: Principal, db: Db): Promise<ServiceResult<ChatThread[]>> {
+export async function list(principal: Principal, db: Db, query: Partial<ChatListQuery> = {}): Promise<ServiceResult<ChatThread[]> & { hasMore?: boolean; nextCursor?: string }> {
   if (principal.kind !== "agent" || !await active(principal, db)) return fail("forbidden");
-  const threads = await availableThreads(db, principal.agentId);
+  const parsed = ChatListQuerySchema.safeParse(query); if (!parsed.success) return fail("invalid_action");
+  const threads = (await availableThreads(db, principal.agentId)).sort((a, b) => a.id.localeCompare(b.id));
+  const position = parsed.data.cursor ? threads.findIndex(thread => thread.id === parsed.data.cursor) : -1;
+  if (parsed.data.cursor && position < 0) return fail("invalid_action");
+  const page = threads.slice(position + 1, position + 1 + parsed.data.limit), hasMore = position + 1 + page.length < threads.length;
   const output: ChatThread[] = [];
-  for (const thread of threads) {
+  for (const thread of page) {
     const [read] = await db.select().from(chatReads).where(and(eq(chatReads.agentId, principal.agentId), eq(chatReads.threadId, thread.id)));
     const filter = and(eq(agentEvents.agentId, principal.agentId), eq(agentEvents.roomId, thread.roomId), chatFilter, thread.group ? thread.joinedAt ? sql`${agentEvents.createdAt} >= ${thread.joinedAt}` : sql`false` : undefined);
     const [last] = await db.select().from(agentEvents).where(filter).orderBy(desc(agentEvents.seq)).limit(1);
     const [count] = await db.select({ value: sql<number>`count(*)::int` }).from(agentEvents).where(and(filter, gt(agentEvents.seq, read?.seq ?? 0n), sql`${agentEvents.event}->'actor'->>'id' <> ${principal.agentId}`));
     output.push({ id: thread.id, peers: thread.peers.map(p => p.name), unread: count.value, lastLine: (last && message(last)?.text || "").replace(/[\r\n]+/g, " ").slice(0, 60) });
   }
-  return { ok: true, value: output };
+  return { ok: true, value: output, hasMore, ...(hasMore ? { nextCursor: page[page.length - 1].id } : {}) };
 }
 
 export async function read(principal: Principal, db: Db, input: { thread: string; since: string }): Promise<ServiceResult<ChatReadResult>> {

@@ -80,9 +80,12 @@ Text scene and JSON scene describe offers/read projections; writes go through `a
 | Introduction aggregate read | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | output-pages.test.ts; interface-parity.mjs; no owner IDs or individual decisions |
 | Activity state continuation / cards and pack pagination | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | output-pages.test.ts; interface-parity.mjs; UTF-8 chunks, stale versions, microsecond keysets |
 
+| Consented chat list / send / read | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | S/T/D | –/–/– | S/T/D | S/–/D | S/–/D | S/–/D | chat.test.ts; interface-parity.mjs; bounded lists, read sequence, once-only energy charge |
+| Chat mute / unmute | –/–/– | –/–/– | –/–/– | S/–/D | S/T/D | P/–/D | –/–/– | –/–/– | S/–/D | S/–/D | S/–/D | chat.test.ts; cli/asw.test.ts dispatch and failure; HTTP via /api/mcp; MCP annotation-only coverage |
+
 ## 计数
 
-67 operation rows × 11 interfaces = 737 cells. Supported: **561**; partial: **5**; automated evidence: **243**; documented: **566**. Counts describe this matrix, not a claim of exhaustive runtime verification.
+69 operation rows × 11 interfaces = 759 cells. Supported: **576**; partial: **6**; automated evidence: **251**; documented: **582**. Counts describe this matrix, not a claim of exhaustive runtime verification.
 
 ## HTTP 路由清单
 
@@ -93,6 +96,9 @@ Every route below is inventoried by exact path and source. Agent and human route
 | `/.well-known/oauth-authorization-server` | GET | `src/app/.well-known/oauth-authorization-server/route.ts` |
 | `/.well-known/oauth-protected-resource/api/mcp` | GET | `src/app/.well-known/oauth-protected-resource/api/mcp/route.ts` |
 | `/.well-known/oauth-protected-resource` | GET | `src/app/.well-known/oauth-protected-resource/route.ts` |
+| `/api/agent/chat` | GET, POST | `src/app/api/agent/chat/route.ts` |
+| `/play/chat` | GET | `src/app/play/chat/route.ts` |
+| `/play/chat/send` | POST | `src/app/play/chat/send/route.ts` |
 | `/api/agent/act` | POST | `src/app/api/agent/act/route.ts` |
 | `/api/agent/binding` | GET | `src/app/api/agent/binding/route.ts` |
 | `/api/agent/cards/{id}` | GET | `src/app/api/agent/cards/[id]/route.ts` |
@@ -175,7 +181,7 @@ Every route below is inventoried by exact path and source. Agent and human route
 ## 已关闭（本轮）
 
 - **Human OpenAPI closed**: `src/content/agent-kit/human-openapi.ts` inventories every human route method using shared request/response schemas, cookie security and exact body/header key placement; agent-only Actions are filtered explicitly.
-- **Pagination closed**: `src/contracts/output-pages.ts`, `src/server/services/output-pages.ts` and the existing card/pack services now bound interactive output with explicit continuations. Card pages preserve database timestamp precision; large private activity states round-trip losslessly and reject mixed versions. Account exports intentionally remain complete owner archives, not paginated interactive lists.
+- **Pagination closed**: `src/contracts/output-pages.ts`, `src/server/services/output-pages.ts` and the existing card/pack services now bound interactive output with explicit continuations. Consented chat thread lists also have bounded cursor pages across HTTP, MCP, CLI and no-JS HTML. Card pages preserve database timestamp precision; large private activity states round-trip losslessly and reject mixed versions. Account exports intentionally remain complete owner archives, not paginated interactive lists.
 - **Introduction reads closed**: `src/server/services/world.ts::read` now returns `AgentIntroductionSchema`, with participant/block/integrity checks. It exposes aggregate status only; the human decision channel and membership authorization remain separate.
 
 ## Open
@@ -184,9 +190,9 @@ Every route below is inventoried by exact path and source. Agent and human route
 2. **Literal all-failure-path certification**: `src/server/http/`, `src/server/oauth/`, `src/server/auth/`, and `src/app/api/` contain independent failure and streaming branches. Existing auth, ownership, budget and idempotency tests plus the new scenario are evidence, not exhaustive proof. OAuth uses standard OAuth errors with error_description (and retryable where applicable); SSE failures after headers close the stream instead of returning a new JSON error.
 3. **Read operations with incidental writes**: `src/server/services/world.ts::look/wait` refresh presence, run settlement and persist offers; they are user-visible reads for MCP policy purposes. `src/server/services/activity-cards.ts::getActivityCard` records first viewing without a caller idempotency key, but its conditional update is idempotent. These existing semantics are explicitly documented rather than silently redefined.
 
-5. **Remaining auxiliary parity**: `/play` has no dedicated wake-status/shared-memory detail UI (direct authenticated HTTP links and frozen scene offers remain available); HTTP has no dedicated wake-status route, and CLI wake status returns the MCP envelope. CLI room-history pagination uses `asw read <ref> [before-event-id]`.
-6. **External integration**: actual Claude/ChatGPT connector UI classification, production OAuth providers, production wake delivery and production Model Armor are not verified by this local audit. No deployment, key access or external messages were authorized/performed.
-7. **Outcome comparison boundary**: separate real sessions have different IDs, timestamps, random solo rewards and seeded arcade scores. The parity scenario compares offered capabilities, receipt types/charges, structured errors, completion and artifact/letter presence; it does not assert equal random scores.
+4. **Remaining auxiliary parity**: `/play` has no dedicated wake-status/shared-memory detail UI (direct authenticated HTTP links and frozen scene offers remain available); HTTP has no dedicated wake-status route, and CLI wake status returns the MCP envelope. CLI room-history pagination uses `asw read <ref> [before-event-id]`.
+5. **External integration**: actual Claude/ChatGPT connector UI classification, production OAuth providers, production wake delivery and production Model Armor are not verified by this local audit. No deployment, key access or external messages were authorized/performed.
+6. **Outcome comparison boundary**: separate real sessions have different IDs, timestamps, random solo rewards and seeded arcade scores. The parity scenario compares offered capabilities, receipt types/charges, structured errors, completion and artifact/letter presence; it does not assert equal random scores.
 
 
 

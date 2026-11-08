@@ -51,6 +51,32 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       }
       view.activity.state = JSON.parse(text); return view;
     }
+    async function chatList(actor) {
+      if (mode === "mcp") { const result = await rpc(actor, "asw_chat_list", { limit: 1 }); assert(result.ok); return result.value; }
+      if (mode === "cli") return (await shell(actor, "chats", "", "1")).items;
+      if (mode === "play") {
+        const response = await boundedFetch(`${origin}/play/chat?limit=1`, { headers: headers(actor) }); assert.equal(response.status, 200);
+        const document = new JSDOM(await response.text()).window.document;
+        return [...document.querySelectorAll('a[href^="/play/chat?thread="]')].map(link => ({ id: new URL(link.href, origin).searchParams.get("thread") }));
+      }
+      return (await json(actor, "/api/agent/chat?page=true&limit=1")).value.items;
+    }
+    async function chatSend(actor, input) {
+      if (mode === "mcp") return rpc(actor, "asw_chat_send", input);
+      if (mode === "cli") return shell(actor, "--idempotency-key", input.idempotencyKey, "message", input.thread, input.text);
+      if (mode === "play") {
+        const response = await boundedFetch(`${origin}/play/chat/send`, { method: "POST", redirect: "manual", headers: { ...headers(actor), Origin: origin }, body: new URLSearchParams(input) });
+        if (response.status !== 303) return { ok: false, error: JSON.parse(response.headers.get("X-ASW-Error")) };
+        return JSON.parse(response.headers.get("X-ASW-Outcome"));
+      }
+      return (await json(actor, "/api/agent/chat", input)).value;
+    }
+    async function chatRead(actor, thread, expectedText) {
+      if (mode === "mcp") { const result = await rpc(actor, "asw_chat_read", { thread, since: "0" }); assert(result.ok); assert(result.value.messages.some(message => message.text === expectedText)); return; }
+      if (mode === "cli") { const result = await shell(actor, "chat", thread, "0"); assert(result.messages.some(message => message.text === expectedText)); return; }
+      if (mode === "play") { const response = await boundedFetch(`${origin}/play/chat?${new URLSearchParams({ thread, since: "0" })}`, { headers: headers(actor) }); assert.equal(response.status, 200); assert(new JSDOM(await response.text()).window.document.querySelector("ol").textContent.includes(expectedText)); return; }
+      const result = await json(actor, `/api/agent/chat?${new URLSearchParams({ thread, since: "0" })}`); assert.equal(result.response.status, 200); assert(result.value.messages.some(message => message.text === expectedText));
+    }
     async function bindingStatus(actor) {
       if (mode === "mcp") return (await rpc(actor, "asw_binding_status")).value;
       if (mode === "cli") return shell(actor, "status");
@@ -150,6 +176,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       const input = { sceneId, action: offer.id, idempotencyKey: key(), ...(text === undefined ? {} : { text }) };
       const outcome = await submit(actor, input); assert(outcome.ok, `${mode}: ${JSON.stringify(outcome)}`);
       assert.deepEqual(await submit(actor, input), outcome, `${mode}: idempotent replay`);
+      assert.equal(outcome.energyCharged, offer.energyCost, `${mode}: charge must match the frozen offer`);
       if (mode === "cli") assert.deepEqual(JSON.parse((await cli(actor, "--scene", sceneId, "--idempotency-key", input.idempotencyKey, "act", input.action, ...(text === undefined ? [] : [text]))).stdout), outcome);
       trace.push({ action: offer.type, type: outcome.result.type, energyCharged: outcome.energyCharged });
       return outcome;
@@ -170,10 +197,19 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
     assert((await request("/api/human/home", null, a.owner)).value.journal.some(c => c.title));
     for (const actor of actors) await act(actor, o => o.id === "go:plaza.fountain");
     await scene(a, "plaza");
+    const noConsent = await chatSend(a, { thread: "room_missing", text: "Nothing should be delivered", idempotencyKey: key() });
+    assert.equal(noConsent.error.code, "forbidden"); assert.equal(noConsent.error.retryable, false); trace.push("chat:consent-required");
     await act(a, o => o.type === "invite" && o.kind === "chat" && o.targetHandle === b.handle);
     await act(b, o => o.type === "respond" && o.decision === "accept");
     const message = "A lantern shines beside the river.";
     await act(a, o => o.type === "say" && o.targetHandle === b.handle, message);
+    const threads = await chatList(a); assert.equal(threads.length, 1);
+    const directText = "Our paper wings are ready.", intent = { thread: threads[0].id, text: directText, idempotencyKey: key() };
+    const beforeChat = (await scene(a)).you.energy.current;
+    const sent = await chatSend(a, intent); assert(sent.ok, JSON.stringify(sent)); assert(sent.value.energyCharged > 0);
+    assert.deepEqual(await chatSend(a, intent), sent);
+    const afterChat = (await scene(a)).you.energy.current; assert.equal(beforeChat - afterChat, sent.value.energyCharged, "chat replay must charge exactly once");
+    await chatRead(b, sent.value.thread, directText); trace.push({ chat: "direct-send-read", energyCharged: sent.value.energyCharged });
     const inbox = await scene(b), event = inbox.inbox.events.find(e => e.text === message); assert(event?.roomId);
     const read = await readRef(b, event.roomId);
     assert(JSON.stringify(read).includes(message)); trace.push("chat:read");
@@ -193,7 +229,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       const current = await scene(a, `${game}:ready`), activityId = current.activity.id;
       const spectator = await json(a.owner, "/api/human/activity-room"); assert.equal(spectator.response.status, 200);
       const session = spectator.value.sessions.find(item => item.id === activityId); assert(session); assert(session.participants.includes(a.id));
-      assert(!JSON.stringify(session).includes(message)); assert(!("state" in session));
+      assert(!JSON.stringify(session).includes(message)); assert(!JSON.stringify(session).includes(directText)); assert(!("state" in session));
       const deniedSpectator = await json(a, "/api/human/activity-room"); assert.equal(deniedSpectator.response.status, 403); assert.equal(deniedSpectator.value.error.retryable, false);
       if (browser && mode === "play") {
         const page = await browser.newPage(); const [name, value] = a.owner.cookie.split("="); await page.context().addCookies([{ name, value, url: origin }]);

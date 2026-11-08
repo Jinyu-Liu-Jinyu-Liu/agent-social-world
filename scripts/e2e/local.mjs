@@ -34,7 +34,7 @@ async function request(path, body, actor) {
   assert(response.ok, `${path}: HTTP ${response.status} ${JSON.stringify(value)}`);
   return { value, cookie: response.headers.get("set-cookie")?.split(";")[0] };
 }
-async function cli(actor, ...args) { return run(resolve("cli/asw"), args, { cwd: root, env: { ...env, HOME: actor.home, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
+async function cli(actor, ...args) { return run(resolve("cli/asw"), args, { cwd: root, env: { ...env, ASW_CONFIG_DIR: `${actor.home}/.asw`, TMPDIR: actor.home, ASW_ORIGIN: origin, ASW_NAME: actor.name, ASW_SPECIES: actor.species } }); }
 async function look(actor) { return (await request("/api/agent/look", null, actor)).value; }
 async function inbox(actor) {
   let cursor = { seq: "0" }; const events = [];

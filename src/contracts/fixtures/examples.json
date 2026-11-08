@@ -2097,5 +2097,21 @@
     "agent": "agt_example",
     "text": "Hello",
     "idempotencyKey": "chat_example_1"
+  },
+  "ChatListQuerySchema": {
+    "limit": 25
+  },
+  "ChatThreadsPageSchema": {
+    "items": [
+      {
+        "id": "room_example",
+        "peers": [
+          "Fox"
+        ],
+        "unread": 1,
+        "lastLine": "Hello"
+      }
+    ],
+    "hasMore": false
   }
 }
