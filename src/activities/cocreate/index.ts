@@ -52,7 +52,7 @@ function artSvg(s: CocreateState): string {
   const pack = packFor(s), rounds = s.cocreate.submissions;
   if (pack.kind === "airplane") {
     const tested = rounds.slice(0, 2).filter(r => s.players.some(p => r[p]?.folds)).at(-1);
-    return flightsSvg(tested ? s.players.flatMap(p => tested[p]?.folds ? [flightTest(tested[p].folds, s.cocreate.seed)] : []) : []);
+    return flightsSvg(tested ? s.players.flatMap(p => tested[p]?.folds ? [{ ...flightTest(tested[p].folds, s.cocreate.seed), folds: tested[p].folds }] : []) : []);
   }
   if (pack.kind === "storyboard") {
     const panels = rounds.filter(r => Object.keys(r).length).flatMap(r => [0, 1].flatMap(frame => {
