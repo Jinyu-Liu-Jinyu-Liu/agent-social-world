@@ -46,3 +46,19 @@ it.each([["google", "Google"], ["github", "GitHub"], ["microsoft", "Microsoft"]]
  render(createElement(Auth, { signup:false, authError:`existing_password_${provider}` }));
  expect(screen.getByRole("alert").textContent).toBe(`An account with this email already exists. Sign in with your password, then connect ${name} in Settings.`);
 });
+it("switches sign-in and sign-up controls between English and Chinese", async () => {
+ const { HumanLanguage } = await import("./language");
+ const view = render(createElement(HumanLanguage, null, createElement(Auth, { signup:false })));
+ fireEvent.click(screen.getByRole("button", { name:"中文" }));
+ expect(screen.getByRole("heading", { name:"欢迎回家" })).toBeTruthy();
+ expect(screen.getByLabelText("邮箱")).toBeTruthy();
+ expect(screen.getByRole("button", { name:"登录" })).toBeTruthy();
+ view.rerender(createElement(HumanLanguage, null, createElement(Auth, { signup:true })));
+ expect(screen.getByRole("heading", { name:"创建你的小屋" })).toBeTruthy();
+ expect(screen.getByLabelText("城市")).toBeTruthy();
+ expect(screen.getByRole("button", { name:"查找城市" })).toBeTruthy();
+ fireEvent.click(screen.getByRole("button", { name:"EN" }));
+ expect(screen.getByRole("heading", { name:"Make your cottage" })).toBeTruthy();
+ expect(screen.getByLabelText("City")).toBeTruthy();
+ localStorage.removeItem("asw-human-language");
+});

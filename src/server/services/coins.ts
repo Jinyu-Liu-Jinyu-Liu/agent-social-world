@@ -1,3 +1,4 @@
+import { recordChoreography } from "./choreography";
 import { createHash } from "node:crypto";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { apiError, type Principal } from "../../contracts";
@@ -62,6 +63,7 @@ export async function purchase(principal: Principal, db: Db, input: { agentId: s
     }
     if (!await grantItem(tx, agent.id, input.definitionId, "shop")) return save(tx, principal, c.actorId, input.idempotencyKey, invalid("Inventory is full."));
     await tx.insert(coinLedger).values({ agentId: agent.id, key: `purchase:${principal.kind}:${c.actorId}:${input.idempotencyKey}`, delta: -price, reason: principal.kind === "agent" ? "agent_purchase" : "owner_purchase" });
+    if (principal.kind === "agent") await recordChoreography(tx, agent.id, agent.ownerId, { type: "purchase" }, agent.locationArea, agent.locationArea === "home" ? agent.homeRoom : agent.locationSpot);
     return save(tx, principal, c.actorId, input.idempotencyKey, { ok: true, value: { summary: `Purchased ${items[input.definitionId].name} for ${price} coins.` } });
   });
 }

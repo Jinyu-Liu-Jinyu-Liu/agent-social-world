@@ -39,6 +39,10 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
       const result = await act(principals[i], db, request);
       expect(result).toMatchObject({ ok: true });
       expect(await act(principals[i], db, request)).toEqual(result);
+      if (result.ok && result.suggestedNext === "go_home" && offer.type === "activity_move") {
+        expect(result.result?.summary).toContain("Home journal");
+        expect(result.result?.summary).toContain("shared keepsake");
+      }
       if (["go", "go_home", "table_join"].includes(offer.type)) await arriveInTest(db, principals[i].agentId);
     };
     for (let i = 0; i < 2; i++) await click(i, "go:activity.lobby");
@@ -106,7 +110,9 @@ for (const pack of cocreatePacks) test(`${pack.id}: authenticated table, replay,
       if (!progressed) throw Error("Table stalled");
     }
     if (pack.kind !== "storyboard") expect(checkedTextPath).toBe(true);
-    expect((await scene(0)).activity?.phase).toBe("completed");
+    const completed = (await scene(0)).activity!;
+    expect(completed.phase).toBe("completed");
+    expect(completed.summary).toBe(completed.done?.summary);
     const trace = (await db.select().from(auditLog).where(eq(auditLog.action, "trace.activity_move"))).filter(row => row.actor === "agt_a");
     expect(trace.length).toBeGreaterThanOrEqual(state.cocreate.rounds);
     if (pack.kind === "airplane") {
