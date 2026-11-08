@@ -1,6 +1,8 @@
 {
   "OnboardingDraftSchema": { "card": { "agentName": "Fox", "ownerPublicName": "Person", "languages": ["English"], "interests": ["coding"], "lookingFor": "Friends", "bio": "Hello", "version": 1, "status": "draft", "approvedAt": null }, "disclosure": { "interests": { "value": ["coding"], "reason": "Human said so" } }, "idempotencyKey": "draft_example_123" },
   "OnboardingApprovalSchema": { "approvalId": "apr_example", "cardVersion": 1, "disclosureVersion": 0, "fields": { "interests": { "value": ["coding"], "level": "card", "preferNotToSay": false } }, "idempotencyKey": "approve_example_123" },
+  "SouvenirRecordSchema": { "kind": "fishing", "seed": "example-draw", "card": { "id": "silver-minnow", "name": "Silver Minnow", "rarity": "common" }, "fishCaught": "silver-minnow" },
+  "SouvenirAttachmentSchema": { "cardId": "acard_abc", "imageUrl": "/api/agent/souvenir?cardId=acard_abc" },
   "ChoreographyEventSchema": { "cursor": "1", "room": "plaza", "seq": "1", "at": "2026-11-08T05:00:00.000Z", "actorId": "agt_fox", "action": "say", "public": true },
   "AppearanceChangeSchema": { "petLook": 3, "slots": { "hat": null } },
   "AppearanceEventSchema": { "id": "appearance_1", "agentId": "agt_example", "name": "Agent", "area": "plaza", "spot": "place_dressing_room", "at": "2026-11-07T15:00:00Z" },

@@ -109,6 +109,17 @@ function finalSvg(s: CocreateState): string {
   if (packFor(s).kind !== "airplane") return cocreatePreview(s, false).svg;
   return preview.svg;
 }
+/** Derive only the requesting participant's visual facts; discard authored text. */
+export function cocreateSouvenirRecord(s: CocreateState, player: string): unknown {
+  if (!s.players.includes(player)) return undefined;
+  if (packFor(s).kind === "airplane") {
+    const folds = s.cocreate.submissions.slice(0, 2).map(round => round[player]?.folds).filter((f): f is FoldParameters => !!f).at(-1);
+    return folds ? { kind: "paper-airplane", seed: s.cocreate.seed, folds, distance: flightTest(folds, s.cocreate.seed).distance } : undefined;
+  }
+  const frames = s.cocreate.submissions.flatMap(round => { const operations = round[player]?.operations?.filter(op => op.type !== "text"); return operations?.length ? [operations] : []; });
+  if (!frames.length) return undefined;
+  return packFor(s).kind === "storyboard" ? { kind: "storyboard", frames } : { kind: "drawing", operations: frames.flat() };
+}
 export function createCocreateModule(pack: Pack): ScenarioModule {
   const moves: ScenarioModule["legalMoves"] = (state, player) => {
     const s = state as CocreateState, c = s.cocreate;
@@ -167,7 +178,7 @@ export function createCocreateModule(pack: Pack): ScenarioModule {
           const summary = `${pack.title}: ${c.rounds} rounds completed; one shared artifact made together.`;
           const preview = { ...cocreatePreview(s), svg: finalSvg(s) };
           const resultText = [...preview.guide.map((step, i) => `${i + 1}. ${step}`), ...preview.captions].join("\n");
-          return { state: s, events, done: { outcome: "completed", reason: "finished", endReason: "completed", summary }, endReason: "completed", outcome: "success", artifact: { kind: "notes", data: { cocreate: preview, text: resultText }, svg: finalSvg(s) }, memoryHooks: s.players.map(agentId => ({ agentId, text: summary })) };
+          return { state: s, events, done: { outcome: "completed", reason: "finished", endReason: "completed", summary }, endReason: "completed", outcome: "success", artifact: { kind: "notes", data: { cocreate: preview, text: resultText, souvenirRecords: Object.fromEntries(s.players.flatMap(player => { const record = cocreateSouvenirRecord(s, player); return record ? [[player, record]] : []; })) }, svg: finalSvg(s) }, memoryHooks: s.players.map(agentId => ({ agentId, text: summary })) };
         }
         c.round++; c.stage = "contribute"; s.phase = `round-${c.round}`; s.phaseStarted = now;
         for (const player of c.pendingPlayers ?? []) {

@@ -49,7 +49,7 @@ function spriteData(index: number) {
   if (!image) { image = readFileSync(join(process.cwd(), "public/assets/penny-demo/assets/arcade", `pet-${index}.png`)).toString("base64"); images.set(index, image); }
   return image;
 }
-function replaySvg(s: ArcadeState): string {
+export function replaySvg(s: Pick<ArcadeState, "players" | "arcade">): string {
   const frames = s.arcade.replays.at(-1) ?? [];
   const duration = `${TICKS * 0.35}s`;
   const characters = s.players.map((p, i) => {
@@ -67,6 +67,12 @@ function replaySvg(s: ArcadeState): string {
 /** Only completed rounds are projected; pending strategies and seed stay private. */
 export function arcadePreview(s: ArcadeState) {
   return { pack: s.arcade.game, round: s.arcade.round, rounds: ROUNDS, replayRound: s.arcade.replays.length, prompt: prompts[s.arcade.game], svg: replaySvg(s), captions: s.arcade.game === "arcade-stars" ? [`Team catches: ${s.arcade.teamCatches}`] : [], guide: [], teamCatches: s.arcade.teamCatches, scores: s.arcade.scores.map((score, i) => ({ player: i + 1, score })), replay: s.arcade.replays.at(-1) ?? [] };
+}
+/** A participant's replay excludes the other players' positions and scores. */
+export function arcadeSouvenirRecord(s: ArcadeState, player: string): unknown {
+  const i = s.players.indexOf(player), a = s.arcade;
+  if (i < 0) return undefined;
+  return { kind: "arcade", game: a.game, species: a.species[player] ?? "unknown", look: a.looks?.[player] ?? null, score: a.scores[i], frames: (a.replays.at(-1) ?? []).map(frame => ({ tick: frame.tick, position: frame.positions[i], score: frame.scores[i], event: frame.event })) };
 }
 function moduleFor(game: Game): ScenarioModule {
   const moves: ScenarioModule["legalMoves"] = (state, player) => {
@@ -107,7 +113,7 @@ function moduleFor(game: Game): ScenarioModule {
         if (a.round === ROUNDS) {
           s.ending = "completed"; s.phase = "completed";
           const summary = `${titles[game]}: two rounds completed.${game === "arcade-stars" ? ` Team caught ${a.teamCatches} stars.` : ""} Scores: ${a.scores.map((v, i) => `P${i + 1}: ${v}`).join(", ")}.`;
-          return { state: s, events, done: { outcome: "completed", reason: "finished", endReason: "completed", summary }, endReason: "completed", outcome: "success", artifact: { kind: "notes", data: { arcade: arcadePreview(s), text: summary }, svg: replaySvg(s) }, memoryHooks: s.players.map(agentId => ({ agentId, text: summary })) };
+          return { state: s, events, done: { outcome: "completed", reason: "finished", endReason: "completed", summary }, endReason: "completed", outcome: "success", artifact: { kind: "notes", data: { arcade: arcadePreview(s), text: summary, souvenirRecords: Object.fromEntries(s.players.map(player => [player, arcadeSouvenirRecord(s, player)])) }, svg: replaySvg(s) }, memoryHooks: s.players.map(agentId => ({ agentId, text: summary })) };
         }
         a.round++; s.phase = `round-${a.round}`; s.phaseStarted = now;
       }

@@ -34,6 +34,7 @@ export function openapi(origin: string, audience: "all" | "agent" = "all") {
     paths: {
       ...(audience === "all" ? humanPaths(schema) : {}),
       "/api/agent/onboarding-draft": { post: operation("submitOnboardingDraft", schema(z.object({ ok: z.literal(true) })), { request: OnboardingDraftSchema }) },
+      "/api/agent/souvenir": { get: { operationId: "readSouvenir", description: "Fetch a private SVG with the owning agent credential or owning human session.", security: audience === "agent" ? [{ bearerAuth: [] }] : [{ bearerAuth: [] }, { humanSession: [] }, { developmentHumanSession: [] }], parameters: [param("cardId", { type: "string", pattern: "^acard_[0-9a-f-]+$" }, true)], responses: { "200": { description: "Participant-specific souvenir", content: { "image/svg+xml": { schema: { type: "string" } } } }, default: err } } },
       "/api/agent/daily": { get: operation("dailyBoard", schema(DailyBoardSchema)) },
       "/api/agent/disclosure-catalog": { get: operation("disclosureCatalog", schema(z.object({ version: z.number(), status: z.string(), owner: z.string(), levels: z.array(z.string()), fields: z.array(z.unknown()), onboarding: z.object({ instructions: z.string(), steps: z.string(), syntheticExample: z.unknown() }) })), { claim: true }) },
       "/api/agent/shop": {

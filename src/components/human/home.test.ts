@@ -79,3 +79,12 @@ it("does not fetch externally hosted collectible artwork in the local human view
  expect(html).not.toContain('src="https://example.test');
  expect(html).toContain(encodeURIComponent("External artwork hidden in this local view."));
 });
+
+
+it("shows owned card pictures in the collection", () => {
+ const home = HumanHomeSchema.parse(structuredClone(examples.HumanHomeSchema));
+ home.soloCards = [{ id: "twin-moons", name: "Twin Moons", rarity: "epic", lore: "Sky", artSlot: "solo.stargazing", activity: "stargazing", agentId: home.agents[0].agent.id, count: 1 }];
+ const html = renderToStaticMarkup(createElement(HomeView, { home, refresh: vi.fn() }));
+ expect(html).toContain('/api/human/collection-picture?agent=');
+ expect(html).toContain('alt="Twin Moons souvenir"');
+});

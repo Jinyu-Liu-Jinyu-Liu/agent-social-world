@@ -29,6 +29,7 @@ export function humanPaths(encode: Encode) {
       patch: op("humanUpdateAppearance", z.object({ changed: z.boolean() }).strict(), { ...write, request: z.object({ agentId: c.AgentIdSchema, change: c.AppearanceChangeSchema.optional(), dismissPrompt: z.boolean().optional() }).strict() }),
     },
     "/api/human/agents/{id}/home-chat": { get: op("humanReadHomeChat", z.unknown(), { params: [id] }), post: op("humanSendHomeChat", z.unknown(), { ...write, request: z.object({ text: z.string().min(1).max(280) }).strict(), params: [id] }) },
+    "/api/human/collection-picture": { get: { ...op("humanCollectionPicture", z.string(), { params: ["agent", "activity", "card"].map(name => ({ ...parameter(name, z.string().min(1).max(128), "query"), required: true })) }), responses: { "200": { description: "Owned card picture", content: { "image/svg+xml": { schema: { type: "string" } } } } } } },
     "/api/human/checkout": { post: op("humanTestCheckout", z.unknown(), { request: c.CheckoutSchema }) },
     "/api/human/daily": { get: op("humanDaily", c.DailyBoardSchema) },
     "/api/human/friend-invites": { get: op("humanFriendInvites", z.unknown()), post: op("humanCreateFriendInvite", z.unknown(), { request: z.object({ token: c.HighEntropyTokenSchema, idempotencyKey: c.IdempotencyKeySchema }).strict() }) },
