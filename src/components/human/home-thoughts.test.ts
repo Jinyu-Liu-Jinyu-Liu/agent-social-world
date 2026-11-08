@@ -10,7 +10,7 @@ function home() { return HumanHomeSchema.parse(structuredClone(examples.HumanHom
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 describe("Home thoughts", () => {
  it("selects only records bound to the agent and fails closed for visitors", () => {
-  const h = home(); const id = h.agents[0].agent.id;
+  const h = home(); h.memories = []; const id = h.agents[0].agent.id;
   h.journal = [{ id: "acard_a", title: "Paper airplane", markdown: "A recorded flight", createdAt: "2026-11-07T00:00:00Z", unseen: false }];
   h.letters[0].toAgentId = id; h.collectibles[0].holders = [id];
   const own = selectHomeThoughts(h, id, "owner");
@@ -23,6 +23,15 @@ describe("Home thoughts", () => {
   expect(selectHomeThoughts(h, id, "owner").map(item => item.kind)).toEqual(["journal"]);
   h.agents.push({ ...h.agents[0], agent: { ...h.agents[0].agent, id: "agt_other" } });
   expect(selectHomeThoughts(h, id, "owner")).toEqual([]);
+ });
+ it("shows a housemate mention only from the agent's own non-fiction memory", () => {
+  const h = home(), id = h.agents[0].agent.id;
+  const original = h.memories[0];
+  h.memories = [{ ...original, id: "mem_family", agentId: id, text: "I read with my housemate Fern.", factKind: "agent_self_report" }, { ...original, id: "mem_other", agentId: "agt_other", text: "Private thought" }, { ...original, id: "mem_fiction", agentId: id, factKind: "fiction" }];
+  const thoughts = selectHomeThoughts(h, id, "owner");
+  expect(thoughts).toContainEqual({ kind: "memory", id: "mem_family", line: "I read with my housemate Fern." });
+  expect(thoughts.some(thought => thought.id === "mem_other" || thought.id === "mem_fiction")).toBe(false);
+  expect(selectHomeThoughts(h, id, "visitor")).toEqual([]);
  });
  it("shows on a 20–40 second schedule only when enabled, and opens the exact record", () => {
   vi.useFakeTimers(); vi.spyOn(Math, "random").mockReturnValue(0);

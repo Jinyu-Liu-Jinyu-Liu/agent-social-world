@@ -26,4 +26,6 @@ test("watching uses the human live projection and offers no game controls", () =
   expect(buttons).toHaveLength(2); // Close panel and replay; no player controls.
   expect((panel.getByRole("button", { name: "Replay last update" }) as HTMLButtonElement).disabled).toBe(true);
   expect(panel.getByRole("button", { name: "Close panel" })).toBeTruthy();
+  expect(panel.queryByRole("button", { name: "Draw" })).toBeNull();
+  expect(panel.queryByRole("button", { name: "Vote" })).toBeNull();
 });

@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { expect, test } from "vitest";
 import { createTestDb } from "./client";
-import { agents, humans, liveVersions } from "./schema";
+import { agents, liveVersions } from "./schema";
 
 test("upgrades the previous main database once and retains live movement triggers", async () => {
  await mkdir(".data", { recursive: true });
@@ -18,7 +18,7 @@ test("upgrades the previous main database once and retains live movement trigger
   for (const entry of previous) await cp(`${migrations}/${entry.tag}.sql`, `${folder}/${entry.tag}.sql`);
   await writeFile(`${folder}/meta/_journal.json`, JSON.stringify({ ...journal, entries: previous }));
   await migrate(db, { migrationsFolder: folder });
-  await db.insert(humans).values({ id: "hum_upgrade", email: "upgrade@example.test", passwordHash: "unused", publicName: "Owner", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+  await db.execute(sql`insert into humans (id, email, password_hash, public_name, latitude, longitude, place_label, plaza_range_km) values ('hum_upgrade', 'upgrade@example.test', 'unused', 'Owner', 0, 0, 'Here', 5)`);
   await db.insert(agents).values({ id: "agt_upgrade", ownerId: "hum_upgrade", name: "Pet", species: "fox", handle: "fox-upgrade", runtime: "test", status: "active", resetsAt: new Date("2099-01-01") });
   await migrate(db, { migrationsFolder: migrations }); await migrate(db, { migrationsFolder: migrations });
   expect(await db.select().from(agents).where(eq(agents.id, "agt_upgrade"))).toHaveLength(1);

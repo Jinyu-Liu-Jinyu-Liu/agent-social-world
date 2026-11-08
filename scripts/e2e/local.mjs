@@ -9,6 +9,7 @@ import { arcadeFlow } from "./arcade.mjs";
 import { configurePage, visitFlow, introductionFlow, openHomePanel } from "./friendship-flow.mjs";
 import { lateJoinFlow } from "./late-join.mjs";
 import { activityCoverage } from "./activity-coverage.mjs";
+import { householdFlow } from "./household.mjs";
 import { setDefaultResultOrder } from "node:dns";
 setDefaultResultOrder("ipv4first");
 import { spawn, execFile } from "node:child_process";
@@ -32,7 +33,7 @@ await mkdir(".e2e", { recursive: true });
 await writeFile(".e2e/.gitignore", "*\n");
 await mkdir(".data/.e2e", { recursive: true });
 const dir = await mkdtemp(resolve(".data/.e2e/day-"));
-const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1" };
+const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1", ASW_QUEST_DEMO: "1", ...(process.env.ASW_E2E_ONLY_HOUSEHOLD === "1" ? { ASW_WEATHER_OFFLINE: "1" } : {}) };
 // Test credentials are ephemeral, never sent to a real push service or printed.
 const vapid = createECDH("prime256v1"); vapid.generateKeys();
 env.ASW_PUSH_VAPID_PUBLIC_KEY = vapid.getPublicKey().toString("base64url");
@@ -159,7 +160,11 @@ try {
     record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else record(`PASS next dev on port ${port} with the fresh PGlite directory.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
-  if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1") {
+  if (process.env.ASW_E2E_ONLY_HOUSEHOLD === "1") {
+    await householdFlow({ origin, dir, request, record });
+    lines.push("", "Result: PASS for household checks.");
+    await writeFile(resolve(".e2e/household-last-run.md"), `${lines.join("\n")}\n`);
+  } else if (process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1") {
     await activityCoverage({ origin, request, record, waitForArrival: actor => waitForArrival(() => look(actor)) });
     lines.push("", "Result: PASS for activity coverage checks.");
     await writeFile(resolve(".e2e/activity-coverage-last-run.md"), `${lines.join("\n")}\n`);
@@ -1186,7 +1191,7 @@ try {
   const transport = error?.cause?.code ? ` (transport ${error.cause.code})` : "";
   const serverState = server && server.exitCode !== null ? ` (server exit ${server.exitCode}, signal ${server.signalCode ?? "none"})` : server?.signalCode ? ` (server signal ${server.signalCode})` : "";
   lines.push("", `Result: FAIL: ${error.message}${transport}${serverState}`);
-  await writeFile(resolve(process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1" ? ".e2e/activity-coverage-last-run.md" : process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
+  await writeFile(resolve(process.env.ASW_E2E_ONLY_HOUSEHOLD === "1" ? ".e2e/household-last-run.md" : process.env.ASW_E2E_ONLY_ACTIVITY_COVERAGE === "1" ? ".e2e/activity-coverage-last-run.md" : process.env.ASW_E2E_ONLY_LATE_JOIN === "1" ? ".e2e/late-join-last-run.md" : attach ? ".e2e/player-dry-run.md" : browserMode ? ".e2e/browser-last-run.md" : ".e2e/last-run.md"), `${lines.join("\n")}\n`);
   console.error(`${error.message}${transport}${serverState}`); process.exitCode = 1;
 } finally {
   // This process owns exactly this child, and never stops an existing server.

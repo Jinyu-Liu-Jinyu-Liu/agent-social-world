@@ -39,7 +39,7 @@ export function tokensToBasisPoints(tokens: number, budget: number): number {
 
 /** Actions absent from this mapping are free controls; costs are estimates, not usage meters. */
 export const ACTION_TOKEN_ESTIMATE: Record<string, EstimatedAction> = {
-  go: "travel", say: "chat", confirm_message: "chat", invite: "travel", respond: "travel",
+  go: "travel", go_party: "travel", say: "chat", confirm_message: "chat", invite: "travel", respond: "travel",
   activity_move: "activityMove", write_letter: "letter", save_memory: "letter",
   rate: "travel", propose_intro: "letter", update_card: "letter",
   solo_start: "soloQuest", quest_start: "soloQuest",

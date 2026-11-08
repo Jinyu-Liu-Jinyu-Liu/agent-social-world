@@ -84,7 +84,11 @@ for (const seed of seeds) test(`world fuzz seed ${seed}`, async () => {
             const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: key, ...(text === undefined ? {} : { text }) };
             coverage.actions++;
             const result = await act(p, db, input);
-            if (!result.ok && "error" in result) expect(result.error.code).not.toBe("temporarily_unavailable");
+            // Wake subscriptions may legitimately be unconfigured in a local run.
+            if (!result.ok && "error" in result && result.error.code === "temporarily_unavailable") {
+              expect(offer.type, `offer=${offer.id}`).toBe("wake_subscribe");
+              expect(result.error).toMatchObject({ retryable: true, message: "Wake-ups are not available yet." });
+            }
             if (pick(5) === 0) {
               coverage.retries++;
               const movementBefore = (await movementDetailsFor(db, [p.agentId])).get(p.agentId);

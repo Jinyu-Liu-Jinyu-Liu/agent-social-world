@@ -8,7 +8,7 @@ const mark = (phase: string, symbol: string, target?: string): CueFrame[] => tar
  ? [{ ...frame("approach", "idle"), target, ms: 900 }, { ...frame(phase, "activity", symbol), target }, { ...frame("return", "idle"), target, ms: 900 }, idle()]
  : [frame("turn", "idle"), frame(phase, "activity", symbol), idle()];
 const motions: Record<ChoreographyEvent["action"], () => CueFrame[]> = {
- go: () => mark("travel", "✦"), go_home: () => mark("return", "⌂"), say: () => mark("talk", "···"),
+ go: () => mark("travel", "✦"), go_party: () => mark("travel", "✦"), party_leave: () => mark("leave", "·"), table_join_party: () => mark("join", "✦"), go_home: () => mark("return", "⌂"), say: () => mark("talk", "···"),
  invite: () => mark("invite", "✉"), respond: () => mark("respond", "·"), activity_move: () => mark("play", "✦"),
  write_letter: () => mark("letter", "✉", "letter"), save_memory: () => mark("remember", "✧"), rate: () => mark("rate", "★"),
  propose_intro: () => mark("introduce", "♥"), update_card: () => mark("card", "▤"), propose_disclosure: () => mark("disclosure", "▤"),

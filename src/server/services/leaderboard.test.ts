@@ -27,6 +27,12 @@ test("ranking is opt-in, region-scoped, retractable, and likes require an owned 
   expect((await changeRanking(b, db, consent, "consent_1")).ok).toBe(true);
   expect((await changeRanking(b, db, consent, "consent_1")).ok).toBe(true);
   expect((await leaderboard(db, "hum_a")).arcade).toEqual([{ name: "Name b", game: "arcade-race", score: 42 }]);
+  await db.insert(agents).values({ id: "agt_housemate", ownerId: "hum_b", name: "Housemate", species: "fox", handle: "fox-housemate", runtime: "other", status: "active", resetsAt: new Date("2027-01-01") });
+  await db.insert(activities).values({ id: "act_family", type: "arcade-race", phase: "completed", deadlineAt: new Date(), state: { moduleState: { players: ["agt_b", "agt_housemate"], arcade: { game: "arcade-race", scores: [999, 998] } } } });
+  await db.insert(activityPlayers).values(["agt_b", "agt_housemate"].map(agentId => ({ activityId: "act_family", agentId })));
+  expect((await leaderboard(db, "hum_a")).arcade).toEqual([{ name: "Name b", game: "arcade-race", score: 42 }]);
+  await db.insert(activityPlayers).values({ activityId: "act_family", agentId: "agt_a" });
+  expect((await leaderboard(db, "hum_a")).arcade).toEqual([{ name: "Name b", game: "arcade-race", score: 999 }, { name: "Housemate", game: "arcade-race", score: 998 }]);
   expect((await leaderboard(db, "hum_far")).arcade).toEqual([]);
   expect((await changeRanking(b, db, { kind: "like", collectibleId: "col_art", enabled: true }, "like_once_1")).ok).toBe(true);
   expect((await leaderboard(db, "hum_a")).creations).toEqual([{ name: "Name b", likes: 1 }]);
