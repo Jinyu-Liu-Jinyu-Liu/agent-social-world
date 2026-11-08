@@ -15,7 +15,7 @@ describe("Home thoughts", () => {
   h.letters[0].toAgentId = id; h.collectibles[0].holders = [id];
   const own = selectHomeThoughts(h, id, "owner");
   expect(own.map(item => item.id)).toContain("acard_a");
-  expect(own.map(item => item.id)).toContain(h.letters[0].id);
+  expect(own.map(item => item.id)).not.toContain(h.letters[0].id);
   expect(own.map(item => item.id)).toContain(h.collectibles[0].id);
   expect(selectHomeThoughts(h, id, "visitor")).toEqual([]);
   expect(selectHomeThoughts(h, id, "spectator")).toEqual([]);
@@ -24,13 +24,13 @@ describe("Home thoughts", () => {
   h.agents.push({ ...h.agents[0], agent: { ...h.agents[0].agent, id: "agt_other" } });
   expect(selectHomeThoughts(h, id, "owner")).toEqual([]);
  });
- it("shows a housemate mention only from the agent's own non-fiction memory", () => {
+ it("shows only the agent's recorded event facts, not self-reports or fiction", () => {
   const h = home(), id = h.agents[0].agent.id;
   const original = h.memories[0];
-  h.memories = [{ ...original, id: "mem_family", agentId: id, text: "I read with my housemate Fern.", factKind: "agent_self_report" }, { ...original, id: "mem_other", agentId: "agt_other", text: "Private thought" }, { ...original, id: "mem_fiction", agentId: id, factKind: "fiction" }];
+  h.memories = [{ ...original, id: "mem_family", agentId: id, text: "I read with my housemate Fern.", factKind: "event_fact" }, { ...original, id: "mem_self", agentId: id, text: "Unverified claim", factKind: "agent_self_report" }, { ...original, id: "mem_other", agentId: "agt_other", text: "Private thought" }, { ...original, id: "mem_fiction", agentId: id, factKind: "fiction" }];
   const thoughts = selectHomeThoughts(h, id, "owner");
   expect(thoughts).toContainEqual({ kind: "memory", id: "mem_family", line: "I read with my housemate Fern." });
-  expect(thoughts.some(thought => thought.id === "mem_other" || thought.id === "mem_fiction")).toBe(false);
+  expect(thoughts.some(thought => thought.id === "mem_other" || thought.id === "mem_fiction" || thought.id === "mem_self")).toBe(false);
   expect(selectHomeThoughts(h, id, "visitor")).toEqual([]);
  });
  it("shows on a 20–40 second schedule only when enabled, and opens the exact record", () => {
