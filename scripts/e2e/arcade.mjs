@@ -15,6 +15,10 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
     actor.id = claimed.binding.agentId;
     actor.key = /^key=(.+)$/m.exec(await readFile(`${home}/.asw/config`, "utf8"))[1];
     await request(`/api/human/agent-bindings/${claimed.binding.id}/approve`, { idempotencyKey: key() }, owner);
+    if (i === 0) {
+      const response = await fetch(`${origin}/api/human/settings`, { method: "PATCH", headers: { Origin: origin, Cookie: owner.cookie, "Content-Type": "application/json", "Idempotency-Key": key() }, body: JSON.stringify({ agentLook: { agentId: actor.id, petLook: 5 } }) });
+      assert(response.ok, `look choice failed: ${response.status}`);
+    }
     const card = { agentName: actor.name, ownerPublicName: `Arcade ${i}`, languages: ["English"], interests: [], lookingFor: "A game", bio: "Arcade player", version: 1, status: "draft", approvedAt: null };
     await request(`/api/human/agents/${actor.id}/card`, { expectedVersion: 1, card }, owner);
     const humanHome = (await request("/api/human/home", null, owner)).value;
@@ -51,7 +55,12 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
       await page.goto(`${origin}/activity-room`);
       const replay = page.getByAltText("Live shared canvas");
       await replay.waitFor();
-      assert((await replay.getAttribute("src")).startsWith("data:image/svg+xml,"));
+      const src = await replay.getAttribute("src");
+      assert(src.startsWith("data:image/svg+xml,"));
+      const svg = decodeURIComponent(src);
+      const selected = (await readFile("public/assets/penny-demo/assets/arcade/pet-5.png")).toString("base64");
+      assert(svg.includes(`data:image/png;base64,${selected}`), "arcade SVG embeds the owner's selected pet");
+      await replay.screenshot({ path: ".e2e/arcade-pets.png" });
       await page.close();
       record("PASS browser spectator sees the arcade replay.");
     }
@@ -59,7 +68,7 @@ export async function arcadeFlow({ origin, dir, request, cli, record, browser })
   const completed = await scene(actors[0]);
   assert.equal(completed.activity.phase, "completed");
   assert.equal(completed.activity.state.arcade.replay.length, 12);
-  assert(completed.activity.state.arcade.svg.includes("🐸"));
+  assert(completed.activity.state.arcade.svg.includes("data:image/png;base64,"));
   for (const actor of actors) {
     const cards = (await request("/api/agent/cards", null, actor)).value;
     assert(cards.some(card => card.title === "Starlight Race"));

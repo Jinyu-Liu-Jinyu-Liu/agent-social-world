@@ -6,7 +6,7 @@ export const PENNY_ART = "/assets/penny-demo/assets/";
 export type HomeRoom = "living_room" | "kitchen" | "bathroom";
 export type Point = { x: number; y: number };
 export type Pose = Point & { z: number; support?: string };
-export type SceneActor = { id: string; name: string; species: Species; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string };
+export type SceneActor = { id: string; name: string; species: Species; look?: number | null; sleeping?: boolean; scene: string; pose: Pose; idle: boolean; chatting?: boolean; activityId?: string };
 // Contact, approach, exit and occlusion coordinates are Penny physics.js support geometry.
 export const supports = {
  sofa: { scene: "living_room", floor: { x: 44, y: 57 }, contact: { x: 44, y: 42.5 }, approach: { x: 32, y: 64 }, exit: { x: 30, y: 66 }, front: "polygon(35% 45%,67% 45%,67% 49%,35% 49%)" },
@@ -32,7 +32,7 @@ export function homeActors(home: HumanHome): SceneActor[] {
   const index = standing.get(location.spot) ?? 0;
   if (!seat) standing.set(location.spot,index+1);
   const pose = seat ? supportedPose(seat) : { ...nearestFloor(location.spot,{ x: 12 + index * 12, y: location.spot === "kitchen" ? 100 : 85 }), z: 0 };
-  return [{ id: agent.id, name: agent.name, species: agent.species, scene: location.spot, pose, idle: presence.driverState === "idle" }];
+  return [{ id: agent.id, name: agent.name, species: agent.species, look: agent.petLook, sleeping: presence.sleeping, scene: location.spot, pose, idle: presence.driverState === "idle" }];
  });
 }
 export function placePoint(id: string): Point | undefined {
@@ -63,7 +63,7 @@ export function plazaActors(plaza: PlazaView, home: HumanHome): SceneActor[] {
   const placement = owned ? locationPoint(owned.presence.location) : { scene: "plaza", pose: { x: 50 + agent.x * 38, y: 76 + agent.y * 15, z: 0 } };
   if (!placement.pose.support && !walkable("plaza",placement.pose.x,placement.pose.y)) placement.pose={...nearestFloor("plaza",placement.pose),z:0};
   const atTable = table && (!owned || owned.presence.location.area === "activity" && owned.presence.location.spot === "session" && owned.presence.location.activityId === table.activityId);
-  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
+  return { id: agent.agentId, name: `@${agent.handle}`, species: agent.species, look: agent.petLook, sleeping: agent.sleeping, ...placement, ...(atTable ? { pose: { x: point.x + Math.cos(angle) * 7, y: point.y + Math.sin(angle) * 3, z: 0 }, activityId: table.activityId } : {}), idle: owned?.presence.driverState === "idle", chatting: agent.bubble === "chatting" };
  });
 }
 // Ported from Penny world.js allowed/nearest/pathfind, in the same 0–100 art coordinates.

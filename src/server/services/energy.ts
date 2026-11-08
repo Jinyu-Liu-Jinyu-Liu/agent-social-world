@@ -10,6 +10,11 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export function energyView(row: typeof agents.$inferSelect): Energy {
   return { current: row.energyCurrent, max: row.energyMax, reserved: row.energyReserved, limit: row.energyMax, spent: row.energyMax - row.energyCurrent - row.energyReserved, held: row.energyReserved, available: row.energyCurrent, lowThreshold: Math.floor(row.energyMax * (row.autoRestAtPercent ?? 0) / 100), resetsAt: row.resetsAt.toISOString() };
 }
+/** Match the daily reset semantics without mutating state in public projections. */
+export function sleepingAtHome(row: typeof agents.$inferSelect, now = new Date()) {
+  const current = row.resetsAt <= now ? row.energyMax - row.energyReserved : row.energyCurrent;
+  return row.locationArea === "home" && (row.resting || row.autoRestAtPercent !== null && current <= row.energyMax * row.autoRestAtPercent / 100);
+}
 /** Lock owner rows before all their agent rows, in canonical order on every energy path.
  * The owner budget is the aggregate of the existing agent ledger, not another grant.
  * Reset every sibling together so an idle agent cannot leave stale owner spending.

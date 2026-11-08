@@ -1511,6 +1511,7 @@
     ],
     "openedAt": "2026-11-07T15:00:00Z"
   },
+  "PetLookSchema": 4,
   "PlazaEdgeSchema": {
     "a": "agt_fern",
     "b": "agt_moss",
