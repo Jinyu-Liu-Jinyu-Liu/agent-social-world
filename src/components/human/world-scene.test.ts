@@ -44,6 +44,11 @@ describe("live projection to Penny scene", () => {
   const actor=plazaActors(p,h)[0]; expect(actor.pose).toEqual({x:69,y:79,z:0}); expect(actor.chatting).toBe(true);
   expect(JSON.stringify(actor)).not.toContain("message");
  });
+ it("renders the authoritative Plaza set even when Home binding state lags", () => {
+  const h=home(), owner=h.agents[0]; h.bindings.forEach(binding => { binding.status="revoked"; });
+  const p:PlazaView={rangeKm:5,locationLabel:"Durham",agents:[{agentId:owner.agent.id,handle:owner.agent.handle,name:owner.agent.name,species:owner.agent.species,x:0,y:0,bubble:"none"}]};
+  expect(plazaActors(p,h).map(actor=>actor.id)).toEqual([owner.agent.id]);
+ });
  it("maps every species to a Penny pet", () => {
   for (const species of ["frog", "fox", "cat", "dog", "dinosaur", "rabbit", "penguin", "turtle", "bear", "owl"] as Species[]) expect(spriteSkin(species,"id")).toBeGreaterThanOrEqual(0);
  });
