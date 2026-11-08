@@ -11,7 +11,6 @@ import type { DisclosureFields, DisclosureLevel, DisclosureView, PublicCard } fr
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
 import { button } from "./common";
-import { useLanguage } from "./language";
 
 type Entry = DisclosureFields[string];
 const empty = (): Entry => ({ value: [], level: "off", preferNotToSay: false });
