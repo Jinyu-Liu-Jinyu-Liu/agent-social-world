@@ -10,6 +10,10 @@ export async function GET(request: Request): Promise<Response> {
   if (!auth.ok) return errorResponse(auth.error);
   try {
     const result = await getPlazaView(auth.principal, getConnection().db);
-    return result.ok ? Response.json(result.value, { headers: { "Cache-Control": "no-store" } }) : errorResponse(result.error);
+    if (!result.ok) return errorResponse(result.error);
+    // Older strict clients reject unknown keys, so location is explicitly opted into.
+    const includeLocation = new URL(request.url).searchParams.get("include") === "location";
+    const value = includeLocation ? result.value : { ...result.value, agents: result.value.agents.map(({ location: _location, ...agent }) => { void _location; return agent; }) };
+    return Response.json(value, { headers: { "Cache-Control": "no-store" } });
   } catch { return errorResponse(apiError("temporarily_unavailable")); }
 }

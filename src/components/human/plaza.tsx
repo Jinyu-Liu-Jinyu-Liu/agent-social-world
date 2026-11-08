@@ -11,6 +11,7 @@ import { useLive } from "../../lib/api/use-live";
 import { SafetyMenu } from "./safety";
 import { Card, EmptyState, State, input } from "./common";
 import { useLanguage } from "./language";
+import { PlaceOccupants } from "./place-occupants";
 import { SceneCharacter } from "./scene-character";
 import { PENNY_ART, placePoint, placeActors, plazaActors, supports, tablePointForId } from "./world-scene";
 import { WeatherEffects, useWeather } from "./weather-effects";

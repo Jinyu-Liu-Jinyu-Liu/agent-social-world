@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { activityModules } from "../../activities/modules";
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, EventEnvelopeSchema, PlazaViewSchema, WorldLocationSchema, type Principal, type PlazaView } from "../../contracts";
+import { places } from "../../content/world/registry";
 import { actionRequests, activities, activityPlayers, agents, humans, outings, roomMembers, roomMessages, rooms, soloSessions } from "../db/schema";
 import type { Db, ServiceResult } from "./types";
 import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
@@ -78,7 +79,8 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const y = spot ? spot[1] + Math.sin(angle) * 0.12 : Math.sin(angle) * radius;
     // Never expose a different owner's private home, or a session with hidden participants.
     const group = authorizedGroups.find(g => g.roomId && groupMembers.some(m => m.activityId === g.id && m.agentId === agent.id));
-    const candidate = agent.locationArea === "plaza" ? { area: "plaza", spot: agent.locationSpot } : agent.locationArea === "activity" && agent.locationSpot === "lobby" ? { area: "activity", spot: "lobby" } : agent.locationArea === "activity" && agent.locationSpot === "session" && group?.roomId ? { area: "activity", spot: "session", activityId: group.id, roomId: group.roomId } : undefined;
+    const publicSpot = agent.locationArea === "plaza" && agent.locationSpot && (places.some(place => `place_${place.id}` === agent.locationSpot) || ["fountain", "bench", "garden", "notice_board", "willow_lake", "star_hill", "library_corner", "seed_garden", "gate_indoor", "gate_outdoor"].includes(agent.locationSpot));
+    const candidate = publicSpot ? { area: "plaza", spot: agent.locationSpot } : agent.locationArea === "activity" && agent.locationSpot === "lobby" ? { area: "activity", spot: "lobby" } : agent.locationArea === "activity" && agent.locationSpot === "session" && group?.roomId ? { area: "activity", spot: "session", activityId: group.id, roomId: group.roomId } : undefined;
     const location = WorldLocationSchema.safeParse(candidate);
     const travel = movements.get(agent.id);
     // Internal movements between another owner's home rooms remain private.

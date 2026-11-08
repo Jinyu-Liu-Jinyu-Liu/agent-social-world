@@ -51,7 +51,7 @@ export const api = {
   signout: (idempotencyKey: string) => request(API_ROUTES.human.signout, SignOutResponseSchema, "POST", { idempotencyKey }),
   me: () => request(API_ROUTES.human.me, HumanSchema),
   home: () => request(API_ROUTES.human.home, HumanHomeSchema),
-  plaza: () => request(API_ROUTES.human.plaza, PlazaViewSchema),
+  plaza: () => request(`${API_ROUTES.human.plaza}?include=location`, PlazaViewSchema),
   activityRoom: () => request("/api/human/activity-room", ActivityRoomSchema),
   invite: (idempotencyKey: string) => write(API_ROUTES.human.agentInvites, AgentInviteSchema, {}, idempotencyKey),
   approveBinding: (id: string, idempotencyKey: string) => write(path(API_ROUTES.human.approveBinding, id), AgentBindingSchema, {}, idempotencyKey),

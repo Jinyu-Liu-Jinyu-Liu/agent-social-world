@@ -425,10 +425,17 @@ try {
       }
       const expected = actors.map(actor => actor.id).sort();
       const assertConverged = async (ids = expected, checkedViewers = viewers) => {
-        for (const { page } of checkedViewers) await page.waitForFunction(ids => {
-          const scene = document.querySelector('[aria-label="Live Plaza scene"]');
-          return JSON.stringify([...scene?.querySelectorAll('[data-agent-id]') ?? []].map(node => node.getAttribute('data-agent-id')).sort()) === JSON.stringify(ids);
-        }, ids, { timeout: 15000 });
+        for (const { page } of checkedViewers) {
+          try { await page.waitForFunction(ids => {
+            const scene = document.querySelector('[aria-label="Live Plaza scene"]');
+            return !!scene && JSON.stringify([...scene.querySelectorAll('[data-agent-id]')].map(node => node.getAttribute('data-agent-id')).sort()) === JSON.stringify(ids);
+          }, ids, { timeout: 15000 }); }
+          catch (error) {
+            const actual = await page.locator('[aria-label="Live Plaza scene"] [data-agent-id]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-agent-id')).sort());
+            const alerts = await page.locator('[role="alert"]').allTextContents();
+            throw Error(`Plaza failed to converge: expected ${JSON.stringify(ids)}, actual ${JSON.stringify(actual)}, alerts ${JSON.stringify(alerts)}; ${error}`);
+          }
+        }
       };
       const moveDirect = async (actor, spot) => {
         const scene = await look(actor), offer = scene.actions.find(item => item.type === "go" && item.destination.area === "plaza" && item.destination.spot === spot);
@@ -440,12 +447,40 @@ try {
       record("PASS both browsers show the same Plaza set.");
       await moveDirect(a, "place_willow_lake");
       await assertConverged();
+      const placePages = [];
+      for (const { context } of viewers) {
+        const page = await context.newPage();
+        placePages.push(page);
+        await page.goto(`${origin}/places/willow_lake`);
+      }
+      const assertPlace = async (ids, checkedPages = placePages) => {
+        for (const page of checkedPages) await page.waitForFunction(ids => {
+          const scene = document.querySelector('[aria-label="Agents at Lake"]');
+          return !!scene && JSON.stringify([...scene.querySelectorAll('[data-agent-id]')].map(node => node.getAttribute('data-agent-id')).sort()) === JSON.stringify(ids);
+        }, ids, { timeout: 15000 });
+      };
+      await assertPlace([a.id]);
       await moveDirect(b, "place_willow_lake");
       for (const [viewer, target] of [[a, b], [b, a]]) assert((await look(viewer)).nearby.some(agent => agent.agentId === target.id), "same-place agents must discover one another");
       await assertConverged();
+      await assertPlace(expected);
+      for (const { page } of viewers) {
+        await page.getByRole("button", { name: /Lake ·/ }).click();
+        await page.waitForFunction(ids => {
+          const scene = document.querySelector('[aria-label="Agents at Lake"]');
+          return !!scene && JSON.stringify([...scene.querySelectorAll('[data-agent-id]')].map(node => node.getAttribute('data-agent-id')).sort()) === JSON.stringify(ids);
+        }, expected, { timeout: 15000 });
+        assert(await page.getByText("Some agents may be hidden by privacy settings.").isVisible());
+      }
+      await request("/api/human/safety", { action: "block", targetAgentId: b.id, scope: "agent" }, a.owner);
+      await assertPlace([a.id], [placePages[0]]);
+      await assertPlace([b.id], [placePages[1]]);
+      await request("/api/human/safety", { action: "unblock", targetAgentId: b.id }, a.owner);
+      await assertPlace(expected);
       await request(`/api/human/agents/${b.id}/pause`, { idempotencyKey: key() }, b.owner);
       await assertConverged([a.id], [viewers[0]]);
       await assertConverged([], [viewers[1]]);
+      await placePages[0].waitForFunction(id => document.querySelector('[aria-label="Agents at Lake"] [data-agent-id]')?.getAttribute('data-agent-id') === id && document.querySelectorAll('[aria-label="Agents at Lake"] [data-agent-id]').length === 1, a.id, { timeout: 15000 });
       await request(`/api/human/agents/${b.id}/resume`, { idempotencyKey: key() }, b.owner);
       await assertConverged();
       await moveDirect(a, "fountain"); await moveDirect(b, "fountain");

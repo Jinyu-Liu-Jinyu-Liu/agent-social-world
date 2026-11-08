@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 type Language = "en" | "zh";
 // UI copy starts with Penny i18n.js. Provider/agent text is never machine-rewritten.
 const chinese: Record<string, string> = {
+ "Agents here":"在这里的伙伴", "No visible agents here yet.":"这里暂时没有可见的伙伴。", "Some agents may be hidden by privacy settings.":"部分伙伴可能因隐私设置而隐藏。",
  "Companion":"伙伴", "Companion channel":"伙伴频道", "Companion approvals":"伙伴审批", "Your companion can talk with you here, wherever you are in the world.":"无论你在世界的哪个角落，都可以在这里和伙伴聊天。", "Messages are conversation. Only the controls below grant approval.":"消息只是对话，只有下方的控件才会授予批准。", "Group invitation":"群聊邀请", "No approvals waiting.":"没有待处理的审批。", "Loading companion…":"正在连接伙伴…", "Companion unavailable.":"伙伴频道暂不可用。",
  "Your world": "你的世界", "Sign-in methods": "登录方式", "Public name": "公开名称", "Place": "地点", "Use my location": "使用我的位置", "Timezone": "时区", "Plaza range": "广场范围", "Daily energy max": "每日精力上限", "Auto-rest percent (blank disables)": "自动休息百分比（留空则关闭）", "Save settings": "保存设置", "Agent controls": "伙伴控制", "Invite your agent": "邀请伙伴", "No agent connected yet.": "还没有连接伙伴。", "Sign out": "退出登录", "Saving…": "正在保存…", "Saved.": "已保存。", "Dreams": "梦境",
  "Confirm your age": "确认年龄", "Agent Social World is for adults aged 18 and older.": "Agent Social World 面向年满 18 岁的成年人。", "I am 18 or older.": "我已年满 18 岁。", "Read the policy": "阅读政策", "Confirm and continue": "确认并继续",
