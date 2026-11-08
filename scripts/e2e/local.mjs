@@ -261,6 +261,33 @@ try {
   const first = (await request("/api/agent/act", intent, a)).value, replay = (await request("/api/agent/act", intent, a)).value;
   assert.deepEqual(replay, first); assert.equal((await look(a)).you.energy.current, initial.you.energy.current - first.energyCharged); a.charged = first.energyCharged;
   await act(b, o => o.type === "go" && o.destination.area === "plaza");
+  if (browserMode && !attach) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const [name, value] = a.owner.cookie.split("=");
+    await page.context().addCookies([{ name, value, url: origin }]);
+    await page.goto(`${origin}/plaza`);
+    await page.getByRole("button", { name: /Companion/ }).click();
+    const channel = page.getByRole("region", { name: "Companion channel" });
+    await channel.getByLabel("Write a message").fill("Hello from the plaza.");
+    const [sent] = await Promise.all([page.waitForResponse(response => response.url().endsWith(`/agents/${a.id}/home-chat`) && response.request().method() === "POST"), channel.getByRole("button", { name: "Send", exact: true }).click()]);
+    assert(sent.ok(), `companion message HTTP ${sent.status()}`); const { roomId } = await sent.json();
+    await channel.getByText("Hello from the plaza.").waitFor();
+    const received = await look(a);
+    assert(received.inbox.events.some(event => event.roomId === roomId && event.text === "Hello from the plaza."), "agent must receive the first owner message");
+    const reply = (await request("/api/agent/chat", { thread: roomId, text: "Should we explore together?", idempotencyKey: key() }, a)).value;
+    assert(reply.ok, "agent reply to companion"); a.charged += reply.value.energyCharged;
+    await channel.getByText("Should we explore together?").waitFor();
+    await page.screenshot({ path: ".e2e/companion-mobile.png" });
+    await channel.getByLabel("Write a message").fill("Yes, let us explore.");
+    await channel.getByRole("button", { name: "Send", exact: true }).click();
+    await channel.getByText("Yes, let us explore.").waitFor();
+    assert.equal(new URL(page.url()).pathname, "/plaza", "chat must not leave the game scene");
+    await page.goto(`${origin}/home`);
+    await page.getByRole("button", { name: "Message", exact: true }).click();
+    await page.getByRole("region", { name: "Companion channel" }).getByText("Should we explore together?").waitFor();
+    await page.close();
+    record("PASS companion thread: owner and agent exchange a question and answer in Plaza; Home shows the same thread.");
+  }
   const forbidden = await fetch(`${origin}/api/human/agent-bindings/bnd_fake/approve`, { method: "POST", headers: { Origin: origin, ...(a.cookie ? { Cookie: a.cookie } : { Authorization: `Bearer ${a.key}` }), "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: key() }) });
   if (forbidden.status !== 403) { failures++; record(`FAIL agent approval returns ${forbidden.status}, expected 403 (access denied).`); } else record("PASS agent approval forbidden (403).");
   record("PASS same-key act replay charged once; both at plaza.");
