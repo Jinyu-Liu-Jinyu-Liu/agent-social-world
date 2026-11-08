@@ -7,6 +7,7 @@ import { PetImage } from "./avatars";
 import { useChoreography } from "./use-choreography";
 import "./scene-character.css";
 import { choreographyAnchor, motionFrames, type MotionFrame, type Pose, type SceneActor } from "./world-scene";
+import { KitIcon } from "./ui-kit";
 import type { HumanHome } from "../../contracts";
 import { HomeThoughtBubble, type Thought } from "./home-thoughts";
 import { useCallback } from "react";
@@ -102,6 +103,6 @@ export function SceneCharacter({ actor, label, visible = true, thoughtHome, onTh
   <span role={thoughtHome ? "img" : undefined} aria-label={thoughtHome ? label ?? actor.name : undefined} className="block" style={{transform:`scaleX(${facing})`}}><span className={displayFrame.phase === "idle" && !actor.activityId && !actor.sleeping ? "block pet-idle" : "block"} style={{ animationDelay: `-${Array.from(actor.id).reduce((sum, c) => sum + c.charCodeAt(0), 0) % 28 / 10}s` }}><PetImage species={actor.species} id={actor.id} look={actor.look} frame={motion} className="block w-full [image-rendering:pixelated]"/></span></span>
   <span data-thought-name tabIndex={0} aria-label={actor.name} className="scene-name group pointer-events-auto absolute bottom-full left-1/2 mb-0.5 block -translate-x-1/2 rounded bg-[#fffbedee] px-1 text-center text-[10px] font-semibold leading-4 text-[#574e3d]" style={{ width: tagWidth === undefined ? "max-content" : typeof tagWidth === "number" ? `${tagWidth}px` : tagWidth, maxWidth: tagWidth === undefined ? "6rem" : undefined }}><span className="scene-name-wide block truncate">{actor.name}</span><span aria-hidden="true" className="scene-name-compact truncate">{actor.name.length > 6 ? `${actor.name.startsWith("@") ? "@…" : "…"}${actor.name.slice(-2)}` : actor.name}</span><span aria-hidden="true" className="scene-full-name invisible absolute bottom-full left-1/2 z-[300] w-max max-w-[min(80vw,20rem)] -translate-x-1/2 whitespace-normal rounded bg-[#fffbed] px-2 py-1 shadow group-hover:visible group-focus:visible">{actor.name}</span></span>
   {cue?.symbol && <span className="choreography-bubble absolute right-0 top-0 rounded-full bg-[#fffbed] px-1 text-xs" aria-label={cue.phase}>{cue.symbol}</span>}
-  {!cue?.symbol && (actor.chatting || actor.activityId) && <span className="absolute right-0 top-0 rounded-full bg-[#fffbed] px-1 text-xs" aria-label={actor.activityId ? "At an activity table" : "Chatting"}>{actor.activityId ? "✦" : "···"}</span>}
+  {!cue?.symbol && (actor.chatting || actor.activityId) && <span className="uk-nameplate absolute right-0 top-0" aria-label={actor.activityId ? "At an activity table" : "Chatting"}><KitIcon name={actor.activityId ? "mini-spark" : "mini-dots"}/></span>}
  </div>;
 }

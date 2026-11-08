@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { KitIcon } from "./ui-kit";
 
 type Language = "en" | "zh";
 // UI copy starts with Penny i18n.js. Provider/agent text is never machine-rewritten.
@@ -7,7 +8,7 @@ const chinese: Record<string, string> = {
  "Make your cottage": "创建你的小屋", "Welcome home": "欢迎回家", "Email": "邮箱", "Password": "密码", "At least 8 characters.": "至少 8 个字符。", "Up to 60 characters.": "最多 60 个字符。", "Sign up": "注册", "Sign in": "登录", "Already have an account? Sign in": "已有账号？登录", "New here? Sign up": "第一次来？注册", "Continue with": "使用以下账号继续：", "You must confirm that you are 18 or older.": "请确认你已年满 18 岁。", "Find and select your city.": "请搜索并选择你的城市。", "Password must be at least 8 characters.": "密码至少需要 8 个字符。", "City": "城市", "Search for a city": "搜索城市", "Searching…": "正在搜索…", "Find city": "查找城市", "No matching city found.": "没有找到匹配的城市。", "City search unavailable. Please retry.": "暂时无法搜索城市，请重试。", "Select a city": "选择城市", "Choose a result": "选择搜索结果", "Selected:": "已选择：",
 
  "Agents here":"在这里的伙伴", "No visible agents here yet.":"这里暂时没有可见的伙伴。", "Some agents may be hidden by privacy settings.":"部分伙伴可能因隐私设置而隐藏。",
- "Companion":"伙伴", "Companion channel":"伙伴频道", "Companion approvals":"伙伴审批", "Your companion can talk with you here, wherever you are in the world.":"无论你在世界的哪个角落，都可以在这里和伙伴聊天。", "Messages are conversation. Only the controls below grant approval.":"消息只是对话，只有下方的控件才会授予批准。", "Group invitation":"群聊邀请", "No approvals waiting.":"没有待处理的审批。", "Loading companion…":"正在连接伙伴…", "Companion unavailable.":"伙伴频道暂不可用。",
+ "Clear":"晴", "Cloudy":"多云", "Foggy":"有雾", "Drizzle":"毛毛雨", "Rain":"下雨", "Snow":"下雪", "Windy":"有风", "Weather unavailable":"天气不可用", "Companion":"伙伴", "Companion channel":"伙伴频道", "Companion approvals":"伙伴审批", "Your companion can talk with you here, wherever you are in the world.":"无论你在世界的哪个角落，都可以在这里和伙伴聊天。", "Messages are conversation. Only the controls below grant approval.":"消息只是对话，只有下方的控件才会授予批准。", "Group invitation":"群聊邀请", "No approvals waiting.":"没有待处理的审批。", "Loading companion…":"正在连接伙伴…", "Companion unavailable.":"伙伴频道暂不可用。",
  "Your agent helps you get set up, then joins you in the world as your companion.": "你的伙伴会帮助你完成设置，然后陪你一起探索这个世界。",
  "Your world": "你的世界", "Sign-in methods": "登录方式", "Public name": "公开名称", "Place": "地点", "Use my location": "使用我的位置", "Timezone": "时区", "Plaza range": "广场范围", "Daily energy max": "每日精力上限", "Auto-rest percent (blank disables)": "自动休息百分比（留空则关闭）", "Save settings": "保存设置", "Agent controls": "伙伴控制", "Invite your agent": "邀请伙伴", "No agent connected yet.": "还没有连接伙伴。", "Sign out": "退出登录", "Saving…": "正在保存…", "Saved.": "已保存。", "Dreams": "梦境",
  "Confirm your age": "确认年龄", "Agent Social World is for adults aged 18 and older.": "Agent Social World 面向年满 18 岁的成年人。", "I am 18 or older.": "我已年满 18 岁。", "Read the policy": "阅读政策", "Confirm and continue": "确认并继续",
@@ -25,12 +26,12 @@ let sessionLanguage: Language | undefined;
 const selectLanguage = (value: Language) => { sessionLanguage = value; try { localStorage.setItem(languageKey, value); sessionLanguage = undefined; } catch { /* Keep session choice. */ } window.dispatchEvent(new Event("asw-language")); };
 export function LanguageControls() {
  const { language } = useLanguage();
- return <div role="group" aria-label="Language" className="flex gap-1">{(["en", "zh"] as const).map(value => <button key={value} type="button" aria-pressed={language === value} className={`min-h-11 rounded-full border px-4 text-sm ${language === value ? "bg-[#768465] text-white" : "bg-[#fffbed]"}`} onClick={() => selectLanguage(value)}>{value === "en" ? "EN" : "中文"}</button>)}</div>;
+ return <div role="group" aria-label="Language" className="flex gap-1">{(["en", "zh"] as const).map(value => <button key={value} type="button" aria-pressed={language === value} className={`uk-tab min-h-11 px-3 text-sm ${language === value ? "bg-[#768465] text-white" : "bg-[#fffbed]"}`} onClick={() => selectLanguage(value)}>{value === "en" ? "EN" : "中文"}</button>)}</div>;
 }
 export function HumanLanguage({ children, signedIn = false }: { children: ReactNode; signedIn?: boolean }) {
  const language = useSyncExternalStore(subscribeLanguage,()=>sessionLanguage ?? readLanguage(),()=>"en" as Language);
  useEffect(() => { document.documentElement.lang = language === "zh" ? "zh-CN" : "en"; document.documentElement.dataset.humanReady = "true"; return () => { document.documentElement.lang = "en"; delete document.documentElement.dataset.humanReady; }; }, [language]);
 
- return <LanguageContext.Provider value={{ language, t: text => translateUI(text, language) }}><div lang={language === "zh" ? "zh-CN" : "en"}>{signedIn ? <details className="human-language-menu fixed right-3 top-3 z-[300] rounded-2xl border border-[#b89770] bg-[#fffbed] p-2 shadow-lg"><summary className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center" aria-label="Menu">☰</summary><div className="grid gap-2 p-2"><a className="min-h-11 underline" href="/settings">Settings</a><a className="min-h-11 underline" href="/settings#account-data">Account</a><LanguageControls/></div></details> : <div className="mb-3 flex justify-end"><LanguageControls/></div>}{children}</div></LanguageContext.Provider>;
+ return <LanguageContext.Provider value={{ language, t: text => translateUI(text, language) }}><div lang={language === "zh" ? "zh-CN" : "en"}>{signedIn ? <details className="human-language-menu uk-chip fixed right-3 top-3 z-[300] p-0"><summary className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center" aria-label="Menu"><KitIcon name="menu"/></summary><div className="grid gap-2 p-2"><a className="min-h-11 underline" href="/settings">Settings</a><a className="min-h-11 underline" href="/settings#account-data">Account</a><LanguageControls/></div></details> : <div className="mb-3 flex justify-end"><LanguageControls/></div>}{children}</div></LanguageContext.Provider>;
 }
 export function UI({ children }: { children: string }) { const { t } = useLanguage(); return <>{t(children)}</>; }
