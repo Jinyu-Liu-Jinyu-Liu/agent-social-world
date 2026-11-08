@@ -1,22 +1,28 @@
-import type { LegalAction, NearbyAgent } from "../../contracts";
+import type { LegalAction, NearbyAgent, Species } from "../../contracts";
+import preferences from "../../content/drive/preferences.json";
+type Drive = "curiosity" | "social" | "creativity" | "rest";
+const preference = (table: Record<string, Partial<Record<Drive, number>>>, key: string | undefined, drive: Drive) => key ? table[key.toLowerCase()]?.[drive] ?? 0 : 0;
 
 /** Ranking never creates offers or decides whether an invitation is accepted. */
-export function rankSuggestions(actions: LegalAction[], options: { low: boolean; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; nearby: NearbyAgent[]; hour: number }) {
+export function rankSuggestions(actions: LegalAction[], options: { low: boolean; waiting: boolean; recentActivity?: string; recentPlaces?: string[]; species?: Species; personality?: string[]; nearby: NearbyAgent[]; hour: number }) {
   if (options.waiting) return [];
   const ranked = actions.flatMap(action => {
     let score = 0, reason = "";
+    let drive: Drive = "curiosity";
     if (action.type === "activity_move" || action.type === "ready_check" || action.type === "confirm_message") { score = 100; reason = "Continue your current commitment."; }
-    else if (action.type === "respond") { score = 90; reason = "An invitation is waiting for your decision."; }
+    else if (action.type === "respond") { drive = "social"; score = 90; reason = "An invitation is waiting for your decision."; }
     else if (action.type === "solo_step") { score = 85; reason = "Continue what you started."; }
-    else if (action.type === "table_start" || action.type === "table_join") { score = 80; reason = "A collaborative table is ready."; }
+    else if (action.type === "table_start" || action.type === "table_join") { drive = "social"; score = 80; reason = "A collaborative table is ready."; }
     else if (action.type === "solo_start" && action.activity !== options.recentActivity) { score = 60; reason = "Try an activity different from your last one."; }
-    else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { score = 58; reason = "A friend is nearby."; }
-    else if (action.type === "table_open") { score = 55; reason = "Make something together at a table."; }
+    else if (action.type === "invite" && options.nearby.some(p => p.handle === action.targetHandle && p.relation === "friend")) { drive = "social"; score = 58; reason = "A friend is nearby."; }
+    else if (action.type === "table_open") { drive = "creativity"; score = 55; reason = "Make something together at a table."; }
     else if (action.type === "quest_start") { score = 52; reason = "Explore a new experience."; }
     else if (action.type === "go" && action.destination.area === "plaza" && action.destination.spot.startsWith("place_") && !options.recentPlaces?.includes(action.label)) { score = 40; reason = "Explore a place in the world."; }
-    else if (action.type === "go_home" || action.type === "rest") { score = options.low ? 95 : options.hour >= 22 || options.hour < 6 ? 30 : 10; reason = options.low ? "Your available energy is low." : "Take a break when you are ready."; }
+    else if (action.type === "go_home" || action.type === "rest") { drive = "rest"; score = options.low ? 95 : options.hour >= 22 || options.hour < 6 ? 30 : 10; reason = options.low ? "Your available energy is low." : "Take a break when you are ready."; }
     if (options.low && action.funding !== "reservation" && !["ready_check", "confirm_message", "go_home", "rest"].includes(action.type)) return [];
-    return score ? [{ offerId: action.id, n: action.n, reason, type: action.type, score: score - action.energyCost }] : [];
+    const bias = preference(preferences.species, options.species, drive) + (options.personality ?? []).reduce((sum, trait) => sum + preference(preferences.personality, trait, drive), 0);
+    // Preferences are bounded tie-breakers, never authority or invented personality.
+    return score ? [{ offerId: action.id, n: action.n, reason, type: action.type, score: score - action.energyCost + Math.min(5, bias) }] : [];
   }).sort((a, b) => b.score - a.score || a.offerId.localeCompare(b.offerId));
   // Do not allow one catalog (for example table_open) to crowd out all alternatives.
   const counts = new Map<string, number>();
