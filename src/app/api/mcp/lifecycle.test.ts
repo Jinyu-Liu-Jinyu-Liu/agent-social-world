@@ -95,3 +95,11 @@ test("an already disconnected client still gets exactly one start/end log and st
   expect(logs.map(line => line.event)).toEqual(["mcp_request_start", "mcp_request_end"]);
   expect(logs[1].outcome).toBe("aborted");
 });
+
+test("an SSE stream that closes without its response returns a retryable error", async () => {
+  const logs: Record<string, unknown>[] = [];
+  const response = await watchMcpRequest(request(), async () => new Response(new ReadableStream({ start(controller) { controller.close(); } }), { headers: { "content-type": "text/event-stream" } }), { timeoutMs: 1000, log: line => logs.push(line) });
+  const output = await response.text();
+  expect(JSON.parse(output.split("data: ")[1].trim())).toMatchObject({ id: 42, error: { data: { retryable: true } } });
+  expect(logs[1].outcome).toBe("error");
+});

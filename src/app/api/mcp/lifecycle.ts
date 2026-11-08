@@ -70,8 +70,8 @@ async function inspect(request: Request, meta: Metadata): Promise<void> {
   }
 }
 const timeoutError = (id: RpcId | undefined) => id === undefined
-  ? { code: "temporarily_unavailable", retryable: true, message: "Request timed out; retry." }
-  : { jsonrpc: "2.0", id, error: { code: -32000, message: "Request timed out; retry with the same idempotency key.", data: { code: "temporarily_unavailable", retryable: true } } };
+  ? { code: "temporarily_unavailable", retryable: true, message: "Request did not complete; retry." }
+  : { jsonrpc: "2.0", id, error: { code: -32000, message: "Request did not complete; retry with the same idempotency key.", data: { code: "temporarily_unavailable", retryable: true } } };
 
 export async function watchMcpRequest(request: Request, handler: (context: { setAgentId: (id: string) => void; signal: AbortSignal; cancel: () => void }) => Promise<Response>, options: { timeoutMs?: number; log?: Log } = {}): Promise<Response> {
   const started = Date.now(), timeoutMs = options.timeoutMs ?? MCP_WATCHDOG_MS;
@@ -148,6 +148,7 @@ export async function watchMcpRequest(request: Request, handler: (context: { set
             const next = await reader.read();
             if (closed) return;
             if (next.done) {
+              if (sse && request.method === "POST" && pendingIds.size) { close("error", true); return; }
               let outcome = response.ok ? "ok" : "error";
               if (!sse) {
                 const all = new Uint8Array(bytes); let offset = 0;
