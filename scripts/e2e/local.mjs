@@ -151,7 +151,11 @@ try {
     browser = await playwright[engine].launch({ headless: true });
     record(`Browser engine: ${engine}.`);
   }
-  if (process.env.ASW_E2E_PARITY_ONLY === "1") await interfaceParity({ origin, dir, request, cli, record, browser, ...(browserMode ? { modes: ["play"] } : {}) });
+  if (process.env.ASW_E2E_PARITY_ONLY === "1") {
+    const modes = process.env.ASW_E2E_PARITY_MODES?.split(",") ?? (browserMode ? ["play"] : undefined);
+    assert(!modes || modes.every(mode => ["http", "cli", "mcp", "play"].includes(mode)), "Unknown parity mode");
+    await interfaceParity({ origin, dir, request, cli, record, browser, ...(modes ? { modes } : {}) });
+  }
   if (process.env.ASW_E2E_PARITY_ONLY !== "1") {
   if (browserMode && !attach) {
     const page = await browser.newPage(), external = [];

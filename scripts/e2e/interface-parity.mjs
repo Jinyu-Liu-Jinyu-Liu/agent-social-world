@@ -19,7 +19,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
     }
     async function rpc(actor, name, args = {}, method = "tools/call") {
       const response = await boundedFetch(`${origin}/api/mcp`, { method: "POST", headers: { ...headers(actor), "Content-Type": "application/json", Accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: method === "tools/list" ? {} : { name, arguments: args } }) });
-      assert.equal(response.status, 200);
+      assert.equal(response.status, 200, `MCP ${method} ${name || "(list)"}`);
       const raw = await response.text();
       const envelope = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
       assert(!envelope.error, JSON.stringify(envelope.error));
@@ -390,5 +390,5 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
     traces.push(trace);
     record(`PASS interface parity ${mode}: pairing, look/act/wait, direct travel, solo, co-creation, arcade, chat/read, return home and letter; ${trace.length} equivalent checkpoints.`);
   }
-  record(modes.length === 4 ? "PASS four-interface contract scenario: HTTP = CLI = MCP = no-JS /play, including introduction reads, pagination, spectator and owner-only account lifecycle." : "PASS browser parity harness: no-JS play plus real human spectator, export download and account delete controls.");
+  record(modes.length === 4 ? "PASS four-interface contract scenario: HTTP = CLI = MCP = no-JS /play, including introduction reads, pagination, spectator and owner-only account lifecycle." : browser && modes.length === 1 && modes[0] === "play" ? "PASS browser parity harness: no-JS play plus real human spectator, export download and account delete controls." : `PASS selected parity scenarios: ${modes.join(", ")}.`);
 }
