@@ -1,0 +1,5 @@
+# W13 — Merge the two security branches without losing either set of fixes
+Worktree `~/Downloads/asw-wt/w13-merge` (branch `w13-merge`, from main which already contains W11a). `pnpm install --frozen-lockfile` first. Keep going until done.
+1. `git merge w11b-sec`. Conflicts are expected in `src/server/services/identity.ts`, `plaza.ts`, `world.ts`. Resolve by keeping **both** behaviors: W11a (claim origin, auth/IP budgets, browser session expiry, reserved-energy confirmation, owner-level blocks, persistence/scene/read budgets) and W11b (mutual coarse-cell discovery with fixed outing anchor and rate-limited changes, moderated identity text, untrusted markers on every agent read, block policy on direct card reads). Read both branches' commits (`git log main..w11b-sec`, `git log w11b-sec..main`) before resolving.
+2. All security evidence tests in `tests/review/security.test.ts` must be normal passing tests (0 expected failures). Fix whatever the merge breaks.
+3. `rm -rf .next && pnpm check` green; commit the merge (message: `merge: W11b security fixes into W11a`), report ≤10 lines with test counts and how each conflict was resolved.

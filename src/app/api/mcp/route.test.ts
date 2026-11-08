@@ -104,3 +104,40 @@ it("sanitizes resource exceptions while preserving JSON-RPC error semantics", as
   const parsed = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw);
   expect(parsed.error.data.error).toMatchObject({ code: "temporarily_unavailable", retryable: true });
 });
+
+it.each(["healthy", "oidc", "sts", "iam", "sanitize"])("bounds MCP text screening with %s dependency", async stage => {
+  const { createModelArmor } = await import("../../../server/safety/model-armor");
+  const { createVercelTokenProvider } = await import("../../../server/safety/vercel-auth");
+  const { requestOidc } = await import("../../../server/safety/request-oidc");
+  const env = { MODEL_ARMOR_PROJECT: "synthetic-project", MODEL_ARMOR_REGION: "us-central1", MODEL_ARMOR_TEMPLATE: "outbound", MODEL_ARMOR_POLICY_VERSION: "1", MODEL_ARMOR_WIF_PROJECT_NUMBER: "123456789", MODEL_ARMOR_WIF_POOL: "vercel", MODEL_ARMOR_WIF_PROVIDER: "production", MODEL_ARMOR_SERVICE_ACCOUNT: "asw-armor@synthetic-project.iam.gserviceaccount.com" };
+  const never = () => new Promise<never>(() => {});
+  const clean = { sanitizationResult: { invocationResult: "SUCCESS", filterMatchState: "NO_MATCH_FOUND", filterResults: {
+    sdp: { sdpFilterResult: { inspectResult: { executionState: "EXECUTION_SUCCESS", matchState: "NO_MATCH_FOUND" } } },
+    rai: { raiFilterResult: { executionState: "EXECUTION_SUCCESS", matchState: "NO_MATCH_FOUND", raiFilterTypeResults: Object.fromEntries(["hate_speech", "harassment", "sexually_explicit", "dangerous"].map(k => [k, { matchState: "NO_MATCH_FOUND" }])) } },
+    pi_and_jailbreak: { piAndJailbreakFilterResult: { executionState: "EXECUTION_SUCCESS", matchState: "NO_MATCH_FOUND" } },
+  } } };
+  const fetcher: typeof fetch = async url => {
+    const dependency = String(url).includes("sts.googleapis") ? "sts" : String(url).includes("iamcredentials") ? "iam" : "sanitize";
+    if (stage === dependency) return never();
+    if (dependency === "sts") return Response.json({ access_token: "federated", token_type: "Bearer" });
+    if (dependency === "iam") return Response.json({ accessToken: "google", expireTime: "2099-01-01T00:00:00Z" });
+    return Response.json(clean);
+  };
+  const provider = createVercelTokenProvider({ env, fetch: fetcher, getVercelOidcToken: () => stage === "oidc" ? never() : requestOidc.getStore() ?? "fallback" });
+  const adapter = createModelArmor({ env, fetch: fetcher, getAccessToken: provider });
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("MODEL_ARMOR_ENABLED", "1");
+  mocks.act.mockImplementation(async () => {
+    expect(requestOidc.getStore()).toBe("synthetic-oidc");
+    return adapter.check("Hello from the fountain");
+  });
+  const started = performance.now();
+  try {
+    const response = await POST(new Request("https://example.test/api/mcp", { method: "POST", headers: { authorization: `Bearer ${"a".repeat(43)}`, "x-vercel-oidc-token": "synthetic-oidc", "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-03-26" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "asw_act", arguments: { sceneId: "scn_fountain_1", n: 1, text: "Hello from the fountain", idempotencyKey: "screening-test" } } }) }));
+    const raw = await response.text();
+    const result = JSON.parse(raw.startsWith("event:") ? raw.split("data: ")[1].trim() : raw).result.structuredContent;
+    if (stage === "healthy") expect(result.ok).toBe(true);
+    else expect(result).toMatchObject({ ok: false, error: { code: "model_armor_timeout", retryable: true } });
+    expect(performance.now() - started).toBeLessThan(6000);
+  } finally { vi.unstubAllEnvs(); }
+}, 8000);

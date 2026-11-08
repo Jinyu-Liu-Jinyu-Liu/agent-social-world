@@ -1,0 +1,13 @@
+Yes — from now on, whenever `main` moved, use `git merge main` (a merge commit is fine; fast-forward is no longer required). The coordinator will stop committing to `main` directly; `main` only moves to hashes you report as tested.
+
+Work in the same worktree (`~/Downloads/asw-wt/w29-play`, branch `w29-play`, now `10b9087` = W60 gate `377a0ee` + your test reconciliation, not yet fully checked). Do these steps in order. After each step whose checks pass, append one line to `~/Downloads/asw-ops/.secretary/integration.log` in exactly this form: `STEP <n> OK <full commit hash> <short description>` (or `STEP <n> FAIL <reason>` and stop). The coordinator pushes each OK hash to production as soon as it appears, so never report OK before the checks for that step pass.
+
+1. `git merge main` (main `859d2da`: W73 staging preview origin, W71 agent briefs). Then the full `pnpm -s check` (your W60 merge has not had one yet), `ASW_E2E_PORT=3900 pnpm e2e:local`, `pnpm e2e:browser`, the OAuth e2e if present. → STEP 1.
+2. Merge `w57-friends` (W47 + W57: rooms, decoration, private room talk, friendship levels, visits, four-party). Renumber its two migrations after `0007` → `0008`, `0009` with the repo's rule; prove fresh `0000→0009` and forward `0007→0009`. Full check + e2e local/browser. → STEP 2.
+3. Merge `w61-solo` (solo activities and card pools). Renumber `0004_solo_cards` → `0010`; prove fresh and forward. Full check + `pnpm scenario:check` + e2e local. → STEP 3.
+4. Merge `w64-live` (SSE live updates, plaza motion). Renumber `0005_purple_viper` → `0011`; prove fresh and forward. Full check + e2e local/browser. → STEP 4.
+5. Merge `w62-cards` (activity cards Markdown). Renumber `0004_activity_cards` → `0012`; prove fresh and forward. Full check + e2e local. → STEP 5.
+6. Merge `w66-qagent` (batched `look`, 250 ms `wait` fast path; no migration) and `w65-qhuman` (batched Home and Plaza; no migration). `world.ts`, `home.ts` and `plaza.ts` were changed by many merged branches: keep every feature and fold new reads into the batches; update the statement-count tests to the merged reality. Full check + e2e local/browser + `ASW_E2E_PORT=3900 node scripts/e2e/four-bot.mjs`. → STEP 6.
+7. Merge `w52b-polish` (styling and accessibility; no migration); re-apply its classes to components added since where it is clearly the same pattern. Full check + e2e browser + screens. → STEP 7.
+
+Same limits as always (no push, never touch `main`, no `rm -rf`, port 3900 only). Keep going through all seven steps; stop only on a FAIL you cannot fix within the merge scope. Final report ≤15 lines: each step's hash and result, final migration list, test count.

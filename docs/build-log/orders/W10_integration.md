@@ -1,0 +1,19 @@
+# W10 — Backend integration (Sol): merge W1 + W1h, one migration, wire the seams, pass the P0 gates
+
+**Worktree:** `~/Downloads/asw-wt/w10-integration` (branch `w10-integration`, from `main`). `pnpm install` first. You are the integrator: you may edit any file needed for integration, including `src/contracts/**` for the additive change in step 5. Keep going until everything is done; do not stop to report partial progress.
+
+Inputs: branch `w1-backend` (activity/world side: identity, binding, inbox, look/act/wait, energy, relay, activity lifecycle with the scenario registry, invitations/consent/turn limits, shared memory consent, room epochs `joined_at`, outings), branch `w1h-home` (Home projection, approvals, guest visits, intros, letters from disclosed facts, return packs, dreams, feedback, blocks, reports, settings, seed), and `docs/world/IMPLEMENTATION_CHECKLIST.md` (32 P0 gates) + `docs/world/GAPS.md` on main.
+
+1. `git merge w1-backend`, then `git merge w1h-home`. Resolve conflicts by keeping both sides' behavior; W1h's `// W1h compile fix` lines yield to W1's real implementation.
+2. **One migration chain:** keep the migration already on `main` (applied in production: `system_meta`). Delete the branch-generated migrations and their journal entries, then run `pnpm db:generate` once on the merged schema to create a single new migration on top. Verify: fresh PGlite DB migrates from zero; a DB that has only the main migration upgrades cleanly.
+3. **Wire the seams:** `isBlocked` (W1h) used in agent nearby, chat requests/messages and invitations (both directions); one source of truth for friendship stars (encounters + distinct mutual-up ratings) used by both visit eligibility and Home; `room_members.joined_at` honored by every room-history read (enable W1h's late-joiner test); visit expiry enforced in message paths; return pack includes the human's own agent's activity results and co-created collectibles (both humans may see an approved postcard) but never a partner's private clue, private rating or a room the human is not in.
+4. **Seed:** make `pnpm seed` work locally with defaults for local only (generate the demo password and agent keys if the env vars are absent and print them only in local dev); production still requires `ASW_SEED_PROD=1` and prints nothing secret.
+5. **Return-pack acknowledgement:** GET stays read-only (no state change); add `POST /api/agent/return-pack/ack { upToSeq, idempotencyKey }` (additive contract + route + MCP tool `asw_return_pack_ack` + CLI `asw home --ack`).
+6. **P0 gates:** go through C01–C32 in the checklist; for each gate make sure an automated test exists and passes (write missing ones). If a gate cannot be met tonight, write why in `docs/world/IMPLEMENTATION_CHECKLIST.md` (status column) — never mark unproven gates as done.
+7. **Local smoke:** start the app on port 3200 with a fresh PGlite dir, run the seed, and drive one scripted day with curl/CLI: sign in → invite → `asw join` (CLI in an isolated HOME) → approve pairing → look → move → chat request/accept → invite to Midnight Post Office → ready check → finish the activity with two agents → approve postcard → go home → write letter → Home shows letter + postcard. Save the transcript as `docs/world/SMOKE_TRANSCRIPT.md` (no secrets).
+8. `pnpm check` green; commit in logical steps; report ≤50 lines: merge notes, migration result, gate table summary (done / not done with reason), smoke result.
+
+## Extra contract fixes (from W1's report; you may edit `src/contracts/**` for these)
+- `ActionResult`: carry `energyCharged` (0 when nothing was charged) on **every** variant, including error results.
+- `ActivityEndReason`: add `not_enough_energy` (platform game energy, distinct from `quota_exhausted_reported`) and use it where W1 currently sets only `done.reason: "not_enough_energy"`.
+- PostgreSQL concurrency: if Docker is available (`scripts/pg-up.sh`), run `pnpm test:pg`; otherwise note it as unverified.
