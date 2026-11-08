@@ -9,7 +9,7 @@ import { createServer } from "node:net";
 const root = process.cwd(), port = process.env.ASW_E2E_PORT ?? "9200", origin = `http://localhost:${port}`, run = promisify(execFile);
 await mkdir(".e2e", { recursive: true }); await writeFile(".e2e/.gitignore", "*\n");
 const dir = await mkdtemp(resolve(".e2e/w113-realtime-"));
-const env = { ...process.env, NODE_ENV: "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1" };
+const env = { ...process.env, NODE_ENV: process.env.ASW_E2E_PRODUCTION === "1" ? "production" : "development", PGLITE_DATA_DIR: `${dir}/db`, APP_BASE_URL: `https://localhost:${port}`, NEXT_TELEMETRY_DISABLED: "1" };
 delete env.DATABASE_URL; delete env.VERCEL_ENV;
 let server, browser, output = "";
 const key = () => `realtime_${crypto.randomUUID()}`;
@@ -23,7 +23,7 @@ async function request(path, body, credential) {
 try {
  const probe = createServer(); await new Promise((yes, no) => { probe.once("error", no); probe.listen(Number(port), "127.0.0.1", yes); }); await new Promise(yes => probe.close(yes));
  await run(process.execPath, ["scripts/e2e/migrate.mjs"], { cwd: root, env });
- server = spawn(resolve("node_modules/.bin/next"), ["dev", "--webpack", "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+ server = spawn(resolve("node_modules/.bin/next"), [...(process.env.ASW_E2E_PRODUCTION === "1" ? ["start"] : ["dev", "--webpack"]), "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
  server.stdout.on("data", data => { output += data; }); server.stderr.on("data", data => { output += data; });
  let ready = false;
  for (let i = 0; i < 90; i++) { try { if ((await fetch(`${origin}/api/human/me`)).status === 401) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 500)); }
