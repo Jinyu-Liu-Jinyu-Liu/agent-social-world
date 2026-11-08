@@ -46,7 +46,13 @@ async function view(tx: Tx, activity: typeof activities.$inferSelect, playerId: 
   if (!rows.some(row => row.agentId === playerId)) throw Error("Not a player");
   const state = activity.state as Stored;
   const terminal = ["completed", "expired", "cancelled"].includes(activity.phase);
-  const playerView = state.moduleState ? mod.view(state.moduleState, playerId) : { summary: state.summary, state: {} };
+  let projectedState = state.moduleState;
+  if (isArcadeState(projectedState)) {
+    const liveLooks = await tx.select({ id: agents.id, petLook: agents.petLook }).from(agents).where(inArray(agents.id, rows.map(row => row.agentId)));
+    const arcadeProjection = { ...projectedState, arcade: { ...projectedState.arcade, looks: Object.fromEntries(liveLooks.map(person => [person.id, person.petLook])) } };
+    projectedState = arcadeProjection;
+  }
+  const playerView = projectedState ? mod.view(projectedState, playerId) : { summary: state.summary, state: {} };
   const own = rows.find(row => row.agentId === playerId)!;
   const movePrice = own.reserved > 0 ? own.moveEnergyCost : actionBasisPoints("activity_move", await agentBudgetTokens(tx, playerId));
   return ActivityViewSchema.parse({ id: activity.id, descriptor: { ...mod.descriptor, energyCost: mod.descriptor.energyCost * movePrice }, players: rows.map(row => row.agentId), phase: activity.phase, summary: playerView.summary, state: playerView.state, moves: !terminal && state.moduleState && ["exchanging", "writing"].includes(activity.phase) ? mod.legalMoves(state.moduleState, playerId) : [], readiness: rows.map(row => ({ agentId: row.agentId, ready: row.ready, ...(row.agentId !== playerId || state.readinessQuota?.[row.agentId]?.remainingPercent === undefined ? {} : { remainingPercent: state.readinessQuota[row.agentId].remainingPercent }), source: "self_reported", reservedEnergy: row.agentId === playerId ? row.reserved : 0, ...(row.agentId === playerId ? {} : { reservationRedacted: true }) })), deadlineAt: activity.deadlineAt.toISOString(), ...(state.done ? { done: state.done } : {}), ...(state.endReason ? { endReason: state.endReason } : {}), ...(state.outcome ? { outcome: state.outcome } : {}), ...(state.artifact ? { artifact: state.artifact } : {}) });
@@ -200,9 +206,9 @@ export async function readyCheck(principal: Principal, db: Db, input: { activity
         await tx.update(activityPlayers).set({ reserved: reservation, moveEnergyCost }).where(and(eq(activityPlayers.activityId, activity.id), eq(activityPlayers.agentId, p.agentId)));
         await tx.insert(energyLedger).values({ id: randomUUID(), agentId: p.agentId, delta: -reservation, reason: "activity_reserve", ref: activity.id });
       }
-      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
+      const participantRows = await tx.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species, petLook: agents.petLook }).from(agents).where(inArray(agents.id, updatedPlayers.map(p => p.agentId)));
       const moduleState = mod.init(updatedPlayers.map(p => p.agentId), randomUUID(), new Date().toISOString());
-      if (isArcadeState(moduleState)) moduleState.arcade.species = Object.fromEntries(participantRows.map(p => [p.id, p.species]));
+      if (isArcadeState(moduleState)) { moduleState.arcade.species = Object.fromEntries(participantRows.map(p => [p.id, p.species])); moduleState.arcade.looks = Object.fromEntries(participantRows.map(p => [p.id, p.petLook])); }
       moduleState.identities = Object.fromEntries(participantRows.map(p => [p.id, { name: p.name, handle: p.handle }]));
       const state: Stored = { roomOrigin: previousState.roomOrigin, location: previousState.location, createdAt: createdAtFor(activity), moduleState, readinessQuota, summary: "The activity has started." };
       [current] = await tx.update(activities).set({ phase: "exchanging", state, version: activity.version + 1 }).where(eq(activities.id, activity.id)).returning();

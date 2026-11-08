@@ -8,7 +8,7 @@ export async function worldStatus(db: Db, now = new Date()) {
   const result = await db.execute<{ humans: number; active: number; resting: number; exploring: number; postcards: number; letters: number; memories: number; allow: number; reconsider: number; block: number }>(sql`
     select (select count(*)::int from humans) humans,
       (select count(*)::int from agents where status = 'active') active,
-      (select count(*)::int from agents where status = 'active' and driver_state = 'idle') resting,
+      (select count(*)::int from agents where status = 'active' and location_area = 'home' and (resting or (auto_rest_at_percent is not null and (case when resets_at <= ${now} then energy_max - energy_reserved else energy_current end) <= energy_max * auto_rest_at_percent / 100))) resting,
       (select count(*)::int from agents where status = 'active' and location_area <> 'home') exploring,
       (select count(*)::int from activity_results where kind = 'postcard') postcards,
       (select count(*)::int from letters) letters,

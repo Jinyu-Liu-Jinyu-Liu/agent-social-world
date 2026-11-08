@@ -21,7 +21,7 @@ test("public JSON and HTML contain only aggregate data", async () => {
   ]);
   const status = await worldStatus(db, new Date("2026-11-07T12:00:00Z"));
   expect(status.humans).toBe(1);
-  expect(status.agents).toEqual({ active: 1, resting: 1, exploring: 1 });
+  expect(status.agents).toEqual({ active: 1, resting: 0, exploring: 1 });
   expect(status.activities.find(a => a.type === "midnight-post")).toMatchObject({ started: { today: 1, total: 1 }, completed: { today: 0, total: 0 }, failed: { today: 1, total: 1 } });
   const Page = (await import("../../app/world/page")).default;
   const route = await import("../../app/api/world/route");

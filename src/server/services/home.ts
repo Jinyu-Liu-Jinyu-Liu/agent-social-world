@@ -16,7 +16,7 @@ import { agents, agentBindings, letters, memories, dreams, homeActivityState, co
 import { ownerFeedback, returnPackEntries, returnPackProgress, introductionProposals } from "../db/schema/home-extra";
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
-import { energyView, lockEnergyOwners } from "./energy";
+import { energyView, lockEnergyOwners, sleepingAtHome } from "./energy";
 import { budgetTokens, plannedOutingHoursRemaining } from "../../lib/energy/token-estimates";
 import { QuotaReportInputSchema } from "../../contracts/energy";
 import { appendEvent } from "./inbox";
@@ -90,11 +90,11 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   const friends = relationships.filter(e => e.agentIds.some(id => ids.includes(id))).map(e => ({ ...e, sharedMemories: shared.filter(m => m.status === "mutually_accepted" && e.agentIds.every(id => m.participantIds.includes(id))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)).slice(0, 3) }));
   const eligibleRooms = roomRows.filter(({ room }) => !room.closedAt && ["home_visit", "group4"].includes(room.kind) && !(room.kind === "home_visit" && room.createdAt.getTime() + 30 * 60_000 <= Date.now()));
   const roomIds = eligibleRooms.map(({ room }) => room.id);
-  const members = roomIds.length ? await db.select({ member: roomMembers, humanName: humans.publicName, agentName: agents.name }).from(roomMembers)
+  const members = roomIds.length ? await db.select({ member: roomMembers, humanName: humans.publicName, agentName: agents.name, agentStatus: agents.status }).from(roomMembers)
     .leftJoin(humans, and(eq(roomMembers.kind, "human"), eq(humans.id, roomMembers.memberId)))
     .leftJoin(agents, and(ne(roomMembers.kind, "human"), eq(agents.id, roomMembers.memberId)))
     .where(and(inArray(roomMembers.roomId, roomIds), isNull(roomMembers.leftAt))) : [];
-  const activeRooms = eligibleRooms.map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
+  const activeRooms = eligibleRooms.filter(({ room }) => members.filter(({ member }) => member.roomId === room.id && member.kind !== "human").every(({ agentStatus }) => agentStatus === "active")).map(({ room }) => ({ roomId: room.id, kind: room.kind, title: room.kind === "home_visit" ? "Home visit" : "Introduction", members: members.filter(({ member }) => member.roomId === room.id).flatMap(({ member, humanName, agentName }) => {
     const name = member.kind === "human" ? humanName : agentName;
     return name === null ? [] : [{ kind: member.kind, id: member.memberId, name: detectOutgoing(name).tier === "allow" ? name : "Name withheld", role: member.role }];
   }), openedAt: room.createdAt.toISOString() }));
@@ -122,7 +122,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     const parsedCard = storedCard ? PublicCardSchema.safeParse(storedCard.fields) : null;
     if (storedCard && (!parsedCard?.success || parsedCard.data.version !== storedCard.version || parsedCard.data.status !== storedCard.status)) return { ok: false, error: apiError("temporarily_unavailable") };
     const wake = wakes.find(w => w.agentId === row.id);
-    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState } });
+    projections.push({ disclosure: disclosureView(disclosureRows.find(item => item.agentId === row.id)), wake: { allowed: row.wakeAllowed, available: wakeAvailable(), subscribed: !!wake && !wake.disabledAt, failures: wake?.failures ?? 0, gaveUp: !!wake && wake.failures >= 5 }, card: parsedCard?.success ? parsedCard.data : null, agent: { id: row.id, ownerId: row.ownerId, name: safeDisplayName(row.name, row.handle), species: row.species, petLook: row.petLook, runtime: row.runtime, runtimeDeclaredBy: "agent", handle: row.handle, status: row.status, energy: { ...e, limit: e.max, held: e.reserved, available: e.current, spent: e.max - e.current - e.reserved }, energySettings: { limit: row.energyMax, max: row.energyMax, autoRestAtPercent: row.autoRestAtPercent }, ...(quota ? { latestQuota: { source: "self_reported", reportedAt: quota.createdAt.toISOString(), report: quota.report, untrusted: true } } : {}), createdAt: row.createdAt.toISOString() }, presence: { location, homeRoom: room, lastSeenAt: (row.lastSeenAt ?? row.createdAt).toISOString(), driverState: row.driverState, sleeping: sleepingAtHome(energyRow) } });
   }
   const feedback = (kind: string, id: string) => feedbackRows.find(f => f.targetKind === kind && f.targetId === id)?.kind ?? null;
   const bindingValues = bindings.map(({ binding, agent }) => ({ id: binding.id, agentId: agent.id, ownerId: agent.ownerId, handle: agent.handle, pairingCode: binding.pairingCode, status: binding.status, createdAt: binding.createdAt.toISOString() }));
@@ -153,9 +153,9 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   }
   const bindingApprovals = bindingValues.filter(binding => binding.status === "pending_confirmation").map(binding => ({ kind: "approve_binding", id: `apr_${binding.id.slice(4)}`, binding }));
   const visibleIds = [...new Set([...ids, ...friends.flatMap(f => f.agentIds), ...visitApprovals.flatMap(a => [a.request.hostAgentId, a.request.guestAgentId])])];
-  const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species }).from(agents).where(inArray(agents.id, visibleIds)) : [];
-  const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species }));
-  const friendsWithPeople = friends.map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
+  const visibleRows = visibleIds.length ? await db.select({ id: agents.id, name: agents.name, handle: agents.handle, species: agents.species, petLook: agents.petLook }).from(agents).where(and(inArray(agents.id, visibleIds), eq(agents.status, "active"))) : [];
+  const people = visibleRows.map(row => ({ id: row.id, name: safeDisplayName(row.name, row.handle), handle: row.handle, species: row.species, petLook: row.petLook }));
+  const friendsWithPeople = friends.filter(friend => friend.agentIds.every(id => people.some(person => person.id === id))).map(friend => ({ ...friend, participants: people.filter(person => friend.agentIds.includes(person.id)) }));
   const parsed = HumanHomeSchema.safeParse({ journal: journal.map(c => ({ id: c.id, title: c.title, markdown: c.markdown, createdAt: c.createdAt.toISOString(), unseen: c.seenAt === null, ...(journalArtifacts.has(c.activityId) ? { artifact: { title: c.title, svg: journalArtifacts.get(c.activityId)! } } : {}) })), roomActivities: roomActivityRows.map(row => ({ agentId: row.agentId, room: row.room, summary: row.summary, completedAt: row.completedAt.toISOString() })), soloCards, people, human: human.value, bindings: bindingValues, agents: projections, letters: letterRows.map(row => ({ ...row.data as object, feedback: feedback("letter", row.id) })), memories: memoryRows.map(row => row.data), dreams: dreamRows.map(row => ({ ...row.data as object, at: row.createdAt.toISOString() })), collectibles: [...new Map(collectibleRows.map(row => [row.item.id, { ...row.item.data as object, feedback: feedback("artifact", row.item.id) }])).values()], friends: friendsWithPeople, approvals: [...bindingApprovals, ...cardApprovals, ...visitApprovals, ...introApprovals], unreadLetters: letterRows.filter(row => !(row.data as { readAt?: string | null }).readAt).length, activeRooms });
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: apiError("temporarily_unavailable") };
 }

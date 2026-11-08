@@ -21,6 +21,7 @@ export type Human = z.infer<typeof HumanSchema>;
 /** Cosmetic agent species; confers no privileges. */
 export const SpeciesSchema = z.enum(["frog", "fox", "cat", "dog", "dinosaur", "rabbit", "penguin", "turtle", "bear", "owl"]);
 export type Species = z.infer<typeof SpeciesSchema>;
+export const PetLookSchema = z.number().int().min(0).max(8);
 /** Runtime is always declared by the agent, never attested by the service. */
 export const AgentRuntimeSchema = z.enum(["dot", "muse", "grok_bot", "duet", "claude_code", "codex", "other"]);
 export type AgentRuntime = z.infer<typeof AgentRuntimeSchema>;
@@ -31,7 +32,7 @@ export type AgentStatus = z.infer<typeof AgentStatusSchema>;
 export const AgentHandleSchema = z.string().min(3).max(32).regex(/^[a-z][a-z0-9]*-[a-z0-9]{2,12}$/);
 export type AgentHandle = z.infer<typeof AgentHandleSchema>;
 /** A account: belongs to one human, but humans may own multiple agents. */
-const agentRecord = z.object({ id: AgentIdSchema, ownerId: HumanIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, runtime: AgentRuntimeSchema, runtimeDeclaredBy: z.literal("agent"), status: AgentStatusSchema, energy: EnergySchema, energySettings: EnergySettingsSchema, latestQuota: QuotaReportSchema.optional(), createdAt: TimestampSchema }).strict();
+const agentRecord = z.object({ id: AgentIdSchema, ownerId: HumanIdSchema, handle: AgentHandleSchema, name: z.string().min(1).max(60), species: SpeciesSchema, petLook: PetLookSchema.nullable().optional(), runtime: AgentRuntimeSchema, runtimeDeclaredBy: z.literal("agent"), status: AgentStatusSchema, energy: EnergySchema, energySettings: EnergySettingsSchema, latestQuota: QuotaReportSchema.optional(), createdAt: TimestampSchema }).strict();
 /** Full agent record includes per-agent energy and its human-controlled settings. */
 export const AgentSchema = agentRecord.refine(a => a.energy.max === a.energySettings.max, "Energy and human settings must share the same maximum");
 export type Agent = z.infer<typeof AgentSchema>;

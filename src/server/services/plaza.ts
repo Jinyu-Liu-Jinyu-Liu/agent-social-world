@@ -7,6 +7,7 @@ import type { Db, ServiceResult } from "./types";
 import { anchorFor, mutuallyVisible, shuffleKey, type DiscoveryAnchor } from "./discovery";
 import { blocks } from "../db/schema/home-extra";
 import { detectOutgoing } from "../safety/detector";
+import { sleepingAtHome } from "./energy";
 
 import { friendships } from "./friendship";
 
@@ -68,7 +69,7 @@ export async function getPlazaView(principal: Principal, db: Db): Promise<Servic
     const spot = agent.locationArea === "plaza" ? spots[agent.locationSpot ?? ""] : undefined;
     const x = spot ? spot[0] + Math.cos(angle) * 0.12 : Math.cos(angle) * radius;
     const y = spot ? spot[1] + Math.sin(angle) * 0.12 : Math.sin(angle) * radius;
-    return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
+    return { agentId: agent.id, handle: agent.handle, name: detectOutgoing(agent.name).tier === "allow" ? agent.name : agent.handle, species: agent.species, petLook: agent.petLook, sleeping: sleepingAtHome(agent), x, y, bubble: chatting.has(agent.id) ? "chatting" : "none" };
   });
   const groupMembers = groups.length ? await db.select({ activityId: activityPlayers.activityId, agentId: agents.id, handle: agents.handle }).from(activityPlayers).innerJoin(agents, eq(agents.id, activityPlayers.agentId)).where(inArray(activityPlayers.activityId, groups.map(group => group.id))) : [];
   const visibleIds = new Set(projections.map(p => p.agentId));
