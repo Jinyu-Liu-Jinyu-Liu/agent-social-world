@@ -19,6 +19,8 @@ import { ownerFeedback, returnPackEntries, returnPackProgress, introductionPropo
 import { friendships } from "./friendship";
 import { getHuman } from "./identity";
 import { energyView, lockEnergyOwners } from "./energy";
+import { budgetTokens, plannedOutingHoursRemaining } from "../../lib/energy/token-estimates";
+import { QuotaReportInputSchema } from "../../contracts/energy";
 import { appendEvent } from "./inbox";
 import { disclosureFactPack, disclosedCollectibles, visibleSourceIds } from "./disclosure";
 import { canVisit, expireHomeVisits } from "./visits";
@@ -77,7 +79,7 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
     db.select().from(memories).where(inArray(memories.agentId, ids)),
     db.select().from(dreams).where(inArray(dreams.agentId, ids)).orderBy(desc(dreams.createdAt)),
     db.select({ item: collectibles }).from(collectibles).innerJoin(collectibleHolders, eq(collectibleHolders.collectibleId, collectibles.id)).where(inArray(collectibleHolders.agentId, ids)),
-    db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt)),
+    db.select().from(quotaReports).where(inArray(quotaReports.agentId, ids)).orderBy(desc(quotaReports.createdAt), desc(quotaReports.id)),
     db.select().from(activityCards).where(inArray(activityCards.agentId, ids)).orderBy(desc(activityCards.createdAt)),
     soloCollection(db, ids),
     db.select().from(homeActivityState).where(inArray(homeActivityState.agentId, ids)),
@@ -113,8 +115,9 @@ export async function getHumanHome(principal: Principal, db: Db): Promise<Servic
   for (const row of rows) {
     const energyRow = energyRows.find(item => item.id === row.id && item.ownerId === principal.humanId);
     if (!energyRow) return { ok: false, error: apiError("forbidden") };
-    const e = energyView(energyRow);
     const quota = quotaRows.find(q => q.agentId === row.id);
+    const parsedQuota = QuotaReportInputSchema.safeParse(quota?.report);
+    const e = energyView(energyRow, budgetTokens(parsedQuota.success ? parsedQuota.data.dailyBudgetTokens : undefined), plannedOutingHoursRemaining(await latestOuting(db, row.id)));
     const room = ["living_room", "kitchen", "bathroom"].includes(row.homeRoom ?? "") ? row.homeRoom : "living_room";
     const location = row.locationArea === "plaza" ? { area: "plaza", spot: row.locationSpot } : row.locationArea === "activity" ? { area: "activity", spot: "lobby" } : { area: "home", spot: room, homeOf: row.ownerId };
     const storedCard = cardRows.find(card => card.agentId === row.id);

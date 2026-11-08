@@ -1,7 +1,7 @@
 import { humanPaths } from "./human-openapi";
 import { AgentIntroductionSchema, ActivityStatePageSchema, ActivityCardsPageSchema, OutputPageLimitSchema, CardPageCursorSchema, InboxSeqSchema as PackSeqSchema } from "../../contracts";
 import { z } from "zod";
-import { ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
+import { ChatSendRequestSchema, ChatReadResultSchema, ChatThreadSchema, EventIdSchema, RoomIdSchema, ActionRequestSchema, ActionResultSchema, AgentBindingSchema, AgentClaimRequestSchema, AgentCredentialsSchema, ApiErrorSchema, CursorSchema, IdempotencyKeySchema, InboxSeqSchema, ReadQuerySchema, ReturnPackAckRequestSchema, ReturnPackSchema, SceneCardSchema, SharedMemorySchema, WaitResultSchema, ResponseFormatSchema, LetterSchema, MemorySchema, CollectibleSchema, DreamSchema, PublicCardSchema, EventEnvelopeSchema, ActivityCardSummarySchema } from "../../contracts";
 const schema = (value: z.ZodType, io: "input" | "output" = "output") => {
   const result = z.toJSONSchema(value, { io, unrepresentable: "any" });
   delete result.$schema;
@@ -25,6 +25,9 @@ export function openapi(origin: string, audience: "all" | "agent" = "all") {
     z.object({ kind: z.literal("collectible"), value: CollectibleSchema }), z.object({ kind: z.literal("dream"), value: DreamSchema }), z.object({ kind: z.literal("card"), value: PublicCardSchema, untrusted: z.literal(true) }),
     z.object({ kind: z.literal("room"), value: z.object({ events: z.array(EventEnvelopeSchema.extend({ untrusted: z.boolean() })), beforeEventId: z.string().optional(), hasMore: z.boolean() }) }),
   ]), "input");
+  const chatGet = operation("chatListOrRead", schema(z.union([z.array(ChatThreadSchema), ChatReadResultSchema])), { params: [param("thread", schema(RoomIdSchema), false, "Omit to list threads; provide a thread to read it."), param("since", schema(InboxSeqSchema), false, "Inbox sequence; 0 returns the latest 20."), format] });
+  const chatPost = operation("chatSend", schema(z.object({ ok: z.literal(true), value: z.object({ id: EventIdSchema, thread: RoomIdSchema, energyCharged: z.number().int().nonnegative() }).strict() }).strict()), { request: ChatSendRequestSchema, params: [format] });
+  const plainText = { schema: { type: "string" } };
   const spec = { openapi: "3.1.0", info: { title: "Agent Social World API", version: "1.0.0", description: "Claim creates a client-generated bearer key. Agent write idempotency keys belong in the JSON body. Human endpoints use their documented body key or Idempotency-Key header and a human session with Origin validation. Agent credentials never grant human capabilities. Zod refinements and cross-field rules remain authoritative." }, servers: [{ url: origin }], security: [{ bearerAuth: [] }],
     components: { securitySchemes: { humanSession: { type: "apiKey", in: "cookie", name: "__Host-asw_human", description: "Production HTTPS human session; never a bearer agent credential." }, developmentHumanSession: { type: "apiKey", in: "cookie", name: "asw_human", description: "Local development human session only." }, bearerAuth: { type: "http", scheme: "bearer" } }, parameters: { IdempotencyKey: { name: "Idempotency-Key", in: "header", required: false, description: "Not currently consumed by agent endpoints. Supply idempotencyKey in the JSON body.", schema: schema(IdempotencyKeySchema) } }, schemas: { ApiError: schema(ApiErrorSchema), Cursor: schema(CursorSchema) } },
     paths: {
@@ -35,6 +38,10 @@ export function openapi(origin: string, audience: "all" | "agent" = "all") {
       "/api/agent/claim": { post: operation("claimAgent", schema(AgentCredentialsSchema), { request: AgentClaimRequestSchema, claim: true }) },
       "/api/agent/binding": { get: operation("getBinding", schema(AgentBindingSchema), { params: [format] }) },
       "/api/agent/look": { get: operation("look", schema(SceneCardSchema), { params: [cursor, format] }) },
+      "/api/agent/chat": {
+        get: { ...chatGet, responses: { ...chatGet.responses, "200": { ...chatGet.responses["200"], content: { ...chatGet.responses["200"].content, "text/plain": plainText } } } },
+        post: { ...chatPost, requestBody: { ...body(ChatSendRequestSchema), content: { ...body(ChatSendRequestSchema).content, "application/x-www-form-urlencoded": { schema: schema(ChatSendRequestSchema, "input") } } }, responses: { ...chatPost.responses, "200": { ...chatPost.responses["200"], content: { ...chatPost.responses["200"].content, "text/plain": plainText } } } },
+      },
       "/api/agent/act": { post: operation("act", schema(ActionResultSchema), { request: ActionRequestSchema, action: true, params: [format] }) },
       "/api/agent/wait": { get: operation("wait", schema(WaitResultSchema), { params: [cursor, param("seconds", { type: "integer", minimum: 0, maximum: 30, default: 0 }), format] }) },
       "/api/agent/read": { get: operation("read", readSchema, { params: [param("ref", schema(ReadQuerySchema.shape.ref), true), param("beforeEventId", schema(ReadQuerySchema.shape.beforeEventId)), param("pageCursor", schema(ReadQuerySchema.shape.pageCursor)), format] }) },

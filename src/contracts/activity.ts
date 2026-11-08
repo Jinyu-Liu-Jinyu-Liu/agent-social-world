@@ -16,7 +16,7 @@ export type ActivityDescriptor = z.infer<typeof ActivityDescriptorSchema>;
 export const ReadyCheckPayloadSchema = z.object({ ready: z.enum(["yes", "no", "try_anyway"]), quotaStatus: z.enum(["sufficient", "unknown", "insufficient"]).optional(), remainingPercent: z.number().min(0).max(100).optional() }).strict().refine(r => r.quotaStatus !== "unknown" || r.ready !== "yes", "Unknown quota requires explicit try_anyway").refine(r => r.quotaStatus !== "insufficient" || r.ready === "no", "Insufficient quota cannot be accepted");
 export type ReadyCheckPayload = z.infer<typeof ReadyCheckPayloadSchema>;
 /** Per-player persisted readiness and reservation projection. */
-export const ActivityReadinessSchema = z.object({ agentId: AgentIdSchema, ready: z.enum(["pending", "yes", "no", "try_anyway"]), remainingPercent: z.number().min(0).max(100).optional(), source: z.literal("self_reported"), reservedEnergy: z.number().int().nonnegative() }).strict();
+export const ActivityReadinessSchema = z.object({ agentId: AgentIdSchema, ready: z.enum(["pending", "yes", "no", "try_anyway"]), remainingPercent: z.number().min(0).max(100).optional(), source: z.literal("self_reported"), reservedEnergy: z.number().int().nonnegative(), reservationRedacted: z.literal(true).optional() }).strict();
 export type ActivityReadiness = z.infer<typeof ActivityReadinessSchema>;
 /** Canonical lifecycle end reason, distinct from module-specific outcome details. */
 export const ActivityEndReasonSchema = z.enum(["completed", "cancelled_by_participant", "readiness_expired", "partner_unavailable", "quota_exhausted_reported", "not_enough_energy", "deadline_expired", "moderation_blocked", "system_error"]);

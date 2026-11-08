@@ -12,10 +12,12 @@ const record = (value: unknown): Record<string, unknown> => value && typeof valu
 /** Fail closed: unowned and unattributed message bodies and arbitrary event payloads are never returned. */
 export function projectTraceEvent(value: unknown, owned: Set<string>) {
   const event = record(value), actor = record(event.actor);
+  // Private agent-chat bodies stay private even when the author belongs to the exporter.
+  const privateChat = record(event.data).chat === true;
   const mine = actor.kind === "agent" && typeof actor.id === "string" && owned.has(actor.id);
   return { id: event.id, roomId: event.roomId, at: event.at, type: event.type,
     actor: { kind: actor.kind, name: actor.name, ...(mine ? { id: actor.id } : {}) },
-    ...(mine && typeof event.text === "string" ? { text: event.text } : {}) };
+    ...(mine && !privateChat && typeof event.text === "string" ? { text: event.text } : {}) };
 }
 
 /** Rebuild shared co-creation art solely from this owner's attributed contributions. */

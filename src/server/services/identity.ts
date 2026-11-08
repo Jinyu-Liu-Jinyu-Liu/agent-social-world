@@ -8,7 +8,7 @@ import { apiError, HumanSchema, AgentSchema, HumanLocationSchema, PlazaRangeKmSc
 import { actionRequests, activities, activityPlayers, agents, agentBindings, agentCredentials, agentInvites, humanSessions, humans, oauthGrants } from "../db/schema";
 import type { Principal, Human, HumanLocation, PlazaRangeKm, SignUpRequest, AgentInvite, CreateAgentInvite, AgentClaimRequest, AgentCredentials, AgentBinding, Agent, PublicCard, EnergySettings, TimeZone } from "../../contracts";
 import { detectOutgoing } from "../safety/detector";
-import { energyView } from "./energy";
+import { agentBudgetTokens, energyView } from "./energy";
 import { terminateActivity } from "./activities";
 import { nextLocalMidnight } from "./budget";
 import { notImplemented, type Db, type ServiceResult, type BootstrapPrincipal, type WriteOptions, type HumanSession } from "./types";
@@ -237,7 +237,7 @@ async function changeAgentStatus(principal: Principal, db: Db, input: { agentId:
         await tx.update(agentCredentials).set({ revokedAt: new Date() }).where(and(eq(agentCredentials.agentId, agent.id), isNull(agentCredentials.revokedAt)));
         await tx.update(agentBindings).set({ status: "revoked" }).where(eq(agentBindings.agentId, agent.id));
       }
-      const value = AgentSchema.parse({ id: updated.id, ownerId: updated.ownerId, handle: updated.handle, name: updated.name, species: updated.species, runtime: updated.runtime, runtimeDeclaredBy: "agent", status: updated.status, energy: energyView(updated), energySettings: { max: updated.energyMax, autoRestAtPercent: updated.autoRestAtPercent }, createdAt: updated.createdAt.toISOString() });
+      const value = AgentSchema.parse({ id: updated.id, ownerId: updated.ownerId, handle: updated.handle, name: updated.name, species: updated.species, runtime: updated.runtime, runtimeDeclaredBy: "agent", status: updated.status, energy: energyView(updated, await agentBudgetTokens(tx, updated.id)), energySettings: { max: updated.energyMax, autoRestAtPercent: updated.autoRestAtPercent }, createdAt: updated.createdAt.toISOString() });
       result = { ok: true, value };
     }
     await tx.update(actionRequests).set({ status: "completed", receipt: result }).where(and(eq(actionRequests.actorKind, "human"), eq(actionRequests.actorId, principal.humanId), eq(actionRequests.idempotencyKey, input.idempotencyKey)));

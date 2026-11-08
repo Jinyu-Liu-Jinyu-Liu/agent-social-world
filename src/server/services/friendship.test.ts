@@ -28,7 +28,7 @@ test("private per-activity votes unlock levels, a down pauses progression, and a
       const scene = await look(actor(i), db, { cursor: { seq: "0" } }); if (!scene.ok) throw Error("scene");
       const offer = scene.value.actions.find(x => x.type === "rate" && x.encounterEventId === `evt_${n}_${i}` && x.rating === rating); if (!offer) throw Error("rating offer");
       const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: `rating_${n}_${i}_${rating}` };
-      const result = await act(actor(i), db, input); expect(result).toMatchObject({ ok: true, energyCharged: 1 });
+      const result = await act(actor(i), db, input); expect(result).toMatchObject({ ok: true, energyCharged: 40 });
       expect(await act(actor(i), db, input)).toEqual(result);
     }
     async function level() { const home = await getHumanHome({ kind: "human", humanId: "hum_1" }, db); if (!home.ok) throw Error("home"); expect(JSON.stringify(home.value)).not.toContain('"rating"'); return home.value.friends[0].stars; }

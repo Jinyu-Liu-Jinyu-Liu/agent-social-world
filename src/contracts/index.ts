@@ -22,3 +22,4 @@ export * from "./cocreate";
 
 export * from "./output-pages";
 export * from "./human-api";
+export * from "./chat";
