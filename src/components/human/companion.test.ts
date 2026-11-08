@@ -22,7 +22,7 @@ it("opens the same private thread in a world scene and keeps decisions separate 
  const send = vi.spyOn(api, "sendHomeMessage").mockResolvedValue(page.events[0]);
  const decide = vi.spyOn(api, "decide").mockResolvedValue(h.approvals[0]);
  vi.spyOn(api, "homeGroups").mockResolvedValue({ groups: [], joined: [], requests: [] });
- const view = render(createElement(GameShell, { home: h, refreshHome: refresh, scene: createElement("p", null, "Plaza scene"), children: null }));
+ const view = render(createElement(GameShell, { home: h, refreshHome: refresh, scene: createElement("p", null, "Plaza scene") }));
  fireEvent.click(screen.getByRole("button", { name: /Companion/ }));
  const channel = screen.getByRole("region", { name: "Companion channel" });
  expect(await within(channel).findByText(/Can you approve this/)).toBeTruthy();
@@ -44,7 +44,7 @@ it("allows an invited owner to decide on a group without showing private group t
  vi.spyOn(api, "homeMessages").mockResolvedValue(RoomMessagesPageSchema.parse({ roomId: "room_direct", events: [], nextCursor: null, hasMore: false }));
  vi.spyOn(api, "homeGroups").mockResolvedValue({ groups: [], joined: [], requests: [{ id: "inv_group", hostName: "Fern", guestName: "Moss" }] });
  const decide = vi.spyOn(api, "homeGroupAction").mockResolvedValue({ ok: true });
- render(createElement(GameShell, { home: h, refreshHome: vi.fn(), scene: "Activity room", children: null }));
+ render(createElement(GameShell, { home: h, refreshHome: vi.fn(), scene: "Activity room" }));
  fireEvent.click(screen.getByRole("button", { name: /Companion/ }));
  const channel = screen.getByRole("region", { name: "Companion channel" });
  expect(await within(channel).findByText(/Fern invites Moss/)).toBeTruthy();
@@ -53,7 +53,7 @@ it("allows an invited owner to decide on a group without showing private group t
  expect(screen.getByText("Activity room")).toBeTruthy();
 });
 it("shows an explicit error and retry when companion data is unavailable", () => {
- const retry = vi.fn(); render(createElement(GameShell, { scene: "Plaza", children: null, homeError: "Offline", refreshHome: retry }));
+ const retry = vi.fn(); render(createElement(GameShell, { scene: "Plaza", homeError: "Offline", refreshHome: retry }));
  fireEvent.click(screen.getByRole("button", { name: /Companion/ })); expect(screen.getByRole("alert").textContent).toContain("Offline");
  fireEvent.click(screen.getByRole("button", { name: "Retry" })); expect(retry).toHaveBeenCalledOnce();
 });

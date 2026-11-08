@@ -28,7 +28,7 @@ export function GamePanel({ id, children, mountWhenOpen = false }: { id: string;
 }
 export function GamePanelTrigger({ id, children }: { id: string; children: ReactNode }) { const { open } = useContext(PanelContext); return <button type="button" className="game-scene-trigger" onClick={() => open(id)}>{children}</button>; }
 export function LiveGameShell(props: { scene: ReactNode; children: ReactNode }) { const home = useLive(api.home, "home"); return <GameShell {...props} home={home.data ?? undefined} homeLoading={home.loading} homeError={home.error} refreshHome={home.refresh}/>; }
-export function GameShell({ home, scene, children, homePanels = false, notice, onRoomChange, refreshHome, homeError, homeLoading }: { home?: HumanHome; scene: ReactNode; children: ReactNode; homePanels?: boolean; notice?: string; onRoomChange?: (room: HomeRoom) => void; refreshHome?: () => void; homeError?: string; homeLoading?: boolean }) {
+export function GameShell({ home, scene, children, homePanels = false, notice, onRoomChange, refreshHome, homeError, homeLoading }: { home?: HumanHome; scene: ReactNode; children?: ReactNode; homePanels?: boolean; notice?: string; onRoomChange?: (room: HomeRoom) => void; refreshHome?: () => void; homeError?: string; homeLoading?: boolean }) {
  const [panel, setPanel] = useState<string | null>(null); const [now, setNow] = useState<Date>(); const opener = useRef<HTMLElement | null>(null);
  const { t } = useLanguage();
  useEffect(() => { const tick=()=>setNow(new Date()); const init=setTimeout(() => { setPanel(current => current ?? new URLSearchParams(window.location.search).get("panel")); tick(); }, 0); const timer=setInterval(tick,60000); return () => { clearTimeout(init); clearInterval(timer); }; }, []);
