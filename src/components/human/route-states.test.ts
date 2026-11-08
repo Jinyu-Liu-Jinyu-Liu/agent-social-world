@@ -31,7 +31,7 @@ it("shows signed-in controls only for a verified human", async () => {
  expect(signedOut).toContain('href="/how-it-works"'); expect(signedOut).not.toContain('href="/settings"'); expect(signedOut).not.toContain(">Safety<");
  currentHuman.mockResolvedValueOnce({ kind: "human", humanId: "hum_1" });
  const signedIn = renderToStaticMarkup(await HumanLayout({ children: "Content" }));
- expect(signedIn).toContain('href="/settings"'); expect(signedIn).toContain(">Safety<");
+ expect(signedIn).toContain('href="/settings"'); expect(signedIn).toContain('aria-label="Menu"'); expect(signedIn).not.toContain('aria-label="Main navigation"');
 });
 it("renders built-in skin previews without missing-slot errors", () => {
  expect(renderToStaticMarkup(createElement(SkinPage))).toContain("built-in");

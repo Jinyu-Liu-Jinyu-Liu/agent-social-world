@@ -150,6 +150,8 @@ it("opens each Home panel, displays badges and navigates the map", () => {
   fireEvent.click(screen.getByRole("button", { name: button }));
   expect(screen.getByLabelText(`${panel} panel`).hasAttribute("hidden")).toBe(false);
  }
+ fireEvent.click(screen.getByRole("button", { name: "More" }));
+ expect(within(screen.getByLabelText("more panel")).getByText("Safety")).toBeTruthy();
  fireEvent.click(screen.getByRole("button", { name: /Map/ }));
  expect(screen.getByRole("link", { name: /Plaza/ }).getAttribute("href")).toBe("/plaza");
  expect(screen.getByRole("link", { name: /Library/ }).getAttribute("href")).toContain("/places/library_corner");
