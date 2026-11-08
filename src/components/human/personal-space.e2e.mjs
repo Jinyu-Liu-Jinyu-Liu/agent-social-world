@@ -35,8 +35,9 @@ try {
   assert(boxes.every(box=>box.body.width>0 && box.body.height>0 && box.tag.width>0 && box.tag.height>0),`${name} unloaded or empty character`);
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++) for(const key of ["body","tag"]){const a=boxes[i][key],b=boxes[j][key];assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,`${name} ${key} overlap: ${JSON.stringify(boxes)}`);}
   if(name==="mobile") {
+   await page.evaluate(()=>document.fonts.ready);
    const labels=await page.locator('[data-agent-id^="agt_fixture"] .scene-name-compact').evaluateAll(nodes=>nodes.map(node=>({text:node.textContent, fits:node.scrollWidth<=node.clientWidth})));
-   assert(labels.every(label=>label.fits),"Compact mobile handles are clipped"); assert.equal(new Set(labels.map(label=>label.text)).size,3,"Mobile handles are indistinguishable");
+   assert(labels.every(label=>label.fits),`Compact mobile handles are clipped: ${JSON.stringify(labels)}`); assert.equal(new Set(labels.map(label=>label.text)).size,3,"Mobile handles are indistinguishable");
   }
   await page.getByLabel("Live Plaza scene",{exact:true}).screenshot({path:`${evidence}/fountain-${name}.png`,style:"nextjs-portal { display: none !important; }"});
  }
