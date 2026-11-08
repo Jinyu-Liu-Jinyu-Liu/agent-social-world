@@ -7,6 +7,7 @@ import { activityModules, scenarios } from "../../activities/modules";
 import { act, look } from "./world";
 import { getActivityRoomView } from "./activity-room";
 import { startSpectating, stopSpectating } from "./spectators";
+import { list as listChats, send as sendChat } from "./chat";
 
 test("room offers all enabled activities and protects the human projection", async () => {
  const { db, client } = createTestDb();
@@ -50,6 +51,11 @@ test("room offers all enabled activities and protects the human projection", asy
   expect(JSON.stringify(restricted)).not.toContain("relationship");
   await db.update(activities).set({ state: { ...table.state as object, moduleState: { transcript: ["Public line"] } } }).where(eq(activities.id, table.id));
   await db.insert(activityPlayers).values({ activityId: table.id, agentId: "agt_b" });
+  const chats = await listChats(principal("a"), db); if (!chats.ok) throw Error(chats.error.code);
+  const group = chats.value.find(thread => thread.peers.includes("Fox b")); expect(group).toBeDefined();
+  expect((await sendChat(principal("a"), db, { thread: group!.id, text: "Private table chat marker", idempotencyKey: "private_table_chat_1" })).ok).toBe(true);
+  const spectator = await getActivityRoomView({ kind: "human", humanId: "hum_a" }, db);
+  expect(JSON.stringify(spectator)).not.toContain("Private table chat marker");
   await db.update(humans).set({ spectatorLinesAllowed: false }).where(eq(humans.id, "hum_b"));
   const hidden = await getActivityRoomView({ kind: "human", humanId: "hum_a" }, db);
   expect(hidden).toMatchObject({ ok: true, value: { sessions: [{ linesAllowed: false, lines: [] }] } });

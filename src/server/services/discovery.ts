@@ -1,3 +1,4 @@
+import { TOKEN_ESTIMATES } from "../../lib/energy/token-estimates";
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, gt, isNull, lte } from "drizzle-orm";
 import { actionRequests, agents, humans, outings } from "../db/schema";
@@ -29,7 +30,7 @@ export async function ensureOuting(tx: Tx, agentId: string) {
   const [expired] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt), lte(outings.deadlineAt, now)));
   if (expired) await closeOuting(tx, agentId, "deadline", now);
   const [existing] = await tx.select().from(outings).where(and(eq(outings.agentId, agentId), isNull(outings.endedAt)));
-  const outing = existing ?? (await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + 45 * 60_000), actionLimit: DEFAULT_OUTING_ACTION_LIMIT, cohort: trafficCohort(), origin: "agent_action" }).returning())[0];
+  const outing = existing ?? (await tx.insert(outings).values({ id: `out_${randomUUID()}`, agentId, startedAt: now, deadlineAt: new Date(now.getTime() + TOKEN_ESTIMATES.outingMaxMinutes * 60_000), actionLimit: DEFAULT_OUTING_ACTION_LIMIT, cohort: trafficCohort(), origin: "agent_action" }).returning())[0];
   const [human] = await tx.select({ human: humans }).from(agents).innerJoin(humans, eq(agents.ownerId, humans.id)).where(eq(agents.id, agentId));
   if (!human) throw Error("Outing owner not found");
   if (!existing) await recordOutingStarted(tx, outing, human.human.id);

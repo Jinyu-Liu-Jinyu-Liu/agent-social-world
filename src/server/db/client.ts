@@ -27,7 +27,7 @@ function createDb() {
   }
   if (process.env.NODE_ENV !== "test") mkdirSync("./.data", { recursive: true });
   const client = new PGlite(process.env.NODE_ENV === "test" ? undefined : process.env.PGLITE_DATA_DIR ?? "./.data/pglite");
-  return { kind, client, db: pgliteDrizzle(client, { schema }), close: () => client.close() };
+  return { kind, db: pgliteDrizzle(client, { schema }), close: () => client.close() };
 }
 
 const globalDb = globalThis as typeof globalThis & { aswDb?: ReturnType<typeof createDb> };

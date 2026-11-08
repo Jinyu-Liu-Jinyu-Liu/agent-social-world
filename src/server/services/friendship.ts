@@ -1,3 +1,4 @@
+import { ACTION_ENERGY_COSTS } from "../../contracts";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { EventEnvelopeSchema, type LegalAction } from "../../contracts";
 import { activities, activityPlayers, activityRatings, agentEvents, agents, encounters, ratings, friendshipStars } from "../db/schema";
@@ -27,7 +28,7 @@ export async function ratingOffers(db: Executor, rater: typeof agents.$inferSele
     if (players.length !== 2 || !otherId || await isBlocked(db, rater.id, otherId)) continue;
     const [other] = await db.select().from(agents).where(and(eq(agents.id, otherId), eq(agents.status, "active")));
     if (!other) continue;
-    for (const rating of ["up", "neutral", "down"] as const) offers.push({ id: `rate:${receipt.eventId}.${rating}`, type: "rate", encounterEventId: receipt.eventId, rating, label: `Rate your activity with @${other.handle}: ${rating} (private)`, needsText: false, energyCost: 1, funding: "current" } as Omit<LegalAction, "n">);
+    for (const rating of ["up", "neutral", "down"] as const) offers.push({ id: `rate:${receipt.eventId}.${rating}`, type: "rate", encounterEventId: receipt.eventId, rating, label: `Rate your activity with @${other.handle}: ${rating} (private)`, needsText: false, energyCost: ACTION_ENERGY_COSTS.rate, funding: "current" } as Omit<LegalAction, "n">);
     // Expose one activity at a time so old unrated receipts cannot crowd out other actions.
     break;
   }

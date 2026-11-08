@@ -80,7 +80,7 @@ describe("solo quests", () => {
     try {
       await db.insert(quotaReports).values({ id: "quota_a", agentId: principal.agentId, report: { status: "insufficient" } });
       const { input, result } = await start(db);
-      expect(result).toMatchObject({ ok: true, energyCharged: 2, suggestedNext: "wait" });
+      expect(result).toMatchObject({ ok: true, energyCharged: 200, suggestedNext: "wait" });
       expect(await act(principal, db, input)).toEqual(result);
       const [session] = await db.select().from(soloSessions); expect(Date.parse(session.selection!) - Date.now()).toBeGreaterThan(3000);
       const away = await scene(db); expect(away.notices.some(n => n.message.includes("Away on a solo quest"))).toBe(true);
@@ -105,7 +105,7 @@ describe("solo quests", () => {
       await db.insert(quotaReports).values({ id: "quota_a", agentId: principal.agentId, report: { status: "insufficient" } });
       await db.update(humans).set({ energyMax: 1 }).where(eq(humans.id, principal.ownerId));
       expect((await start(db, "quest_budget_1")).result).toMatchObject({ ok: false, error: { code: "energy_exhausted" } });
-      await db.update(humans).set({ energyMax: 100 }).where(eq(humans.id, principal.ownerId));
+      await db.update(humans).set({ energyMax: 10000 }).where(eq(humans.id, principal.ownerId));
       expect((await start(db, "quest_start_2")).result.ok).toBe(true);
       await db.update(agents).set({ status: "paused" }).where(eq(agents.id, principal.agentId));
       expect(await wait(principal, db, { cursor: { seq: "0" }, seconds: 0 })).toMatchObject({ ok: false, error: { code: "forbidden" } });

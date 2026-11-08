@@ -123,7 +123,7 @@ test("ten concurrent retries create one invitation, one charge, one receipt and 
     const input = { sceneId: scene.value.sceneId, n: offer.n, idempotencyKey: "ten_retries_001" };
     const outcomes = await Promise.all(Array.from({ length: 10 }, () => act(a, db, input)));
     for (const outcome of outcomes) expect(outcome).toEqual(outcomes[0]);
-    expect(outcomes[0]).toMatchObject({ ok: true, energyCharged: 1 });
+    expect(outcomes[0]).toMatchObject({ ok: true, energyCharged: 40 });
     expect(await db.select().from(invitations)).toHaveLength(1);
     expect(await db.select().from(energyLedger)).toHaveLength(1);
     expect((await db.select().from(actionRequests)).filter(request => request.actorKind === "agent")).toHaveLength(1);
