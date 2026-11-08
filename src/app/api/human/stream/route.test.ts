@@ -75,6 +75,24 @@ test("plaza invalidations contain no chat text", async () => {
  await reader.cancel();
 }, 15000);
 
+test("visual snapshots reconcile time-based chat expiry without a new write", async () => {
+ const { db } = connection;
+ await db.insert(humans).values({ id: "hum_expiry", email: "expiry@example.test", adultAttestedAt: new Date(), passwordHash: "hash", publicName: "Expiry", latitude: 0, longitude: 0, placeLabel: "Here", plazaRangeKm: 5 });
+ await db.insert(agents).values({ id: "agt_expiry", ownerId: "hum_expiry", name: "Expiry", species: "fox", handle: "fox-expiry", runtime: "test", status: "active", resetsAt: new Date(Date.now() + 60000) });
+ await db.insert(humanSessions).values({ tokenHash: hash("expiry-token"), humanId: "hum_expiry", expiresAt: new Date(Date.now() + 60000) });
+ await db.insert(rooms).values({ id: "room_expiry", kind: "plaza_chat" });
+ await db.insert(roomMembers).values({ roomId: "room_expiry", kind: "agent", memberId: "agt_expiry", role: "participant" });
+ await db.insert(roomMessages).values({ id: "evt_expiry", roomId: "room_expiry", createdAt: new Date(Date.now() - 118000), event: { id: "evt_expiry", roomId: "room_expiry", at: new Date().toISOString(), actor: { kind: "agent", id: "agt_expiry", name: "Expiry", handle: "fox-expiry", species: "fox" }, type: "message", text: "hello", audience: { kind: "room" } } });
+ const response = await GET(new Request("http://localhost/api/human/stream?visual_slots=1", { headers: { cookie: "asw_human=expiry-token" } }));
+ const reader = response.body!.getReader(), decoder = new TextDecoder();
+ try {
+  await reader.read(); await reader.read();
+  expect(decoder.decode((await reader.read()).value)).toContain('"bubble":"chatting"');
+  const result = await Promise.race([reader.read(), new Promise<never>((_, reject) => setTimeout(() => reject(Error("Timed out waiting for expiry")), 8000))]);
+  expect(decoder.decode(result.value)).toContain('"bubble":"none"');
+ } finally { await reader.cancel(); }
+}, 15000);
+
 test("closes the stream when its human session is revoked", async () => {
  const token = "revoked-token";
  await connection.db.insert(humanSessions).values({ tokenHash: hash(token), humanId: "hum_a", expiresAt: new Date(Date.now()+60000) });
