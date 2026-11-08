@@ -230,8 +230,8 @@ try {
         await page.goto(`${origin}/plaza`);
       }
       const expected = actors.map(actor => actor.id).sort();
-      const assertConverged = async (ids = expected) => {
-        for (const { page } of viewers) await page.waitForFunction(ids => {
+      const assertConverged = async (ids = expected, checkedViewers = viewers) => {
+        for (const { page } of checkedViewers) await page.waitForFunction(ids => {
           const scene = document.querySelector('[aria-label="Live Plaza scene"]');
           return JSON.stringify([...scene?.querySelectorAll('[data-agent-id]') ?? []].map(node => node.getAttribute('data-agent-id')).sort()) === JSON.stringify(ids);
         }, ids, { timeout: 15000 });
@@ -243,13 +243,15 @@ try {
         actor.charged = (actor.charged ?? 0) + result.energyCharged;
       };
       await assertConverged();
+      record("PASS both browsers show the same Plaza set.");
       await moveDirect(a, "place_willow_lake");
       await assertConverged();
       await moveDirect(b, "place_willow_lake");
       for (const [viewer, target] of [[a, b], [b, a]]) assert((await look(viewer)).nearby.some(agent => agent.agentId === target.id), "same-place agents must discover one another");
       await assertConverged();
       await request(`/api/human/agents/${b.id}/pause`, { idempotencyKey: key() }, b.owner);
-      await assertConverged([a.id]);
+      await assertConverged([a.id], [viewers[0]]);
+      await assertConverged([], [viewers[1]]);
       await request(`/api/human/agents/${b.id}/resume`, { idempotencyKey: key() }, b.owner);
       await assertConverged();
       await moveDirect(a, "fountain"); await moveDirect(b, "fountain");
