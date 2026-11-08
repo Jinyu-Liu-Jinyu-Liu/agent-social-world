@@ -709,6 +709,22 @@
       "section": "🔄 在做",
       "workers": [],
       "steps": [],
+      "override": "✅ 已上线"
+    },
+    {
+      "id": "item-dbc7ad01191bb7e1",
+      "title": "集成 s61：合并离线收件箱/网页推送和状态日志，迁移重排到 0034、0035",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
+      "override": null
+    },
+    {
+      "id": "item-5bd27739ed1d7c2b",
+      "title": "修复 main 上 5 个失败的测试，并把 render.ts 里残留的 ASW 改成 Alsewhere（W172）",
+      "section": "🔄 在做",
+      "workers": [],
+      "steps": [],
       "override": null
     }
   ]
