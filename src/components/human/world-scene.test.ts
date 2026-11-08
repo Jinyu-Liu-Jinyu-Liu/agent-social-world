@@ -74,6 +74,15 @@ describe("support-aware presentation motion", () => {
   expect(frames.filter(f=>f.phase==="walk").every(f=>penny.allowed("plaza",f.x,f.y))).toBe(true);
   expect(frames.at(-1)).toMatchObject({x:80,y:50,z:0,phase:"idle"});
  });
+ it("starts a reconnected character at the server-timed position instead of inventing a trip", () => {
+  vi.stubGlobal("requestAnimationFrame", () => 1);
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-01-01T00:00:01.000Z"));
+  const movement = { startedAt: "2026-01-01T00:00:00.000Z", endsAt: "2026-01-01T00:00:02.000Z", path: [{ x: 20, y: 80, z: 0, phase: "walk" as const }, { x: 80, y: 80, z: 0, phase: "walk" as const }] };
+  render(createElement(SceneCharacter, { actor: { id: "agt_move", name: "Moving cat", species: "cat", scene: "plaza", pose: { x: 20, y: 80, z: 0 }, idle: false, movement } }));
+  expect(screen.getByRole("img", { name: "Moving cat" }).style.left).toBe("50%");
+  vi.restoreAllMocks();
+ });
  it("animates a location update on the existing character when motion is enabled", () => {
   let now=0, callback: FrameRequestCallback | undefined;
   vi.stubGlobal("requestAnimationFrame",(cb:FrameRequestCallback)=>{callback=cb;return 1;});

@@ -9,9 +9,10 @@ import { motionFrames, type MotionFrame, type Pose, type SceneActor } from "./wo
 export function SceneCharacter({ actor, label, visible = true }: { actor: SceneActor; label?: string; visible?: boolean }) {
  const { play } = useGameAudio();
  const ref = useRef<HTMLDivElement>(null);
- const current = useRef<MotionFrame>({ x: 9, y: 90, z: 0, phase: "idle" });
+ const initialFrame = (): MotionFrame => actor.movement ? { ...movementAt(actor.movement, Date.now()), movementStartedAt: actor.movement.startedAt } : { ...actor.pose, phase: "idle" };
+ const [frame, setFrame] = useState<MotionFrame>(initialFrame);
+ const current = useRef<MotionFrame>(frame);
  const previousScene = useRef(actor.scene);
- const [frame, setFrame] = useState<MotionFrame>({ x: 9, y: 90, z: 0, phase: "idle" });
  const [facing, setFacing] = useState(1);
  const [reduced, setReduced] = useState(false);
  const { x, y, z, support } = actor.pose;
