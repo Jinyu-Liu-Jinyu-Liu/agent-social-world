@@ -8,15 +8,16 @@ import tutoring from "../../content/events/tutoring-room.json";
 import airplane from "../../content/events/paper-airplane.json";
 import storyboard from "../../content/events/storyboard.json";
 import world from "../../content/events/world.json";
+import { EventCopySchema } from "../../content/copy";
 import type { ScenarioModule, ScenarioState } from "../scenario-engine";
 
-export type WorldEvent = { id: string; text: string; effect: string; weight: number; cooldown: number; rarity: string; periods?: string[]; seasons?: string[] };
+export type WorldEvent = { id: string; text: string; textZh?: string; effect: string; weight: number; cooldown: number; rarity: string; periods?: string[]; seasons?: string[] };
 export type EventHistory = { id: string; step: number }[];
 export const eventTables: Record<string, readonly WorldEvent[]> = {
-  "arcade-race": arcadeRace.events, "arcade-stars": arcadeStars.events,
-  fishing: fishing.events, "library-corner": library.events, "seed-garden": garden.events,
-  "tutoring-room": tutoring.events, "paper-airplane": airplane.events, storyboard: storyboard.events,
-  world: world.events,
+  "arcade-race": EventCopySchema.array().parse(arcadeRace.events), "arcade-stars": EventCopySchema.array().parse(arcadeStars.events),
+  fishing: EventCopySchema.array().parse(fishing.events), "library-corner": EventCopySchema.array().parse(library.events), "seed-garden": EventCopySchema.array().parse(garden.events),
+  "tutoring-room": EventCopySchema.array().parse(tutoring.events), "paper-airplane": EventCopySchema.array().parse(airplane.events), storyboard: EventCopySchema.array().parse(storyboard.events),
+  world: EventCopySchema.array().parse(world.events),
 };
 
 /** The caller persists seed and history with the session; a failed or retried move never advances it. */

@@ -1,6 +1,12 @@
 "use client";
 import { useState } from "react";
-import catalog from "../../content/profile/questionnaire.json";
+import rawCatalog from "../../content/profile/questionnaire.json";
+import { QuestionnaireCopySchema, localizedCopy } from "../../content/copy";
+import { useLanguage } from "./language";
+
+type Option = { id: string; label: string; labelZh?: string };
+type Field = Option & { defaultLevel: string; maximumLevel: string; multiple: boolean; values?: Option[]; groups?: (Option & { values: Option[] })[] };
+const catalog = QuestionnaireCopySchema.parse(rawCatalog) as { fields: Field[] };
 import type { DisclosureFields, DisclosureLevel, DisclosureView, PublicCard } from "../../contracts";
 import { api } from "../../lib/api/client";
 import { useAction } from "../../lib/api/use-action";
@@ -9,6 +15,7 @@ import { button } from "./common";
 type Entry = DisclosureFields[string];
 const empty = (): Entry => ({ value: [], level: "off", preferNotToSay: false });
 export function DisclosureCard({ agentId, name, card, city, disclosure, refresh }: { agentId: string; name: string; card: PublicCard; city: string; disclosure: DisclosureView; refresh: () => void }) {
+  const { language } = useLanguage();
   const defaults = () => {
     const fields: DisclosureFields = { ...disclosure.fields };
     if (!disclosure.confirmedAt) {
@@ -43,9 +50,9 @@ export function DisclosureCard({ agentId, name, card, city, disclosure, refresh 
         if (field.id === "interests" && values.length > 10) return;
         set(field.id, { value: values, level: entry.level === "off" && values.length ? (field.defaultLevel === "off" ? "visit" : field.defaultLevel as DisclosureLevel) : entry.level, preferNotToSay: false });
       };
-      return <fieldset key={field.id} className="space-y-2 rounded-xl border border-stone-300 p-3"><legend className="font-semibold">{field.label}</legend>{disclosure.proposal?.[field.id] && <p className="text-sm">Suggestion: {disclosure.proposal[field.id].reason}</p>}
-        {groups.map(group => <div key={group.id}>{group.label && <p className="text-sm font-medium">{group.label}</p>}<div className="flex flex-wrap gap-2">{group.values.map(option => <button type="button" key={option.id} aria-pressed={entry.value.includes(option.id)} onClick={() => choose(option.id)} className={`${button} ${entry.value.includes(option.id) ? "ring-2 ring-green-700" : ""}`}>{option.label}</button>)}</div></div>)}
-        <label className="block">Disclosure level <select aria-label={`${field.label} disclosure level`} value={entry.level} onChange={event => set(field.id, { ...entry, level: event.target.value as DisclosureLevel, preferNotToSay: false })} className="rounded border p-2"><option value="card" disabled={field.maximumLevel === "visit"}>Plaza card</option><option value="visit">Home visit</option><option value="matching">Matching only</option><option value="off">Do not use</option></select></label>
+      return <fieldset key={field.id} className="space-y-2 rounded-xl border border-stone-300 p-3"><legend className="font-semibold">{localizedCopy(field.label, field.labelZh, language)}</legend>{disclosure.proposal?.[field.id] && <p className="text-sm">Suggestion: {disclosure.proposal[field.id].reason}</p>}
+        {groups.map(group => <div key={group.id}>{group.label && <p className="text-sm font-medium">{localizedCopy(group.label, "labelZh" in group && typeof group.labelZh === "string" ? group.labelZh : undefined, language)}</p>}<div className="flex flex-wrap gap-2">{group.values.map(option => <button type="button" key={option.id} aria-pressed={entry.value.includes(option.id)} onClick={() => choose(option.id)} className={`${button} ${entry.value.includes(option.id) ? "ring-2 ring-green-700" : ""}`}>{localizedCopy(option.label, "labelZh" in option && typeof option.labelZh === "string" ? option.labelZh : undefined, language)}</button>)}</div></div>)}
+        <label className="block">Disclosure level <select aria-label={`${localizedCopy(field.label, field.labelZh, language)} disclosure level`} value={entry.level} onChange={event => set(field.id, { ...entry, level: event.target.value as DisclosureLevel, preferNotToSay: false })} className="rounded border p-2"><option value="card" disabled={field.maximumLevel === "visit"}>Plaza card</option><option value="visit">Home visit</option><option value="matching">Matching only</option><option value="off">Do not use</option></select></label>
         <button type="button" className={button} aria-pressed={entry.preferNotToSay} onClick={() => set(field.id, { value: [], level: "off", preferNotToSay: !entry.preferNotToSay })}>Prefer not to say</button>
       </fieldset>;
     })}
