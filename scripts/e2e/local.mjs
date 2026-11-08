@@ -140,14 +140,15 @@ try {
   // Capture local seed credentials in memory only; never print or add them to this transcript.
   await run(process.execPath, ["scripts/e2e/migrate.mjs"], { env, cwd: root });
   record("PASS fresh isolated PGlite migrations.");
-  server = spawn(resolve("node_modules/.bin/next"), ["dev", "--webpack", "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  const nextMode = process.env.ASW_E2E_USE_BUILD === "1" ? "start" : "dev";
+  server = spawn(resolve("node_modules/.bin/next"), [nextMode, ...(nextMode === "dev" ? ["--webpack"] : []), "--hostname", "127.0.0.1", "--port", port], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", data => { serverOutput += data; }); server.stderr.on("data", data => { serverOutput += data; });
   let ready = false;
   for (let i = 0; i < 60; i++) { try { const response = await fetch(`${origin}/api/human/me`); if (response.status === 401) { ready = true; break; } } catch {} await new Promise(r => setTimeout(r, 500)); }
   assert(ready, `App did not start: ${serverOutput.slice(-1000)}`);
   assert(server.exitCode === null, "Owned app exited before smoke could begin");
   await run("curl", ["--fail-with-body", "--silent", "--output", "/dev/null", `${origin}/signin`]);
-  record(`PASS next dev on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
+  record(`PASS next ${nextMode} on port ${port} with the fresh PGlite directory; curl GET /signin returned 200.`);
   } else { const h = await fetch(`${origin}/api/health`); assert(h.ok, "player world health"); record("PASS attached to player world."); }
   if (browserMode) {
     process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(".e2e/browsers");

@@ -137,7 +137,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       }
       assert.equal(listed.tools.find(t => t.name === "asw_card_get").annotations.readOnlyHint, false);
     }
-    async function scene(actor, checkpoint) {
+    async function scene(actor, checkpoint, attempt = 0) {
       let view;
       if (mode === "cli") view = await shell(actor, "--cursor", '{"seq":"0"}', "look");
       else if (mode === "mcp") { const result = await rpc(actor, "asw_look", { cursor: { seq: "0" } }); assert(result.ok); view = result.value; }
@@ -148,6 +148,10 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
         const document = new JSDOM(await response.text()).window.document;
         assert.equal(document.querySelectorAll("script").length, 0, "/play must work without JavaScript");
         actor.forms = [...document.querySelectorAll('form[action="/play/action"]')].map(form => Object.fromEntries([...form.querySelectorAll('input[type="hidden"]')].map(input => [input.name, input.value])));
+        // Travel may finish between the JSON and HTML reads; compare a fresh pair after arrival.
+        const travel = view.notices.find(item => item.message.startsWith("Travelling until "));
+        const deadline = travel && /^Travelling until (.+)\. Wait for arrival\.$/.exec(travel.message)?.[1];
+        if (attempt < 2 && deadline && Date.parse(deadline) <= Date.now() && JSON.stringify(actor.forms.map(f => f.action)) !== JSON.stringify(view.actions.map(a => a.id))) return scene(actor, checkpoint, attempt + 1);
         assert.deepEqual(actor.forms.map(f => f.action), view.actions.map(a => a.id), "HTML and JSON must offer the same actions");
       }
       assert(Number.isFinite(view.you.energy.energyPct), "energy percentage must be present");
