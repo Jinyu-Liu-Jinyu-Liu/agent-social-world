@@ -60,3 +60,34 @@ Vercel documents [official runtimes](https://vercel.com/docs/functions/runtimes)
 - `ASW_E2E_PORT=5400 pnpm e2e:local` and `ASW_E2E_PORT=5400 pnpm e2e:browser`: passed against fresh local databases.
 - After measurement, the temporary instrumentation was removed and `pnpm build` was rerun on the committed source, so the final local build does not contain the PGlite production bypass or timing hooks.
 - Raw aggregate samples and command output are uncommitted local evidence in `.e2e/perf-baseline.jsonl`, `.e2e/perf-after.jsonl`, `.e2e/check.log`, `.e2e/e2e-local.log`, and `.e2e/e2e-browser.log`. They contain no credentials. The harness and samples are local artifacts, not part of this commit.
+
+## W133 follow-up: scene-scoped animation prefetch
+
+This is a separate experiment on source `a4810f5`, not an update to the earlier tables. On Node 26.7.0 (the project requires Node 24), an isolated Python static server served the Penny design preview on localhost. Five fresh Chromium contexts loaded `index.html?qa=1` and observed resources for 2.5 seconds, with no network throttling. This is a static preview measurement, not a Next production-server or real-user result. Encoded body bytes come from the browser Resource Timing API. The median of five loads was:
+
+| Measure | Before | After |
+|---|---:|---:|
+| Animation-frame requests | 87 | 10 |
+| Animation-frame encoded bytes | 831,593 | 68,805 |
+| All resource requests | 102 | 25 |
+| All resource encoded bytes | 1,397,200 | 634,590 |
+
+Only skins visible in the current scene are warmed, once per page lifetime; a newly visible skin is warmed when the scene renders. The default scene saved 77 requests and 762,788 animation bytes (91.7%). A separate browser interaction moved to Plaza: three actors were visible, 39 distinct animation frames had been requested, no visible actor image was broken, and no page error was emitted. The preview suite reported 114/114 tests passing. These measurements do not show a reliable LCP improvement: samples varied considerably under concurrent machine load, one LCP observation was missing, no INP interaction protocol was run, and this was not a controlled production Web Vitals test. The existing canvas effects loop already uses `requestAnimationFrame`; world-live already caches its public aggregate in-process for one second with in-flight coalescing. No private cross-user cache was introduced.
+
+### CPU and query investigation
+
+Using a V8 CPU profile and per-call wall-clock timing on the same heavily loaded Node 26 machine, after 200 warmups: four-player `simulate` (3,000 calls) p50/p95 0.0098/0.0286 ms; four-player `arcadePreview` including SVG generation (3,000 calls) 0.0060/0.0120 ms; Penny Plaza path around the fountain (1,000 calls) 0.385/8.423 ms. The profile's most sampled named function was `pathfind`; observed maxima were 99, 73, and 167 ms respectively, which include scheduling pauses and are not isolated CPU times. These few microbenchmarks do not establish application-wide event-loop behavior, souvenir cost, production performance, or that network/database dominates. None crosses the 20 ms p95 trigger in this sample; retain TypeScript for these paths for now, without asserting a language winner or implementing an unsubstantiated Wasm comparison. Reprofile realistic traffic on Node 24 with event-loop delay and CPU attribution before deciding.
+
+`EXPLAIN (ANALYZE, FORMAT JSON)` on a fresh **empty** isolated PGlite database for the public presence and activity aggregates showed sequential scans; execution times were 0.681 and 0.308 ms. Empty-table plans cannot identify production hot queries, justify an index, or establish the impact of a migration. No index or query rewrite was applied. Local raw plans and CPU profile are in ignored `.e2e/w133-explain.json` and `.e2e/CPU.*.cpuprofile` for this checkout only.
+
+### Missing measurements and remaining work
+
+The production build succeeded, but a production runtime requires a configured `DATABASE_URL` and this worktree has none. Docker's configured socket was unavailable, and the repository documents no staging URL; neither a `vercel` CLI nor a staging target was available in this worktree. Staging writes also require independent confirmation of database isolation. Consequently there are no current production/staging p50/p95, per-request SQL counts, full LCP/INP/CLS, serverless cold/warm, or 50–200-agent throughput numbers here. The requested authenticated load test, populated real-Postgres EXPLAIN and pooling validation, database batching/index work, per-request memoization, hashed-asset caching, sprite sheets, WebP/PNG fallback, code splitting, and broader rendering changes remain undone. The historical measurements above do not fill these gaps. No claims of before/after improvement are made for them.
+
+### Remeasurement after latest main integration
+
+The baseline was remeasured on tracked `origin/main` `3458383` and the comparison on its merge with W133, using five fresh Chromium contexts against identical local static servers. Median initial animation requests/encoded bytes remained 87/831,593 before and 10/68,805 after; all-resource medians were 106/1,457,483 before and 29/694,873 after. One-minute system load was 33.05 to 32.59 before and 35.45 to 92.50 after on a 10-core machine. These load levels and the large change during the comparison make the observed timing and Web Vitals unsuitable for a performance conclusion; request counts and payload sizes remain deterministic observations of this fixture. This is still a static preview, not a production server, authenticated workload, or staging measurement. The tracked origin commit reflects the local remote-tracking reference; no remote fetch or deployment was performed.
+
+After merging, the duplicate warming code was removed because the newer sprite cache already warms visible actors. A second five-context run still measured 10 animation requests and 68,805 bytes (all resources: median 29 requests and 694,388 bytes); load fell from 105.94 to 87.14, so timings remain invalid for comparison. The standalone Penny suite passed 154/154 and a browser check confirmed initial and newly visible skins load.
+
+The merged-state `VITEST_MAX_WORKERS=2 pnpm -s check` passed typecheck and lint (39 warnings), then reported two failures in `world-performance.test.ts`. A separate single-worker rerun reproduced both: the snapshot lacks the Little Shop offer, and the warm-look query count is 47 rather than the asserted 46. The merged service and test files are identical to `origin/main`; the failures need investigation, not a higher budget or unreviewed snapshot update. The full run was interrupted after these failures when the 10-core machine's one-minute load rose to approximately 217; merged-state E2E was not rerun under that load. Node 26 was used instead of the required Node 24.

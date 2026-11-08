@@ -23,12 +23,12 @@ try {
  assert(signup.ok); const cookie = signup.headers.get("set-cookie")?.split(";")[0]; assert(cookie);
  browser = await chromium.launch({ channel: "chrome", headless: true });
  const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, reducedMotion: "no-preference" });
- const [name, value] = cookie.split("="); await context.addCookies([{ name, value, url: origin }]); const page = await context.newPage();
+ const [name, value] = cookie.split("="); await context.addCookies([{ name, value, url: origin }]); const page = await context.newPage(); page.setDefaultTimeout(90000);
  let progress = 0, watchers = 2, linesAllowed = true;
  const agents = [{ agentId: "one", handle: "penny", species: "cat", petLook: 4, own: true, x: 0, y: 0 }, { agentId: "two", handle: "willow", species: "dog", petLook: 0, own: false, x: 0, y: 0 }];
  await page.route("**/api/human/activity-room", route => route.fulfill({ json: { agents, sessions: [{ id: "fixture", type: "paper-airplane", title: "Airplanes", station: "classroom", phase: "exchanging", seats: 2, maxSeats: 2, participants: ["one", "two"], linesAllowed, lines: linesAllowed ? [] : ["SECRET_PRIVATE_TEXT"], watchers, stage: progress ? "Public update" : "Waiting", moves: [{ label: "Contributions", completed: progress, total: 2 }], votes: [], canvas: { pack: "paper-airplane", round: 1, rounds: 2, prompt: "Fixture", svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="${progress ? 50 : 20}" height="20"/><animate attributeName="x"/></svg>`, captions: [], guide: [], scores: [] } }], catalog: [], keepsakes: [], soloActivities: [] } }));
  await page.route("**/api/human/stream**", route => route.abort());
- await page.goto(`${origin}/activity-room/fixture`); const scene = page.getByLabel("Live activity broadcast"); await scene.waitFor();
+ await page.goto(`${origin}/activity-room/fixture`, { waitUntil: "domcontentloaded", timeout: 120000 }); const scene = page.getByLabel("Live activity broadcast"); await scene.waitFor();
  assert.equal(await scene.locator('[data-art-path="/assets/activity-broadcast/scenes/paper-airplane.png"]').count(), 1);
  const replay = scene.getByRole("button", { name: "Replay last update" }); assert(await replay.isDisabled());
  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));

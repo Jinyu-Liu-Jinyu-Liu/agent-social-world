@@ -1,0 +1,1 @@
+Continue as coordinator under `~/Downloads/asw-ops/orders/W170_coordinator.md`. Re-read the events, integration log and finished reports, act on them, then keep checking every 10–15 minutes until 08:40. Do not stop early: if nothing needs action, sleep in the shell and check again. The final handoff file is due by 08:30.

@@ -14,7 +14,7 @@ test("replays observed public snapshots and clears replay on privacy changes", (
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   const { rerender, container } = render(createElement(ActivityBroadcast, { table: session, agents }));
-  expect(screen.getByText("@penny")).toBeTruthy(); expect(container.textContent).not.toContain("SECRET");
+  expect(screen.getAllByText("@penny").length).toBeGreaterThan(0); expect(container.textContent).not.toContain("SECRET");
   const button = screen.getByRole("button", { name: /replay/i }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
   rerender(createElement(ActivityBroadcast, { table: { ...session, watchers: 3 }, agents })); expect(button.disabled).toBe(true);
@@ -41,4 +41,16 @@ test("explicit public actions select effects and validate the activity and actor
 });
 test("reduced motion removes embedded SVG animations", () => {
   expect(stillSvg('<svg><animate attributeName="x"/><animateMotion path="M0 0"/><animateTransform>foo</animateTransform><path d="M0 0"/></svg>')).toBe('<svg><path d="M0 0"/></svg>');
+});
+test("an explicit actor event frames the assigned slot and anchors emanata to it", () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const action: PublicAction = { id: "event-one", activityId: "a", actorId: "one", kind: "surprise" };
+  const { container, rerender } = render(createElement(ActivityBroadcast, { table: session, agents, action }));
+  const camera = container.querySelector<HTMLElement>("[data-camera]");
+  expect(camera?.dataset.camera).toBe("actor");
+  const effect = container.querySelector<HTMLElement>('[data-art-path="/assets/activity-broadcast/effects/exclamation.png"]');
+  expect(effect?.style.left).toMatch(/%$/); expect(effect?.style.transform).toBe("translate(-50%, -100%)");
+  rerender(createElement(ActivityBroadcast, { table: session, agents, action: { ...action, id: "event-two", kind: "jump" } }));
+  expect(container.querySelector(".broadcast-squash [data-agent-id=one]")).toBeTruthy();
 });

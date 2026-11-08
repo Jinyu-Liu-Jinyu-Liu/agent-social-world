@@ -13,10 +13,9 @@
 .broadcast-live, .broadcast-caption { position: absolute; z-index: 4; color: white; background: #333; padding: .25rem .5rem; font-size: clamp(.65rem, 2vw, .9rem); }
 .broadcast-live { top: 2%; left: 2%; }.broadcast-caption { bottom: 2%; left: 2%; max-width: 75%; }
 .broadcast-canvas { position: absolute; z-index: 1; left: 35%; top: 15%; width: 30%; height: 47%; object-fit: contain; }
-.broadcast-players { position: absolute; inset: auto 4% 11%; display: flex; justify-content: space-evenly; align-items: end; gap: .25rem; }
-.broadcast-player { z-index: 2; min-width: 0; width: min(15%, 88px); display: flex; flex-direction: column; align-items: center; }
-.broadcast-avatar { width: 100%; aspect-ratio: 4 / 3; image-rendering: pixelated; }.broadcast-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: white; font-size: clamp(.55rem, 1.6vw, .8rem); }
-.broadcast-active { outline: 1px solid currentColor; }.broadcast-squash { animation: broadcast-squash 480ms ease-out; }
+.broadcast-players { position: absolute; inset: 0; z-index: 2; }
+.broadcast-actor-layer { position: absolute; inset: 0; pointer-events: none; }
+.broadcast-squash { animation: broadcast-squash 480ms ease-out; }
 .broadcast-card { position: absolute; z-index: 4; top: 35%; left: 50%; transform: translateX(-50%); background: white; padding: .35rem .8rem; font-weight: 700; }
 .broadcast-controls { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .8rem; margin-top: .45rem; }.broadcast-controls button { border: 1px solid; padding: .3rem .6rem; }.broadcast-controls button:disabled { opacity: .5; }
 @keyframes broadcast-sheet { from { background-position: 0 0; } to { background-position: 100% 0; } }

@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { ActivityRoom } from "../../contracts/activity-room";
-import { Avatar } from "./avatars";
+import { SceneCharacter } from "./scene-character";
+import { personalSpace } from "./personal-space";
+import type { SceneActor } from "./world-scene";
 import { actionMoment, backgroundPath, effectPath, familyFor, momentKey, sameAudience, snapshotMoment, type BroadcastEffect, type Moment, type PublicAction, type Session } from "./broadcast-mechanics";
 import { useReducedMotion, stillSvg } from "./broadcast-motion";
 import "./activity-broadcast.css";
@@ -11,17 +13,17 @@ const REPLAY_FRAME_MS = 700;
 const EFFECT_FRAME_MS = 80;
 const EFFECT_FRAMES = 6;
 
-function ArtAsset({ path, label, sheet = false, effect = false }: { path: string; label: string; sheet?: boolean; effect?: boolean }) {
+function ArtAsset({ path, label, sheet = false, effect = false, position }: { path: string; label: string; sheet?: boolean; effect?: boolean; position?: { x: number; y: number } }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  return <div className={`broadcast-asset${effect ? " broadcast-effect" : " broadcast-background"}`} data-art-path={path} aria-label={`Art placeholder: ${label}`}>
+  return <div className={`broadcast-asset${effect ? " broadcast-effect" : " broadcast-background"}`} data-art-path={path} aria-label={`Art placeholder: ${label}`} style={position ? { left: `${position.x}%`, top: `${position.y}%`, right: "auto", bottom: "auto", width: "20%", height: "20%", transform: "translate(-50%, -100%)" } : undefined}>
     <img className="broadcast-asset-probe" src={path} alt="" onLoad={() => setLoaded(true)} onError={() => setFailed(true)}/>
     {loaded ? <div className={sheet ? "broadcast-sheet" : "broadcast-art"} style={{ backgroundImage: `url(${path})`, ...(sheet ? { animationDuration: `${EFFECT_FRAME_MS * EFFECT_FRAMES}ms` } : {}) }}/> : failed ? <span>{label} art placeholder</span> : null}
   </div>;
 }
-function Effect({ effect }: { effect: BroadcastEffect }) {
+function Effect({ effect, position }: { effect: BroadcastEffect; position?: { x: number; y: number } }) {
   if (effect === "squash-stretch") return null;
-  return <ArtAsset key={effect} path={effectPath(effect)} label={effect} effect sheet={effect !== "title-card"}/>;
+  return <ArtAsset key={effect} path={effectPath(effect)} label={effect} effect sheet={effect !== "title-card"} position={position}/>;
 }
 
 /** `action` is reserved for a future privacy-filtered public event stream. */
@@ -69,23 +71,32 @@ export function ActivityBroadcast({ table, agents, action }: { table: Session; a
   const shown = safeReplay ? safeReplay.moment[safeReplay.frame] : table;
   const moment = safeReplay?.moment ?? safeLast;
   const people = new Map(agents.map(agent => [agent.agentId, agent]));
+  const actors: SceneActor[] = shown.participants.flatMap(id => {
+    const person = people.get(id);
+    return person ? [{ id, name: `@${person.handle}`, species: person.species, look: person.petLook, scene: "activity-room", pose: { x: 50, y: 70, z: 0 }, idle: false, activityId: shown.id, startAtPose: true }] : [];
+  });
+  // Match SceneActors' deterministic slots while retaining an individual layer for event animation.
+  const slots = personalSpace(actors, 1000, 562.5, 80);
+  const focus = slots.find(slot => slot.id === moment?.actorId);
   const progress = shown.moves.at(-1);
-  const camera = moment?.frame === "actor" && !shown.participants.includes(moment.actorId ?? "") ? "wide" : moment?.frame ?? "wide";
-  const actorIndex = shown.participants.indexOf(moment?.actorId ?? "");
-  const origin = camera === "actor" && actorIndex >= 0 ? `${4 + 92 * (actorIndex + 0.5) / shown.participants.length}% 75%` : undefined;
+  const camera = moment?.frame === "actor" && !focus ? "wide" : moment?.frame ?? "wide";
+  const origin = camera === "actor" && focus ? `${focus.x}% ${focus.y}%` : undefined;
+  const emanata = moment && ["sweat", "exclamation", "question", "sparkles", "hearts", "storm-cloud"].includes(moment.effect);
+  const effectPosition = emanata && focus ? { x: focus.x, y: focus.y - focus.body / 562.5 * 100 } : undefined;
   return <section className="broadcast" aria-label="Live activity broadcast" data-family={familyFor(table.type)}>
     <div className="broadcast-screen">
       <div key={`${serial}-${safeReplay?.frame ?? "live"}`} className={`broadcast-camera broadcast-frame-${camera}`} data-camera={camera} data-replay-frame={safeReplay?.frame ?? "live"} style={{ transformOrigin: origin }}>
         <ArtAsset key={backgroundPath(shown.type)} path={backgroundPath(shown.type)} label={`${familyFor(shown.type)} scene`}/>
         {shown.canvas && <img className="broadcast-canvas" alt="Public activity artwork" src={`data:image/svg+xml,${encodeURIComponent(reduced ? stillSvg(shown.canvas.svg) : shown.canvas.svg)}`}/>}
-        <div className="broadcast-players">{shown.participants.map((id, index) => {
-          const person = people.get(id), active = camera === "actor" && moment?.actorId === id;
-          return <div className={`broadcast-player${active ? " broadcast-active" : ""}${active && effectVisible && moment?.effect === "squash-stretch" ? " broadcast-squash" : ""}`} key={id} data-slot={index + 1}>
-            {person ? <Avatar species={person.species} id={id} look={person.petLook} frame="idle" className="broadcast-avatar"/> : <span>Player {index + 1}</span>}
-            <span className="broadcast-name">{person ? `@${person.handle}` : `Player ${index + 1}`}</span>
+        <div className="broadcast-players" aria-label="Table participants">{actors.map(actor => {
+          const slot = slots.find(value => value.id === actor.id);
+          if (!slot) return null;
+          const active = camera === "actor" && moment?.actorId === actor.id;
+          return <div className={`broadcast-actor-layer${active && effectVisible && moment?.effect === "squash-stretch" ? " broadcast-squash" : ""}`} key={actor.id} style={{ transformOrigin: `${slot.x}% ${slot.y}%` }}>
+            <SceneCharacter actor={{ ...actor, pose: { x: slot.x, y: slot.y, z: 0 } }} bodyWidth={`${slot.body / 10}%`} tagWidth={`${slot.tag / slot.body * 100}%`}/>
           </div>;
         })}</div>
-        {moment && effectVisible && <Effect key={`${serial}-${safeReplay?.frame ?? "live"}`} effect={moment.effect}/>}
+        {moment && effectVisible && <Effect key={`${serial}-${safeReplay?.frame ?? "live"}`} effect={moment.effect} position={effectPosition}/>}
         {effectVisible && moment?.title && <div className="broadcast-card">{moment.title}</div>}
       </div>
       <div className="broadcast-live">{safeReplay ? "REPLAY" : "LIVE"} · {table.watchers} watching</div>
