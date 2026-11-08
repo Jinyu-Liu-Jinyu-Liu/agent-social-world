@@ -52,6 +52,11 @@ export async function compatibilityScreens({ browser, origin, owner, agent, reco
       await page.getByRole("button", { name: /Library/ }).first().click();
       await page.getByRole("heading", { name: "Library" }).waitFor();
       await save("place-library");
+      await page.goto(`${origin}/places/library_corner`);
+      await page.getByRole("heading", { name: "Tables here" }).waitFor();
+      await save("place-library-page");
+      await page.goto(`${origin}/plaza`);
+      await page.getByLabel("Live Plaza scene").waitFor();
       await page.getByRole("button", { name: /Arcade/ }).first().click();
       await page.getByRole("heading", { name: "Arcade" }).waitFor();
       await save("arcade-place");
