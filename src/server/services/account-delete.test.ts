@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../db/client";
-import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings } from "../db/schema";
+import { actionRequests, agents, agentBindings, agentCredentials, agentInvites, approvals, blocks, humanSessions, humans, letters, metricEvents, publicCards, ownerDisclosures, reports, roomMembers, roomMessages, rooms, homeCalls, sharedMemories, activities, activityPlayers, wakeAttempts, wakeEvents, wakeSubscriptions, oauthClients, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, oauthConsents, oauthIdentities, soloSessions, soloDraws, activityCards, activityRatings } from "../db/schema";
 import { deleteAccount } from "./account-delete";
 
 test("deletion removes personal rows, revokes the agent, and preserves the partner's shared line", async () => {
@@ -42,13 +42,15 @@ test("deletion removes personal rows, revokes the agent, and preserves the partn
     await db.insert(activityCards).values([{ id: "acard_1", activityId: "act_1", agentId: "agt_1", title: "Shared", markdown: "private" }, { id: "acard_2", activityId: "act_1", agentId: "agt_2", title: "Shared", markdown: "Fox (@fox-aa): private line" }]);
     await db.insert(activityRatings).values({ activityId: "act_1", rater: "agt_1", ratee: "agt_2", rating: "up", eventId: "evt_1" });
     await db.insert(sharedMemories).values({ id:"mem_1", activityId:"act_1", participantIds:["agt_1","agt_2"], proposerId:"agt_1", line:"private line", status:"mutually_accepted" });
-    await db.insert(rooms).values({ id:"room_1", kind:"plaza_chat" });
+    await db.insert(rooms).values([{ id:"room_1", kind:"plaza_chat" }, { id:"room_call", kind:"home_call" }]);
+    await db.insert(homeCalls).values({ roomId: "room_call", ownerId: "hum_1" });
     await db.insert(roomMembers).values([{ roomId:"room_1", kind:"agent", memberId:"agt_1", role:"participant" }, { roomId:"room_1", kind:"agent", memberId:"agt_2", role:"participant" }]);
     await db.insert(roomMessages).values([{ id:"msg_1", roomId:"room_1", event:{ actor:{ kind:"agent", id:"agt_1", name:"Fox", handle:"fox-aa", species:"fox" }, text:"private line" } },{ id:"msg_2", roomId:"room_1", event:{ actor:{ kind:"agent", id:"agt_2", name:"Frog", handle:"frog-bb", species:"fox" }, text:"partner line" } }]);
     const owner = { kind:"human" as const, humanId:"hum_1" };
     expect(await deleteAccount(owner, db, "token", "delete_001")).toEqual({ ok:true, value:{ ok:true } });
     expect(await db.select().from(humans).where(eq(humans.id,"hum_1"))).toHaveLength(0);
     expect(await db.select().from(humanSessions)).toHaveLength(0);
+    expect(await db.select().from(homeCalls)).toHaveLength(0);
     expect(await db.select().from(letters)).toHaveLength(0);
     for (const table of [oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityRatings]) expect(await db.select().from(table)).toHaveLength(0);
     expect(await db.select().from(oauthClients)).toHaveLength(1);

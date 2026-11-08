@@ -3,7 +3,7 @@ import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { apiError, IdempotencyKeySchema, type Principal } from "../../contracts";
 import { scenarios } from "../../activities/modules";
 import { renderArtifactSvg, scenarioArtifact, type ScenarioState } from "../../activities/scenario-engine";
-import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
+import { chatMutes, chatReads, actionRequests, activities, activityPlayers, activityResults, agentBindings, agentCredentials, agentEvents, agentInvites, agentStreams, agents, approvals, auditLog, blocks, collectibleHolders, collectibles, contentProvenance, dreams, energyLedger, humanSessions, humans, introDecisions, introductionProposals, letters, memories, metricEvents, outings, ownerFeedback, pendingActivityMoves, pendingMessages, publicCards, ownerDisclosures, quotaReports, ratings, relayChecks, reports, returnPackDeliveries, returnPackEntries, returnPackProgress, roomMembers, roomMessages, homeCalls, sceneOffers, sharedMemories, wakeAttempts, wakeEvents, wakeSubscriptions, oauthConsents, oauthIdentities, oauthGrants, oauthCodes, oauthAccessTokens, oauthRefreshTokens, soloSessions, soloDraws, activityCards, activityRatings, liveVersions } from "../db/schema";
 import { terminateActivity } from "./activities";
 import { redactShared } from "./account-redaction";
 import type { Db } from "./types";
@@ -158,6 +158,7 @@ export async function deleteAccount(principal: Principal, db: Db, sessionToken: 
     for (const row of proposals) if (referencesIdentity(row.data, new Set([human.id]))) await tx.delete(introductionProposals).where(eq(introductionProposals.id, row.id));
     await tx.delete(oauthConsents).where(eq(oauthConsents.humanId, human.id));
     await tx.delete(oauthIdentities).where(eq(oauthIdentities.humanId, human.id));
+    await tx.delete(homeCalls).where(eq(homeCalls.ownerId, human.id));
     await tx.delete(humanSessions).where(eq(humanSessions.humanId, human.id));
     await tx.delete(humans).where(eq(humans.id, human.id));
     await tx.delete(liveVersions).where(sql`left(${liveVersions.key}, length(${`home:${human.id}:`})) = ${`home:${human.id}:`}`);

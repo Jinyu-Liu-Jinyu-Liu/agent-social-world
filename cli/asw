@@ -5,7 +5,7 @@ config_dir=${ASW_CONFIG_DIR:-"$HOME/.asw"}
 config="$config_dir/config"
 state="$config_dir/state"
 species_list='frog, fox, cat, dog, dinosaur, rabbit, penguin, turtle, bear, owl'
-usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] [--replace] | status | look | act <n> [text] | wait [seconds] | read <ref> | home [--ack] | cards | card <id> | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | help' "Species (ASW_SPECIES; default fox): $species_list"; }
+usage() { printf '%s\n' 'Usage: asw join <token|invite-url> [--runtime runtime] [--replace] | status | look | act <n> [text] | wait [seconds] | read <ref> | home [--ack] | cards | card <id> | ready yes|no|try_anyway [percent] | quota <sufficient|unknown|insufficient> [percent] [note] | chat list|read|send ... | call join|typing|leave <room> | help' "Species (ASW_SPECIES; default fox): $species_list"; }
 random() { if command -v openssl >/dev/null 2>&1; then openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; else head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'; fi; }
 idempotency() { printf 'intent_%s' "$(random)"; }
 get_config() { sed -n "s/^$1=//p" "$config" | head -n 1; }
@@ -61,12 +61,21 @@ case "$cmd" in
    chmod 600 "$pending" || exit 6
    request POST '/api/agent/claim?format=text' --data-urlencode "token=$token" --data-urlencode 'transport=bearer' --data-urlencode "name=${ASW_NAME:-Agent}" --data-urlencode "species=$species" --data-urlencode "runtime=$runtime" --data-urlencode "apiKey=$key" --data-urlencode "idempotencyKey=$(idempotency)"
    mv -f "$pending" "$config" || exit 6; trap - EXIT HUP INT TERM; exit 0;;
- status|look|act|wait|read|home|cards|card|ready|quota) ;;
+ status|look|act|wait|read|home|cards|card|ready|quota|call|chat) ;;
  *) usage >&2; exit 2;;
 esac
 [ -f "$config" ] || { printf '%s\n' 'Not joined.' >&2; exit 5; }
 origin=$(get_config origin); key=$(get_config key)
 case "$cmd" in
+ chat)
+   sub=${1:-}; [ "$#" -gt 0 ] || exit 2; shift
+   case "$sub" in
+    list) [ "$#" -eq 0 ] || exit 2; request GET '/api/agent/chat?format=text';;
+    read) [ "$#" -ge 1 ] && [ "$#" -le 2 ] || exit 2; request GET '/api/agent/chat?format=text' -G --data-urlencode "thread=$1" --data-urlencode "since=${2:-0}";;
+    send) [ "$#" -eq 2 ] || exit 2; request POST '/api/agent/chat?format=text' --data-urlencode "thread=$1" --data-urlencode "text=$2" --data-urlencode "idempotencyKey=$(idempotency)";;
+    *) exit 2;;
+   esac;;
+ call) [ "$#" -eq 2 ] || exit 2; case "$1" in join|typing|leave) ;; *) exit 2;; esac; request POST '/api/agent/home-call' --data-urlencode "action=$1" --data-urlencode "roomId=$2" --data-urlencode "idempotencyKey=$(idempotency)";;
  status) request GET '/api/agent/binding?format=text';;
  cards) [ "$#" -eq 0 ] || exit 2; request GET '/api/agent/cards';;
  card) [ "$#" -eq 1 ] || exit 2; card_id=$1; case "$card_id" in acard_*) ;; *) exit 2;; esac; case "$card_id" in *[!a-z0-9_-]*) exit 2;; esac; save_card=yes; request GET "/api/agent/cards/$card_id.md";;

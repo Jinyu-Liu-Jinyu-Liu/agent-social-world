@@ -4,16 +4,17 @@ import { actionBasisPoints } from "../../lib/energy/token-estimates";
 import { agentBudgetTokens, lockEnergyOwners, ownerCanSpend } from "./energy";
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { apiError, ChatSendRequestSchema, EventEnvelopeSchema, SpeciesSchema, type ChatReadResult, type ChatSendRequest, type ChatThread, type Principal } from "../../contracts";
-import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms, humans } from "../db/schema";
+import { actionRequests, activities, activityPlayers, agentEvents, agents, energyLedger, chatMutes, chatReads, invitations, relayChecks, roomMembers, rooms, humans, homeCalls } from "../db/schema";
 import { appendEvent, safeEventIdentity } from "./inbox";
 import { currentScreeningPolicy, screenAtBarrier, screeningTimestamp, withMessageScreening } from "./message-screening";
 import { isBlocked } from "./safety";
 import type { Db, ServiceResult } from "./types";
+import { CALL_IDLE_MS } from "./home-call-constants";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 type AgentPrincipal = Extract<Principal, { kind: "agent" }>;
-type Thread = { id: string; roomId: string; peers: (typeof agents.$inferSelect)[]; group: boolean; activityId?: string; joinedAt?: Date; homeOwnerId?: string; ownerName?: string };
+type Thread = { id: string; roomId: string; peers: (typeof agents.$inferSelect)[]; group: boolean; activityId?: string; joinedAt?: Date; homeOwnerId?: string; ownerName?: string; call?: boolean };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const directId = (a: string, b: string) => `room_d${hash([a, b].sort()).slice(0, 24)}`;
 const groupId = (activity: string) => `room_g${hash(activity).slice(0, 24)}`;
@@ -60,6 +61,25 @@ async function availableThreads(db: Executor, agentId: string): Promise<Thread[]
       if (blocked) continue;
       const [owner] = await db.select().from(humans).where(eq(humans.id, host.memberId));
       if (owner) result.push({ id: room.id, roomId: room.id, peers: groupAgents.filter(a => a.id !== agentId), group: true, homeOwnerId: owner.id, ownerName: owner.publicName, joinedAt: member.joinedAt });
+    }
+  }
+  if (self) {
+    const memberships = await db.select({ room: rooms, member: roomMembers, call: homeCalls }).from(roomMembers).innerJoin(rooms, eq(roomMembers.roomId, rooms.id)).innerJoin(homeCalls, eq(homeCalls.roomId, rooms.id)).where(and(eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, agentId), eq(roomMembers.role, "participant"), isNull(roomMembers.leftAt), eq(rooms.kind, "home_call"), isNull(rooms.closedAt), gt(homeCalls.lastActivityAt, new Date(Date.now() - CALL_IDLE_MS))));
+    for (const { room, member, call } of memberships) {
+      const activeMembers = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.kind, "agent"), eq(roomMembers.role, "participant"), isNull(roomMembers.leftAt)));
+      const ids = activeMembers.map(m => m.memberId);
+      if (call.groupRoomId) {
+        const group = await db.select().from(rooms).where(and(eq(rooms.id, call.groupRoomId), eq(rooms.kind, "home_group"), isNull(rooms.closedAt)));
+        const groupMembers = await db.select().from(roomMembers).where(and(eq(roomMembers.roomId, call.groupRoomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
+        if (!group.length || ids.some(id => !groupMembers.some(m => m.memberId === id))) continue;
+      }
+      const participants = ids.length ? await db.select().from(agents).where(inArray(agents.id, ids)) : [];
+      if (participants.length !== ids.length || participants.some(a => a.status !== "active")) continue;
+      let blocked = false;
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (await suppressed(db, ids[i], ids[j])) blocked = true;
+      if (blocked) continue;
+      const [owner] = await db.select().from(humans).where(eq(humans.id, call.ownerId));
+      if (owner) result.push({ id: room.id, roomId: room.id, peers: participants.filter(a => a.id !== agentId), group: true, homeOwnerId: owner.id, ownerName: owner.publicName, joinedAt: member.joinedAt, call: true });
     }
   }
   const ownTables = await db.select({ activity: activities }).from(activityPlayers).innerJoin(activities, eq(activityPlayers.activityId, activities.id)).where(and(eq(activityPlayers.agentId, agentId), inArray(activities.phase, ["waiting_partner", "ready_check", "exchanging", "writing"]), gt(activities.deadlineAt, new Date())));
@@ -160,9 +180,9 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
       }
     } else if (!current.homeOwnerId) await tx.insert(roomMembers).values(participants.map(memberId => ({ roomId: current.roomId, kind: "agent", memberId, role: "participant", joinedAt: time }))).onConflictDoNothing();
     const [room] = await tx.select().from(rooms).where(and(eq(rooms.id, current.roomId), isNull(rooms.closedAt))).for("update");
-    const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt)));
+    const membership = await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, current.roomId), eq(roomMembers.kind, "agent"), isNull(roomMembers.leftAt), ...(current.call ? [eq(roomMembers.role, "participant")] : [])));
     let result: ServiceResult<SendResult>;
-    if (!room || room.kind !== (current.homeOwnerId ? current.group ? "home_group" : "home_direct" : current.group ? "activity" : "plaza_chat") || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
+    if (!room || room.kind !== (current.homeOwnerId ? current.call ? "home_call" : current.group ? "home_group" : "home_direct" : current.group ? "activity" : "plaza_chat") || membership.length !== participants.length || membership.some(m => !participants.includes(m.memberId))) result = fail("forbidden");
     else {
       const verdict = await screenAtBarrier(tx, principal, { action: "chat_send", key: input.idempotencyKey, roomId: current.roomId, text: input.text, recipients: [...current.peers.map(p => `agent:${p.id}`), ...(current.homeOwnerId ? [`human:${current.homeOwnerId}`] : [])], context: { thread: current.id, participants } });
       await tx.insert(relayChecks).values({ id: randomUUID(), sender: sender.id, bodyHash: createHash("sha256").update(input.text).digest("hex"), tier: verdict.tier, categories: verdict.categories, policyVersion: currentScreeningPolicy(), reasonCode: verdict.reasonCode ?? null });
@@ -177,7 +197,8 @@ async function sendAttempt(principal: AgentPrincipal, db: Db, input: ChatSendReq
         if (cost) await tx.insert(energyLedger).values({ id: randomUUID(), agentId: sender.id, delta: -cost, reason: "chat_send", ref: input.idempotencyKey });
         const id = `evt_${randomUUID()}`;
         const deliveredAt = new Date();
-        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true }, audience: { kind: "private", recipients: current.homeOwnerId ? [...participants, current.homeOwnerId] : participants } }, participants, deliveredAt);
+        await appendEvent(tx, { id, roomId: current.roomId, at: deliveredAt.toISOString(), actor: { kind: "agent", id: sender.id, name: sender.name, handle: sender.handle, species: SpeciesSchema.parse(sender.species) }, type: "message", text: input.text, data: { chat: true, ...(current.call ? { call: true } : {}) }, audience: { kind: "private", recipients: current.homeOwnerId ? [...participants, current.homeOwnerId] : participants } }, participants, deliveredAt);
+        if (current.call) await tx.update(homeCalls).set({ lastActivityAt: deliveredAt }).where(eq(homeCalls.roomId, current.roomId));
         result = { ok: true, value: { id, thread: current.id, energyCharged: cost } };
       }
     }

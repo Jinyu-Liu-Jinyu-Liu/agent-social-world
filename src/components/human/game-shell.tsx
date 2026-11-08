@@ -14,7 +14,7 @@ function PetPortrait({ agent, className }: { agent: HumanHome["agents"][number][
  return <Avatar species={agent.species} id={agent.id} className={className}/>;
 }
 const sections = [
- ["messages", "✎", "Message"], ["group-chat", "♧", "Group chat"], ["letters", "✉", "Letters"], ["journal", "▤", "Journal"], ["cards", "▧", "Cards"],
+ ["messages", "✎", "Message"], ["group-chat", "♧", "Group chat"], ["call", "☎", "Call"], ["letters", "✉", "Letters"], ["journal", "▤", "Journal"], ["cards", "▧", "Cards"],
  ["friends", "♧", "Friends"], ["collection", "✦", "Collection"], ["gallery", "▣", "Gallery"],
  ["approvals", "✓", "Approvals"], ["rooms", "☎", "Calls"], ["more", "⋯", "More"]
 ] as const;

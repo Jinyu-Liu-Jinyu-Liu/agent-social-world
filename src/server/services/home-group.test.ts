@@ -54,3 +54,20 @@ test("rejected cloud screening prevents a group line", async () => {
  expect(await sendHomeGroup(a, db, { roomId: groups.value.groups[0].id, text: "Unsafe", idempotencyKey: "blocked_group_1" })).toMatchObject({ ok: false, error: { code: "relay_blocked" } });
  expect(await db.select().from(agentEvents)).toHaveLength(0);
 }, 20000);
+test("removing a guest also removes their access to an ongoing group call", async () => {
+ const { db } = fixture;
+ const { agentCallAction, startCall, sendCallLine } = await import("./home-call");
+ expect((await mutateHomeGroup(a, db, { action: "invite", hostAgentId: "agt_a", guestAgentId: "agt_b" }, "call_group_invite")).ok).toBe(true);
+ const [invite] = await db.select().from(invitations);
+ expect((await mutateHomeGroup(b, db, { action: "accept", invitationId: invite.id }, "call_group_accept")).ok).toBe(true);
+ const listed = await listHomeGroups(a, db); if (!listed.ok) throw Error("no group"); const groupRoomId = listed.value.groups[0].id;
+ const started = await startCall(a, db, { agentId: "agt_a", groupRoomId, idempotencyKey: "group_call_start" }); if (!started.ok) throw Error("start failed"); const roomId = started.value.roomId;
+ expect((await agentCallAction(aa, db, { roomId, action: "join", idempotencyKey: "host_call_join" })).ok).toBe(true);
+ expect((await agentCallAction(bb, db, { roomId, action: "join", idempotencyKey: "guest_call_join" })).ok).toBe(true);
+ expect((await sendCallLine(a, db, { roomId, text: "Hello everyone", idempotencyKey: "call_group_line1" })).ok).toBe(true);
+ expect((await mutateHomeGroup(a, db, { action: "remove", roomId: groupRoomId, agentId: "agt_b" }, "remove_call_guest")).ok).toBe(true);
+ expect((await sendCallLine(a, db, { roomId, text: "Only us now", idempotencyKey: "call_group_line2" })).ok).toBe(true);
+ expect((await chat.send(bb, db, { thread: roomId, text: "Too late", idempotencyKey: "removed_call_msg" })).ok).toBe(false);
+ const events = await db.select().from(agentEvents);
+ expect(events.filter(event => event.agentId === "agt_b" && (event.event as { text?: string }).text === "Only us now")).toHaveLength(0);
+}, 30000);

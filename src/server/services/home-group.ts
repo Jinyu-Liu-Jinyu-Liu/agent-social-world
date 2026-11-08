@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { apiError, SpeciesSchema, type EventEnvelope, type Principal, type RoomMessagesPage, type Species } from "../../contracts";
-import { actionRequests, agents, humans, invitations, roomMembers, rooms } from "../db/schema";
+import { actionRequests, agents, homeCalls, humans, invitations, roomMembers, rooms } from "../db/schema";
 import { friendships } from "./friendship";
 import { readHumanMessages } from "./home";
 import { appendEvent } from "./inbox";
@@ -110,6 +110,8 @@ export async function mutateHomeGroup(principal: Principal, db: Db, mutation: Mu
    const [member] = room && target ? await tx.select().from(roomMembers).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, target.id), isNull(roomMembers.leftAt))) : [];
    if (room && host && target && member && member.role === "guest" && (host.memberId === principal.humanId || target.ownerId === principal.humanId)) {
     await tx.update(roomMembers).set({ leftAt: now }).where(and(eq(roomMembers.roomId, room.id), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, target.id)));
+    const relatedCalls = await tx.select({ roomId: homeCalls.roomId }).from(homeCalls).where(eq(homeCalls.groupRoomId, room.id));
+    if (relatedCalls.length) await tx.update(roomMembers).set({ leftAt: now }).where(and(inArray(roomMembers.roomId, relatedCalls.map(call => call.roomId)), eq(roomMembers.kind, "agent"), eq(roomMembers.memberId, target.id), isNull(roomMembers.leftAt)));
     result = { ok: true, value: { ok: true } };
    }
   }
