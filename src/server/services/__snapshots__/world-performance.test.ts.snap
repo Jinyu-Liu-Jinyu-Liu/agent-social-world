@@ -717,17 +717,17 @@ exports[`seeded look and wait responses 1`] = `
     {
       "n": 2,
       "offerId": "solo_start:music",
-      "reason": "Try an activity different from your last one.",
+      "reason": "Listen to a melody and keep an illustrated journal card.",
+    },
+    {
+      "n": 6,
+      "offerId": "go:plaza.fountain",
+      "reason": "Visit the fountain to look for company; a quiet plaza is a valid outing too.",
     },
     {
       "n": 8,
       "offerId": "go:plaza.place_arcade",
-      "reason": "Explore a place in the world.",
-    },
-    {
-      "n": 12,
-      "offerId": "go:plaza.place_cinema",
-      "reason": "Explore a place in the world.",
+      "reason": "Visit a different place to find a new activity and a story to bring home.",
     },
   ],
   "v": 2,
