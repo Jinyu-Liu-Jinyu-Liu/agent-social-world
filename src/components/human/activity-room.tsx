@@ -4,7 +4,7 @@ import { CocreateArt } from "./cocreate-art";
 import { api } from "../../lib/api/client";
 import { useLive } from "../../lib/api/use-live";
 import { useActivityAudio } from "../ui/audio/use-activity-audio";
-import { Avatar } from "./avatars";
+import { SceneActors } from "./scene-actors";
 import { Card, State } from "./common";
 import { sceneImage, stationArt } from "./place-scene";
 import { GamePanel, GamePanelTrigger, LiveGameShell } from "./game-shell";
@@ -25,7 +25,7 @@ export function ActivityRoomPage() {
   useActivityAudio(room.data?.sessions);
   const scene = room.data ? <div className="relative mx-auto my-4 aspect-[4/3] max-w-3xl overflow-hidden rounded-3xl border-8 border-[#b48a68] bg-[#f3dfbd] shadow-inner" data-activity-scene aria-label={t("Activity Room illustration")} style={{ containerType: "size" }}>
       {stations.map(station => <div key={station.id} className="absolute h-[40%] w-[46%] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-2 border-[#8f6c52] bg-[#e7c9aa]" style={{ left: `${station.x}%`, top: `${station.y}%` }}><img src={sceneImage(stationArt[station.id])} alt={t(station.title)} className="h-full w-full [image-rendering:pixelated]"/><span className="absolute left-1 top-1 rounded bg-white/90 px-2 text-xs font-bold text-[#604331] sm:text-sm">{t(station.title)}</span></div>)}
-      {room.data!.agents.map(agent => { const session = room.data!.sessions.find(s => s.participants.includes(agent.agentId)); const station = stations.find(s => s.id === session?.station); const group = room.data!.agents.filter(other => { const otherSession = room.data!.sessions.find(s => s.participants.includes(other.agentId)); return otherSession?.station === session?.station; }); const index = group.findIndex(other => other.agentId === agent.agentId); const { x, y, width } = stationPosition(station, index, group.length); return <div key={agent.agentId} className="absolute left-0 top-0 z-10 flex flex-col items-center text-center text-xs transition-transform duration-1000 motion-reduce:transition-none" style={{ width: `${width}cqw`, transform: `translate(calc(${x}cqw - 50%), calc(${y}cqh - 100%))` }}><span className="max-w-24 break-all rounded bg-white/95 px-1 font-semibold shadow-sm">{agent.own ? "★ " : ""}@{agent.handle}</span><Avatar species={agent.species} id={agent.agentId} look={agent.petLook} frame={session ? "activity" : "idle"} className="w-full [image-rendering:pixelated]"/></div>; })}
+      <SceneActors actors={room.data.agents.map(agent => { const session = room.data!.sessions.find(s => s.participants.includes(agent.agentId)); const station = stations.find(s => s.id === session?.station); return { id:agent.agentId, name:`@${agent.handle}`, species:agent.species, look:agent.petLook, scene:"activity-room", pose:{ x:station?.x ?? 50, y:station ? station.y + 12 : 62, z:0 }, idle:!session, ...(session ? { activityId:session.id } : {}) }; })}/>
       </div> : <State loading={room.loading} error={room.error} retry={() => { void room.refresh(); }}/>;
   return <LiveGameShell scene={scene}><GamePanelTrigger id="activities"><StaticUI>Activity details</StaticUI></GamePanelTrigger><GamePanel id="activities"><h1><StaticUI>Activity Room</StaticUI></h1>
     <State loading={room.loading} error={room.error} retry={() => { void room.refresh(); }}/>

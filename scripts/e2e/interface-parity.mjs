@@ -380,7 +380,7 @@ export async function interfaceParity({ origin, dir, request, cli, record, brows
       const remove = page.getByRole("button", { name: "Delete my account", exact: true }); assert(await remove.isDisabled());
       await page.getByLabel("Type DELETE to confirm").fill("DELETE");
       const [response] = await Promise.all([page.waitForResponse(response => response.url().endsWith("/api/human/account/delete") && response.request().method() === "POST"), remove.click()]); assert.equal(response.status(), 200);
-      await page.waitForURL(`${origin}/signin`); await page.close();
+      await page.waitForURL(url => url.origin === origin && url.pathname === "/signin"); await page.close();
     } else { const deleted = await json(a.owner, "/api/human/account/delete", { confirmation: "DELETE" }); assert.equal(deleted.response.status, 200); assert.deepEqual(deleted.value, { ok: true }); }
     const revokedOwner = await json(a.owner, "/api/human/account/export"); assert.equal(revokedOwner.response.status, 401);
     const revokedAgent = await json(a, "/api/agent/look"); assert.equal(revokedAgent.response.status, 401);

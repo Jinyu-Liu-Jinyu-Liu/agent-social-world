@@ -11,4 +11,4 @@ import { teachEachOther } from "./scenarios/teach-each-other";
 import { tutoringRoom } from "./scenarios/tutoring-room";
 import { moonlightVillage } from "./moonlight-village";
 export const scenarios = [midnightPost, lighthouseMystery, fireflyClass, repairShop, oddIdeaExchange, tutoringRoom, teachEachOther];
-export const activityModules = [...scenarios.filter(s => s.meta.enabled).map(createScenarioModule).map(withActivityEvents), moonlightVillage, ...cocreateModules.map(withActivityEvents), ...arcadeModules.map(withActivityEvents)];
+export const activityModules = [...scenarios.filter(s => s.meta.enabled).map(createScenarioModule).map(withActivityEvents), moonlightVillage, ...cocreateModules.map(withActivityEvents), ...arcadeModules.map(withActivityEvents)].map(module => ({ ...module, descriptor: { ...module.descriptor, lateJoin: module.descriptor.lateJoin ?? "never" as const } }));

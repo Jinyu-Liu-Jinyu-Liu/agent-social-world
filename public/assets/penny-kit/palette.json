@@ -1,0 +1,741 @@
+{
+ "_meta": {
+  "source": "Sampled with Python+Pillow from public/assets/penny-demo/assets (Penny's art) on 2026-11-07. See docs/activities/penny-style-guide.md.",
+  "ramp_order": "deep < shadow < base < light < highlight (luminance). Pets: sampled from idle frame interior (2+ px inside silhouette) by luminance percentile 5/25/55/82/96.",
+  "env_order": "arrays are dark -> light k-means centres of a sampled region; 'day' and 'night' are the same region in the -day/-night files."
+ },
+ "outline": {
+  "_rule": "Warm dark brown, never black or neutral grey. 1 px dark outer ring + 1 px inner ring ~halfway to fill. Same luminance on all sides (not broken on lit edges).",
+  "pet_by_fill": {
+   "light_fill (white/cream pets 5,6)": "#4a3833",
+   "golden/tan fill (0,7)": "#523220",
+   "mid fill (3,8)": "#33231e",
+   "dark fill (1,2,4)": "#2b1b15"
+  },
+  "props": [
+   "#33221f",
+   "#39241f",
+   "#3c2620",
+   "#3e251f"
+  ],
+  "prop_on_green": "#212113",
+  "interior_line": "#4a2e22",
+  "pupil": "#1c120e",
+  "catchlight": "#fbf6f0",
+  "fringe_alpha": [
+   8,
+   24,
+   60,
+   110
+  ]
+ },
+ "pets": {
+  "0": {
+   "name": "golden retriever",
+   "outline": "#57341e",
+   "fur": {
+    "deep": "#98623a",
+    "shadow": "#cf8f53",
+    "base": "#e0a462",
+    "light": "#edb777",
+    "highlight": "#f0bd81"
+   },
+   "eye": {
+    "pupil": "#1e130d",
+    "catchlight": "#f5efed",
+    "iris": "#e2a969"
+   },
+   "noseOrBeak": "#38251a",
+   "accents": {
+    "tongue": [
+     "#97504b",
+     "#b6625e",
+     "#da7e78"
+    ]
+   }
+  },
+  "1": {
+   "name": "dachshund",
+   "outline": "#391e14",
+   "fur": {
+    "deep": "#5c3629",
+    "shadow": "#773e2b",
+    "base": "#9d4c31",
+    "light": "#c1753e",
+    "highlight": "#cc8044"
+   },
+   "eye": {
+    "pupil": "#1e110d",
+    "catchlight": "#ffffff",
+    "iris": "#a45435"
+   },
+   "noseOrBeak": "#22140f"
+  },
+  "2": {
+   "name": "German shepherd",
+   "outline": "#281b15",
+   "tan": {
+    "deep": "#a46e44",
+    "shadow": "#cb8b56",
+    "base": "#dd9f61",
+    "light": "#e2a567",
+    "highlight": "#e6ac6e"
+   },
+   "saddle": {
+    "deep": "#2e201b",
+    "shadow": "#40342f",
+    "base": "#453934",
+    "light": "#4c3e37",
+    "highlight": "#614639"
+   },
+   "eye": {
+    "pupil": "#1a110e",
+    "catchlight": "#fdf7f1",
+    "iris": "#664838"
+   },
+   "noseOrBeak": "#1c130e",
+   "accents": {
+    "tongue_innerEar": [
+     "#a76151",
+     "#bd7060",
+     "#d98677"
+    ]
+   }
+  },
+  "3": {
+   "name": "Maine coon",
+   "outline": "#34241e",
+   "tabby": {
+    "deep": "#4c3934",
+    "shadow": "#614942",
+    "base": "#8e6d5c",
+    "light": "#a07e6a",
+    "highlight": "#c0967d"
+   },
+   "ruff": {
+    "deep": "#c6a288",
+    "shadow": "#d4b498",
+    "base": "#e4c8ae",
+    "light": "#e8ceb3",
+    "highlight": "#ecd2b9"
+   },
+   "eye": {
+    "pupil": "#1a120e",
+    "catchlight": "#faf9f7"
+   },
+   "noseOrBeak": "#9e7b65",
+   "accents": {
+    "innerEar": [
+     "#a06d61",
+     "#b07062",
+     "#c58272"
+    ],
+    "iris_green": [
+     "#787747",
+     "#8f915a",
+     "#ccd08f"
+    ]
+   }
+  },
+  "4": {
+   "name": "Siamese",
+   "outline": "#2d1c16",
+   "cream": {
+    "deep": "#c49b76",
+    "shadow": "#d9b68f",
+    "base": "#efd0ad",
+    "light": "#f0d2af",
+    "highlight": "#f1d4b3"
+   },
+   "points": {
+    "deep": "#311e18",
+    "shadow": "#52362c",
+    "base": "#624235",
+    "light": "#6d493b",
+    "highlight": "#885447"
+   },
+   "eye": {
+    "pupil": "#1a110d",
+    "catchlight": "#fdffff",
+    "iris": "#674739"
+   },
+   "noseOrBeak": "#34231b",
+   "accents": {
+    "iris_blue": [
+     "#4f82a1",
+     "#629bb9",
+     "#83bedc"
+    ]
+   }
+  },
+  "5": {
+   "name": "Persian",
+   "outline": "#543d37",
+   "fur": {
+    "deep": "#c9b0a0",
+    "shadow": "#e1ccbe",
+    "base": "#f4e4d5",
+    "light": "#f5e6d8",
+    "highlight": "#f6e8d9"
+   },
+   "eye": {
+    "pupil": "#1e181b",
+    "catchlight": "#fff4e7",
+    "iris": "#74a8c8"
+   },
+   "noseOrBeak": "#bd8476",
+   "accents": {
+    "nose_innerEar": [
+     "#ae7468",
+     "#d69285",
+     "#dd9d90"
+    ],
+    "iris_blue": [
+     "#6591ad",
+     "#79b7d8",
+     "#93c8e4"
+    ]
+   }
+  },
+  "6": {
+   "name": "snowy owl",
+   "outline": "#473632",
+   "feathers": {
+    "deep": "#c8b5aa",
+    "shadow": "#dac8bd",
+    "base": "#edded0",
+    "light": "#f3e5d7",
+    "highlight": "#f5e7d9"
+   },
+   "markings": {
+    "deep": "#443330",
+    "shadow": "#5c4a48",
+    "base": "#705d5a",
+    "light": "#83706a",
+    "highlight": "#8c7a75"
+   },
+   "eye": {
+    "pupil": "#1b130e",
+    "catchlight": "#fffffc",
+    "iris": "#e6b22e"
+   },
+   "noseOrBeak": "#372a29",
+   "accents": {
+    "iris_gold": [
+     "#d19829",
+     "#e3af2f",
+     "#f4c440"
+    ]
+   }
+  },
+  "7": {
+   "name": "barn owl",
+   "outline": "#492a1c",
+   "face": {
+    "deep": "#dcb896",
+    "shadow": "#e8c9a8",
+    "base": "#f2d8bc",
+    "light": "#f3dbbf",
+    "highlight": "#f4dcc2"
+   },
+   "wing": {
+    "deep": "#6d4737",
+    "shadow": "#946040",
+    "base": "#b17244",
+    "light": "#c7864d",
+    "highlight": "#dc9d5d"
+   },
+   "eye": {
+    "pupil": "#1c100d",
+    "catchlight": "#f4f5f3",
+    "iris": "#8c522e"
+   },
+   "noseOrBeak": "#613b26"
+  },
+  "8": {
+   "name": "great grey owl",
+   "outline": "#32221f",
+   "feathers": {
+    "deep": "#3f2d2b",
+    "shadow": "#715b58",
+    "base": "#9a837c",
+    "light": "#b59f95",
+    "highlight": "#cab7ab"
+   },
+   "eye": {
+    "pupil": "#1d1310",
+    "catchlight": "#fffffd",
+    "iris": "#eabc31"
+   },
+   "noseOrBeak": "#2a1d1b",
+   "accents": {
+    "iris_gold": [
+     "#cf9f2a",
+     "#e1ae18",
+     "#f0c137"
+    ]
+   }
+  }
+ },
+ "environment": {
+  "wall_living": {
+   "day": [
+    "#e7b69f",
+    "#e9b9a1",
+    "#ecbea5"
+   ],
+   "night": [
+    "#57455b",
+    "#5a475d",
+    "#5d495f",
+    "#604b5f"
+   ]
+  },
+  "wall_kitchen": {
+   "day": [
+    "#a7877d",
+    "#d0a794"
+   ],
+   "night": [
+    "#272f4a",
+    "#2d3450"
+   ]
+  },
+  "wood_floor": {
+   "day": [
+    "#cd845b",
+    "#da9064",
+    "#e39767",
+    "#ea9e6a"
+   ],
+   "night": [
+    "#583b3f",
+    "#644345",
+    "#6c4748",
+    "#754c49"
+   ]
+  },
+  "wood_floor_library": {
+   "day": [
+    "#c5744e",
+    "#d38055",
+    "#dc8758",
+    "#e58e5a"
+   ],
+   "night": [
+    "#834e42",
+    "#915645",
+    "#9b5b46",
+    "#a56147"
+   ]
+  },
+  "wood_furniture_sunlit": {
+   "day": [
+    "#9f5429",
+    "#e88f4a",
+    "#faa354",
+    "#fdb664"
+   ],
+   "night": [
+    "#b5653b",
+    "#db7c3c",
+    "#f49543"
+   ]
+  },
+  "wood_furniture_shade": {
+   "day": [
+    "#81472c",
+    "#884a2e",
+    "#904f2e"
+   ],
+   "night": [
+    "#3c2015",
+    "#623625",
+    "#784023"
+   ]
+  },
+  "wood_door": {
+   "day": [
+    "#9e5936",
+    "#b96c40",
+    "#cb7b49"
+   ],
+   "night": [
+    "#311c1f",
+    "#472b2d",
+    "#5e3b3b"
+   ]
+  },
+  "wood_bench": {
+   "day": [
+    "#9f6640",
+    "#b8905f",
+    "#efa051"
+   ],
+   "night": [
+    "#603c2a",
+    "#8f5e3c",
+    "#d57b34"
+   ]
+  },
+  "fabric_sofa_green": {
+   "day": [
+    "#565f3d",
+    "#80804c",
+    "#9e9252",
+    "#f4cc73"
+   ],
+   "night": [
+    "#2f312b",
+    "#4b4b3d",
+    "#5d573f",
+    "#8a734b"
+   ]
+  },
+  "fabric_blue_textile": {
+   "day": [
+    "#3e597e",
+    "#4b6085",
+    "#5e769c",
+    "#627da3",
+    "#9294a8",
+    "#b6a9ab"
+   ],
+   "night": [
+    "#1c2843",
+    "#3c4463"
+   ]
+  },
+  "fabric_cream": {
+   "day": [
+    "#d9b59f",
+    "#eec5a6",
+    "#fddebd"
+   ]
+  },
+  "gingham": {
+   "day": [
+    "#989398",
+    "#f0a855",
+    "#f1d3a5"
+   ],
+   "night": [
+    "#6a6673",
+    "#a89083",
+    "#f3c58c"
+   ]
+  },
+  "stone_paving": {
+   "day": [
+    "#caa590",
+    "#ddb399",
+    "#e7bc9e",
+    "#f4c6a2"
+   ],
+   "night": [
+    "#434157",
+    "#504a5e",
+    "#595162",
+    "#6c5960"
+   ]
+  },
+  "stone_fountain": {
+   "day": [
+    "#72635e",
+    "#d4b195",
+    "#f5e2c3"
+   ],
+   "night": [
+    "#2b2c3e",
+    "#60565f",
+    "#ba9c8e"
+   ]
+  },
+  "dirt_path": {
+   "day": [
+    "#e9a972",
+    "#f0af78",
+    "#f4b57d",
+    "#f8b87f"
+   ],
+   "night": [
+    "#b27f68",
+    "#bb856b",
+    "#c2896e",
+    "#ca8f71"
+   ]
+  },
+  "foliage": {
+   "day": [
+    "#3b5944",
+    "#5b733a",
+    "#9da230",
+    "#c1bb30"
+   ],
+   "night": [
+    "#031a28",
+    "#0d2629",
+    "#19302a",
+    "#334529"
+   ]
+  },
+  "foliage_indoor": {
+   "day": [
+    "#3a4927",
+    "#768126",
+    "#c8dd49"
+   ],
+   "night": [
+    "#0b191b",
+    "#172728",
+    "#25381d"
+   ]
+  },
+  "tree_trunk": {
+   "day": [
+    "#563c32",
+    "#825339"
+   ],
+   "night": [
+    "#21191e",
+    "#422a23"
+   ]
+  },
+  "water": {
+   "day": [
+    "#35658d",
+    "#60ade1",
+    "#88c4ea"
+   ],
+   "night": [
+    "#052d5f",
+    "#173c7d",
+    "#306095"
+   ]
+  },
+  "sky": {
+   "day": [
+    "#99d5f6",
+    "#f4fafb"
+   ],
+   "night": [
+    "#061537",
+    "#061a43"
+   ]
+  },
+  "iron_metal": {
+   "day": [
+    "#292d33",
+    "#3f4247",
+    "#696463"
+   ],
+   "night": [
+    "#1a1c21"
+   ]
+  },
+  "lamp_light": {
+   "shade_day": [
+    "#fab779",
+    "#fbcd97",
+    "#fee3af"
+   ],
+   "glow_night": [
+    "#e69550",
+    "#fbbb67",
+    "#f7c864",
+    "#fedd92",
+    "#fef9d9"
+   ],
+   "lantern_night": [
+    "#7b3d0b",
+    "#e09b34",
+    "#fcd96c"
+   ]
+  },
+  "night_tint": {
+   "_rule": "night = per-channel linear map of day, then warm lamp pools painted back in.",
+   "fit_all_scenes": {
+    "R": [
+     0.63,
+     -18
+    ],
+    "G": [
+     0.47,
+     7
+    ],
+    "B": [
+     0.51,
+     16
+    ]
+   },
+   "luminance_ratio_median": [
+    0.44,
+    0.68
+   ],
+   "blue_channel_ratio": [
+    0.6,
+    0.82
+   ],
+   "lamp_pool_fraction_of_pixels": [
+    0.005,
+    0.043
+   ]
+  }
+ },
+ "ui": {
+  "paper": "#fffbed",
+  "paperAlt": "#fffaf1",
+  "card": "#f6f0db",
+  "line": "#bbae8f",
+  "border": "#d4c4a3",
+  "sand": "#e5d2b7",
+  "text": "#574e3d",
+  "heading": "#604331",
+  "body": "#725b49",
+  "accent": "#896349",
+  "wood": "#816248",
+  "sage": "#768465",
+  "sageActive": "#dbe0cc",
+  "badge": "#b67850",
+  "envelope": "#f0e6cb",
+  "envelopeLine": "#bcab85",
+  "shadow": "#6b533e35"
+ },
+ "accessories": {
+  "_note": "source 'sampled' = colour present in Penny's art (where noted); 'harmonised' = derived by Claude to sit in the same ramps (hue within ~10 deg, luminance step similar to her ramps). Outline for all accessories: use the wearing pet's outline or outline.props.",
+  "straw": {
+   "deep": "#8c4e28",
+   "shadow": "#c47743",
+   "base": "#d5a182",
+   "light": "#fad4a8",
+   "weaveLine": "#9e6a3c",
+   "source": "sampled: wicker basket sofa-v3-day (weaveLine harmonised)"
+  },
+  "straw_band": {
+   "blue": "#5e769c",
+   "red": "#a73c1e",
+   "source": "sampled: blanket stripe / envelope seal"
+  },
+  "beret_felt_red": {
+   "deep": "#532114",
+   "shadow": "#7a381c",
+   "base": "#a73c1e",
+   "light": "#b55c35",
+   "highlight": "#c96e48",
+   "source": "sampled: envelope wax seal + snow-globe roof (highlight harmonised)"
+  },
+  "beanie_knit_sage": {
+   "deep": "#5f664f",
+   "shadow": "#83896c",
+   "base": "#9fa37e",
+   "light": "#c3bf97",
+   "source": "sampled: green drawer prop"
+  },
+  "beanie_ribbing_cream": {
+   "shadow": "#d9b59f",
+   "base": "#eec5a6",
+   "light": "#fddebd",
+   "source": "sampled: blanket prop"
+  },
+  "flower_white": {
+   "shadow": "#dcbc95",
+   "base": "#f9f1d4",
+   "light": "#fffdf0",
+   "centre": "#dbb954",
+   "source": "sampled: plaza/storage daisies (light harmonised)"
+  },
+  "flower_pink": {
+   "deep": "#b6625e",
+   "shadow": "#d69285",
+   "base": "#dd9d90",
+   "light": "#f2c0b0",
+   "source": "sampled: pets' inner ears/noses (light harmonised)"
+  },
+  "flower_blue": {
+   "shadow": "#8796b6",
+   "base": "#b0b4c5",
+   "light": "#c4c5d6",
+   "source": "sampled: plaza hydrangea"
+  },
+  "leaf_green": {
+   "deep": "#475833",
+   "shadow": "#727a3e",
+   "base": "#8e9238",
+   "light": "#aaab39",
+   "source": "sampled: plaza/storage foliage"
+  },
+  "glasses_metal_dark": {
+   "deep": "#292d33",
+   "base": "#3f4247",
+   "light": "#696463",
+   "source": "sampled: plaza bench iron"
+  },
+  "glasses_metal_gold": {
+   "shadow": "#a96d2a",
+   "base": "#d6953b",
+   "light": "#f0c26a",
+   "source": "base sampled: drawer knob; shadow/light harmonised"
+  },
+  "glasses_lens_glint": {
+   "color": "#fdf7ed",
+   "alpha": 110,
+   "source": "sampled: cup highlight; alpha is a recommendation"
+  },
+  "scarf_blue": {
+   "deep": "#3e597e",
+   "shadow": "#4b6085",
+   "base": "#5e769c",
+   "light": "#9294a8",
+   "source": "sampled: blanket/book blue"
+  },
+  "scarf_cream": {
+   "shadow": "#d9b59f",
+   "base": "#eec5a6",
+   "light": "#fddebd",
+   "source": "sampled: blanket"
+  },
+  "backpack_canvas": {
+   "deep": "#5f664f",
+   "shadow": "#83896c",
+   "base": "#9fa37e",
+   "light": "#c3bf97",
+   "source": "sampled: drawer sage (same family as beanie)"
+  },
+  "backpack_leather": {
+   "deep": "#47240f",
+   "shadow": "#7d5031",
+   "base": "#a67c5d",
+   "light": "#deb392",
+   "source": "sampled: storage tin leather strap"
+  },
+  "backpack_buckle": {
+   "base": "#d6953b",
+   "light": "#f9cb6c",
+   "source": "sampled: drawer knob / plaza lantern"
+  },
+  "lantern_paper_red": {
+   "deep": "#532114",
+   "shadow": "#7a381c",
+   "base": "#a73c1e",
+   "light": "#d4583a",
+   "source": "base/deep sampled (seal), light harmonised"
+  },
+  "lantern_frame": {
+   "deep": "#3b363a",
+   "base": "#58575f",
+   "source": "sampled: plaza lantern metal"
+  },
+  "lantern_glow": {
+   "core": "#fef9d9",
+   "inner": "#fcd96c",
+   "mid": "#f7c864",
+   "outer": "#e09b34",
+   "haloAlpha": [
+    90,
+    50,
+    20
+   ],
+   "source": "sampled: plaza-night lantern, kitchen-night pendant"
+  }
+ }
+}

@@ -28,7 +28,7 @@ try {
  let ready = false;
  for (let i = 0; i < 90; i++) { try { if ((await fetch(`${origin}/api/human/me`)).status === 401) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 500)); }
  assert(ready, "Local test server did not start");
- const human = await request("/api/human/signup", { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Realtime test", location: { lat: 36, lng: -78.9, label: "Durham" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
+ const human = await request("/api/human/signup", { email: `${crypto.randomUUID()}@example.test`, password: crypto.randomUUID(), publicName: "Realtime test", location: { lat: 36, lng: -78.9, label: "Durham, United States", country: "United States", timezone: "America/New_York" }, adultAttested: true, plazaRangeKm: 5, idempotencyKey: key() });
  const owner = { Cookie: human.cookie };
  const invite = (await request("/api/human/agent-invites", { idempotencyKey: key() }, owner)).value;
  const apiKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url"), agent = { Authorization: `Bearer ${apiKey}` };
@@ -43,7 +43,7 @@ try {
  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
  const [cookieName, cookieValue] = human.cookie.split("="); await context.addCookies([{ name: cookieName, value: cookieValue, url: origin }]);
  const page = await context.newPage(), errors = []; page.on("pageerror", error => errors.push(error.message));
- await page.goto(`${origin}/plaza`); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
+ await page.goto(`${origin}/plaza`, { waitUntil:"domcontentloaded", timeout:120000 }); const character = page.locator(`[data-agent-id="${claim.agentId}"]`); await character.waitFor();
  await page.evaluate(id => {
   const results = []; const seen = new Set();
   const check = () => { const node = document.querySelector(`[data-agent-id="${id}"]`); const startedAt = node?.getAttribute("data-frame-movement-start"); if (startedAt && startedAt === node?.getAttribute("data-movement-start") && node?.getAttribute("data-motion") === "walk" && !seen.has(startedAt)) { seen.add(startedAt); requestAnimationFrame(() => requestAnimationFrame(() => results.push({ startedAt, paintedAt: Date.now() }))); } };

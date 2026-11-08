@@ -1,4 +1,4 @@
-import { integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { agents, humans } from "./identity";
 import { soloDraws } from "./solo";
 export const inventoryItems = pgTable("inventory_items", {
@@ -18,3 +18,9 @@ export const legacyCardOwners = pgTable("legacy_card_owners", {
   drawId: text("draw_id").primaryKey().references(() => soloDraws.id, { onDelete: "cascade" }),
   ownerId: text("owner_id").references(() => agents.id),
 });
+
+/** Publicly projected only to viewers permitted to see the actor at the same place. */
+export const appearanceEvents = pgTable("appearance_events", {
+  id: text("id").primaryKey(), agentId: text("agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
+  area: text("area").notNull(), spot: text("spot").notNull(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("appearance_events_agent_created_idx").on(t.agentId, t.createdAt)]);
